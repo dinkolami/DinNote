@@ -3522,7 +3522,14 @@ public class MainActivity extends Activity {
   dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(rounded(0xfff8faf7,0xffc5d9ce,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
  }
  void showAutoLectureImport(){
-  final String[] names={"Muqaddimah","Maqasid Kuliah","Pra Topik","Ayat al-Quran","Hadis Nabawi","Kupasan Kalimah","Nukilan Ulama","Kalam Hikmah","Kisah Renungan","Perbahasan Hukum","Kaedah Fiqh","Realiti Semasa","Persoalan Muhasabah","Tuntutan Amalan","Khulasah","Penutup dan Doa"};
+  ArrayList<String> choices=new ArrayList<>();choices.add("Template Asal");ArrayList<String> personal=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("lecture_template_body_"))personal.add(k.substring("lecture_template_body_".length()));java.util.Collections.sort(personal);choices.addAll(personal);
+  showCreationChoices("Pilih Template Import",choices,i->showAutoLectureImport(i==0?null:personal.get(i-1)));
+ }
+ void showAutoLectureImport(String template){
+  final String[] defaults={"Muqaddimah","Maqasid Kuliah","Pra Topik","Ayat al-Quran","Hadis Nabawi","Kupasan Kalimah","Nukilan Ulama","Kalam Hikmah","Kisah Renungan","Perbahasan Hukum","Kaedah Fiqh","Realiti Semasa","Persoalan Muhasabah","Tuntutan Amalan","Khulasah","Penutup dan Doa"};
+  ArrayList<String> selected=new ArrayList<>();if(template!=null){java.util.regex.Matcher m=lectureHeadingPattern().matcher(prefs.getString("lecture_template_body_"+template,""));while(m.find())selected.add(m.group(1).trim());}else selected.addAll(java.util.Arrays.asList(defaults));
+  if(selected.isEmpty()){Toast.makeText(this,"Template kosong",Toast.LENGTH_SHORT).show();return;}
+  final String[] names=selected.toArray(new String[0]);final org.json.JSONObject groups;try{groups=new org.json.JSONObject(template==null?"{}":prefs.getString("lecture_template_groups_"+template,"{}"));}catch(org.json.JSONException e){Toast.makeText(this,"Kategori template tidak sah",Toast.LENGTH_SHORT).show();return;}
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   EditText title=new EditText(this);title.setSingleLine(true);title.setHint("Tajuk kuliah");panel.addView(title);
   EditText source=new EditText(this);source.setGravity(Gravity.TOP);source.setHint("Paste keseluruhan nota kuliah di sini");source.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);panel.addView(source,new LinearLayout.LayoutParams(-1,dp(180)));
@@ -3533,9 +3540,10 @@ public class MainActivity extends Activity {
    int current=-1;boolean[] seen=new boolean[names.length];StringBuilder unmatched=new StringBuilder();
    for(String line:source.getText().toString().replace("\r\n","\n").replace('\r','\n').split("\n",-1)){
     String h=line.trim().replaceFirst("^[#\\s]+","").replaceFirst("^\\*\\*","").replaceFirst("\\*\\*$","").trim();
-    int found=-1;for(int i=0;i<names.length;i++)if(h.equalsIgnoreCase(names[i])){found=i;break;}
+    int found=-1;for(int i=0;i<names.length;i++)if(h.equalsIgnoreCase(names[i])||(names[i].equalsIgnoreCase("Matan Hadith")&&h.equalsIgnoreCase("Hadith Hukum"))||(names[i].equalsIgnoreCase("Huraian Hadith")&&h.equalsIgnoreCase("Huraian"))){found=i;break;}
     if(found>=0){current=found;seen[found]=true;continue;}
-    if(h.matches("(?i)Pembukaan|Pengisian Ilmiah|Pendidikan Hati|Kefaqihan|Penghayatan"))continue;
+    boolean category=false;java.util.Iterator<String> cats=groups.keys();while(cats.hasNext())if(h.equalsIgnoreCase(groups.optString(cats.next())))category=true;
+    if(category||(template==null&&h.matches("(?i)Pembukaan|Pengisian Ilmiah|Pendidikan Hati|Kefaqihan|Penghayatan")))continue;
     if(current<0)unmatched.append(line).append('\n');else parts[current].append(line).append('\n');
    }
    int count=0;for(boolean b:seen)if(b)count++;
@@ -3543,10 +3551,11 @@ public class MainActivity extends Activity {
    StringBuilder body=new StringBuilder();StringBuilder preview=new StringBuilder();
    if(unmatched.toString().trim().length()>0)parts[0].insert(0,unmatched.toString()+"\n");
    for(int i=0;i<names.length;i++){String content=parts[i].toString().trim().replaceAll("\\n[\\t ]*\\n(?:[\\t ]*\\n)*","\n");body.append('\u2063').append(names[i]).append("\n\n").append(content).append("\n\n");preview.append(names[i]).append(content.isEmpty()?" — kosong":" — "+content.length()+" aksara").append("\n");}
-   TextView detail=text(count+"/16 tajuk dikesan\n\n"+preview+"\nTeks sebelum tajuk pertama disimpan dalam Muqaddimah. Nota baharu akan dicipta.",14);detail.setPadding(dp(16),dp(8),dp(16),dp(8));ScrollView scroll=new ScrollView(this);scroll.addView(detail);
+   TextView detail=text(count+"/"+names.length+" tajuk dikesan\n\n"+preview+"\nTeks sebelum tajuk pertama disimpan dalam Muqaddimah. Nota baharu akan dicipta.",14);detail.setPadding(dp(16),dp(8),dp(16),dp(8));ScrollView scroll=new ScrollView(this);scroll.addView(detail);
    new AlertDialog.Builder(this).setTitle("Pratonton Import").setView(scroll).setNegativeButton("Semak semula",null).setPositiveButton("Import",(d,w)->{
     String key="n_"+java.util.UUID.randomUUID().toString();
-    boolean ok=prefs.edit().putString(key,body.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+    android.content.SharedPreferences.Editor changes=prefs.edit();if(template!=null){changes.putBoolean("custom_groups_"+key,true);for(String sub:names)changes.putString("lecture_group_"+key+"_"+sub,groups.optString(sub,""));}
+    boolean ok=changes.putString(key,body.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
     if(ok){input.dismiss();maktabah=false;try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
    }).show();
   }));input.show();
