@@ -3749,7 +3749,7 @@ public class MainActivity extends Activity {
    metadataToggle.setContentDescription(metadataExpanded[0]?"Sembunyikan kategori dan tajuk":"Buka kategori dan tajuk");
   });final Runnable[] formatRefresh={null};final android.widget.OverScroller editorMomentum=new android.widget.OverScroller(this);
   // A little more friction keeps editor flings smooth without excessive travel.
-  editorMomentum.setFriction(android.view.ViewConfiguration.getScrollFriction()*1.1f);
+  editorMomentum.setFriction(android.view.ViewConfiguration.getScrollFriction()*0.85f);
   editor=new EditText(this){
    @Override public void computeScroll(){super.computeScroll();if(editorMomentum.computeScrollOffset()){scrollTo(getScrollX(),editorMomentum.getCurrY());postInvalidateOnAnimation();}}
    @Override public boolean onTextContextMenuItem(int id){
@@ -3905,11 +3905,11 @@ public class MainActivity extends Activity {
   final android.view.GestureDetector editorSwipe=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
    @Override public boolean onDown(android.view.MotionEvent e){editorMomentum.forceFinished(true);return false;}
    @Override public boolean onFling(android.view.MotionEvent start,android.view.MotionEvent end,float vx,float vy){
-    if(start==null||end==null||Math.abs(end.getY()-start.getY())<dp(28)||Math.abs(vy)<dp(400)||Math.abs(vy)<Math.abs(vx))return false;
+    if(start==null||end==null||Math.abs(end.getY()-start.getY())<dp(28)||Math.abs(vy)<dp(280)||Math.abs(vy)<Math.abs(vx))return false;
     android.text.Layout layout=editor.getLayout();if(layout==null)return false;
     int viewport=editor.getHeight()-editor.getTotalPaddingTop()-editor.getTotalPaddingBottom();
     int maxY=Math.max(0,layout.getHeight()-Math.max(1,viewport));if(maxY==0)return false;
-    editorMomentum.fling(0,editor.getScrollY(),0,-Math.round(vy*0.35f),0,0,0,maxY);
+    editorMomentum.fling(0,editor.getScrollY(),0,-Math.round(vy*0.48f),0,0,0,maxY);
     editor.postInvalidateOnAnimation();return false;
    }
   });
