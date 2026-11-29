@@ -3431,9 +3431,10 @@ public class MainActivity extends Activity {
   }));dialog.show();
  }
  void createLectureTemplate(){
-  showCreationChoices("Template Nota Kuliah",new ArrayList<>(java.util.Arrays.asList("Template Asal","Template Saya","Template Kosong")),i->{
+  showCreationChoices("Template Nota Kuliah",new ArrayList<>(java.util.Arrays.asList("Template Asal","Template Saya","Template Kosong","Auto Import Nota Kuliah")),i->{
    if(i==0)createLectureTemplateWith(null,false);
    else if(i==2)createLectureTemplateWith(null,true);
+   else if(i==3)showAutoLectureImport();
    else{ArrayList<String> templates=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("lecture_template_body_"))templates.add(k.substring("lecture_template_body_".length()));java.util.Collections.sort(templates);showPersonalTemplates(templates);}
   });
  }
@@ -3465,6 +3466,36 @@ public class MainActivity extends Activity {
   }
   TextView cancel=text("Batal",14);cancel.setTextColor(0xff216e4e);cancel.setGravity(Gravity.RIGHT);cancel.setPadding(dp(8),dp(8),dp(4),dp(6));panel.addView(cancel);cancel.setOnClickListener(v->dialog.dismiss());
   dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(rounded(0xfff8faf7,0xffc5d9ce,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
+ }
+ void showAutoLectureImport(){
+  final String[] names={"Muqaddimah","Maqasid Kuliah","Pra Topik","Ayat al-Quran","Hadis Nabawi","Kupasan Kalimah","Nukilan Ulama","Kalam Hikmah","Kisah Renungan","Perbahasan Hukum","Kaedah Fiqh","Realiti Semasa","Persoalan Muhasabah","Tuntutan Amalan","Khulasah","Penutup dan Doa"};
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  EditText title=new EditText(this);title.setSingleLine(true);title.setHint("Tajuk kuliah");panel.addView(title);
+  EditText source=new EditText(this);source.setGravity(Gravity.TOP);source.setHint("Paste keseluruhan nota kuliah di sini");source.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);panel.addView(source,new LinearLayout.LayoutParams(-1,dp(180)));
+  AlertDialog input=new AlertDialog.Builder(this).setTitle("Auto Import Nota Kuliah").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Pratonton",null).create();
+  input.setOnShowListener(v->input.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
+   String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Masukkan tajuk");return;}
+   StringBuilder[] parts=new StringBuilder[names.length];for(int i=0;i<parts.length;i++)parts[i]=new StringBuilder();
+   int current=-1;boolean[] seen=new boolean[names.length];StringBuilder unmatched=new StringBuilder();
+   for(String line:source.getText().toString().replace("\r\n","\n").replace('\r','\n').split("\n",-1)){
+    String h=line.trim().replaceFirst("^[#\\s]+","").replaceFirst("^\\*\\*","").replaceFirst("\\*\\*$","").trim();
+    int found=-1;for(int i=0;i<names.length;i++)if(h.equalsIgnoreCase(names[i])){found=i;break;}
+    if(found>=0){current=found;seen[found]=true;continue;}
+    if(h.matches("(?i)Pembukaan|Pengisian Ilmiah|Pendidikan Hati|Kefaqihan|Penghayatan"))continue;
+    if(current<0)unmatched.append(line).append('\n');else parts[current].append(line).append('\n');
+   }
+   int count=0;for(boolean b:seen)if(b)count++;
+   if(count==0){source.setError("Tiada tajuk subtopik dikenali");return;}
+   StringBuilder body=new StringBuilder();StringBuilder preview=new StringBuilder();
+   if(unmatched.toString().trim().length()>0)parts[0].insert(0,unmatched.toString()+"\n");
+   for(int i=0;i<names.length;i++){String content=parts[i].toString().trim();body.append('\u2063').append(names[i]).append("\n\n").append(content).append("\n\n");preview.append(names[i]).append(content.isEmpty()?" — kosong":" — "+content.length()+" aksara").append("\n");}
+   TextView detail=text(count+"/16 tajuk dikesan\n\n"+preview+"\nTeks sebelum tajuk pertama disimpan dalam Muqaddimah. Nota baharu akan dicipta.",14);detail.setPadding(dp(16),dp(8),dp(16),dp(8));ScrollView scroll=new ScrollView(this);scroll.addView(detail);
+   new AlertDialog.Builder(this).setTitle("Pratonton Import").setView(scroll).setNegativeButton("Semak semula",null).setPositiveButton("Import",(d,w)->{
+    String key="n_"+java.util.UUID.randomUUID().toString();
+    boolean ok=prefs.edit().putString(key,body.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+    if(ok){input.dismiss();maktabah=false;try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
+   }).show();
+  }));input.show();
  }
  void createLectureTemplateWith(String template,boolean blank){
   EditText title=new EditText(this);title.setSingleLine(true);title.setHint("Tajuk kuliah");
