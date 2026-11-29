@@ -3476,12 +3476,33 @@ public class MainActivity extends Activity {
   showCreationChoices("Template Saya",choices,i->{if(i==templates.size())createLectureTemplateWith(null,true);else createLectureTemplateWith(templates.get(i),false);},i->{if(i<templates.size())managePersonalTemplate(templates.get(i));});
  }
  void managePersonalTemplate(String name){
-  new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Tukar Nama","Padam Template"},(d,i)->{
-   if(i==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(name);new AlertDialog.Builder(this).setTitle("Tukar Nama Template").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dd,w)->{
+  new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Edit Template","Tukar Nama","Padam Template"},(d,i)->{
+   if(i==0){editPersonalTemplate(name);return;}
+   if(i==1){EditText input=new EditText(this);input.setSingleLine(true);input.setText(name);new AlertDialog.Builder(this).setTitle("Tukar Nama Template").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dd,w)->{
     String next=input.getText().toString().trim();if(next.isEmpty()||next.equals(name))return;if(prefs.contains("lecture_template_body_"+next)){Toast.makeText(this,"Nama template sudah digunakan",Toast.LENGTH_SHORT).show();return;}
     boolean ok=prefs.edit().putString("lecture_template_body_"+next,prefs.getString("lecture_template_body_"+name,"")).putString("lecture_template_groups_"+next,prefs.getString("lecture_template_groups_"+name,"{}")).remove("lecture_template_body_"+name).remove("lecture_template_groups_"+name).commit();Toast.makeText(this,ok?"Nama ditukar":"Simpan gagal",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
    }).show();}else new AlertDialog.Builder(this).setTitle("Padam Template?").setMessage(name+" — Nota kuliah sedia ada tidak dipadam.").setNegativeButton("Batal",null).setPositiveButton("Padam",(dd,w)->{boolean ok=prefs.edit().remove("lecture_template_body_"+name).remove("lecture_template_groups_"+name).commit();Toast.makeText(this,ok?"Template dipadam":"Padam gagal",Toast.LENGTH_SHORT).show();openPersonalTemplateList();}).show();
   }).setNegativeButton("Batal",null).show();
+ }
+ void editPersonalTemplate(String name){
+  String original=prefs.getString("lecture_template_body_"+name,"");
+  String originalGroups=prefs.getString("lecture_template_groups_"+name,"{}");
+  org.json.JSONObject oldGroups;try{oldGroups=new org.json.JSONObject(originalGroups);}catch(org.json.JSONException e){oldGroups=new org.json.JSONObject();}
+  StringBuilder initial=new StringBuilder();String previous="";
+  java.util.regex.Matcher matcher=lectureHeadingPattern().matcher(original);
+  while(matcher.find()){String sub=matcher.group(1).trim();String cat=oldGroups.optString(sub,"");if(!cat.equals(previous)){initial.append("# ").append(cat).append("\n");previous=cat;}initial.append(sub).append("\n");}
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  TextView hint=text("Satu subtopik setiap baris. Gunakan # Nama kategori untuk kumpulan; # sahaja untuk tanpa kategori. Tambah, padam atau susun semula baris. Nota lama tidak berubah.",13);panel.addView(hint);
+  EditText input=new EditText(this);input.setGravity(Gravity.TOP);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);input.setText(initial.toString());panel.addView(input,new LinearLayout.LayoutParams(-1,dp(240)));
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit Template: "+name).setView(panel).setNegativeButton("Batal",(d,w)->openPersonalTemplateList()).setPositiveButton("Simpan",null).create();
+  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+   StringBuilder body=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();java.util.HashSet<String> seen=new java.util.HashSet<>();String category="";
+   for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}if(sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append('\u2063').append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
+   if(seen.isEmpty()){input.setError("Masukkan sekurang-kurangnya satu subtopik");return;}
+   if(!original.equals(prefs.getString("lecture_template_body_"+name,""))||!originalGroups.equals(prefs.getString("lecture_template_groups_"+name,"{}"))){input.setError("Template telah berubah. Buka semula.");return;}
+   boolean ok=prefs.edit().putString("lecture_template_body_"+name,body.toString()).putString("lecture_template_groups_"+name,groups.toString()).commit();
+   if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template dikemas kini",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
+  }));dialog.show();
  }
  void openPersonalTemplateList(){ArrayList<String> names=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("lecture_template_body_"))names.add(k.substring("lecture_template_body_".length()));java.util.Collections.sort(names);showPersonalTemplates(names);}
  void showCreationChoices(String title,ArrayList<String> templates,java.util.function.IntConsumer choice){showCreationChoices(title,templates,choice,null);}
