@@ -2641,6 +2641,20 @@ public class MainActivity extends Activity {
     final int delta=direction;TextView move=text(delta<0?"↑":"↓",sectionGroup>=0?14:17);move.setGravity(Gravity.CENTER);move.setTextColor(0xff216e4e);headerRow.addView(move,new LinearLayout.LayoutParams(dp(sectionGroup>=0?26:30),dp(sectionGroup>=0?36:44)));if(grouped){management.add(move);move.setVisibility(View.GONE);}move.setEnabled(moveIndex+delta>=0&&moveIndex+delta<names.size());move.setAlpha(move.isEnabled()?1f:0.3f);move.setContentDescription(delta<0?"Pindah ke atas":"Pindah ke bawah");move.setOnClickListener(v->{if(finishActive[0]!=null)finishActive[0].run();moveLectureSection(key,moveIndex,delta);});
    }
    if(!grouped)headerRow.addView(arrow);else{for(String symbol:new String[]{"+","⧉","×"}){TextView control=text(symbol,14);control.setGravity(Gravity.CENTER);control.setTextColor(0xff397e58);headerRow.addView(control,new LinearLayout.LayoutParams(dp(26),dp(36)));management.add(control);control.setVisibility(View.GONE);control.setContentDescription(symbol.equals("+")?"Tambah subtopik":symbol.equals("⧉")?"Salin subtopik ke nota lain":"Buang subtopik");control.setOnClickListener(v->{if(finishActive[0]!=null)finishActive[0].run();if(symbol.equals("⧉")){copyLectureSectionToNote(key,moveIndex);return;}if(symbol.equals("+")){EditText input=new EditText(this);input.setSingleLine(true);new AlertDialog.Builder(this).setTitle("Tambah subtopik selepas "+name).setView(input).setNegativeButton("Batal",null).setPositiveButton("Tambah",(d,w)->{String title=input.getText().toString().trim();if(!title.isEmpty())changeLectureSection(key,moveIndex,title);}).show();}else new AlertDialog.Builder(this).setTitle("Buang "+name+"?").setMessage("Kandungan subtopik ini juga akan dibuang.").setNegativeButton("Batal",null).setPositiveButton("Buang",(d,w)->changeLectureSection(key,moveIndex,null)).show();});}}
+   final boolean[] sectionFilled={lectureSectionHasContent(value)};
+   View sectionStatus=new View(this){
+    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    @Override protected void onDraw(android.graphics.Canvas canvas){
+     super.onDraw(canvas);
+     float cx=getWidth()/2f,cy=getHeight()/2f,radius=Math.min(cx,cy)*0.82f;
+     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.9f));
+     paint.setColor(sectionFilled[0]?0xff34845f:0xffb9bdb8);
+     canvas.drawCircle(cx,cy,radius,paint);
+     if(sectionFilled[0]){paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);canvas.drawLine(cx-radius*0.48f,cy,cx-radius*0.12f,cy+radius*0.34f,paint);canvas.drawLine(cx-radius*0.12f,cy+radius*0.34f,cx+radius*0.5f,cy-radius*0.38f,paint);}
+    }
+   };
+   sectionStatus.setContentDescription(sectionFilled[0]?"Ada isi":"Belum diisi");
+   LinearLayout.LayoutParams statusParams=new LinearLayout.LayoutParams(dp(12),dp(12));statusParams.setMargins(dp(4),0,dp(8),0);headerRow.addView(sectionStatus,statusParams);
    LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),0,dp(8),dp(6));group.addView(panel);
    if(value.isEmpty()){
     TextView empty=text("Tiada kandungan",Math.max(13,size-2));empty.setTextColor(0xff718078);empty.setPadding(dp(4),dp(8),dp(4),dp(8));panel.addView(empty);
@@ -2682,6 +2696,7 @@ public class MainActivity extends Activity {
      }
      prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).apply();
      expected[0]=updated;boundary[0]=start+replacement.length();last[0]=edited;
+     sectionFilled[0]=lectureSectionHasContent(edited);sectionStatus.setContentDescription(sectionFilled[0]?"Ada isi":"Belum diisi");sectionStatus.invalidate();
     };
     input.addTextChangedListener(new TextWatcher(){
      public void beforeTextChanged(CharSequence t,int st,int c,int after){}
@@ -2703,6 +2718,11 @@ public class MainActivity extends Activity {
    panel.setVisibility(mode==0?View.GONE:View.VISIBLE);
    if(mode!=2)headerRow.setOnClickListener(v->{boolean open=panel.getVisibility()!=View.VISIBLE;if(finishActive[0]!=null)finishActive[0].run();panel.setVisibility(open?View.VISIBLE:View.GONE);arrow.setText(open?"▾":(grouped?"›":"▾"));});
   }
+ }
+ boolean lectureSectionHasContent(String value){
+  if(value==null)return false;
+  for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);if(!Character.isWhitespace(cp)&&!Character.isSpaceChar(cp)&&Character.getType(cp)!=Character.FORMAT)return true;}
+  return false;
  }
  void readContentSafely(String key){
   final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
