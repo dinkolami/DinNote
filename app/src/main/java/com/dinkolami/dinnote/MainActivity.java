@@ -3473,7 +3473,7 @@ public class MainActivity extends Activity {
  }
  void showPersonalTemplates(ArrayList<String> templates){
   ArrayList<String> choices=new ArrayList<>(templates);choices.add("＋ Tambah Template");
-  showCreationChoices("Template Saya",choices,i->{if(i==templates.size())createLectureTemplateWith(null,true);else createLectureTemplateWith(templates.get(i),false);},i->{if(i<templates.size())managePersonalTemplate(templates.get(i));});
+  showCreationChoices("Template Saya",choices,i->{if(i==templates.size())addPersonalTemplate();else createLectureTemplateWith(templates.get(i),false);},i->{if(i<templates.size())managePersonalTemplate(templates.get(i));});
  }
  void managePersonalTemplate(String name){
   new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Edit Template","Tukar Nama","Padam Template"},(d,i)->{
@@ -3483,6 +3483,21 @@ public class MainActivity extends Activity {
     boolean ok=prefs.edit().putString("lecture_template_body_"+next,prefs.getString("lecture_template_body_"+name,"")).putString("lecture_template_groups_"+next,prefs.getString("lecture_template_groups_"+name,"{}")).remove("lecture_template_body_"+name).remove("lecture_template_groups_"+name).commit();Toast.makeText(this,ok?"Nama ditukar":"Simpan gagal",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
    }).show();}else new AlertDialog.Builder(this).setTitle("Padam Template?").setMessage(name+" — Nota kuliah sedia ada tidak dipadam.").setNegativeButton("Batal",null).setPositiveButton("Padam",(dd,w)->{boolean ok=prefs.edit().remove("lecture_template_body_"+name).remove("lecture_template_groups_"+name).commit();Toast.makeText(this,ok?"Template dipadam":"Padam gagal",Toast.LENGTH_SHORT).show();openPersonalTemplateList();}).show();
   }).setNegativeButton("Batal",null).show();
+ }
+ void addPersonalTemplate(){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  EditText nameInput=new EditText(this);nameInput.setSingleLine(true);nameInput.setHint("Nama template");panel.addView(nameInput);
+  TextView hint=text("Satu subtopik setiap baris. # Nama kategori untuk kumpulan. Paste kod template di bawah.",13);panel.addView(hint);
+  EditText input=new EditText(this);input.setGravity(Gravity.TOP);input.setHint("Struktur template");input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);panel.addView(input,new LinearLayout.LayoutParams(-1,dp(200)));
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Tambah Template").setView(panel).setNegativeButton("Batal",(d,w)->openPersonalTemplateList()).setPositiveButton("Simpan",null).create();
+  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+   String name=nameInput.getText().toString().trim();if(name.isEmpty()){nameInput.setError("Masukkan nama template");return;}if(prefs.contains("lecture_template_body_"+name)){nameInput.setError("Nama template sudah digunakan");return;}
+   StringBuilder body=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();java.util.HashSet<String> seen=new java.util.HashSet<>();String category="";
+   for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}if(sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append('\u2063').append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
+   if(seen.isEmpty()){input.setError("Masukkan sekurang-kurangnya satu subtopik");return;}
+   boolean ok=prefs.edit().putString("lecture_template_body_"+name,body.toString()).putString("lecture_template_groups_"+name,groups.toString()).commit();
+   if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template disimpan",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
+  }));dialog.show();
  }
  void editPersonalTemplate(String name){
   String original=prefs.getString("lecture_template_body_"+name,"");
