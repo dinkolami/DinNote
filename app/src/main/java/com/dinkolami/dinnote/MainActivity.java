@@ -3488,7 +3488,7 @@ public class MainActivity extends Activity {
    if(count==0){source.setError("Tiada tajuk subtopik dikenali");return;}
    StringBuilder body=new StringBuilder();StringBuilder preview=new StringBuilder();
    if(unmatched.toString().trim().length()>0)parts[0].insert(0,unmatched.toString()+"\n");
-   for(int i=0;i<names.length;i++){String content=parts[i].toString().trim();body.append('\u2063').append(names[i]).append("\n\n").append(content).append("\n\n");preview.append(names[i]).append(content.isEmpty()?" — kosong":" — "+content.length()+" aksara").append("\n");}
+   for(int i=0;i<names.length;i++){String content=parts[i].toString().trim().replaceAll("\\n[\\t ]*\\n(?:[\\t ]*\\n)*","\n");body.append('\u2063').append(names[i]).append("\n\n").append(content).append("\n\n");preview.append(names[i]).append(content.isEmpty()?" — kosong":" — "+content.length()+" aksara").append("\n");}
    TextView detail=text(count+"/16 tajuk dikesan\n\n"+preview+"\nTeks sebelum tajuk pertama disimpan dalam Muqaddimah. Nota baharu akan dicipta.",14);detail.setPadding(dp(16),dp(8),dp(16),dp(8));ScrollView scroll=new ScrollView(this);scroll.addView(detail);
    new AlertDialog.Builder(this).setTitle("Pratonton Import").setView(scroll).setNegativeButton("Semak semula",null).setPositiveButton("Import",(d,w)->{
     String key="n_"+java.util.UUID.randomUUID().toString();
