@@ -1501,12 +1501,15 @@ public class MainActivity extends Activity {
     // Keep a small bottom reserve so the final line is never clipped.
     int width=Math.max(dp(80),(pageRow.getWidth()-dp(16)-(spread?dp(8):0))/(spread?2:1));
     int textWidth=Math.max(dp(40),width-dp(32)); // Measure narrower than the actual page to avoid unexpected wraps.
-    int usableHeight=Math.max(dp(40),pageRow.getHeight()-dp(20)-dp(72)); // Reserve an extra full text line and font-descent safety margin.
+    int usableHeight=Math.max(dp(40),pageRow.getHeight()-dp(20)-dp(96)); // Reserve an extra full text line and font-descent safety margin.
     // Use identical line spacing in the measuring layout and visible pages.
     final boolean arabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(source).find();
     final int extraLine=prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1);
     final float lineMultiplier=prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f;
     TextView probe=text("",fontSize);
+    if(arabic&&prefs.getBoolean("reader_arabic_clear_font",false))probe.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));
+    probe.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+    probe.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
     probe.setLineSpacing(extraLine,lineMultiplier);
     probe.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     android.text.TextPaint paint=probe.getPaint();
@@ -1524,6 +1527,8 @@ public class MainActivity extends Activity {
       .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
       .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
       .setLineSpacing(extraLine,lineMultiplier)
+      .setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE)
+      .setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE)
       .setIncludePad(true).build();
      int lastLine=0;
      for(int line=0;line<layout.getLineCount();line++){
@@ -1558,6 +1563,9 @@ public class MainActivity extends Activity {
       page.setTextColor(lectureDark()?0xffe5ece7:0xff303c43);page.setGravity(Gravity.TOP);
       page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
       if(arabic&&prefs.getBoolean("reader_arabic_clear_font",false))page.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));
+      page.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+      page.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+      page.setIncludeFontPadding(true);
       page.setLineSpacing(extraLine,lineMultiplier);
       page.setPadding(dp(12),dp(10),dp(12),dp(10));
       page.setBackground(rounded(paper,lectureDark()?0xff53665a:0xffd3c197,5));page.setElevation(0);
