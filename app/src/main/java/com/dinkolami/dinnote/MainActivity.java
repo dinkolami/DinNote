@@ -3117,7 +3117,7 @@ public class MainActivity extends Activity {
      innerCircleParams.setMargins(dp(1),dp(1),dp(1),dp(1));
      medallion.addView(markerView,innerCircleParams);
      LinearLayout.LayoutParams medalParams=new LinearLayout.LayoutParams(dp(isNumber?18:20),dp(isNumber?18:20));
-     if(isNumber)medalParams.topMargin=dp(3);
+     medalParams.topMargin=dp(isNumber?6:4);
      if(arabicHeading)medalParams.leftMargin=dp(2);else medalParams.rightMargin=dp(1);
      if(!arabicHeading)itemRow.addView(medallion,medalParams);
      TextView valueView=text("",readingSizes[fontLevel]);valueView.setText(readerLabelText(value));applySharedTextMetrics(valueView);valueView.setTextColor(0xff303c43);
@@ -4424,7 +4424,7 @@ public class MainActivity extends Activity {
     medallion.setBackground(ring);
     TextView numeral=isIconHeading?centeredDiamondMarker(13):new TextView(this);numeral.setText(isBullet?"●":isIconHeading?"❖":numbered.group(1));numeral.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,isBullet?14:isIconHeading?10:10);numeral.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));numeral.setGravity(Gravity.CENTER);numeral.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);numeral.setTextColor(isBullet?0xffc9b478:0xff176b47);numeral.setIncludeFontPadding(false);numeral.setPadding(0,0,0,0);numeral.setSingleLine(true);numeral.setMinHeight(0);numeral.setMinimumHeight(0);numeral.setMinWidth(0);numeral.setMinimumWidth(0);
     FrameLayout.LayoutParams numeralParams=new FrameLayout.LayoutParams(-1,-1);medallion.addView(numeral,numeralParams);
-    LinearLayout.LayoutParams medalParams=new LinearLayout.LayoutParams(dp(!isBullet&&!isIconHeading?16:18),dp(!isBullet&&!isIconHeading?16:18));medalParams.setMargins(dp(4),!isBullet&&!isIconHeading?dp(3):0,dp(1),0);heading.addView(medallion,medalParams);
+    LinearLayout.LayoutParams medalParams=new LinearLayout.LayoutParams(dp(!isBullet&&!isIconHeading?16:18),dp(!isBullet&&!isIconHeading?16:18));medalParams.setMargins(dp(4),!isBullet&&!isIconHeading?dp(6):dp(4),dp(1),0);heading.addView(medallion,medalParams);
     TextView title=text("",fontSize);title.setText(formattedReadingText(isBullet?line.trim().substring(2):isIconHeading?(iconHeading.group(1)==null?"Huraian":iconHeading.group(1)):numbered.group(2)));title.setTextColor(0xff303c43);title.setPadding(0,dp(2),dp(3),dp(2));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     if(isIconHeading)medallion.setContentDescription("Buka atau tutup huraian");
     wrapper.addView(heading);
