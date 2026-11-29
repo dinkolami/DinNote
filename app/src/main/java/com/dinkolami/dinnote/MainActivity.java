@@ -3853,6 +3853,10 @@ public class MainActivity extends Activity {
    .show());
   readingTagPicker.setTextColor(0xff176b47);
   readingTagPicker.setContentDescription("Bahagian Teks: Matan, Syarahan, Dalil, Terjemahan, Khulasah, Pengajaran & Iktibar");
+  Button goTopButton=action("⇤",formatBar,()->jumpEditorBoundary(false));
+  goTopButton.setText("⤒");goTopButton.setContentDescription("Go Top — awal teks");goTopButton.setTextColor(0xff176b47);
+  Button goBottomButton=action("⤓",formatBar,()->jumpEditorBoundary(true));
+  goBottomButton.setContentDescription("Go Bottom — akhir teks");goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
   Button dividerButton=action("✿",formatBar,()->showDividerPicker());
   dividerButton.setTextColor(0xff176b47);dividerButton.setContentDescription("Pilih pemisah perenggan Islamik");
@@ -4554,6 +4558,14 @@ public class MainActivity extends Activity {
   String selectedText=editor.getText().subSequence(a,b).toString();
   editor.getText().replace(a,b,before+selectedText+after);
   editor.setSelection(a+before.length(),a+before.length()+selectedText.length());
+ }
+ void jumpEditorBoundary(boolean bottom){
+  if(editor==null)return;
+  final EditText target=editor;
+  editorMomentum.forceFinished(true);
+  target.setSelection(bottom?target.length():0);
+  revealEditorCursor(target);
+  target.post(()->{if(editor!=target)return;android.text.Layout layout=target.getLayout();if(layout==null)return;int viewport=Math.max(1,target.getHeight()-target.getTotalPaddingTop()-target.getTotalPaddingBottom());target.scrollTo(0,bottom?Math.max(0,layout.getHeight()-viewport):0);});
  }
  void insertOriginalPageMarker(){
   if(editor==null)return;
