@@ -3481,14 +3481,14 @@ public class MainActivity extends Activity {
   addNewNoteTreeRow(personal,"└─","＋ Tambah Template",2,()->{dialog.dismiss();addPersonalTemplate();},null);
   addNewNoteTreeRow(lecture,"└─","Template Kosong",1,()->{dialog.dismiss();createLectureTemplateWith(null,true);},null);
   LinearLayout smart=newNoteTreeBox(panel);addNewNoteTreeRow(smart,"","Smart Import",0,()->{dialog.dismiss();showAutoLectureImport();},null);
-  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(rounded(0xfff8faf7,0xffc5d9ce,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
-  scroll.getLayoutParams().height=Math.min(dp(340),dp(28)*(6+names.size())+dp(16));scroll.requestLayout();
+  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){android.graphics.drawable.GradientDrawable frame=new GoldGlowDrawable(14);frame.setColor(0xfff8faf7);frame.setCornerRadius(dp(14));frame.setStroke(dp(2),0xffc99a20);window.setBackgroundDrawable(frame);window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
+  scroll.getLayoutParams().height=Math.min(dp(360),dp(32)*(6+names.size())+dp(16));scroll.requestLayout();
  }
  TextView addNewNoteTreeRow(LinearLayout parent,String branch,String name,int depth,Runnable action,Runnable manage){
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4+depth*18),0,dp(4),0);parent.addView(row,new LinearLayout.LayoutParams(-1,dp(28)));
-  TextView line=text(branch,14);line.setTypeface(android.graphics.Typeface.MONOSPACE);line.setTextColor(0xffb59a55);row.addView(line,new LinearLayout.LayoutParams(dp(branch.isEmpty()?4:24),-2));
-  TextView label=text(name,14);label.setTextColor(0xff216e4e);label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-1,1f));label.setOnClickListener(v->action.run());line.setOnClickListener(v->label.performClick());
-  if(manage!=null){TextView options=text("⋮",19);options.setGravity(Gravity.CENTER);options.setTextColor(0xff719384);row.addView(options,new LinearLayout.LayoutParams(dp(32),-1));options.setContentDescription("Urus template "+name);options.setOnClickListener(v->manage.run());}
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4+depth*18),0,dp(4),0);parent.addView(row,new LinearLayout.LayoutParams(-1,dp(32)));
+  TextView line=text(branch,14);line.setPadding(0,0,0,0);line.setTypeface(android.graphics.Typeface.MONOSPACE);line.setTextColor(0xffb59a55);row.addView(line,new LinearLayout.LayoutParams(dp(branch.isEmpty()?4:24),-2));
+  TextView label=text(name,14);label.setPadding(0,0,0,0);label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setTextColor(0xff216e4e);label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-1,1f));label.setOnClickListener(v->action.run());line.setOnClickListener(v->label.performClick());
+  if(manage!=null){TextView options=text("⋮",19);options.setPadding(0,0,0,0);options.setGravity(Gravity.CENTER);options.setTextColor(0xff719384);row.addView(options,new LinearLayout.LayoutParams(dp(32),-1));options.setContentDescription("Urus template "+name);options.setOnClickListener(v->manage.run());}
   return label;
  }
  LinearLayout newNoteTreeBox(LinearLayout parent){
