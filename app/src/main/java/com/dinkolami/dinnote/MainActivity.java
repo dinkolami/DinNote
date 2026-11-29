@@ -2785,6 +2785,35 @@ public class MainActivity extends Activity {
   if(availableReaderWidthDp<500||!prefs.getBoolean("reader_swipe_mode",false)){
    Button readerTop=action("⤒",bar,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);});readerTop.setContentDescription("Go Top — awal bacaan");readerTop.setMinWidth(dp(30));readerTop.setMinimumWidth(dp(30));readerTop.setPadding(dp(3),0,dp(3),0);
    Button readerBottom=action("⤓",bar,()->{if(readerScroll!=null&&readerScroll.getChildCount()>0)readerScroll.smoothScrollTo(0,readerScroll.getChildAt(0).getHeight());});readerBottom.setContentDescription("Go Bottom — akhir bacaan");readerBottom.setMinWidth(dp(30));readerBottom.setMinimumWidth(dp(30));readerBottom.setPadding(dp(3),0,dp(3),0);
+   final Button[] autoButton={null};
+   final boolean[] autoRunning={false};
+   final float[] remainder={0f};
+   final long[] lastFrame={0L};
+   final ScrollView[] autoTarget={null};
+   final Runnable[] autoTick={null};
+   autoTick[0]=()->{
+    ScrollView target=autoTarget[0];
+    if(!autoRunning[0]||target==null||target!=readerScroll||!target.isAttachedToWindow()||!autoButton[0].isAttachedToWindow()||!key.equals(selected)||target.getChildCount()==0){autoRunning[0]=false;autoButton[0].setText("▷");return;}
+    long now=android.os.SystemClock.uptimeMillis();
+    float elapsed=Math.min(100L,Math.max(0L,now-lastFrame[0]))/1000f;lastFrame[0]=now;
+    float speed=prefs.getInt("reader_auto_speed",1)*getResources().getDisplayMetrics().density;
+    remainder[0]+=elapsed*speed;
+    int step=(int)remainder[0];remainder[0]-=step;
+    if(step>0){int before=target.getScrollY();target.scrollBy(0,step);if(target.getScrollY()==before){autoRunning[0]=false;autoButton[0].setText("▷");return;}}
+    target.postDelayed(autoTick[0],16);
+   };
+   autoButton[0]=action("▷",bar,()->{
+    if(autoRunning[0]){autoRunning[0]=false;if(autoTarget[0]!=null)autoTarget[0].removeCallbacks(autoTick[0]);autoButton[0].setText("▷");return;}
+    if(readerScroll==null)return;autoTarget[0]=readerScroll;autoRunning[0]=true;remainder[0]=0;lastFrame[0]=android.os.SystemClock.uptimeMillis();autoButton[0].setText("Ⅱ");readerScroll.post(autoTick[0]);
+   });
+   autoButton[0].setContentDescription("Auto Scroll — tekan lama untuk kelajuan");autoButton[0].setMinWidth(dp(30));autoButton[0].setMinimumWidth(dp(30));autoButton[0].setPadding(dp(3),0,dp(3),0);
+   autoButton[0].setOnLongClickListener(v->{
+    LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(12),dp(20),dp(12));
+    TextView value=text("",14);panel.addView(value);SeekBar speedBar=new SeekBar(this);speedBar.setMax(15);speedBar.setProgress(Math.max(0,Math.min(15,prefs.getInt("reader_auto_speed",1)-1)));value.setText((speedBar.getProgress()+1)+" dp/s");panel.addView(speedBar);
+    speedBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){value.setText((p+1)+" dp/s");prefs.edit().putInt("reader_auto_speed",p+1).apply();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+    new AlertDialog.Builder(this).setTitle("Kelajuan Auto Scroll").setView(panel).setPositiveButton("Selesai",null).show();return true;
+   });
+
   }
   Button selectTextButton=action("▤",bar,()->selectLongReadingText(key));
   selectTextButton.setContentDescription("Pilih dan salin teks merentasi perenggan");
