@@ -2531,7 +2531,7 @@ public class MainActivity extends Activity {
   columns.addView(treeScroll,wide?new LinearLayout.LayoutParams(0,-1,0.8f):new LinearLayout.LayoutParams(-1,0,1));
   if(wide){View divider=new View(this);divider.setBackgroundColor(0xffc99a20);LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.setMargins(dp(6),dp(5),dp(6),dp(5));columns.addView(divider,line);}
   columns.addView(contentScroll,wide?new LinearLayout.LayoutParams(0,-1,2):new LinearLayout.LayoutParams(-1,0,2));
-  LinearLayout tree=new LinearLayout(this),detail=new LinearLayout(this);tree.setOrientation(1);detail.setOrientation(1);detail.setPadding(dp(8),dp(8),dp(8),dp(8));treeScroll.addView(tree);contentScroll.addView(detail);
+  LinearLayout tree=new LinearLayout(this),detail=new LinearLayout(this);tree.setOrientation(1);detail.setOrientation(1);detail.setTag(0x7f0f7ffd,Boolean.TRUE);detail.setPadding(dp(8),dp(8),dp(8),dp(8));treeScroll.addView(tree);contentScroll.addView(detail);
   TextView hint=text("Pilih subtopik untuk membaca kandungan.",14);detail.addView(hint);
   final int[] zoom={size};final int[] chosen={-1};
   Runnable refresh=()->{if(chosen[0]<0)return;int i=chosen[0];detail.removeAllViews();TextView h=text(names.get(i),zoom[0]+2);h.setTextColor(0xff174d37);detail.addView(h);renderBoxReading(detail,raw.substring(ends.get(i),i+1<starts.size()?starts.get(i+1):raw.length()).trim(),zoom[0],key);contentScroll.post(()->contentScroll.scrollTo(0,0));};
