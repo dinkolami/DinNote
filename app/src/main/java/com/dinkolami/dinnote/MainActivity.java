@@ -2782,6 +2782,10 @@ public class MainActivity extends Activity {
    }else getWindow().getDecorView().setSystemUiVisibility(5894);
   }else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(!cleanReading){
+  if(availableReaderWidthDp<500||!prefs.getBoolean("reader_swipe_mode",false)){
+   Button readerTop=action("⤒",bar,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);});readerTop.setContentDescription("Go Top — awal bacaan");readerTop.setMinWidth(dp(30));readerTop.setMinimumWidth(dp(30));readerTop.setPadding(dp(3),0,dp(3),0);
+   Button readerBottom=action("⤓",bar,()->{if(readerScroll!=null&&readerScroll.getChildCount()>0)readerScroll.smoothScrollTo(0,readerScroll.getChildAt(0).getHeight());});readerBottom.setContentDescription("Go Bottom — akhir bacaan");readerBottom.setMinWidth(dp(30));readerBottom.setMinimumWidth(dp(30));readerBottom.setPadding(dp(3),0,dp(3),0);
+  }
   Button selectTextButton=action("▤",bar,()->selectLongReadingText(key));
   selectTextButton.setContentDescription("Pilih dan salin teks merentasi perenggan");
   Button cleanToggle=action(cleanReading?"▣":"▢",bar,()->{saveReaderPosition(key);prefs.edit().putBoolean("reader_clean_mode",true).apply();read(key);});
