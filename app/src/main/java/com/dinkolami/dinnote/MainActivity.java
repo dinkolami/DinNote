@@ -2370,6 +2370,10 @@ public class MainActivity extends Activity {
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[hafazanIndex+1]=labels[hafazanIndex];icons[hafazanIndex+1]=icons[hafazanIndex];descriptions[hafazanIndex+1]=descriptions[hafazanIndex];
   labels[hafazanIndex]="Hafazan";icons[hafazanIndex]="❖";descriptions[hafazanIndex]="Ulang kaji semua kotak dalam posting ini";
+  final int backgroundIndex=labels.length-1;
+  labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
+  labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
+  labels[backgroundIndex]="Background Posting: "+(prefs.getBoolean("posting_background",true)?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar Pearl–Gold";
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(dp(12),dp(8),dp(12),dp(10));scroll.addView(panel);
@@ -2399,7 +2403,8 @@ public class MainActivity extends Activity {
    applyTouchFeedback(row);
    row.setOnClickListener(v->{
     dialog[0].dismiss();
-    if(option==hafazanIndex)showHafazan(key);
+    if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
+    else if(option==hafazanIndex)showHafazan(key);
     else if(option==restartIndex){stopAutoReading();if(readerScroll!=null&&key.equals(selected)){readerScroll.scrollTo(0,0);prefs.edit().putInt("reading_scroll_"+key,0).putInt("reading_progress_permille_"+key,0).apply();}}
     else if(option==contentsIndex)showAutomaticContents(key);
     else if(option==0)edit(key);
@@ -2793,7 +2798,7 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
-  int paperColor=0xfffffefd;body.setBackground(rounded(paperColor,0xffb8c2ca,12));
+  int paperColor=0xfffffefd;if(prefs.getBoolean("posting_background",true)){android.graphics.drawable.GradientDrawable shade=pageShade();shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);body.setBackground(shade);}else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
   readingFrame.setMargins(dp(4),dp(4),dp(4),dp(2));scroll.addView(body,readingFrame);
