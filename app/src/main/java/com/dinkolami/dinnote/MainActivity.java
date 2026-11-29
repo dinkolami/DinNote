@@ -2824,7 +2824,7 @@ public class MainActivity extends Activity {
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;if(prefs.getBoolean("posting_background",true)){if(key.startsWith("m_")){ // Anchor the gradient to the visible viewport, not the full book height.
-   android.graphics.drawable.GradientDrawable shade=pageShade();shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
+   android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9});shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
   }else{android.graphics.drawable.GradientDrawable shade=pageShade();shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);body.setBackground(shade);}}else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
