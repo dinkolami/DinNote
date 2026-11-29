@@ -3464,14 +3464,14 @@ public class MainActivity extends Activity {
   }));dialog.show();
  }
  void showNewNoteTree(){
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(14),dp(10),dp(14),dp(6));
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(4));
   TextView heading=text("◇  Nota Baharu",17);heading.setTextColor(0xff216e4e);heading.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(heading);
   ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setNegativeButton("Batal",null).create();
-  addNewNoteTreeRow(tree,"├─","Nota Umum",0,()->{dialog.dismiss();edit(null);},null);
-  LinearLayout lecture=new LinearLayout(this);lecture.setOrientation(1);
-  TextView lectureLabel=addNewNoteTreeRow(tree,"├─","▾ Nota Kuliah",0,()->{},null);
-  tree.addView(lecture);lectureLabel.setOnClickListener(v->{boolean open=lecture.getVisibility()!=View.VISIBLE;lecture.setVisibility(open?View.VISIBLE:View.GONE);lectureLabel.setText((open?"▾ ":"▸ ")+"Nota Kuliah");});
+  LinearLayout general=newNoteTreeBox(tree);addNewNoteTreeRow(general,"","Nota Umum",0,()->{dialog.dismiss();edit(null);},null);
+  LinearLayout lectureBox=newNoteTreeBox(tree);LinearLayout lecture=new LinearLayout(this);lecture.setOrientation(1);
+  TextView lectureLabel=addNewNoteTreeRow(lectureBox,"","▾ Nota Kuliah",0,()->{},null);
+  lectureBox.addView(lecture);lectureLabel.setOnClickListener(v->{boolean open=lecture.getVisibility()!=View.VISIBLE;lecture.setVisibility(open?View.VISIBLE:View.GONE);lectureLabel.setText((open?"▾ ":"▸ ")+"Nota Kuliah");});
   addNewNoteTreeRow(lecture,"├─","Template Asal",1,()->{dialog.dismiss();createLectureTemplateWith(null,false);},null);
   LinearLayout personal=new LinearLayout(this);personal.setOrientation(1);
   TextView personalLabel=addNewNoteTreeRow(lecture,"├─","▾ Template Saya",1,()->{},null);
@@ -3480,16 +3480,19 @@ public class MainActivity extends Activity {
   for(String name:names)addNewNoteTreeRow(personal,"├─",name,2,()->{dialog.dismiss();createLectureTemplateWith(name,false);},()->{dialog.dismiss();managePersonalTemplate(name);});
   addNewNoteTreeRow(personal,"└─","＋ Tambah Template",2,()->{dialog.dismiss();addPersonalTemplate();},null);
   addNewNoteTreeRow(lecture,"└─","Template Kosong",1,()->{dialog.dismiss();createLectureTemplateWith(null,true);},null);
-  addNewNoteTreeRow(tree,"└─","Smart Import",0,()->{dialog.dismiss();showAutoLectureImport();},null);
+  LinearLayout smart=newNoteTreeBox(panel);addNewNoteTreeRow(smart,"","Smart Import",0,()->{dialog.dismiss();showAutoLectureImport();},null);
   dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(rounded(0xfff8faf7,0xffc5d9ce,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
-  scroll.getLayoutParams().height=Math.min(dp(340),dp(36)*(7+names.size()));scroll.requestLayout();
+  scroll.getLayoutParams().height=Math.min(dp(340),dp(28)*(6+names.size())+dp(16));scroll.requestLayout();
  }
  TextView addNewNoteTreeRow(LinearLayout parent,String branch,String name,int depth,Runnable action,Runnable manage){
-  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4+depth*18),0,dp(4),0);parent.addView(row,new LinearLayout.LayoutParams(-1,dp(36)));
-  TextView line=text(branch,14);line.setTextColor(0xffb59a55);row.addView(line,new LinearLayout.LayoutParams(dp(24),-2));
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(4+depth*18),0,dp(4),0);parent.addView(row,new LinearLayout.LayoutParams(-1,dp(28)));
+  TextView line=text(branch,14);line.setTypeface(android.graphics.Typeface.MONOSPACE);line.setTextColor(0xffb59a55);row.addView(line,new LinearLayout.LayoutParams(dp(branch.isEmpty()?4:24),-2));
   TextView label=text(name,14);label.setTextColor(0xff216e4e);label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-1,1f));label.setOnClickListener(v->action.run());line.setOnClickListener(v->label.performClick());
   if(manage!=null){TextView options=text("⋮",19);options.setGravity(Gravity.CENTER);options.setTextColor(0xff719384);row.addView(options,new LinearLayout.LayoutParams(dp(32),-1));options.setContentDescription("Urus template "+name);options.setOnClickListener(v->manage.run());}
   return label;
+ }
+ LinearLayout newNoteTreeBox(LinearLayout parent){
+  LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(4),dp(2),dp(4),dp(2));box.setBackground(rounded(0xfffdfcf8,0xffc7b47e,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);parent.addView(box,lp);return box;
  }
  void createLectureTemplate(){
   showCreationChoices("Template Nota Kuliah",new ArrayList<>(java.util.Arrays.asList("Template Asal","Template Saya","Template Kosong","Auto Import Nota Kuliah")),i->{
