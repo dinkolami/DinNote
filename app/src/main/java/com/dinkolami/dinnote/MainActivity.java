@@ -2598,6 +2598,7 @@ public class MainActivity extends Activity {
 
   if(mode==2){
    // Render each section independently to prevent box leakage.
+   body.setTag(0x7f0f7ffd,Boolean.TRUE);
    String prefix=source.substring(0,starts.get(0)).trim();
    if(!prefix.isEmpty())renderBoxReading(body,prefix,size,key);
    boolean hasContent=!prefix.isEmpty();int pendingBlank=0;
@@ -2610,7 +2611,7 @@ public class MainActivity extends Activity {
     for(int p=section.length()-1;p>=0&&Character.isWhitespace(section.charAt(p));p--)if(section.charAt(p)=='\n')trailing++;
     int extra=pendingBlank+Math.max(0,leading-1);
     // Keep spacing attached to the heading so column balancing cannot orphan a spacer.
-    int sectionGap=(hasContent?8:0)+extra*size;
+    int sectionGap=(hasContent?8:0)+Math.min(4,extra*2);
     LinearLayout headingBand=new LinearLayout(this);headingBand.setGravity(Gravity.CENTER);headingBand.setPadding(0,dp(1+sectionGap),0,dp(3));
     TextView sectionTitle=text(names.get(i).trim().toUpperCase(java.util.Locale.ROOT),13);sectionTitle.setGravity(Gravity.CENTER);sectionTitle.setTypeface(null,android.graphics.Typeface.BOLD);sectionTitle.setTextColor(0xff216e4e);sectionTitle.setIncludeFontPadding(false);sectionTitle.setPadding(dp(9),dp(2),dp(9),dp(2));android.graphics.drawable.GradientDrawable sectionFrame=rounded(0xffedf4eb,0xffc5ae76,8);sectionFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);sectionTitle.setBackground(sectionFrame);headingBand.addView(sectionTitle,new LinearLayout.LayoutParams(-2,-2));body.addView(headingBand,new LinearLayout.LayoutParams(-1,-2));
     renderBoxReading(body,content,size,key);hasContent=true;pendingBlank=Math.max(0,trailing-1);
@@ -4334,7 +4335,9 @@ public class MainActivity extends Activity {
  void addPlainBoxText(LinearLayout body,String value,int fontSize){
   value=value.replaceAll("(?m)^[ \\t]*\\*{1,2}[ \\t]*$","");
   if(value.isEmpty())return;
-  // A structural newline separates blocks; all additional blank lines remain visible.
+  // Compact only the displayed lecture prose; retain stored text and source line indices.
+  if(Boolean.TRUE.equals(body.getTag(0x7f0f7ffd)))value=value.replaceAll("\\n[\\t ]*\\n(?:[\\t ]*\\n)*","\n");
+  // A structural newline separates blocks; other readers retain additional blank lines.
   if(value.endsWith("\n"))value=value.substring(0,value.length()-1);
   if(value.isEmpty())return;
   TextView t=text("",fontSize);
