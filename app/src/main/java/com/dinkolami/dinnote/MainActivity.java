@@ -2383,6 +2383,11 @@ public class MainActivity extends Activity {
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[hafazanIndex+1]=labels[hafazanIndex];icons[hafazanIndex+1]=icons[hafazanIndex];descriptions[hafazanIndex+1]=descriptions[hafazanIndex];
   labels[hafazanIndex]="Hafazan";icons[hafazanIndex]="❖";descriptions[hafazanIndex]="Ulang kaji semua kotak dalam posting ini";
+  final int transferIndex=labels.length-1;
+  labels=java.util.Arrays.copyOf(labels,labels.length+2);icons=java.util.Arrays.copyOf(icons,icons.length+2);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+2);
+  labels[transferIndex+2]=labels[transferIndex];icons[transferIndex+2]=icons[transferIndex];descriptions[transferIndex+2]=descriptions[transferIndex];
+  labels[transferIndex]="Pindah ke "+(book?"Nota":"Maktabah");icons[transferIndex]="⇄";descriptions[transferIndex]="Pindahkan posting ke board destinasi";
+  labels[transferIndex+1]="Salin ke "+(book?"Nota":"Maktabah");icons[transferIndex+1]="▢";descriptions[transferIndex+1]="Kekalkan posting asal";
   final int backgroundIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
@@ -2416,7 +2421,8 @@ public class MainActivity extends Activity {
    applyTouchFeedback(row);
    row.setOnClickListener(v->{
     dialog[0].dismiss();
-    if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
+    if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
+    else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
     else if(option==hafazanIndex)showHafazan(key);
     else if(option==restartIndex){stopAutoReading();if(readerScroll!=null&&key.equals(selected)){readerScroll.scrollTo(0,0);prefs.edit().putInt("reading_scroll_"+key,0).putInt("reading_progress_permille_"+key,0).apply();}}
     else if(option==contentsIndex)showAutomaticContents(key);
@@ -2864,9 +2870,9 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
-  int paperColor=0xfffffefd;if(prefs.getBoolean("posting_background",true)){if(key.startsWith("m_")){ // Anchor the gradient to the visible viewport, not the full book height.
+  int paperColor=0xfffffefd;if(prefs.getBoolean("posting_background",true)){// Anchor both Nota and Maktabah gradients to the visible viewport.
    android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9});shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
-  }else{android.graphics.drawable.GradientDrawable shade=pageShade();shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);body.setBackground(shade);}}else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
+  }else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
   readingFrame.setMargins(dp(4),dp(4),dp(4),dp(2));scroll.addView(body,readingFrame);
@@ -3371,6 +3377,31 @@ public class MainActivity extends Activity {
   if(lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
   if(readerDetector!=null)readerDetector.onTouchEvent(event);
   return super.dispatchTouchEvent(event);
+ }
+ void transferPosting(String sourceKey,boolean move){
+  if(sourceKey==null||!prefs.contains(sourceKey))return;
+  boolean toBook=!sourceKey.startsWith("m_");
+  ArrayList<String> choices=new ArrayList<>();choices.add("Tanpa kategori");
+  for(String cat:prefs.getString(toBook?"categories_m":"categories_n","").split("\\|"))if(!cat.trim().isEmpty()&&!choices.contains(cat.trim()))choices.add(cat.trim());
+  String destination=toBook?"Maktabah":"Nota";
+  new AlertDialog.Builder(this).setTitle((move?"Pindah ke ":"Salin ke ")+destination).setItems(choices.toArray(new String[0]),(dialog,index)->{
+   String category=choices.get(index);
+   new AlertDialog.Builder(this).setTitle(move?"Sahkan pindah":"Sahkan salin").setMessage(destination+" / "+category).setNegativeButton("Batal",null).setPositiveButton(move?"Pindah":"Salin",(confirm,w)->{
+    if(!prefs.contains(sourceKey))return;
+    stopAutoReading();
+    String target=(toBook?"m_":"n_")+java.util.UUID.randomUUID().toString();
+    android.content.SharedPreferences.Editor change=prefs.edit();
+    change.putString(target,prefs.getString(sourceKey,""));
+    for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){
+     String k=entry.getKey();if(!k.endsWith("_"+sourceKey)||k.startsWith("deleted_")||k.startsWith("trashed_at_"))continue;
+     String dest=k.substring(0,k.length()-sourceKey.length())+target;Object val=entry.getValue();
+     if(val instanceof String)change.putString(dest,(String)val);else if(val instanceof Long)change.putLong(dest,(Long)val);else if(val instanceof Integer)change.putInt(dest,(Integer)val);else if(val instanceof Boolean)change.putBoolean(dest,(Boolean)val);else if(val instanceof Float)change.putFloat(dest,(Float)val);
+    }
+    change.putString("cat_"+target,category).putLong("updated_"+target,System.currentTimeMillis());
+    if(move){change.putBoolean("deleted_"+sourceKey,true).putLong("trashed_at_"+sourceKey,System.currentTimeMillis());if(sourceKey.equals(prefs.getString("last_edited_key","")))change.putString("last_edited_key",target);}
+    if(change.commit()){Toast.makeText(this,move?"Posting dipindahkan":"Posting disalin",Toast.LENGTH_SHORT).show();read(target);}else Toast.makeText(this,"Gagal menyimpan posting",Toast.LENGTH_LONG).show();
+   }).show();
+  }).setNegativeButton("Batal",null).show();
  }
  void duplicateNote(String sourceKey){
   if(sourceKey==null||!prefs.contains(sourceKey))return;
