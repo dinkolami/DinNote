@@ -1752,6 +1752,8 @@ public class MainActivity extends Activity {
  }
  android.text.SpannableStringBuilder readerLabelText(String source){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
+  java.util.regex.Matcher photoMarkers=java.util.regex.Pattern.compile("DINPHOTO:([A-Za-z0-9_-]+)").matcher(out.toString());
+  while(photoMarkers.find())out.setSpan(new DinPhotoPreviewSpan(photoMarkers.group()),photoMarkers.start(),photoMarkers.end(),33);
   applyQuranOrnaments(out);
   applyReaderAmiri(out);
   java.util.regex.Matcher pages=java.util.regex.Pattern.compile("(?m)^---MSASAL:([0-9]{1,7})---[ \\t]*$").matcher(out.toString());
@@ -4703,6 +4705,36 @@ public class MainActivity extends Activity {
    int at=Math.min(cursor,target.length());String marker=(at>0&&target.getText().charAt(at-1)!='\n'?"\n":"")+"---MSASAL:"+n+"---"+(at<target.length()&&target.getText().charAt(at)=='\n'?"":"\n");
    target.getText().insert(at,marker);target.setSelection(at+marker.length());save();dialog.dismiss();
   }));dialog.show();
+ }
+ class DinPhotoPreviewSpan extends android.text.style.ReplacementSpan {
+  final String marker;
+  android.graphics.Bitmap preview;
+  boolean loaded=false;
+  DinPhotoPreviewSpan(String marker){this.marker=marker;}
+  void load(){
+   if(loaded)return;loaded=true;
+   try{
+    String address=new String(android.util.Base64.decode(marker.substring(9),android.util.Base64.URL_SAFE),java.nio.charset.StandardCharsets.UTF_8);
+    android.net.Uri uri=android.net.Uri.parse(address);
+    if(!"content".equals(uri.getScheme()))return;
+    android.graphics.BitmapFactory.Options opt=new android.graphics.BitmapFactory.Options();opt.inJustDecodeBounds=true;
+    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,opt);}
+    if(opt.outWidth<=0||opt.outHeight<=0)return;
+    opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>320)opt.inSampleSize*=2;
+    opt.inJustDecodeBounds=false;
+    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){preview=android.graphics.BitmapFactory.decodeStream(in,null,opt);}
+   }catch(Exception ignored){}
+  }
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
+   if(fm!=null){fm.ascent=-dp(76);fm.top=fm.ascent;fm.descent=dp(8);fm.bottom=fm.descent;}return dp(156);
+  }
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
+   load();android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setFilterBitmap(true);q.setColor(0xffedf4eb);
+   c.drawRoundRect(x,y-dp(74),x+dp(156),y+dp(5),dp(8),dp(8),q);
+   if(preview!=null){float scale=Math.min(dp(144)/(float)preview.getWidth(),dp(51)/(float)preview.getHeight());float w=preview.getWidth()*scale,h=preview.getHeight()*scale;float left=x+(dp(156)-w)/2f;c.drawBitmap(preview,null,new android.graphics.RectF(left,y-dp(71),left+w,y-dp(71)+h),q);}
+   q.setColor(0xff216e4e);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(11));q.setTextAlign(android.graphics.Paint.Align.CENTER);
+   c.drawText(preview==null?"Gambar tidak ditemui":"Gambar · menu nota",x+dp(78),y-dp(5),q);
+  }
  }
  class OriginalPageSpan extends android.text.style.ReplacementSpan {
   final String label;OriginalPageSpan(String label){this.label=label;}
