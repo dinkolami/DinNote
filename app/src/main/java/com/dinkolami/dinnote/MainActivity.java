@@ -1806,10 +1806,14 @@ public class MainActivity extends Activity {
   return encodeLectureEditable(editor.getText());
  }
  String encodeLectureEditable(android.text.Editable e){StringBuilder out=new StringBuilder();int i=0;
+  // Cache style coverage once instead of querying the span tree for every character.
+  int[] masks=new int[e.length()];
+  for(android.text.style.StyleSpan span:e.getSpans(0,e.length(),android.text.style.StyleSpan.class)){int a=Math.max(0,e.getSpanStart(span)),b=Math.min(e.length(),e.getSpanEnd(span));for(int p=a;p<b;p++)masks[p]|=span.getStyle()&3;}
+  for(android.text.style.UnderlineSpan span:e.getSpans(0,e.length(),android.text.style.UnderlineSpan.class)){int a=Math.max(0,e.getSpanStart(span)),b=Math.min(e.length(),e.getSpanEnd(span));for(int p=a;p<b;p++)masks[p]|=4;}
   while(i<e.length()){
    if(e.charAt(i)=='\n'||e.charAt(i)=='\u2063'){out.append(e.charAt(i));i++;continue;}
-   int mask=richMask(e,i,i+1),end=i+1;
-   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&richMask(e,end,end+1)==mask)end++;
+   int mask=masks[i],end=i+1;
+   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&masks[end]==mask)end++;
    if((mask&4)!=0)out.append("<u>");if((mask&1)!=0)out.append("<b>");if((mask&2)!=0)out.append("<i>");
    out.append(e.subSequence(i,end));
    if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");i=end;
@@ -4020,7 +4024,7 @@ public class MainActivity extends Activity {
    // Do not automatically continue numbered headings after Enter.
    // Samsung keyboard whitespace/composition could create a duplicate, hard-to-delete
    // next number. Users can explicitly type the next heading when needed.
-   if(snapshot!=null)undoHistory.addLast(snapshot);if(undoHistory.size()>100)undoHistory.removeFirst();redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);}
+   if(snapshot!=null)undoHistory.addLast(snapshot);if(undoHistory.size()>(isTafsirVerseKey(key)&&e.length()>30000?12:100))undoHistory.removeFirst();redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);}
    if(!isTafsirVerseKey(key)&&!restoring[0]&&!imeComposing&&repairTypedBoxMarkers(e,restoring))return;
    // Do not rebuild ReplacementSpans while the keyboard is composing a character:
    // doing so can leave the caret visually over the newly inserted glyph.
