@@ -3423,7 +3423,36 @@ public class MainActivity extends Activity {
   scroll.setOnLongClickListener(v->{edit(key);return true;});
   bar.setVisibility(View.VISIBLE);
  }
+ float photoDownX,photoDownY;
+ DinPhotoPreviewSpan photoAt(View view,float x,float y){
+  if(view==null||view.getVisibility()!=View.VISIBLE)return null;
+  int[] loc=new int[2];view.getLocationOnScreen(loc);
+  android.graphics.Rect visible=new android.graphics.Rect();if(!view.getGlobalVisibleRect(visible)||!visible.contains((int)x,(int)y))return null;
+  if(view instanceof TextView && !(view instanceof EditText)){
+   TextView tv=(TextView)view;CharSequence value=tv.getText();android.text.Layout layout=tv.getLayout();
+   if(value instanceof android.text.Spanned&&layout!=null){
+    android.text.Spanned sp=(android.text.Spanned)value;
+    float lx=x-loc[0]-tv.getTotalPaddingLeft()+tv.getScrollX(),ly=y-loc[1]-tv.getTotalPaddingTop()+tv.getScrollY();
+    if(ly>=0&&ly<layout.getHeight()){
+     int line=layout.getLineForVertical((int)ly);
+     for(DinPhotoPreviewSpan photo:sp.getSpans(layout.getLineStart(line),layout.getLineEnd(line),DinPhotoPreviewSpan.class)){
+      int start=sp.getSpanStart(photo);if(layout.getLineForOffset(start)!=line)continue;
+      float left=layout.getPrimaryHorizontal(start),right=layout.getPrimaryHorizontal(sp.getSpanEnd(photo));
+      if(lx>=Math.min(left,right)-dp(4)&&lx<=Math.max(left,right)+dp(4))return photo;
+     }
+    }
+   }
+  }
+  if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=group.getChildCount()-1;i>=0;i--){DinPhotoPreviewSpan found=photoAt(group.getChildAt(i),x,y);if(found!=null)return found;}}
+  return null;
+ }
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+  if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){photoDownX=event.getRawX();photoDownY=event.getRawY();}
+  if(editor==null&&event.getActionMasked()==android.view.MotionEvent.ACTION_UP&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)){
+   DinPhotoPreviewSpan photo=photoAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
+   if(photo!=null){android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();showDinPhoto(photo.marker,false);return true;}
+  }
+
   if(lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
   if(readerDetector!=null)readerDetector.onTouchEvent(event);
   return super.dispatchTouchEvent(event);
@@ -4726,14 +4755,14 @@ public class MainActivity extends Activity {
    }catch(Exception ignored){}
   }
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   if(fm!=null){fm.ascent=-dp(76);fm.top=fm.ascent;fm.descent=dp(8);fm.bottom=fm.descent;}return dp(156);
+   if(fm!=null){fm.ascent=-dp(152);fm.top=fm.ascent;fm.descent=dp(8);fm.bottom=fm.descent;}return dp(190);
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    load();android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setFilterBitmap(true);q.setColor(0xffedf4eb);
-   c.drawRoundRect(x,y-dp(74),x+dp(156),y+dp(5),dp(8),dp(8),q);
-   if(preview!=null){float scale=Math.min(dp(144)/(float)preview.getWidth(),dp(51)/(float)preview.getHeight());float w=preview.getWidth()*scale,h=preview.getHeight()*scale;float left=x+(dp(156)-w)/2f;c.drawBitmap(preview,null,new android.graphics.RectF(left,y-dp(71),left+w,y-dp(71)+h),q);}
+   c.drawRoundRect(x,y-dp(150),x+dp(190),y+dp(5),dp(8),dp(8),q);
+   if(preview!=null){float scale=Math.min(dp(178)/(float)preview.getWidth(),dp(127)/(float)preview.getHeight());float w=preview.getWidth()*scale,h=preview.getHeight()*scale;float left=x+(dp(190)-w)/2f;c.drawBitmap(preview,null,new android.graphics.RectF(left,y-dp(147),left+w,y-dp(147)+h),q);}
    q.setColor(0xff216e4e);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(11));q.setTextAlign(android.graphics.Paint.Align.CENTER);
-   c.drawText(preview==null?"Gambar tidak ditemui":"Gambar · menu nota",x+dp(78),y-dp(5),q);
+   c.drawText(preview==null?"Gambar tidak ditemui":"Tekan untuk besarkan",x+dp(95),y-dp(5),q);
   }
  }
  class OriginalPageSpan extends android.text.style.ReplacementSpan {
@@ -6227,7 +6256,7 @@ public class MainActivity extends Activity {
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){bitmap=android.graphics.BitmapFactory.decodeStream(in,null,opt);}
   }catch(Exception ignored){}
   AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Gambar").setPositiveButton("Tutup",null);
-  if(bitmap==null)dialog.setMessage("Gambar tidak ditemui atau akses tidak tersedia.");else{image.setImageBitmap(bitmap);dialog.setView(image);}
+  if(bitmap==null)dialog.setMessage("Gambar tidak ditemui atau akses tidak tersedia.");else{image.setImageBitmap(bitmap);image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);image.setMinimumHeight(dp(280));final float[] zoom={1f};android.view.ScaleGestureDetector detector=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(android.view.ScaleGestureDetector d){zoom[0]=Math.max(1f,Math.min(5f,zoom[0]*d.getScaleFactor()));image.setScaleX(zoom[0]);image.setScaleY(zoom[0]);return true;}});image.setOnTouchListener((v,event)->{detector.onTouchEvent(event);return true;});dialog.setView(image);}
   if(editing)dialog.setNeutralButton("Buang pautan",(d,w)->{if(editor!=null){int pos=editor.getText().toString().indexOf(marker);if(pos>=0)editor.getText().delete(pos,pos+marker.length());}});
   dialog.show();
  }
