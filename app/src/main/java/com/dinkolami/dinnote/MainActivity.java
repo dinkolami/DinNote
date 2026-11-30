@@ -3917,7 +3917,7 @@ public class MainActivity extends Activity {
   formatScroll.addView(formatBar);
   final LinearLayout editorRoot=root;
 
-  if(key!=null&&isLectureTemplate(prefs.getString(key,""))){
+  if(key!=null&&!isTafsirVerseKey(key)&&isLectureTemplate(prefs.getString(key,""))){
    Button lectureIndex=action("☷",formatBar,()->showLectureEditorIndex());
    lectureIndex.setContentDescription("Indeks subtopik Nota Kuliah");
   }
@@ -3979,11 +3979,12 @@ public class MainActivity extends Activity {
   underlineButton.setOnClickListener(v->{applyLiveStyle(4);refreshFormatting.run();});
   editor.setOnClickListener(v->refreshFormatting.run());
   Button toolsButton=action("⌕",formatBar,()->new AlertDialog.Builder(this).setTitle("Alat penyuntingan")
-   .setItems(new String[]{"Cari dan ganti","Buang format terpilih","Preset format"},(d,i)->{
+   .setItems(isTafsirVerseKey(key)?new String[]{"Cari dan ganti","Buang format terpilih"}:new String[]{"Cari dan ganti","Buang format terpilih","Preset format"},(d,i)->{
     if(i==0)showEditorFindReplace();else if(i==1){clearSelectedFormatting();refreshFormatting.run();}else showEditorFormatPresets();
    }).show());
   toolsButton.setContentDescription("Alat penyuntingan tambahan");
   Button referenceButton=action("▥",formatBar,()->chooseStudyReference());referenceButton.setContentDescription("Dual View Maktabah");
+  if(isTafsirVerseKey(key)){for(Button extra:new Button[]{checklistButton,readingTagPicker,dividerButton,boxButton})extra.setVisibility(View.GONE);bulletButton.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Senarai").setItems(new String[]{"Bullet","Nombor biasa"},(d,i)->insertEditorText(i==0?"• ":"1. ")).show());}
   editorRoot.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{boolean wide=rr-l>=dp(600);if(wide&&formatScroll.getParent()==editorRoot){formatBar.removeView(toolsButton);bar.addView(toolsButton,bar.indexOfChild(historyButtons[0]));compactFormatButtons(formatBar,true);editorRoot.removeView(formatScroll);spacer.setVisibility(View.GONE);bar.addView(formatScroll,bar.indexOfChild(spacer),new LinearLayout.LayoutParams(0,-2,1));formatScroll.post(()->formatScroll.scrollTo(0,0));}else if(!wide&&formatScroll.getParent()==bar){bar.removeView(toolsButton);formatBar.addView(toolsButton,formatBar.indexOfChild(referenceButton));compactFormatButtons(formatBar,false);bar.removeView(formatScroll);spacer.setVisibility(View.VISIBLE);editorRoot.addView(formatScroll,editorRoot.indexOfChild(metadataTitle)+1,new LinearLayout.LayoutParams(-1,-2));}});
 
   LinearLayout.LayoutParams editBodyFrame=new LinearLayout.LayoutParams(-1,0,1);editBodyFrame.setMargins(dp(4),0,dp(4),0);root.addView(editor,editBodyFrame);
@@ -4006,7 +4007,7 @@ public class MainActivity extends Activity {
   editor.setOnTouchListener((v,event)->{editorSwipe.onTouchEvent(event);return false;});
   restoringEditorCursor=true;
   if(key!=null){int remembered=savedCursor;editor.setText(formattedReadingText(repairBoxStructure(normalizeStructuralMarkers(isLectureTemplate(prefs.getString(key,""))?markLectureHeadings(prefs.getString(key,"")):prefs.getString(key,"")))));editor.setSelection(Math.max(0,Math.min(remembered,editor.length())));}
-  if(key!=null&&isLectureTemplate(prefs.getString(key,""))){attachLectureEditorPanel(editor);preserveLectureHeading(editor);}
+  if(key!=null&&!isTafsirVerseKey(key)&&isLectureTemplate(prefs.getString(key,""))){attachLectureEditorPanel(editor);preserveLectureHeading(editor);}
   final EditText activeBody=editor;
   final int resumeCursor=Math.max(0,Math.min(savedCursor,activeBody.length()));
   activeBody.post(()->{if(editor!=activeBody||activeBody.getParent()==null)return;activeBody.requestFocus();activeBody.setSelection(Math.min(resumeCursor,activeBody.length()));restoringEditorCursor=false;persistEditorPosition();revealEditorCursor(activeBody);});
