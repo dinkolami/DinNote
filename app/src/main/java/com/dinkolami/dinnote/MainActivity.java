@@ -4181,7 +4181,13 @@ public class MainActivity extends Activity {
   float scale=Math.min(w/270f,(float)dp(1));c.scale(scale,scale);
   android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(0xffb3a16a);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(0.8f);
   c.drawLine(-135,0,-15,0,p);c.drawLine(15,0,135,0,p);
+  if("FLOWER".equals(kind)){
+   for(int i=0;i<8;i++){c.save();c.rotate(i*45f);c.drawOval(-2.5f,-10f,2.5f,-3f,p);c.restore();}c.drawCircle(0,0,2.5f,p);
+  }else if("CLASSIC".equals(kind)){
+   for(int side:new int[]{-1,1}){c.save();c.scale(side,1);android.graphics.Path leaf=new android.graphics.Path();leaf.moveTo(0,0);leaf.cubicTo(3,-9,13,-9,12,-2);leaf.cubicTo(10,3,5,3,0,0);c.drawPath(leaf,p);c.restore();}c.drawCircle(0,0,2,p);
+  }else{
   for(int d:new int[]{8,4}){android.graphics.Path diamond=new android.graphics.Path();diamond.moveTo(0,-d);diamond.lineTo(d,0);diamond.lineTo(0,d);diamond.lineTo(-d,0);diamond.close();c.drawPath(diamond,p);}
+  }
   c.restore();
  }
  class ReaderOrnamentSpan extends android.text.style.ReplacementSpan {
