@@ -1507,7 +1507,7 @@ public class MainActivity extends Activity {
     final int extraLine=prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1);
     final float lineMultiplier=prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f;
     TextView probe=text("",fontSize);
-    if(arabic&&prefs.getBoolean("reader_arabic_clear_font",false))probe.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));
+    
     probe.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
     probe.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
     probe.setLineSpacing(extraLine,lineMultiplier);
@@ -1562,7 +1562,7 @@ public class MainActivity extends Activity {
 
       page.setTextColor(lectureDark()?0xffe5ece7:0xff303c43);page.setGravity(Gravity.TOP);
       page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-      if(arabic&&prefs.getBoolean("reader_arabic_clear_font",false))page.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));
+      
       page.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
       page.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
       page.setIncludeFontPadding(true);
@@ -1745,6 +1745,7 @@ public class MainActivity extends Activity {
  android.text.SpannableStringBuilder readerLabelText(String source){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
   applyQuranOrnaments(out);
+  applyReaderAmiri(out);
   java.util.regex.Matcher pages=java.util.regex.Pattern.compile("(?m)^---MSASAL:([0-9]{1,7})---[ \\t]*$").matcher(out.toString());
   while(pages.find()){
    out.setSpan(new OriginalPageSpan("❖ Muka Surat "+pages.group(1)+" ❖"),pages.start(),pages.end(),33);
@@ -1848,7 +1849,7 @@ public class MainActivity extends Activity {
   panel.setPadding(dp(16),dp(6),dp(16),dp(12));scroll.addView(panel);
   final AlertDialog[] popup=new AlertDialog[1];
   String[] headings={"SAIZ TULISAN","JARAK BARIS","TULISAN ARAB"};
-  String[][] options={{"Kecil","Biasa","Besar","Sangat besar"},{"Biasa","Luas"},{"Biasa","Lebih jelas"}};
+  String[][] options={{"Kecil","Biasa","Besar","Sangat besar"},{"Biasa","Luas"},{"Font asal","Amiri"}};
   int font=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int[] selected={font,prefs.getBoolean("reader_wide_spacing",false)?1:0,prefs.getBoolean("reader_arabic_clear_font",false)?1:0};
   for(int group=0;group<3;group++){
@@ -2942,7 +2943,7 @@ public class MainActivity extends Activity {
   }
   int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int[] readingSizes=new int[]{13,15,16,18}; // Match editor for both Nota and Maktabah.
-  TextView content=text("",readingSizes[fontLevel]);content.setText(readerLabelText(fullReadingText));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();if(containsArabic){if(prefs.getBoolean("reader_arabic_clear_font",false))content.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));}
+  TextView content=text("",readingSizes[fontLevel]);content.setText(readerLabelText(fullReadingText));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
   content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
   content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(1),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
@@ -4211,8 +4212,18 @@ public class MainActivity extends Activity {
    e.setSpan(new EditorNumberSpace(),m.start(2),m.end(2),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
  }
+ android.graphics.Typeface amiriFace;
+ android.graphics.Typeface getAmiriFace(){
+  if(amiriFace==null)try{amiriFace=android.graphics.Typeface.createFromAsset(getAssets(),"amiri/Amiri-Regular.ttf");}catch(Exception e){amiriFace=android.graphics.Typeface.create("serif",0);}
+  return amiriFace;
+ }
+ void applyReaderAmiri(android.text.Spannable value){
+  if(!prefs.getBoolean("reader_arabic_clear_font",false))return;
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("[\\p{IsArabic}\\p{M}]+").matcher(value);
+  while(m.find())value.setSpan(new EditorArabicFontSpan(),m.start(),m.end(),33);
+ }
  class EditorArabicFontSpan extends android.text.style.MetricAffectingSpan {
-  private void apply(android.text.TextPaint p){android.graphics.Typeface old=p.getTypeface();p.setTypeface(android.graphics.Typeface.create("serif",old==null?0:old.getStyle()));}
+  private void apply(android.text.TextPaint p){android.graphics.Typeface old=p.getTypeface();p.setTypeface(android.graphics.Typeface.create(getAmiriFace(),old==null?0:old.getStyle()));}
   @Override public void updateDrawState(android.text.TextPaint p){apply(p);}
   @Override public void updateMeasureState(android.text.TextPaint p){apply(p);}
  }
