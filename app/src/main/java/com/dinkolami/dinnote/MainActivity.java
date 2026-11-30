@@ -2766,6 +2766,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
+  if(isTafsirBook(key)){showTafsirIndex(key);return;}
   final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
   if("m_qurtubi_fatihah_1".equals(key))appendQurtubiLecture();
   if(key!=null&&prefs.contains("pdf_original_"+key)){showOriginalPdf(key);return;}
@@ -3716,6 +3717,7 @@ public class MainActivity extends Activity {
   }));dialog.show();
  }
  void edit(String key){
+  if(isTafsirBook(key)){showTafsirIndex(key);return;}
   try{editContentSafely(key);}
   catch(Exception failure){
    android.util.Log.e("DinNote","Editor failed to open "+key,failure);
@@ -5343,7 +5345,20 @@ public class MainActivity extends Activity {
   }
   return tafsirQuranFace;
  }
+ boolean isTafsirBook(String key){return key!=null&&key.startsWith("m_")&&"tafsir-v1".equals(prefs.getString("book_template_"+key,""));}
  void showTafsirIndex(){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama kitab");panel.addView(name);
+  EditText author=new EditText(this);author.setSingleLine(true);author.setHint("Pengarang");panel.addView(author);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Cipta kitab Tafsir").setView(panel).setNeutralButton("Lihat indeks",(d,w)->showTafsirIndex(null)).setNegativeButton("Batal",null).setPositiveButton("Cipta",null).create();
+  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+   String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Masukkan nama kitab");return;}
+   String key="m_"+java.util.UUID.randomUUID().toString();
+   boolean ok=prefs.edit().putString(key,"").putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab › Tafsir").putString("book_author_"+key,author.getText().toString().trim()).putString("book_template_"+key,"tafsir-v1").putLong("updated_"+key,System.currentTimeMillis()).commit();
+   if(ok){dialog.dismiss();openSection(true);showTafsirIndex(key);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+  }));dialog.show();
+ }
+ void showTafsirIndex(String bookKey){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(480),getResources().getDisplayMetrics().heightPixels/2)));
   final LinearLayout[] expanded={null};final TextView[] activeArrow={null};
@@ -5371,7 +5386,7 @@ public class MainActivity extends Activity {
     children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
    });
   }
-  new AlertDialog.Builder(this).setTitle("Template Tafsir · Indeks al-Quran").setView(panel).setNegativeButton("Tutup",null).show();
+  new AlertDialog.Builder(this).setTitle(bookKey==null?"Template Tafsir · Indeks al-Quran":prefs.getString("title_"+bookKey,"Kitab Tafsir")).setView(panel).setNegativeButton("Tutup",null).show();
  }
  String bookImportName(android.net.Uri uri){
   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
