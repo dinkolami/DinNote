@@ -887,7 +887,7 @@ public class MainActivity extends Activity {
   addBook.setBackground(homeGlossy(0,12));
   LinearLayout.LayoutParams bookActionParams=new LinearLayout.LayoutParams(0,-1,1);bookActionParams.leftMargin=dp(4);
   actions.addView(addBook,bookActionParams);
-  addBook.setContentDescription("Cipta kitab baharu");addBook.setOnClickListener(v->{maktabah=true;edit(null);});applyTouchFeedback(addBook);
+  addBook.setContentDescription("Cipta kitab baharu");addBook.setOnClickListener(v->{maktabah=true;showHomeBookTemplates();});applyTouchFeedback(addBook);
   add.setContentDescription("Cipta nota baharu");add.setFocusable(true);
   add.setOnClickListener(v->{maktabah=false;showNoteCreationMenu();});
   applyTouchFeedback(add);
@@ -5290,6 +5290,14 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Susun kitab manual").setItems(names,(dg,i)->new AlertDialog.Builder(this).setTitle(names[i]).setItems(new String[]{"Naik satu","Turun satu","Pindah ke teratas"},(dd,w)->{
    int dest=w==0?Math.max(0,i-1):w==1?Math.min(books.size()-1,i+1):0;books.add(dest,books.remove(i));android.content.SharedPreferences.Editor tx=prefs.edit();for(int j=0;j<books.size();j++)tx.putInt("book_rank_"+books.get(j),j);tx.putBoolean("book_manual_order",true).apply();showManualBookOrder();
   }).show()).setNeutralButton("Susunan asal",(dg,w)->{prefs.edit().putBoolean("book_manual_order",false).apply();notesPage();}).setNegativeButton("Selesai",(dg,w)->notesPage()).show();
+ }
+ void showHomeBookTemplates(){
+  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab biasa","Template Tafsir","Import / urus kitab")),i->{
+   maktabah=true;
+   if(i==0)edit(null);
+   else if(i==1)showTafsirIndex();
+   else showBookAddMenu();
+  });
  }
  void showBookAddMenu(){
   new AlertDialog.Builder(this).setTitle("Tambah kitab").setItems(new String[]{"Tulis / tampal teks","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual","Template Tafsir · List Tree"},(d,i)->{
