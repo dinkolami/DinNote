@@ -1806,16 +1806,25 @@ public class MainActivity extends Activity {
   return encodeLectureEditable(editor.getText());
  }
  String encodeLectureEditable(android.text.Editable e){StringBuilder out=new StringBuilder();int i=0;
-  // Cache style coverage once instead of querying the span tree for every character.
-  int[] masks=new int[e.length()];
-  for(android.text.style.StyleSpan span:e.getSpans(0,e.length(),android.text.style.StyleSpan.class)){int a=Math.max(0,e.getSpanStart(span)),b=Math.min(e.length(),e.getSpanEnd(span));for(int p=a;p<b;p++)masks[p]|=span.getStyle()&3;}
-  for(android.text.style.UnderlineSpan span:e.getSpans(0,e.length(),android.text.style.UnderlineSpan.class)){int a=Math.max(0,e.getSpanStart(span)),b=Math.min(e.length(),e.getSpanEnd(span));for(int p=a;p<b;p++)masks[p]|=4;}
+  // Compute formatting once per span boundary rather than querying spans for every character.
+  int[] changes=new int[e.length()+1];
+  int[] bold=new int[e.length()+1],italic=new int[e.length()+1],underline=new int[e.length()+1];
+  for(android.text.style.StyleSpan span:e.getSpans(0,e.length(),android.text.style.StyleSpan.class)){
+   int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a<0||b<=a)continue;
+   if((span.getStyle()&1)!=0){bold[a]++;bold[b]--;}
+   if((span.getStyle()&2)!=0){italic[a]++;italic[b]--;}
+  }
+  for(android.text.style.UnderlineSpan span:e.getSpans(0,e.length(),android.text.style.UnderlineSpan.class)){
+   int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a<0||b<=a)continue;underline[a]++;underline[b]--;
+  }
+  int bc=0,ic=0,uc=0;
+  for(int j=0;j<e.length();j++){bc+=bold[j];ic+=italic[j];uc+=underline[j];changes[j]=(bc>0?1:0)|(ic>0?2:0)|(uc>0?4:0);}
   while(i<e.length()){
    if(e.charAt(i)=='\n'||e.charAt(i)=='\u2063'){out.append(e.charAt(i));i++;continue;}
-   int mask=masks[i],end=i+1;
-   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&masks[end]==mask)end++;
+   int mask=changes[i],end=i+1;
+   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&changes[end]==mask)end++;
    if((mask&4)!=0)out.append("<u>");if((mask&1)!=0)out.append("<b>");if((mask&2)!=0)out.append("<i>");
-   out.append(e.subSequence(i,end));
+   out.append(e,i,end);
    if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");i=end;
   }return normalizeStructuralMarkers(out.toString());
  }
