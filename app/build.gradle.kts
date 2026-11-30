@@ -74,3 +74,20 @@ val prepareQuran by tasks.registering {
 }
 android.sourceSets.getByName("main").assets.srcDir(quranAssets)
 tasks.named("preBuild").configure { dependsOn(prepareQuran) }
+
+val amiriQuranAssets = layout.buildDirectory.dir("generated/amiriQuranAssets")
+val prepareAmiriQuran by tasks.registering {
+    outputs.dir(amiriQuranAssets)
+    doLast {
+        val dir = amiriQuranAssets.get().asFile.resolve("amiriquran")
+        dir.mkdirs()
+        for (name in listOf("AmiriQuran-Regular.ttf", "OFL.txt")) {
+            val connection = URI("https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/" + name).toURL().openConnection()
+            connection.connectTimeout = 30000
+            connection.readTimeout = 60000
+            connection.getInputStream().use { input -> dir.resolve(name).outputStream().use { output -> input.copyTo(output) } }
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(amiriQuranAssets)
+tasks.named("preBuild").configure { dependsOn(prepareAmiriQuran) }
