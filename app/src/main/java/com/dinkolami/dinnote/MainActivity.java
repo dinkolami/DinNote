@@ -3892,7 +3892,7 @@ public class MainActivity extends Activity {
     caret.setColor(0xff087b4c);caret.setStrokeWidth(dp(3));
     canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caret);
    }
-   @Override protected void onSelectionChanged(int start,int end){super.onSelectionChanged(start,end);if(editor==this&&start>=0&&end>=0){persistEditorPosition();if(hasFocus())post(()->revealEditorCursor(this));if(formatRefresh[0]!=null)post(formatRefresh[0]);}}
+   @Override protected void onSelectionChanged(int start,int end){super.onSelectionChanged(start,end);if(editor==this&&start>=0&&end>=0){persistEditorPosition();if(hasFocus()&&!isTafsirVerseKey(key))post(()->revealEditorCursor(this));if(formatRefresh[0]!=null)post(formatRefresh[0]);}}
    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);if(editor==this)post(()->revealEditorCursor(this));}
   };final int[] boxTouchOffset={-1};
   editor.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){boxTouchOffset[0]=((EditText)v).getOffsetForPosition(event.getX(),event.getY());}return false;});
@@ -4021,20 +4021,20 @@ public class MainActivity extends Activity {
    // Samsung keyboard whitespace/composition could create a duplicate, hard-to-delete
    // next number. Users can explicitly type the next heading when needed.
    if(snapshot!=null)undoHistory.addLast(snapshot);if(undoHistory.size()>100)undoHistory.removeFirst();redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);}
-   if(!restoring[0]&&!imeComposing&&repairTypedBoxMarkers(e,restoring))return;
+   if(!isTafsirVerseKey(key)&&!restoring[0]&&!imeComposing&&repairTypedBoxMarkers(e,restoring))return;
    // Do not rebuild ReplacementSpans while the keyboard is composing a character:
    // doing so can leave the caret visually over the newly inserted glyph.
    final EditText active=editor;
    int composingStart=android.view.inputmethod.BaseInputConnection.getComposingSpanStart(e);
    int composingEnd=android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(e);
    boolean composing=composingStart>=0&&composingEnd>=composingStart;
-   if(!composing)refreshEditorBoxes(e);
+   if(!composing&&!isTafsirVerseKey(key))refreshEditorBoxes(e);
    save();
    if(active!=null)active.post(()->{
     if(active!=editor)return;
     // Spans were already refreshed above; avoid scanning the full note twice per edit.
-     revealEditorCursor(active);
-   });}};editor.addTextChangedListener(bodyWatcher);refreshEditorBoxes(editor.getText());editor.addOnLayoutChangeListener((v,l,t,rr,bb,ol,ot,orr,ob)->{if(rr-l!=orr-ol&&v==editor)refreshEditorBoxes(editor.getText());});categoryPicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){save();}});}
+     if(isTafsirVerseKey(key))active.invalidate();else revealEditorCursor(active);
+   });}};editor.addTextChangedListener(bodyWatcher);if(isTafsirVerseKey(key)){refreshEditorArabicFont(editor.getText());}else{refreshEditorBoxes(editor.getText());}editor.addOnLayoutChangeListener((v,l,t,rr,bb,ol,ot,orr,ob)->{if(!isTafsirVerseKey(key)&&rr-l!=orr-ol&&v==editor)refreshEditorBoxes(editor.getText());});categoryPicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){save();}});}
 
  
  void drawSacredBoxIcon(android.graphics.Canvas canvas,boolean book,int ink){
