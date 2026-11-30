@@ -1338,7 +1338,7 @@ public class MainActivity extends Activity {
   setContentView(root);applySystemBarInsets(root);
  }
  Button action(String label,LinearLayout bar,Runnable callback){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(12),dp(8),dp(12),dp(8));b.setBackground(rounded(0xfff6f8fa,0xffe1e7e3,12));LinearLayout.LayoutParams buttonParams=new LinearLayout.LayoutParams(-2,dp("reader_toolbar".equals(bar.getTag())?34:"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?34:42));buttonParams.setMargins(dp(3),dp("reader_toolbar".equals(bar.getTag())||"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?3:5),dp(3),dp("reader_toolbar".equals(bar.getTag())||"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?3:5));bar.addView(b,buttonParams);if("editor_format_toolbar".equals(bar.getTag())){b.setBackground(rounded(0xfff6f8fa,0xffd0d7de,7));b.setElevation(0);b.setTextColor(0xff344054);b.setPadding(dp(10),dp(3),dp(10),dp(3));}if("editor_top_toolbar".equals(bar.getTag())){android.graphics.drawable.GradientDrawable pearl=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffffff,0xffedf7f0});pearl.setCornerRadius(dp(16));pearl.setStroke(dp(1),0xffb6cdbd);b.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));b.setTextColor(0xff344054);b.setElevation(0);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.NORMAL);b.setPadding(dp(9),dp(3),dp(9),dp(3));}if("reader_toolbar".equals(bar.getTag())){android.graphics.drawable.GradientDrawable emerald=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffffff,0xffedf7f0});emerald.setCornerRadius(dp(7));emerald.setStroke(dp(1),0xffb6cdbd);b.setBackground(emerald);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);b.setPadding(0,0,0,0);b.setTextColor(0xff216e4e);b.setElevation(0);b.setStateListAnimator(null);b.setSingleLine(true);buttonParams.width=dp(30);buttonParams.height=dp(30);buttonParams.setMargins(dp(2),dp(2),dp(2),dp(2));b.setLayoutParams(buttonParams);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);}if("editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())){b.setBackground(rounded(0xffffffff,0xffd7dedb,9));b.setElevation(0);b.setTextColor(0xff3c5051);b.setPadding(dp(8),dp(2),dp(8),dp(2));}b.setOnClickListener(v->callback.run());return b;}
- void returnFromReader(){stopAutoReading();lectureStarted=0;lectureTimerKey=null;if(selected!=null)saveReaderPosition(selected);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);prefs.edit().putBoolean("reader_clean_mode",false).apply();selected=null;if(sectionOpen)notesPage();else home();}
+ void returnFromReader(){if(isTafsirVerseKey(selected)){String book=tafsirParentKey(selected);stopAutoReading();selected=null;readerScroll=null;showTafsirIndex(book);return;}stopAutoReading();lectureStarted=0;lectureTimerKey=null;if(selected!=null)saveReaderPosition(selected);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);prefs.edit().putBoolean("reader_clean_mode",false).apply();selected=null;if(sectionOpen)notesPage();else home();}
 
 
  long lectureStarted=0;
@@ -2785,6 +2785,7 @@ public class MainActivity extends Activity {
   lectureBackReveal=null;
   editor=null;titleEditor=null;saveIndicator=null;selected=key;prefs.edit().putLong("viewed_"+key,System.currentTimeMillis()).putString(key.startsWith("m_")?"reading_last_m":"reading_last_n",key).apply();cleanBase();
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(5),dp(1),dp(5),dp(1));bar.setBackground(rounded(0xfffffefd,0xffcbd8cf,9));bar.setTag("reader_toolbar");bar.setBaselineAligned(false);root.addView(bar);
+  addSharedTafsirHeader(key);
   boolean cleanReading=prefs.getBoolean("reader_clean_mode",false);
   if(cleanReading)enableLectureZoom(key);
   final ArrayList<View> lecturePanels=new ArrayList<>();
@@ -3817,7 +3818,7 @@ public class MainActivity extends Activity {
    if(sectionOpen)notesPage();else home();
    return;
   }
-  maktabah=key.startsWith("m_");prefs.edit().putString("last_edited_key",key).apply();}editor=null;saveIndicator=null;selected=key;cleanBase();LinearLayout bar=new LinearLayout(this);bar.setTag("editor_top_toolbar");bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);Button editorBack=action("←",bar,()->finishEditingSafely());editorBack.setTextSize(23);editorBack.setTextColor(0xff176b47);editorBack.setGravity(Gravity.CENTER);editorBack.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);editorBack.setIncludeFontPadding(false);editorBack.setPadding(0,0,0,0);editorBack.setMinWidth(dp(34));editorBack.setTranslationY(-dp(1));editorBack.setContentDescription("Kembali dan simpan");saveIndicator=text("✓ Disimpan",11);saveIndicator.setTextColor(0xff566a70);saveIndicator.setTypeface(null,android.graphics.Typeface.BOLD);saveIndicator.setGravity(Gravity.CENTER);saveIndicator.setPadding(dp(9),dp(3),dp(9),dp(3));saveIndicator.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));saveIndicator.setMinHeight(dp(34));saveIndicator.setElevation(0);LinearLayout.LayoutParams savedBadgeParams=new LinearLayout.LayoutParams(-2,-2);savedBadgeParams.leftMargin=dp(5);bar.addView(saveIndicator,savedBadgeParams);TextView spacer=text("",12);bar.addView(spacer,new LinearLayout.LayoutParams(0,1,1));final java.util.ArrayDeque<EditorSnapshot> undoHistory=new java.util.ArrayDeque<>();final java.util.ArrayDeque<EditorSnapshot> redoHistory=new java.util.ArrayDeque<>();final boolean[] restoring={false};final TextView[] historyButtons=new TextView[2];historyButtons[0]=action("↶",bar,()->{if(editor==null||undoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot previous=undoHistory.removeLast();redoHistory.addLast(current);previous.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(undoHistory.isEmpty()?0.35f:1f);historyButtons[1].setAlpha(1f);});historyButtons[1]=action("↷",bar,()->{if(editor==null||redoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot next=redoHistory.removeLast();undoHistory.addLast(current);next.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(redoHistory.isEmpty()?0.35f:1f);});historyButtons[0].setContentDescription("Undo perubahan teks");historyButtons[1].setContentDescription("Redo perubahan teks");for(TextView historyButton:historyButtons){historyButton.setTextSize(23);historyButton.setTextColor(0xff146b45);historyButton.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));historyButton.setPadding(dp(9),dp(4),dp(9),dp(4));}historyButtons[0].setAlpha(0.45f);historyButtons[1].setAlpha(0.45f);Button doneButton=action("✓ Selesai",bar,()->finishEditingSafely());doneButton.setTextColor(Color.WHITE);doneButton.setTypeface(null,android.graphics.Typeface.BOLD);doneButton.setBackground(rounded(0xff216e4e,0xff216e4e,8));doneButton.setContentDescription("Selesai menyunting dan simpan nota");action("⋮",bar,()->{String[] options=new String[]{"Masukkan tarikh","Masukkan masa","Masukkan tarikh dan masa","Simpan versi","Sejarah suntingan","Huraian bernombor","Eksport PDF","Edit Tajuk Topik","Padam","Background Editor: "+(prefs.getBoolean("editor_background",true)?"ON":"OFF")};new AlertDialog.Builder(this).setItems(options,(d,i)->{if(i<3)insertCurrentDateTime(i);else if(i==3)saveHistoryVersion();else if(i==4)showHistoryVersions();else if(i==5)editNumberedCommentaries();else if(i==6)startPdfExport();else if(i==7){if(titleEditor==null)return;final EditText field=new EditText(this);field.setSingleLine(true);field.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);field.setText(titleEditor.getText());field.setSelection(field.length());new AlertDialog.Builder(this).setTitle("Edit Tajuk Topik").setView(field).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,which)->{if(titleEditor!=null){titleEditor.setText(field.getText().toString());save();}}).show();}else if(i==8){prefs.edit().putBoolean("editor_background",!prefs.getBoolean("editor_background",true)).apply();if(editor!=null)editor.setBackground(editorPaperBackground(editor.hasFocus()));}else if(selected!=null)confirmDelete(selected);}).show();});categoryPicker=new Spinner(this);categoryPicker.setContentDescription(maktabah?"Kategori kitab":"Kategori nota");ArrayList<String> choices=new ArrayList<>();choices.add("Tanpa kategori");choices.addAll(categories());categoryPicker.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,choices));String savedCat=key==null?(sectionOpen&&homeWindowWidthDp()>=440&&choices.contains(categoryFilter)?categoryFilter:"Tanpa kategori"):prefs.getString("cat_"+key,"Tanpa kategori");
+  maktabah=key.startsWith("m_")||isTafsirVerseKey(key);prefs.edit().putString("last_edited_key",isTafsirVerseKey(key)?tafsirParentKey(key):key).apply();}editor=null;saveIndicator=null;selected=key;cleanBase();LinearLayout bar=new LinearLayout(this);bar.setTag("editor_top_toolbar");bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);Button editorBack=action("←",bar,()->finishEditingSafely());editorBack.setTextSize(23);editorBack.setTextColor(0xff176b47);editorBack.setGravity(Gravity.CENTER);editorBack.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);editorBack.setIncludeFontPadding(false);editorBack.setPadding(0,0,0,0);editorBack.setMinWidth(dp(34));editorBack.setTranslationY(-dp(1));editorBack.setContentDescription("Kembali dan simpan");saveIndicator=text("✓ Disimpan",11);saveIndicator.setTextColor(0xff566a70);saveIndicator.setTypeface(null,android.graphics.Typeface.BOLD);saveIndicator.setGravity(Gravity.CENTER);saveIndicator.setPadding(dp(9),dp(3),dp(9),dp(3));saveIndicator.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));saveIndicator.setMinHeight(dp(34));saveIndicator.setElevation(0);LinearLayout.LayoutParams savedBadgeParams=new LinearLayout.LayoutParams(-2,-2);savedBadgeParams.leftMargin=dp(5);bar.addView(saveIndicator,savedBadgeParams);TextView spacer=text("",12);bar.addView(spacer,new LinearLayout.LayoutParams(0,1,1));final java.util.ArrayDeque<EditorSnapshot> undoHistory=new java.util.ArrayDeque<>();final java.util.ArrayDeque<EditorSnapshot> redoHistory=new java.util.ArrayDeque<>();final boolean[] restoring={false};final TextView[] historyButtons=new TextView[2];historyButtons[0]=action("↶",bar,()->{if(editor==null||undoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot previous=undoHistory.removeLast();redoHistory.addLast(current);previous.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(undoHistory.isEmpty()?0.35f:1f);historyButtons[1].setAlpha(1f);});historyButtons[1]=action("↷",bar,()->{if(editor==null||redoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot next=redoHistory.removeLast();undoHistory.addLast(current);next.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(redoHistory.isEmpty()?0.35f:1f);});historyButtons[0].setContentDescription("Undo perubahan teks");historyButtons[1].setContentDescription("Redo perubahan teks");for(TextView historyButton:historyButtons){historyButton.setTextSize(23);historyButton.setTextColor(0xff146b45);historyButton.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));historyButton.setPadding(dp(9),dp(4),dp(9),dp(4));}historyButtons[0].setAlpha(0.45f);historyButtons[1].setAlpha(0.45f);Button doneButton=action("✓ Selesai",bar,()->finishEditingSafely());doneButton.setTextColor(Color.WHITE);doneButton.setTypeface(null,android.graphics.Typeface.BOLD);doneButton.setBackground(rounded(0xff216e4e,0xff216e4e,8));doneButton.setContentDescription("Selesai menyunting dan simpan nota");action("⋮",bar,()->{if(isTafsirVerseKey(key)){new AlertDialog.Builder(this).setItems(new String[]{"Masukkan tarikh","Masukkan masa","Masukkan tarikh dan masa","Simpan versi","Sejarah suntingan"},(d,i)->{if(i<3)insertCurrentDateTime(i);else if(i==3)saveHistoryVersion();else showHistoryVersions();}).show();return;}String[] options=new String[]{"Masukkan tarikh","Masukkan masa","Masukkan tarikh dan masa","Simpan versi","Sejarah suntingan","Huraian bernombor","Eksport PDF","Edit Tajuk Topik","Padam","Background Editor: "+(prefs.getBoolean("editor_background",true)?"ON":"OFF")};new AlertDialog.Builder(this).setItems(options,(d,i)->{if(i<3)insertCurrentDateTime(i);else if(i==3)saveHistoryVersion();else if(i==4)showHistoryVersions();else if(i==5)editNumberedCommentaries();else if(i==6)startPdfExport();else if(i==7){if(titleEditor==null)return;final EditText field=new EditText(this);field.setSingleLine(true);field.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);field.setText(titleEditor.getText());field.setSelection(field.length());new AlertDialog.Builder(this).setTitle("Edit Tajuk Topik").setView(field).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,which)->{if(titleEditor!=null){titleEditor.setText(field.getText().toString());save();}}).show();}else if(i==8){prefs.edit().putBoolean("editor_background",!prefs.getBoolean("editor_background",true)).apply();if(editor!=null)editor.setBackground(editorPaperBackground(editor.hasFocus()));}else if(selected!=null)confirmDelete(selected);}).show();});categoryPicker=new Spinner(this);categoryPicker.setContentDescription(maktabah?"Kategori kitab":"Kategori nota");ArrayList<String> choices=new ArrayList<>();choices.add("Tanpa kategori");choices.addAll(categories());categoryPicker.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,choices));String savedCat=key==null?(sectionOpen&&homeWindowWidthDp()>=440&&choices.contains(categoryFilter)?categoryFilter:"Tanpa kategori"):prefs.getString("cat_"+key,"Tanpa kategori");
   // Preserve an existing note category even if it is missing from the category list.
   if(!choices.contains(savedCat)){
    choices.add(savedCat);
@@ -3828,6 +3829,7 @@ public class MainActivity extends Activity {
   final Button metadataToggle=action(metadataExpanded[0]?"⌃":"⌄",bar,()->{});
   metadataToggle.setContentDescription(metadataExpanded[0]?"Sembunyikan kategori dan tajuk":"Buka kategori dan tajuk");
   metadataCategory.setVisibility(metadataExpanded[0]?View.VISIBLE:View.GONE);metadataTitle.setVisibility(metadataExpanded[0]?View.VISIBLE:View.GONE);
+  if(isTafsirVerseKey(key)){metadataToggle.setVisibility(View.GONE);addSharedTafsirHeader(key);}
   metadataToggle.setOnClickListener(v->{
    metadataExpanded[0]=!metadataExpanded[0];
    if(!metadataExpanded[0]&&metadataTitle.hasFocus()&&editor!=null)editor.requestFocus();
@@ -4822,6 +4824,7 @@ public class MainActivity extends Activity {
  void save(){
   if(editor==null)return;
   String value=encodedEditorText();
+  if(isTafsirVerseKey(selected)){if(!value.equals(prefs.getString(selected,""))){String parent=tafsirParentKey(selected);prefs.edit().putString(selected,value).putLong("updated_"+parent,System.currentTimeMillis()).putString("last_edited_key",parent).apply();}persistEditorPosition();return;}
   String title=titleEditor==null?"":titleEditor.getText().toString();
   if(selected==null&&value.trim().isEmpty()&&title.trim().isEmpty())return;
   String category=categoryPicker==null||categoryPicker.getSelectedItem()==null?
@@ -5376,6 +5379,8 @@ public class MainActivity extends Activity {
   if(!isTafsirBook(bookKey)||!TafsirIndex.valid(surah,verse))return;
   String value=prefs.getString("tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse),"");
   if(value.trim().isEmpty()){editTafsirVerse(bookKey,surah,verse,ayah,indicator);return;}
+  tafsirPageActive=false;read("tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse));
+  if(true)return;
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);panel.addView(q);
   TextView editButton=text("✎  Edit",15);editButton.setTextColor(0xff176b47);editButton.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(editButton);
@@ -5389,47 +5394,31 @@ public class MainActivity extends Activity {
   body.setOnTouchListener((v,event)->detector.onTouchEvent(event));
   tafsirPageBook=bookKey;tafsirPageSurah=surah;mountTafsirPage(TafsirIndex.name(surah)+" · "+verse,panel,()->showTafsirIndex(bookKey));
  }
+ boolean isTafsirVerseKey(String key){return key!=null&&key.startsWith("tafsir_verse_")&&key.lastIndexOf('_')>13;}
+ String tafsirParentKey(String key){return key.substring("tafsir_verse_".length(),key.lastIndexOf('_'));}
  void editTafsirVerse(String bookKey,int surah,int verse,String ayah,TextView indicator){
   if(!isTafsirBook(bookKey)||!TafsirIndex.valid(surah,verse))return;
-  String storageKey="tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse);
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
-  TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setTextIsSelectable(true);panel.addView(q);
-  EditText field=new EditText(this);field.setHint("Masukkan kandungan tafsir");field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(formattedReadingText(prefs.getString(storageKey,"")));field.setMinLines(5);panel.addView(field,new LinearLayout.LayoutParams(-1,0,1));
-  TextView ready=text("Paparan Siap",15);ready.setTextColor(0xff176b47);ready.setGravity(Gravity.END);ready.setPadding(dp(8),dp(10),dp(8),dp(10));panel.addView(ready,1);ready.setOnClickListener(v->{if(field.getText().toString().trim().isEmpty()){showTafsirIndex(bookKey);return;}((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(),0);showTafsirVerseEditor(bookKey,surah,verse,ayah,indicator);});
-  field.addTextChangedListener(new android.text.TextWatcher(){
-   public void beforeTextChanged(CharSequence t,int start,int count,int after){}
-   public void onTextChanged(CharSequence t,int start,int before,int count){}
-   public void afterTextChanged(android.text.Editable t){
-    if(!isTafsirBook(bookKey))return;
-    prefs.edit().putString(storageKey,encodeLectureEditable(t)).apply();
-    boolean filled=!t.toString().trim().isEmpty();indicator.setText(filled?"✓":"◦");indicator.setTextColor(filled?0xff176b47:0xff8b9290);
-   }
-  });
-  LinearLayout formatBar=new LinearLayout(this);formatBar.setTag("editor_format_toolbar");formatBar.setGravity(Gravity.CENTER_VERTICAL);
-  android.widget.HorizontalScrollView formatScroll=new android.widget.HorizontalScrollView(this);formatScroll.setHorizontalScrollBarEnabled(false);formatScroll.addView(formatBar);panel.addView(formatScroll,2);
-  java.util.function.IntConsumer style=kind->{
-   int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
-   if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
-   android.text.Editable e=field.getText();
-   boolean remove=(richMask(e,a,b)&kind)!=0;
-   if(remove){
-    for(android.text.style.CharacterStyle span:e.getSpans(a,b,android.text.style.CharacterStyle.class)){
-     boolean match=kind==4?span instanceof android.text.style.UnderlineSpan:span instanceof android.text.style.StyleSpan&&((android.text.style.StyleSpan)span).getStyle()==kind;
-     if(!match)continue;
-     int x=e.getSpanStart(span),y=e.getSpanEnd(span);e.removeSpan(span);
-     if(x<a)e.setSpan(copyLiveStyle(span),x,a,33);
-     if(y>b)e.setSpan(copyLiveStyle(span),b,y,33);
-    }
-   }else e.setSpan(kind==4?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(kind),a,b,33);
-   prefs.edit().putString(storageKey,encodeLectureEditable(e)).apply();
-  };
-  Button bold=action("B",formatBar,()->style.accept(1));bold.setTypeface(null,android.graphics.Typeface.BOLD);
-  Button italic=action("I",formatBar,()->style.accept(2));italic.setTypeface(null,android.graphics.Typeface.ITALIC);
-  action("U̲",formatBar,()->style.accept(4));
-  action("☷",formatBar,()->{int at=Math.max(0,field.getSelectionStart());field.getText().insert(at,"• ");});
-  action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"Kecil","Biasa","Besar","Sangat besar"},(d,i)->{prefs.edit().putInt("editor_font_level",i).apply();applySharedTextMetrics(field);}).show());
-  applySharedTextMetrics(field);
-  tafsirPageBook=bookKey;tafsirPageSurah=surah;mountTafsirPage(TafsirIndex.name(surah)+" · "+verse,panel,()->showTafsirIndex(bookKey));
+  String key="tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse);
+  if(!prefs.contains(key))prefs.edit().putString(key,"").apply();
+  tafsirPageActive=false;
+  edit(key);
+ }
+ void openSharedTafsirVerse(String key,boolean editing){
+  String book=tafsirParentKey(key);if(!isTafsirBook(book)){openSection(true);return;}
+  String[] parts=key.substring(key.lastIndexOf('_')+1).split(":");
+  int surah=Integer.parseInt(parts[0]),verse=Integer.parseInt(parts[1]);
+  if(!TafsirIndex.valid(surah,verse)){showTafsirIndex(book);return;}
+  tafsirPageActive=false;
+  if(editing)edit(key);else read(key);
+ }
+ void addSharedTafsirHeader(String key){
+  if(!isTafsirVerseKey(key))return;
+  String[] parts=key.substring(key.lastIndexOf('_')+1).split(":");
+  int surah=Integer.parseInt(parts[0]),verse=Integer.parseInt(parts[1]);
+  org.json.JSONArray data=loadTafsirQuran();
+  String ayah="";
+  if(data!=null){org.json.JSONObject chapter=data.optJSONObject(surah-1);org.json.JSONArray verses=chapter==null?null:chapter.optJSONArray("verses");org.json.JSONObject item=verses==null?null:verses.optJSONObject(verse-1);if(item!=null)ayah=item.optString("text");}
+  TextView q=text(TafsirIndex.name(surah)+" · "+verse+"\n"+ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setPadding(dp(12),dp(5),dp(12),dp(5));root.addView(q,Math.min(1,root.getChildCount()));
  }
  void showTafsirIndex(String bookKey){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
