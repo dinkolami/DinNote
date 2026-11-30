@@ -4219,7 +4219,7 @@ public class MainActivity extends Activity {
  }
  void applyReaderAmiri(android.text.Spannable value){
   if(!prefs.getBoolean("reader_arabic_clear_font",false))return;
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("[\\p{IsArabic}\\p{M}]+").matcher(value);
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("[\\p{IsArabic}\\p{M}\\u200C\\u200D\\u0640]+(?:[ \\t]+[\\p{IsArabic}\\p{M}\\u200C\\u200D\\u0640]+)*").matcher(value);
   while(m.find())value.setSpan(new EditorArabicFontSpan(),m.start(),m.end(),33);
  }
  class EditorArabicFontSpan extends android.text.style.MetricAffectingSpan {
@@ -4230,7 +4230,7 @@ public class MainActivity extends Activity {
  void refreshEditorArabicFont(android.text.Editable e){
   for(EditorArabicFontSpan span:e.getSpans(0,e.length(),EditorArabicFontSpan.class))e.removeSpan(span);
   if(!prefs.getBoolean("reader_arabic_clear_font",false))return;
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("[\\p{IsArabic}\\p{M}]+").matcher(e.toString());
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("[\\p{IsArabic}\\p{M}\\u200C\\u200D\\u0640]+(?:[ \\t]+[\\p{IsArabic}\\p{M}\\u200C\\u200D\\u0640]+)*").matcher(e.toString());
   while(m.find())e.setSpan(new EditorArabicFontSpan(),m.start(),m.end(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
  }
  class SacredArabicSizeSpan extends android.text.style.MetricAffectingSpan {
