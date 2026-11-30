@@ -5488,9 +5488,65 @@ public class MainActivity extends Activity {
    LinearLayout pane=new LinearLayout(this);pane.setOrientation(1);pane.setPadding(dp(8),dp(6),dp(8),dp(6));columns.addView(pane,wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
    TextView title=text(prefs.getString("title_"+book,book),17);title.setTextColor(0xff176b47);pane.addView(title);
    ScrollView scroll=new ScrollView(this);pane.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-   TextView body=text("",18);String key="tafsir_verse_"+book+"_"+TafsirIndex.verseKey(surah,verse);body.setText(readerLabelText(prefs.getString(key,"")));applySharedTextMetrics(body);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setGravity(Gravity.RIGHT);body.setTextIsSelectable(true);scroll.addView(body);
+   String key="tafsir_verse_"+book+"_"+TafsirIndex.verseKey(surah,verse);
+   mountTafsirCompareWindow(pane,scroll,prefs.getString(key,""));
   }
   mountTafsirPage("Compare · Ayat "+verse,panel,()->showTafsirCompareTree(surah,verse,ayah));
+ }
+ // Compare only: keep a bounded reading window per pane, never accumulate rendered pages.
+ void mountTafsirCompareWindow(LinearLayout pane,ScrollView scroll,String source){
+  ArrayList<Integer> offsets=new ArrayList<>();offsets.add(0);
+  int pos=0;
+  while(pos<source.length()){
+   int end=pos,words=0;boolean inWord=false;
+   while(end<source.length()&&end-pos<16000){
+    char c=source.charAt(end);
+    if(Character.isWhitespace(c)){if(inWord){words++;inWord=false;}if(words>=1000){end++;break;}}
+    else inWord=true;
+    end++;
+   }
+   if(end<source.length()&&!Character.isWhitespace(source.charAt(end-1))){
+    int safe=end;while(safe>pos&&!Character.isWhitespace(source.charAt(safe-1)))safe--;
+    if(safe>pos)end=safe;
+    else if(Character.isHighSurrogate(source.charAt(end-1)))end--;
+   }
+   if(end<=pos)end=Math.min(source.length(),pos+1);
+   offsets.add(end);pos=end;
+  }
+  if(offsets.size()==1)offsets.add(0);
+  // Preserve supported inline formatting across window boundaries.
+  ArrayList<String> prefixes=new ArrayList<>(),suffixes=new ArrayList<>();
+  java.util.regex.Matcher tags=java.util.regex.Pattern.compile("</?([biu])>").matcher(source);
+  int[] depth=new int[3];String[] names={"b","i","u"};boolean more=tags.find();
+  for(int p=0;p<offsets.size()-1;p++){
+   StringBuilder prefix=new StringBuilder(),suffix=new StringBuilder();
+   for(int j=0;j<3;j++)if(depth[j]>0)prefix.append("<").append(names[j]).append(">");
+   while(more&&tags.start()<offsets.get(p+1)){
+    int j=tags.group(1).equals("b")?0:tags.group(1).equals("i")?1:2;
+    depth[j]=Math.max(0,depth[j]+(tags.group().startsWith("</")?-1:1));more=tags.find();
+   }
+   for(int j=2;j>=0;j--)if(depth[j]>0)suffix.append("</").append(names[j]).append(">");
+   prefixes.add(prefix.toString());suffixes.add(suffix.toString());
+  }
+  TextView body=text("",18);applySharedTextMetrics(body);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setGravity(Gravity.RIGHT);body.setTextIsSelectable(true);scroll.addView(body);
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);pane.addView(nav);
+  int[] page={0};boolean[] loading={false};Runnable[] render={null};
+  Button previous=action("‹",nav,()->{if(!loading[0]&&page[0]>0){page[0]--;render[0].run();}});
+  TextView counter=text("",12);counter.setGravity(Gravity.CENTER);nav.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
+  Button next=action("›",nav,()->{if(!loading[0]&&page[0]+2<offsets.size()){page[0]++;render[0].run();}});
+  previous.setContentDescription("Bahagian sebelumnya");next.setContentDescription("Bahagian seterusnya");
+  render[0]=()->{
+   loading[0]=true;int p=page[0];
+   body.setText(readerLabelText(prefixes.get(p)+source.substring(offsets.get(p),offsets.get(p+1))+suffixes.get(p)));
+   counter.setText((p+1)+" / "+(offsets.size()-1));previous.setEnabled(p>0);next.setEnabled(p+2<offsets.size());
+   scroll.post(()->{scroll.scrollTo(0,0);loading[0]=false;});
+  };
+  scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
+   if(!loading[0]&&y>oldY&&y>0&&page[0]+2<offsets.size()&&y+scroll.getHeight()>=body.getHeight()-dp(8)){
+    loading[0]=true;scroll.post(()->{if(!scroll.isAttachedToWindow()){loading[0]=false;return;}page[0]++;render[0].run();});
+   }
+  });
+  render[0].run();
  }
  String bookImportName(android.net.Uri uri){
   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
