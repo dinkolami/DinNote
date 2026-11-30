@@ -5530,20 +5530,47 @@ public class MainActivity extends Activity {
   }
   TextView body=text("",18);applySharedTextMetrics(body);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setGravity(Gravity.RIGHT);body.setTextIsSelectable(true);scroll.addView(body);
   LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);pane.addView(nav);
-  int[] page={0};boolean[] loading={false};Runnable[] render={null};
-  Button previous=action("‹",nav,()->{if(!loading[0]&&page[0]>0){page[0]--;render[0].run();}});
+  int[] page={0},direction={0};boolean[] loading={false};Runnable[] render={null};
+  java.util.HashMap<Integer,CharSequence> cache=new java.util.HashMap<>();
+  java.util.function.IntFunction<CharSequence> prepare=p->{
+   CharSequence value=cache.get(p);
+   if(value==null){value=readerLabelText(prefixes.get(p)+source.substring(offsets.get(p),offsets.get(p+1))+suffixes.get(p));cache.put(p,value);}
+   return value;
+  };
+  Button previous=action("‹",nav,()->{if(!loading[0]&&page[0]>0){direction[0]=-1;page[0]--;render[0].run();}});
   TextView counter=text("",12);counter.setGravity(Gravity.CENTER);nav.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
-  Button next=action("›",nav,()->{if(!loading[0]&&page[0]+2<offsets.size()){page[0]++;render[0].run();}});
+  Button next=action("›",nav,()->{if(!loading[0]&&page[0]+2<offsets.size()){direction[0]=1;page[0]++;render[0].run();}});
   previous.setContentDescription("Bahagian sebelumnya");next.setContentDescription("Bahagian seterusnya");
   render[0]=()->{
-   loading[0]=true;int p=page[0];
-   body.setText(readerLabelText(prefixes.get(p)+source.substring(offsets.get(p),offsets.get(p+1))+suffixes.get(p)));
+   loading[0]=true;int p=page[0],move=direction[0];
+   cache.keySet().removeIf(k->Math.abs(k-p)>1);
+   body.setText(prepare.apply(p));
    counter.setText((p+1)+" / "+(offsets.size()-1));previous.setEnabled(p>0);next.setEnabled(p+2<offsets.size());
-   scroll.post(()->{scroll.scrollTo(0,0);loading[0]=false;});
+   scroll.requestLayout();
+   scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
+    public void onGlobalLayout(){
+     scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+     scroll.scrollTo(0,move<0?Math.max(0,body.getHeight()-scroll.getHeight()):0);
+     scroll.post(()->{loading[0]=false;});
+    }
+   });
+   scroll.postDelayed(()->{
+    if(!scroll.isAttachedToWindow()||page[0]!=p)return;
+    if(p+2<offsets.size())prepare.apply(p+1);
+   },180);
+   scroll.postDelayed(()->{
+    if(!scroll.isAttachedToWindow()||page[0]!=p)return;
+    if(p>0)prepare.apply(p-1);
+   },360);
   };
   scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
-   if(!loading[0]&&y>oldY&&y>0&&page[0]+2<offsets.size()&&y+scroll.getHeight()>=body.getHeight()-dp(8)){
-    loading[0]=true;scroll.post(()->{if(!scroll.isAttachedToWindow()){loading[0]=false;return;}page[0]++;render[0].run();});
+   if(loading[0])return;
+   int move=0;
+   if(y>oldY&&y>0&&page[0]+2<offsets.size()&&y+scroll.getHeight()>=body.getHeight()-dp(8))move=1;
+   else if(y<oldY&&y==0&&page[0]>0)move=-1;
+   if(move!=0){
+    final int step=move;loading[0]=true;
+    scroll.post(()->{if(!scroll.isAttachedToWindow()){loading[0]=false;return;}direction[0]=step;page[0]+=step;render[0].run();});
    }
   });
   render[0].run();
