@@ -5307,6 +5307,26 @@ public class MainActivity extends Activity {
    else showTafsirIndex();
   }).show();
  }
+ private org.json.JSONArray tafsirQuran;
+ org.json.JSONArray loadTafsirQuran() throws Exception {
+  if(tafsirQuran!=null)return tafsirQuran;
+  java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+  try(java.io.InputStream in=getAssets().open("quran/uthmani.json")){
+   byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+  }
+  org.json.JSONArray chapters=new org.json.JSONArray(out.toString("UTF-8"));
+  if(chapters.length()!=TafsirIndex.SURAH_COUNT)throw new java.io.IOException("Indeks surah tidak sah");
+  for(int i=0;i<chapters.length();i++){
+   org.json.JSONObject chapter=chapters.getJSONObject(i);
+   org.json.JSONArray verses=chapter.getJSONArray("verses");
+   if(chapter.getInt("id")!=i+1||verses.length()!=TafsirIndex.verseCount(i+1))throw new java.io.IOException("Indeks ayat tidak sah");
+   for(int j=0;j<verses.length();j++){
+    org.json.JSONObject verse=verses.getJSONObject(j);
+    if(verse.getInt("id")!=j+1||verse.getString("text").trim().isEmpty())throw new java.io.IOException("Teks ayat tidak sah");
+   }
+  }
+  tafsirQuran=chapters;return chapters;
+ }
  void showTafsirIndex(){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(480),getResources().getDisplayMetrics().heightPixels/2)));
@@ -5324,7 +5344,13 @@ public class MainActivity extends Activity {
     if(expanded[0]!=null){expanded[0].removeAllViews();expanded[0].setVisibility(View.GONE);activeArrow[0].setText("▸");expanded[0]=null;activeArrow[0]=null;}
     if(wasOpen)return;
     for(int verse=1;verse<=TafsirIndex.verseCount(surah);verse++){
-     TextView entry=text("   "+verse+"     ◦     Ayat "+TafsirIndex.verseKey(surah,verse),14);entry.setTextColor(0xff176b47);entry.setPadding(dp(18),dp(8),dp(8),dp(8));children.addView(entry);
+     LinearLayout verseRow=new LinearLayout(this);verseRow.setGravity(Gravity.CENTER_VERTICAL);verseRow.setPadding(dp(12),dp(8),dp(8),dp(8));children.addView(verseRow,new LinearLayout.LayoutParams(-1,-2));
+     TextView num=text(String.valueOf(verse),14);num.setTextColor(0xffb59a55);verseRow.addView(num,new LinearLayout.LayoutParams(dp(30),-2));
+     TextView dot=text("◦",14);dot.setTextColor(0xff8b9290);verseRow.addView(dot,new LinearLayout.LayoutParams(dp(18),-2));
+     String ayah;
+     try{ayah=loadTafsirQuran().getJSONObject(surah-1).getJSONArray("verses").getJSONObject(verse-1).getString("text");}
+     catch(Exception failure){ayah="Ayat "+TafsirIndex.verseKey(surah,verse)+" · Teks belum tersedia";}
+     TextView entry=text(ayah,19);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(true);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));
     }
     children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
    });
