@@ -5565,6 +5565,19 @@ public class MainActivity extends Activity {
   };
   // One edge gesture per touch sequence; no competing scroll-change navigation.
   float[] lastY={0},lastX={0},pull={0};boolean[] used={false};
+  // Also transition on arrival at an edge, including a fling. Share the gesture guard.
+  scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
+   if(loading[0]||used[0])return;
+   int step=y>oldY&&!scroll.canScrollVertically(1)&&page[0]+2<offsets.size()?1:
+    y<oldY&&!scroll.canScrollVertically(-1)&&page[0]>0?-1:0;
+   if(step==0)return;
+   used[0]=true;loading[0]=true;
+   final int target=step;
+   scroll.post(()->{
+    if(!scroll.isAttachedToWindow()){loading[0]=false;return;}
+    scroll.fling(0);direction[0]=target;page[0]+=target;render[0].run();
+   });
+  });
   scroll.setOnTouchListener((v,event)->{
    int action=event.getActionMasked();
    if(action==android.view.MotionEvent.ACTION_DOWN){
