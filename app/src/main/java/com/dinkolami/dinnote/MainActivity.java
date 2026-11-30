@@ -2785,7 +2785,7 @@ public class MainActivity extends Activity {
   lectureBackReveal=null;
   editor=null;titleEditor=null;saveIndicator=null;selected=key;prefs.edit().putLong("viewed_"+key,System.currentTimeMillis()).putString(key.startsWith("m_")?"reading_last_m":"reading_last_n",key).apply();cleanBase();
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(5),dp(1),dp(5),dp(1));bar.setBackground(rounded(0xfffffefd,0xffcbd8cf,9));bar.setTag("reader_toolbar");bar.setBaselineAligned(false);root.addView(bar);
-  addSharedTafsirHeader(key);
+  
   boolean cleanReading=prefs.getBoolean("reader_clean_mode",false);
   if(cleanReading)enableLectureZoom(key);
   final ArrayList<View> lecturePanels=new ArrayList<>();
@@ -3829,7 +3829,7 @@ public class MainActivity extends Activity {
   final Button metadataToggle=action(metadataExpanded[0]?"⌃":"⌄",bar,()->{});
   metadataToggle.setContentDescription(metadataExpanded[0]?"Sembunyikan kategori dan tajuk":"Buka kategori dan tajuk");
   metadataCategory.setVisibility(metadataExpanded[0]?View.VISIBLE:View.GONE);metadataTitle.setVisibility(metadataExpanded[0]?View.VISIBLE:View.GONE);
-  if(isTafsirVerseKey(key)){metadataToggle.setVisibility(View.GONE);addSharedTafsirHeader(key);}
+  if(isTafsirVerseKey(key)){metadataToggle.setVisibility(View.GONE);}
   metadataToggle.setOnClickListener(v->{
    metadataExpanded[0]=!metadataExpanded[0];
    if(!metadataExpanded[0]&&metadataTitle.hasFocus()&&editor!=null)editor.requestFocus();
@@ -5399,18 +5399,7 @@ public class MainActivity extends Activity {
   tafsirPageActive=false;
   if(editing)edit(key);else read(key);
  }
- void addSharedTafsirHeader(String key){
-  if(!isTafsirVerseKey(key))return;
-  String[] parts=key.substring(key.lastIndexOf('_')+1).split(":");
-  int surah=Integer.parseInt(parts[0]),verse=Integer.parseInt(parts[1]);
-  org.json.JSONArray data=null;
-  // Handle checked Quran asset loading errors in the shared editor and reader.
-  try{data=loadTafsirQuran();}
-  catch(Exception failure){android.util.Log.e("DinNote","Tafsir Quran header",failure);}
-  String ayah="";
-  if(data!=null){org.json.JSONObject chapter=data.optJSONObject(surah-1);org.json.JSONArray verses=chapter==null?null:chapter.optJSONArray("verses");org.json.JSONObject item=verses==null?null:verses.optJSONObject(verse-1);if(item!=null)ayah=item.optString("text");}
-  TextView q=text(TafsirIndex.name(surah)+" · "+verse+"\n"+ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setPadding(dp(12),dp(5),dp(12),dp(5));root.addView(q,Math.min(1,root.getChildCount()));
- }
+
  void showTafsirIndex(String bookKey){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
