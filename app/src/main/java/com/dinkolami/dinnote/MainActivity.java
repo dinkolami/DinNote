@@ -2362,9 +2362,6 @@ public class MainActivity extends Activity {
   renderBoxReading(body,collection.toString(),new int[]{13,15,16,18}[level],key);
  }
  void showReaderActions(String key,boolean compact){
-  if(!key.startsWith("m_")&&prefs.getString(key,"").contains("DINPHOTO:")){new AlertDialog.Builder(this).setTitle("Nota").setItems(new String[]{"Lihat gambar","Tindakan nota"},(d,i)->{if(i==0)showPhotoLinks(false);else showReaderActionsBase(key,compact);}).show();return;}showReaderActionsBase(key,compact);
- }
- void showReaderActionsBase(String key,boolean compact){
   boolean book=key.startsWith("m_");
   String noun=book?"kitab":"nota";
   String[] labels=compact?new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Mod swipe halaman","Tukar satu / dua kolum","Padam"}:new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Padam"};
