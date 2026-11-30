@@ -5380,19 +5380,7 @@ public class MainActivity extends Activity {
   String value=prefs.getString("tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse),"");
   if(value.trim().isEmpty()){editTafsirVerse(bookKey,surah,verse,ayah,indicator);return;}
   tafsirPageActive=false;read("tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse));
-  if(true)return;
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
-  TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);panel.addView(q);
-  TextView editButton=text("✎  Edit",15);editButton.setTextColor(0xff176b47);editButton.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(editButton);
-  Runnable editAction=()->editTafsirVerse(bookKey,surah,verse,ayah,indicator);
-  editButton.setOnClickListener(v->editAction.run());
-  ScrollView scroll=new ScrollView(this);TextView body=text("",19);body.setText(readerLabelText(value));applySharedTextMetrics(body);body.setTextColor(0xff303c43);body.setPadding(dp(4),dp(8),dp(4),dp(16));scroll.addView(body);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  android.view.GestureDetector detector=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
-   @Override public boolean onDown(android.view.MotionEvent e){return true;}
-   @Override public boolean onDoubleTap(android.view.MotionEvent e){editAction.run();return true;}
-  });
-  body.setOnTouchListener((v,event)->detector.onTouchEvent(event));
-  tafsirPageBook=bookKey;tafsirPageSurah=surah;mountTafsirPage(TafsirIndex.name(surah)+" · "+verse,panel,()->showTafsirIndex(bookKey));
+
  }
  boolean isTafsirVerseKey(String key){return key!=null&&key.startsWith("tafsir_verse_")&&key.lastIndexOf('_')>13;}
  String tafsirParentKey(String key){return key.substring("tafsir_verse_".length(),key.lastIndexOf('_'));}
@@ -5415,7 +5403,7 @@ public class MainActivity extends Activity {
   if(!isTafsirVerseKey(key))return;
   String[] parts=key.substring(key.lastIndexOf('_')+1).split(":");
   int surah=Integer.parseInt(parts[0]),verse=Integer.parseInt(parts[1]);
-  org.json.JSONArray data=loadTafsirQuran();
+  org.json.JSONArray data=null;try{data=loadTafsirQuran();}catch(Exception failure){android.util.Log.e("DinNote","Tafsir Quran header",failure);}
   String ayah="";
   if(data!=null){org.json.JSONObject chapter=data.optJSONObject(surah-1);org.json.JSONArray verses=chapter==null?null:chapter.optJSONArray("verses");org.json.JSONObject item=verses==null?null:verses.optJSONObject(verse-1);if(item!=null)ayah=item.optString("text");}
   TextView q=text(TafsirIndex.name(surah)+" · "+verse+"\n"+ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setPadding(dp(12),dp(5),dp(12),dp(5));root.addView(q,Math.min(1,root.getChildCount()));
