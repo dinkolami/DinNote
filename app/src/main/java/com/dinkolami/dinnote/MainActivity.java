@@ -5376,10 +5376,11 @@ public class MainActivity extends Activity {
   }));dialog.show();
  }
  private boolean tafsirPageActive=false;
+ private Runnable tafsirPageBack=null;
  private String tafsirPageBook=null;
  private int tafsirPageSurah=0;
  void mountTafsirPage(String title,LinearLayout content,Runnable back){
-  tafsirPageActive=true;
+  tafsirPageActive=true;tafsirPageBack=back;
   root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffaf9f4);
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(12),dp(8),dp(12),dp(8));
   TextView backButton=text("‹",28);backButton.setContentDescription("Kembali");backButton.setPadding(dp(12),dp(4),dp(16),dp(4));backButton.setOnClickListener(v->back.run());bar.addView(backButton);
@@ -5417,6 +5418,7 @@ public class MainActivity extends Activity {
  void showTafsirIndex(String bookKey){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  if(bookKey!=null){Button compare=action("Tree Compare",panel,()->showTafsirIndex(null));compare.setContentDescription("Tree Compare Tafsir");}
   final LinearLayout[] expanded={null};final TextView[] activeArrow={null};
   for(int n=1;n<=TafsirIndex.SURAH_COUNT;n++){
    final int surah=n;
@@ -5444,12 +5446,51 @@ public class MainActivity extends Activity {
       boolean filled=!prefs.getString(storageKey,"").trim().isEmpty();dot.setText(filled?"✓":"◦");dot.setTextColor(filled?0xff176b47:0xff8b9290);
       verseRow.setOnClickListener(verseView->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));
      }
-     TextView entry=text(ayah,19);entry.setTypeface(getTafsirQuranFace());entry.setIncludeFontPadding(true);entry.setLineSpacing(dp(5),1f);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(bookKey==null);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));if(bookKey!=null)entry.setOnClickListener(entryView->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));
+     TextView entry=text(ayah,19);entry.setTypeface(getTafsirQuranFace());entry.setIncludeFontPadding(true);entry.setLineSpacing(dp(5),1f);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(false);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));if(bookKey!=null)entry.setOnClickListener(entryView->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));else{verseRow.setOnClickListener(vv->showTafsirCompareTree(surah,verseNumber,verseText));entry.setOnClickListener(vv->showTafsirCompareTree(surah,verseNumber,verseText));}
     }
     children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
    });
   }
-  tafsirPageBook=bookKey;tafsirPageSurah=0;mountTafsirPage(bookKey==null?"Template Tafsir · Indeks al-Quran":prefs.getString("title_"+bookKey,"Kitab Tafsir"),panel,()->leaveTafsirPage());
+  tafsirPageBook=bookKey;tafsirPageSurah=0;mountTafsirPage(bookKey==null?"Tree Compare · Indeks al-Quran":prefs.getString("title_"+bookKey,"Kitab Tafsir"),panel,()->leaveTafsirPage());
+ }
+ void showTafsirCompareTree(int surah,int verse,String ayah){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+  TextView header=text(ayah,24);header.setTypeface(getTafsirQuranFace());header.setGravity(Gravity.CENTER);header.setTextColor(0xff176b47);panel.addView(header);
+  ArrayList<String> books=new ArrayList<>();
+  for(String k:prefs.getAll().keySet())if(k.startsWith("book_template_")){String book=k.substring("book_template_".length());if(isTafsirBook(book)&&!prefs.getBoolean("deleted_"+book,false))books.add(book);}
+  java.util.Collections.sort(books,(a,b)->prefs.getString("title_"+a,a).compareToIgnoreCase(prefs.getString("title_"+b,b)));
+  ArrayList<String> filled=new ArrayList<>();
+  ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows);
+  action("▥ Compare",panel,()->{
+   if(filled.size()<2){Toast.makeText(this,"Perlu dua tafsir berisi",Toast.LENGTH_SHORT).show();return;}
+   String[] names=new String[filled.size()];boolean[] checked=new boolean[filled.size()];
+   for(int i=0;i<names.length;i++)names[i]=prefs.getString("title_"+filled.get(i),filled.get(i));
+   new AlertDialog.Builder(this).setTitle("Pilih dua tafsir").setMultiChoiceItems(names,checked,(d,i,on)->checked[i]=on).setNegativeButton("Batal",null).setPositiveButton("Banding",(d,w)->{
+    ArrayList<String> chosen=new ArrayList<>();for(int i=0;i<checked.length;i++)if(checked[i])chosen.add(filled.get(i));
+    if(chosen.size()!=2){Toast.makeText(this,"Pilih tepat dua kitab",Toast.LENGTH_SHORT).show();return;}
+    showTafsirCompareReading(surah,verse,ayah,chosen.get(0),chosen.get(1));
+   }).show();
+  });
+  for(String book:books){
+   String key="tafsir_verse_"+book+"_"+TafsirIndex.verseKey(surah,verse);
+   boolean has=!prefs.getString(key,"").trim().isEmpty();if(has)filled.add(book);
+   TextView item=text(prefs.getString("title_"+book,book)+(has?"  ✓":"  · Belum diisi")+"  ›",18);item.setPadding(dp(12),dp(16),dp(12),dp(16));item.setTextColor(0xff176b47);rows.addView(item);item.setOnClickListener(v->showTafsirVerseEditor(book,surah,verse,ayah,null));
+  }
+  if(books.isEmpty())rows.addView(text("Cipta kitab menggunakan Template Tafsir dahulu.",16));
+  panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  mountTafsirPage(TafsirIndex.name(surah)+" · Ayat "+verse,panel,()->showTafsirIndex(null));
+ }
+ void showTafsirCompareReading(int surah,int verse,String ayah,String first,String second){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+  TextView header=text(ayah,22);header.setTypeface(getTafsirQuranFace());header.setGravity(Gravity.CENTER);panel.addView(header);
+  LinearLayout columns=new LinearLayout(this);boolean wide=getResources().getConfiguration().screenWidthDp>=600;columns.setOrientation(wide?0:1);panel.addView(columns,new LinearLayout.LayoutParams(-1,0,1));
+  for(String book:new String[]{first,second}){
+   LinearLayout pane=new LinearLayout(this);pane.setOrientation(1);pane.setPadding(dp(8),dp(6),dp(8),dp(6));columns.addView(pane,wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
+   TextView title=text(prefs.getString("title_"+book,book),17);title.setTextColor(0xff176b47);pane.addView(title);
+   ScrollView scroll=new ScrollView(this);pane.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+   TextView body=text("",18);String key="tafsir_verse_"+book+"_"+TafsirIndex.verseKey(surah,verse);body.setText(readerLabelText(prefs.getString(key,"")));applySharedTextMetrics(body);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setGravity(Gravity.RIGHT);body.setTextIsSelectable(true);scroll.addView(body);
+  }
+  mountTafsirPage("Compare · Ayat "+verse,panel,()->showTafsirCompareTree(surah,verse,ayah));
  }
  String bookImportName(android.net.Uri uri){
   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -6366,5 +6407,5 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(tafsirPageActive){if(tafsirPageSurah!=0)showTafsirIndex(tafsirPageBook);else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ public void onBackPressed(){if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
