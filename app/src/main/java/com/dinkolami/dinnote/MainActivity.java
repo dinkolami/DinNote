@@ -5404,6 +5404,7 @@ public class MainActivity extends Activity {
   String[] parts=key.substring(key.lastIndexOf('_')+1).split(":");
   int surah=Integer.parseInt(parts[0]),verse=Integer.parseInt(parts[1]);
   org.json.JSONArray data=null;
+  // Handle checked Quran asset loading errors in the shared editor and reader.
   try{data=loadTafsirQuran();}
   catch(Exception failure){android.util.Log.e("DinNote","Tafsir Quran header",failure);}
   String ayah="";
