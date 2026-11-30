@@ -5403,7 +5403,9 @@ public class MainActivity extends Activity {
   if(!isTafsirVerseKey(key))return;
   String[] parts=key.substring(key.lastIndexOf('_')+1).split(":");
   int surah=Integer.parseInt(parts[0]),verse=Integer.parseInt(parts[1]);
-  org.json.JSONArray data=null;try{data=loadTafsirQuran();}catch(Exception failure){android.util.Log.e("DinNote","Tafsir Quran header",failure);}
+  org.json.JSONArray data=null;
+  try{data=loadTafsirQuran();}
+  catch(Exception failure){android.util.Log.e("DinNote","Tafsir Quran header",failure);}
   String ayah="";
   if(data!=null){org.json.JSONObject chapter=data.optJSONObject(surah-1);org.json.JSONArray verses=chapter==null?null:chapter.optJSONArray("verses");org.json.JSONObject item=verses==null?null:verses.optJSONObject(verse-1);if(item!=null)ayah=item.optString("text");}
   TextView q=text(TafsirIndex.name(surah)+" · "+verse+"\n"+ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setPadding(dp(12),dp(5),dp(12),dp(5));root.addView(q,Math.min(1,root.getChildCount()));
