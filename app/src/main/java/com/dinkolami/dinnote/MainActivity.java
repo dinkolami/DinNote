@@ -5404,9 +5404,9 @@ public class MainActivity extends Activity {
      final String storageKey="tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse);
      if(bookKey!=null){
       boolean filled=!prefs.getString(storageKey,"").trim().isEmpty();dot.setText(filled?"✓":"◦");dot.setTextColor(filled?0xff176b47:0xff8b9290);
-      verseRow.setOnClickListener(v->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));
+      verseRow.setOnClickListener(verseView->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));
      }
-     TextView entry=text(ayah,19);entry.setTypeface(getTafsirQuranFace());entry.setIncludeFontPadding(true);entry.setLineSpacing(dp(5),1f);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(bookKey==null);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));if(bookKey!=null)entry.setOnClickListener(v->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));
+     TextView entry=text(ayah,19);entry.setTypeface(getTafsirQuranFace());entry.setIncludeFontPadding(true);entry.setLineSpacing(dp(5),1f);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(bookKey==null);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));if(bookKey!=null)entry.setOnClickListener(entryView->showTafsirVerseEditor(bookKey,surah,verseNumber,verseText,dot));
     }
     children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
    });
