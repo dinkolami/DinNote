@@ -5394,17 +5394,41 @@ public class MainActivity extends Activity {
   String storageKey="tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setTextIsSelectable(true);panel.addView(q);
-  EditText field=new EditText(this);field.setHint("Masukkan kandungan tafsir");field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(prefs.getString(storageKey,""));field.setMinLines(5);panel.addView(field,new LinearLayout.LayoutParams(-1,0,1));
+  EditText field=new EditText(this);field.setHint("Masukkan kandungan tafsir");field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(formattedReadingText(prefs.getString(storageKey,"")));field.setMinLines(5);panel.addView(field,new LinearLayout.LayoutParams(-1,0,1));
   TextView ready=text("Paparan Siap",15);ready.setTextColor(0xff176b47);ready.setGravity(Gravity.END);ready.setPadding(dp(8),dp(10),dp(8),dp(10));panel.addView(ready,1);ready.setOnClickListener(v->{if(field.getText().toString().trim().isEmpty()){showTafsirIndex(bookKey);return;}((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(),0);showTafsirVerseEditor(bookKey,surah,verse,ayah,indicator);});
   field.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence t,int start,int count,int after){}
    public void onTextChanged(CharSequence t,int start,int before,int count){}
    public void afterTextChanged(android.text.Editable t){
     if(!isTafsirBook(bookKey))return;
-    prefs.edit().putString(storageKey,t.toString()).apply();
+    prefs.edit().putString(storageKey,encodeLectureEditable(t)).apply();
     boolean filled=!t.toString().trim().isEmpty();indicator.setText(filled?"✓":"◦");indicator.setTextColor(filled?0xff176b47:0xff8b9290);
    }
   });
+  LinearLayout formatBar=new LinearLayout(this);formatBar.setTag("editor_format_toolbar");formatBar.setGravity(Gravity.CENTER_VERTICAL);
+  android.widget.HorizontalScrollView formatScroll=new android.widget.HorizontalScrollView(this);formatScroll.setHorizontalScrollBarEnabled(false);formatScroll.addView(formatBar);panel.addView(formatScroll,2);
+  java.util.function.IntConsumer style=kind->{
+   int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
+   if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
+   android.text.Editable e=field.getText();
+   boolean remove=(richMask(e,a,b)&kind)!=0;
+   if(remove){
+    for(android.text.style.CharacterStyle span:e.getSpans(a,b,android.text.style.CharacterStyle.class)){
+     boolean match=kind==4?span instanceof android.text.style.UnderlineSpan:span instanceof android.text.style.StyleSpan&&((android.text.style.StyleSpan)span).getStyle()==kind;
+     if(!match)continue;
+     int x=e.getSpanStart(span),y=e.getSpanEnd(span);e.removeSpan(span);
+     if(x<a)e.setSpan(copyLiveStyle(span),x,a,33);
+     if(y>b)e.setSpan(copyLiveStyle(span),b,y,33);
+    }
+   }else e.setSpan(kind==4?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(kind),a,b,33);
+   prefs.edit().putString(storageKey,encodeLectureEditable(e)).apply();
+  };
+  Button bold=action("B",formatBar,()->style.accept(1));bold.setTypeface(null,android.graphics.Typeface.BOLD);
+  Button italic=action("I",formatBar,()->style.accept(2));italic.setTypeface(null,android.graphics.Typeface.ITALIC);
+  action("U̲",formatBar,()->style.accept(4));
+  action("☷",formatBar,()->{int at=Math.max(0,field.getSelectionStart());field.getText().insert(at,"• ");});
+  action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"Kecil","Biasa","Besar","Sangat besar"},(d,i)->{prefs.edit().putInt("editor_font_level",i).apply();applySharedTextMetrics(field);}).show());
+  applySharedTextMetrics(field);
   tafsirPageBook=bookKey;tafsirPageSurah=surah;mountTafsirPage(TafsirIndex.name(surah)+" · "+verse,panel,()->showTafsirIndex(bookKey));
  }
  void showTafsirIndex(String bookKey){
