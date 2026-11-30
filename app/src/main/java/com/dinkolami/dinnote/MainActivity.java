@@ -5573,6 +5573,31 @@ public class MainActivity extends Activity {
     scroll.post(()->{if(!scroll.isAttachedToWindow()){loading[0]=false;return;}direction[0]=step;page[0]+=step;render[0].run();});
    }
   });
+  // At the top, ScrollView cannot report further negative scroll changes.
+  // Detect a deliberate downward finger pull and reuse the previous-page action.
+  float[] edgeY={0},edgeX={0};boolean[] edgeArmed={false},edgeUsed={false};
+  scroll.setOnTouchListener((v,event)->{
+   switch(event.getActionMasked()){
+    case android.view.MotionEvent.ACTION_DOWN:
+     edgeY[0]=event.getY();edgeX[0]=event.getX();edgeArmed[0]=scroll.getScrollY()==0;edgeUsed[0]=false;break;
+    case android.view.MotionEvent.ACTION_MOVE:
+     if(loading[0]||edgeUsed[0])break;
+     if(scroll.getScrollY()>0){edgeArmed[0]=false;break;}
+     if(!edgeArmed[0]){edgeArmed[0]=true;edgeY[0]=event.getY();edgeX[0]=event.getX();break;}
+     float dy=event.getY()-edgeY[0],dx=event.getX()-edgeX[0];
+     if(page[0]>0&&dy>dp(24)&&dy>Math.abs(dx)*1.3f){
+      edgeUsed[0]=true;
+      android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);
+      cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);scroll.onTouchEvent(cancel);cancel.recycle();
+      previous.performClick();return true;
+     }
+     break;
+    case android.view.MotionEvent.ACTION_UP:
+    case android.view.MotionEvent.ACTION_CANCEL:
+     edgeArmed[0]=false;if(edgeUsed[0]){edgeUsed[0]=false;return true;}break;
+   }
+   return edgeUsed[0];
+  });
   render[0].run();
  }
  String bookImportName(android.net.Uri uri){
