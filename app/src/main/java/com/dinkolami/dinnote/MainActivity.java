@@ -1263,7 +1263,15 @@ public class MainActivity extends Activity {
   if(visibleCards%2==0){cardRow=new LinearLayout(this);cardRow.setOrientation(LinearLayout.HORIZONTAL);cardRow.setPadding(dp(8),0,dp(8),0);items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
   cardRow.addView(card,noteCardParams);
  }else items.addView(card,noteCardParams);
- visibleCards++;View line=new View(this);line.setBackgroundColor(0xffe5e9e5);--matches;card.setOnClickListener(w->{
+ visibleCards++;View line=new View(this);line.setBackgroundColor(0xffe5e9e5);--matches;
+ card.setOnLongClickListener(w->{
+  if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
+  String label=prefs.getString("title_"+k,"").trim();
+  new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
+   .setItems(new String[]{"Padam / Alih ke Tong Sampah"},(d,i)->confirmDelete(k)).setNegativeButton("Batal",null).show();
+  return true;
+ });
+ card.setOnClickListener(w->{
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   lastOpenedCard=k;read(k);
  });}}
@@ -3454,7 +3462,7 @@ public class MainActivity extends Activity {
  }
  void confirmDelete(String key){
   new AlertDialog.Builder(this).setTitle("Alih ke Tong Sampah")
-   .setMessage("Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
+   .setMessage(isTafsirBook(key)?"Kitab tafsir ini bersama kandungan semua ayatnya akan disembunyikan daripada Maktabah dan Compare. Boleh dipulihkan melalui Tetapan > Tong sampah.":"Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
    .setPositiveButton("Alih",(d,w)->{
     if(!prefs.edit().putBoolean("deleted_"+key,true).putLong("trashed_at_"+key,System.currentTimeMillis()).commit()){
      Toast.makeText(this,"Gagal mengalihkan nota",Toast.LENGTH_LONG).show();return;
