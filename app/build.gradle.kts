@@ -25,3 +25,18 @@ val prepareAllura by tasks.registering {
 }
 android.sourceSets.getByName("main").assets.srcDir(alluraAssets)
 tasks.named("preBuild").configure { dependsOn(prepareAllura) }
+
+val amiriAssets = layout.buildDirectory.dir("generated/amiriAssets")
+val prepareAmiri by tasks.registering {
+    outputs.dir(amiriAssets)
+    doLast {
+        val dir = amiriAssets.get().asFile.resolve("amiri")
+        dir.mkdirs()
+        for (name in listOf("Amiri-Regular.ttf", "OFL.txt")) {
+            val target = dir.resolve(name)
+            URI("https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/" + name).toURL().openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(amiriAssets)
+tasks.named("preBuild").configure { dependsOn(prepareAmiri) }
