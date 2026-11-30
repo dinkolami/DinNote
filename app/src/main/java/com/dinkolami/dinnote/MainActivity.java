@@ -5374,10 +5374,28 @@ public class MainActivity extends Activity {
  }
  void showTafsirVerseEditor(String bookKey,int surah,int verse,String ayah,TextView indicator){
   if(!isTafsirBook(bookKey)||!TafsirIndex.valid(surah,verse))return;
+  String value=prefs.getString("tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse),"");
+  if(value.trim().isEmpty()){editTafsirVerse(bookKey,surah,verse,ayah,indicator);return;}
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);panel.addView(q);
+  TextView editButton=text("✎  Edit",15);editButton.setTextColor(0xff176b47);editButton.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(editButton);
+  Runnable editAction=()->editTafsirVerse(bookKey,surah,verse,ayah,indicator);
+  editButton.setOnClickListener(v->editAction.run());
+  ScrollView scroll=new ScrollView(this);TextView body=text("",19);body.setText(readerLabelText(value));applySharedTextMetrics(body);body.setTextColor(0xff303c43);body.setPadding(dp(4),dp(8),dp(4),dp(16));scroll.addView(body);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  android.view.GestureDetector detector=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
+   @Override public boolean onDown(android.view.MotionEvent e){return true;}
+   @Override public boolean onDoubleTap(android.view.MotionEvent e){editAction.run();return true;}
+  });
+  body.setOnTouchListener((v,event)->detector.onTouchEvent(event));
+  tafsirPageBook=bookKey;tafsirPageSurah=surah;mountTafsirPage(TafsirIndex.name(surah)+" · "+verse,panel,()->showTafsirIndex(bookKey));
+ }
+ void editTafsirVerse(String bookKey,int surah,int verse,String ayah,TextView indicator){
+  if(!isTafsirBook(bookKey)||!TafsirIndex.valid(surah,verse))return;
   String storageKey="tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setTextIsSelectable(true);panel.addView(q);
   EditText field=new EditText(this);field.setHint("Masukkan kandungan tafsir");field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(prefs.getString(storageKey,""));field.setMinLines(5);panel.addView(field,new LinearLayout.LayoutParams(-1,0,1));
+  TextView ready=text("Paparan Siap",15);ready.setTextColor(0xff176b47);ready.setGravity(Gravity.END);ready.setPadding(dp(8),dp(10),dp(8),dp(10));panel.addView(ready,1);ready.setOnClickListener(v->{if(field.getText().toString().trim().isEmpty()){showTafsirIndex(bookKey);return;}((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(field.getWindowToken(),0);showTafsirVerseEditor(bookKey,surah,verse,ayah,indicator);});
   field.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence t,int start,int count,int after){}
    public void onTextChanged(CharSequence t,int start,int before,int count){}
