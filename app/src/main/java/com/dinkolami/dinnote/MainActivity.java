@@ -1722,8 +1722,29 @@ public class MainActivity extends Activity {
    fm.descent=Math.max(1,fm.descent-reduction);
   }
  }
+
+ class QuranFlowerSpan extends android.text.style.ReplacementSpan {
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){return Math.max(1,Math.round(p.getTextSize()*0.85f));}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
+   android.graphics.Paint flower=new android.graphics.Paint(p);flower.setColor(0xffb39855);flower.setStyle(android.graphics.Paint.Style.STROKE);flower.setStrokeWidth(Math.max(0.8f,p.getTextSize()*0.045f));
+   float size=p.getTextSize(),cx=x+size*0.425f,cy=y+(p.ascent()+p.descent())/2f;
+   c.save();c.translate(cx,cy);
+   for(int i=0;i<8;i++){c.save();c.rotate(i*45f);c.drawOval(-size*.075f,-size*.30f,size*.075f,-size*.065f,flower);c.restore();}
+   c.drawCircle(0,0,size*.065f,flower);c.restore();
+  }
+ }
+ void applyQuranOrnaments(android.text.Spannable value){
+  // Explicit Quran delimiters only; ordinary parentheses are never guessed to be Quran.
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:[﴿﴾][^﴿﴾\\n]+[﴿﴾]|[❴❵][^❴❵\\n]+[❴❵])").matcher(value);
+  while(m.find()){
+   if(!java.util.regex.Pattern.compile("\\p{IsArabic}").matcher(m.group()).find())continue;
+   value.setSpan(new QuranFlowerSpan(),m.start(),m.start()+1,33);
+   value.setSpan(new QuranFlowerSpan(),m.end()-1,m.end(),33);
+  }
+ }
  android.text.SpannableStringBuilder readerLabelText(String source){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
+  applyQuranOrnaments(out);
   java.util.regex.Matcher pages=java.util.regex.Pattern.compile("(?m)^---MSASAL:([0-9]{1,7})---[ \\t]*$").matcher(out.toString());
   while(pages.find()){
    out.setSpan(new OriginalPageSpan("❖ Muka Surat "+pages.group(1)+" ❖"),pages.start(),pages.end(),33);
