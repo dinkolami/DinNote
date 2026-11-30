@@ -5487,21 +5487,21 @@ public class MainActivity extends Activity {
   for(String book:new String[]{first,second}){
    LinearLayout pane=new LinearLayout(this);pane.setOrientation(1);pane.setPadding(dp(8),dp(6),dp(8),dp(6));columns.addView(pane,wide?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
    TextView title=text(prefs.getString("title_"+book,book),17);title.setTextColor(0xff176b47);pane.addView(title);
-   ScrollView scroll=new ScrollView(this);pane.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+   android.widget.ListView scroll=new android.widget.ListView(this);scroll.setDivider(null);scroll.setDividerHeight(0);scroll.setCacheColorHint(android.graphics.Color.TRANSPARENT);pane.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
    String key="tafsir_verse_"+book+"_"+TafsirIndex.verseKey(surah,verse);
    mountTafsirCompareWindow(pane,scroll,prefs.getString(key,""));
   }
   mountTafsirPage("Compare · Ayat "+verse,panel,()->showTafsirCompareTree(surah,verse,ayah));
  }
- // Compare only: keep a bounded reading window per pane, never accumulate rendered pages.
- void mountTafsirCompareWindow(LinearLayout pane,ScrollView scroll,String source){
+ // Compare only: recycle visible text blocks using native ListView scrolling.
+ void mountTafsirCompareWindow(LinearLayout pane,android.widget.ListView scroll,String source){
   ArrayList<Integer> offsets=new ArrayList<>();offsets.add(0);
   int pos=0;
   while(pos<source.length()){
    int end=pos,words=0;boolean inWord=false;
-   while(end<source.length()&&end-pos<16000){
+   while(end<source.length()&&end-pos<4000){
     char c=source.charAt(end);
-    if(Character.isWhitespace(c)){if(inWord){words++;inWord=false;}if(words>=1000){end++;break;}}
+    if(Character.isWhitespace(c)){if(inWord){words++;inWord=false;}if(words>=250){end++;break;}}
     else inWord=true;
     end++;
    }
@@ -5528,84 +5528,41 @@ public class MainActivity extends Activity {
    for(int j=2;j>=0;j--)if(depth[j]>0)suffix.append("</").append(names[j]).append(">");
    prefixes.add(prefix.toString());suffixes.add(suffix.toString());
   }
-  TextView body=text("",18);applySharedTextMetrics(body);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setGravity(Gravity.RIGHT);body.setTextIsSelectable(true);scroll.addView(body);
-  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);pane.addView(nav);
-  int[] page={0},direction={0};boolean[] loading={false};Runnable[] render={null};
-  java.util.HashMap<Integer,CharSequence> cache=new java.util.HashMap<>();
+  final int count=offsets.size()-1;
+  final android.util.LruCache<Integer,CharSequence> cache=new android.util.LruCache<>(12);
   java.util.function.IntFunction<CharSequence> prepare=p->{
    CharSequence value=cache.get(p);
    if(value==null){value=readerLabelText(prefixes.get(p)+source.substring(offsets.get(p),offsets.get(p+1))+suffixes.get(p));cache.put(p,value);}
    return value;
   };
-  Button previous=action("‹",nav,()->{if(!loading[0]&&page[0]>0){direction[0]=-1;page[0]--;render[0].run();}});
-  TextView counter=text("",12);counter.setGravity(Gravity.CENTER);nav.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
-  Button next=action("›",nav,()->{if(!loading[0]&&page[0]+2<offsets.size()){direction[0]=1;page[0]++;render[0].run();}});
-  previous.setContentDescription("Bahagian sebelumnya");next.setContentDescription("Bahagian seterusnya");
-  render[0]=()->{
-   loading[0]=true;int p=page[0],move=direction[0];
-   cache.keySet().removeIf(k->Math.abs(k-p)>1);
-   body.setText(prepare.apply(p));
-   counter.setText((p+1)+" / "+(offsets.size()-1));previous.setEnabled(p>0);next.setEnabled(p+2<offsets.size());
-   scroll.requestLayout();
-   scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
-    public void onGlobalLayout(){
-     scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-     scroll.scrollTo(0,move<0?Math.max(0,body.getHeight()-scroll.getHeight()):0);
-     loading[0]=false;
+  scroll.setAdapter(new android.widget.BaseAdapter(){
+   public int getCount(){return count;}
+   public Object getItem(int p){return p;}
+   public long getItemId(int p){return p;}
+   public boolean isEnabled(int p){return false;}
+   public View getView(int p,View recycled,android.view.ViewGroup parent){
+    TextView body;
+    if(recycled instanceof TextView)body=(TextView)recycled;
+    else{
+     body=text("",18);applySharedTextMetrics(body);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setGravity(Gravity.RIGHT);
+     body.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1,-2));
+     body.setPadding(0,0,0,0);
     }
-   });
-   scroll.postDelayed(()->{
-    if(!scroll.isAttachedToWindow()||page[0]!=p)return;
-    if(p+2<offsets.size())prepare.apply(p+1);
-   },180);
-   scroll.postDelayed(()->{
-    if(!scroll.isAttachedToWindow()||page[0]!=p)return;
-    if(p>0)prepare.apply(p-1);
-   },360);
-  };
-  // One edge gesture per touch sequence; no competing scroll-change navigation.
-  float[] lastY={0},lastX={0},pull={0};boolean[] used={false};
-  // Also transition on arrival at an edge, including a fling. Share the gesture guard.
-  scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
-   if(loading[0]||used[0])return;
-   int step=y>oldY&&!scroll.canScrollVertically(1)&&page[0]+2<offsets.size()?1:
-    y<oldY&&!scroll.canScrollVertically(-1)&&page[0]>0?-1:0;
-   if(step==0)return;
-   used[0]=true;loading[0]=true;
-   final int target=step;
-   scroll.post(()->{
-    if(!scroll.isAttachedToWindow()){loading[0]=false;return;}
-    scroll.fling(0);direction[0]=target;page[0]+=target;render[0].run();
-   });
-  });
-  scroll.setOnTouchListener((v,event)->{
-   int action=event.getActionMasked();
-   if(action==android.view.MotionEvent.ACTION_DOWN){
-    lastY[0]=event.getY();lastX[0]=event.getX();pull[0]=0;used[0]=false;
-   }else if(action==android.view.MotionEvent.ACTION_MOVE){
-    if(used[0])return true;
-    float dy=event.getY()-lastY[0],dx=event.getX()-lastX[0];
-    lastY[0]=event.getY();lastX[0]=event.getX();
-    if(loading[0]){pull[0]=0;return false;}
-    boolean top=!scroll.canScrollVertically(-1),bottom=!scroll.canScrollVertically(1);
-    int step=dy>0&&top&&page[0]>0?-1:dy<0&&bottom&&page[0]+2<offsets.size()?1:0;
-    if(step==0||Math.abs(dx)>Math.abs(dy)){pull[0]=0;return false;}
-    if(pull[0]*dy<0)pull[0]=0;
-    pull[0]+=dy;
-    if(Math.abs(pull[0])>=dp(8)){
-     used[0]=true;pull[0]=0;
-     android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);
-     cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);scroll.onTouchEvent(cancel);cancel.recycle();
-     scroll.fling(0);
-     if(step<0)previous.performClick();else next.performClick();
-     return true;
-    }
-   }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
-    boolean consumed=used[0];used[0]=false;pull[0]=0;return consumed;
+    body.setText(prepare.apply(p));return body;
    }
-   return used[0];
   });
-  render[0].run();
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);pane.addView(nav);
+  Button previous=action("‹",nav,()->scroll.setSelection(Math.max(0,scroll.getFirstVisiblePosition()-4)));
+  TextView counter=text("",12);counter.setGravity(Gravity.CENTER);nav.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
+  Button next=action("›",nav,()->scroll.setSelection(Math.min(count-1,scroll.getFirstVisiblePosition()+4)));
+  previous.setContentDescription("Bahagian sebelumnya");next.setContentDescription("Bahagian seterusnya");
+  scroll.setOnScrollListener(new android.widget.AbsListView.OnScrollListener(){
+   public void onScrollStateChanged(android.widget.AbsListView view,int state){}
+   public void onScroll(android.widget.AbsListView view,int first,int visible,int total){
+    counter.setText((first/4+1)+" / "+Math.max(1,(count+3)/4));
+    previous.setEnabled(first>0||scroll.canScrollVertically(-1));next.setEnabled(scroll.canScrollVertically(1)||first+visible<total);
+   }
+  });
  }
  String bookImportName(android.net.Uri uri){
   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
