@@ -1684,8 +1684,14 @@ public class MainActivity extends Activity {
     int[] p=ranges.get(i);out.delete(p[2],p[3]);out.delete(p[0],p[1]);int end=p[0]+p[2]-p[1];
     if(end>p[0])out.setSpan(k==2?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(k==0||k==3?1:2),p[0],end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    }
-  }return out;
+  }
+  java.util.regex.Matcher colors=java.util.regex.Pattern.compile("<color=#([0-9a-fA-F]{6})>(.*?)</color>",java.util.regex.Pattern.DOTALL).matcher(out.toString());
+  java.util.ArrayList<int[]> cr=new java.util.ArrayList<>();
+  while(colors.find())cr.add(new int[]{colors.start(),colors.start(2),colors.end(2),colors.end(),(int)(0xff000000L|Long.parseLong(colors.group(1),16))});
+  for(int j=cr.size()-1;j>=0;j--){int[] p=cr.get(j);out.delete(p[2],p[3]);out.delete(p[0],p[1]);if(p[2]>p[1])out.setSpan(new UserFontColorSpan(p[4]),p[0],p[0]+p[2]-p[1],33);}
+  return out;
  }
+ class UserFontColorSpan extends android.text.style.ForegroundColorSpan {UserFontColorSpan(int color){super(color);}}
  class SectionIndentSpan extends android.text.style.LeadingMarginSpan.Standard {
   SectionIndentSpan(){super(dp(24),0);}
  }
@@ -1827,15 +1833,18 @@ public class MainActivity extends Activity {
   for(android.text.style.UnderlineSpan span:e.getSpans(0,e.length(),android.text.style.UnderlineSpan.class)){
    int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a<0||b<=a)continue;underline[a]++;underline[b]--;
   }
+  int[] colors=new int[e.length()];
+  for(UserFontColorSpan span:e.getSpans(0,e.length(),UserFontColorSpan.class)){int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a>=0&&b>a)java.util.Arrays.fill(colors,a,b,span.getForegroundColor());}
   int bc=0,ic=0,uc=0;
   for(int j=0;j<e.length();j++){bc+=bold[j];ic+=italic[j];uc+=underline[j];changes[j]=(bc>0?1:0)|(ic>0?2:0)|(uc>0?4:0);}
   while(i<e.length()){
    if(e.charAt(i)=='\n'||e.charAt(i)=='\u2063'){out.append(e.charAt(i));i++;continue;}
    int mask=changes[i],end=i+1;
-   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&changes[end]==mask)end++;
+   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&changes[end]==mask&&colors[end]==colors[i])end++;
+   if(colors[i]!=0)out.append(String.format(java.util.Locale.ROOT,"<color=#%06X>",colors[i]&0xffffff));
    if((mask&4)!=0)out.append("<u>");if((mask&1)!=0)out.append("<b>");if((mask&2)!=0)out.append("<i>");
    out.append(e,i,end);
-   if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");i=end;
+   if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");if(colors[i]!=0)out.append("</color>");i=end;
   }return normalizeStructuralMarkers(out.toString());
  }
  void applyLiveStyle(int kind){
@@ -3979,6 +3988,7 @@ public class MainActivity extends Activity {
   italicButton.setTypeface(null,android.graphics.Typeface.ITALIC);italicButton.setContentDescription("Condong: tandakan teks terpilih");
   // Keep underline next to bold and italic, visible before horizontally scrolled list tools.
   Button underlineButton=action("U̲",formatBar,()->applyLiveStyle(4));
+  Button colorButton=action("A̲",formatBar,()->showFontColorPicker());colorButton.setTextColor(0xffa42e2e);colorButton.setContentDescription("Warna tulisan");
   Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else insertEditorText("@# ");}).show());
   bulletButton.setContentDescription("Masukkan senarai");
   Button numberedButton=action("1)",formatBar,()->insertNumberedList());
@@ -4687,6 +4697,17 @@ public class MainActivity extends Activity {
     editor.getText().replace(insertA,insertB,prefix+chosen+"\n---KOTAKTAMAT---\n");
     editor.setSelection(insertA+prefix.length(),insertA+prefix.length()+chosen.length());
    }).show();
+ }
+ void showFontColorPicker(){
+  if(editor==null)return;final EditText target=editor;
+  final int a=Math.min(target.getSelectionStart(),target.getSelectionEnd()),b=Math.max(target.getSelectionStart(),target.getSelectionEnd());
+  if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
+  final int[] colors={0xff171717,0xffc62828,0xff1565c0,0xff087443,0xffb8860b,0xff7b1fa2,0xffe65100,0xff757575,0};
+  new AlertDialog.Builder(this).setTitle("Warna tulisan").setItems(new String[]{"Hitam","Merah","Biru","Hijau","Emas","Ungu","Jingga","Kelabu","Warna asal"},(d,i)->{
+   if(editor!=target||b>target.length())return;android.text.Editable e=target.getText();
+   for(UserFontColorSpan span:e.getSpans(a,b,UserFontColorSpan.class)){int x=e.getSpanStart(span),y=e.getSpanEnd(span),color=span.getForegroundColor();if(x>=b||y<=a)continue;e.removeSpan(span);if(x<a)e.setSpan(new UserFontColorSpan(color),x,a,33);if(y>b)e.setSpan(new UserFontColorSpan(color),b,y,33);}
+   if(colors[i]!=0)e.setSpan(new UserFontColorSpan(colors[i]),a,b,33);target.setSelection(a,b);save();
+  }).show();
  }
  void showDividerPicker(){
   final String[] labels={"Bunga","Simpulan","Hiasan"};
