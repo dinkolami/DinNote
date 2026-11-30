@@ -5292,7 +5292,7 @@ public class MainActivity extends Activity {
   }).show()).setNeutralButton("Susunan asal",(dg,w)->{prefs.edit().putBoolean("book_manual_order",false).apply();notesPage();}).setNegativeButton("Selesai",(dg,w)->notesPage()).show();
  }
  void showBookAddMenu(){
-  new AlertDialog.Builder(this).setTitle("Tambah kitab").setItems(new String[]{"Tulis / tampal teks","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual"},(d,i)->{
+  new AlertDialog.Builder(this).setTitle("Tambah kitab").setItems(new String[]{"Tulis / tampal teks","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual","Template Tafsir · List Tree"},(d,i)->{
    if(i==0)edit(null);
    else if(i==1){Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/html","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/epub+zip","application/pdf","application/zip","application/octet-stream"});startActivityForResult(intent,BOOK_TEXT_IMPORT);}
    else if(i==2)startContentImport();
@@ -5303,8 +5303,33 @@ public class MainActivity extends Activity {
    else if(i==7)showLectureComposer();
    else if(i==8)showThematicIndex();
    else if(i==9)showBookManagement();
-   else showManualBookOrder();
+   else if(i==10)showManualBookOrder();
+   else showTafsirIndex();
   }).show();
+ }
+ void showTafsirIndex(){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+  ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(480),getResources().getDisplayMetrics().heightPixels/2)));
+  final LinearLayout[] expanded={null};final TextView[] activeArrow={null};
+  for(int n=1;n<=TafsirIndex.SURAH_COUNT;n++){
+   final int surah=n;
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(9),dp(8),dp(9));row.setBackground(rounded(0xfffffefd,0xffd7c69d,8));tree.addView(row,new LinearLayout.LayoutParams(-1,-2));
+   TextView arrow=text("▸",16);arrow.setTextColor(0xffb59a55);row.addView(arrow);
+   TextView number=text("  "+surah+"  ",13);number.setTextColor(0xffb59a55);row.addView(number);
+   TextView name=text(TafsirIndex.name(surah),19);name.setTextColor(0xff176b47);name.setGravity(Gravity.RIGHT);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+   TextView count=text("  "+TafsirIndex.verseCount(surah)+" ayat",12);row.addView(count);
+   LinearLayout children=new LinearLayout(this);children.setOrientation(1);children.setVisibility(View.GONE);tree.addView(children);
+   row.setOnClickListener(v->{
+    boolean wasOpen=expanded[0]==children;
+    if(expanded[0]!=null){expanded[0].removeAllViews();expanded[0].setVisibility(View.GONE);activeArrow[0].setText("▸");expanded[0]=null;activeArrow[0]=null;}
+    if(wasOpen)return;
+    for(int verse=1;verse<=TafsirIndex.verseCount(surah);verse++){
+     TextView entry=text("   "+verse+"     ◦     Ayat "+TafsirIndex.verseKey(surah,verse),14);entry.setTextColor(0xff176b47);entry.setPadding(dp(18),dp(8),dp(8),dp(8));children.addView(entry);
+    }
+    children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
+   });
+  }
+  new AlertDialog.Builder(this).setTitle("Template Tafsir · Indeks al-Quran").setView(panel).setNegativeButton("Tutup",null).show();
  }
  String bookImportName(android.net.Uri uri){
   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
