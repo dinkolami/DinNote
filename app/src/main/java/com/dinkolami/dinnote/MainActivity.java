@@ -5335,6 +5335,14 @@ public class MainActivity extends Activity {
   }
   tafsirQuran=chapters;return chapters;
  }
+ private android.graphics.Typeface tafsirQuranFace;
+ android.graphics.Typeface getTafsirQuranFace(){
+  if(tafsirQuranFace==null){
+   try{tafsirQuranFace=android.graphics.Typeface.createFromAsset(getAssets(),"amiriquran/AmiriQuran-Regular.ttf");}
+   catch(Exception failure){android.util.Log.e("DinNote","Amiri Quran unavailable",failure);tafsirQuranFace=android.graphics.Typeface.DEFAULT;Toast.makeText(this,"Font Amiri Quran tidak tersedia",Toast.LENGTH_LONG).show();}
+  }
+  return tafsirQuranFace;
+ }
  void showTafsirIndex(){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(480),getResources().getDisplayMetrics().heightPixels/2)));
@@ -5358,7 +5366,7 @@ public class MainActivity extends Activity {
      String ayah;
      try{ayah=loadTafsirQuran().getJSONObject(surah-1).getJSONArray("verses").getJSONObject(verse-1).getString("text");}
      catch(Exception failure){ayah="Ayat "+TafsirIndex.verseKey(surah,verse)+" · Teks belum tersedia";}
-     TextView entry=text(ayah,19);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(true);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));
+     TextView entry=text(ayah,19);entry.setTypeface(getTafsirQuranFace());entry.setIncludeFontPadding(true);entry.setLineSpacing(dp(5),1f);entry.setTextColor(0xff176b47);entry.setGravity(Gravity.RIGHT);entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);entry.setTextIsSelectable(true);verseRow.addView(entry,new LinearLayout.LayoutParams(0,-2,1));
     }
     children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
    });
