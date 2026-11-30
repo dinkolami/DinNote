@@ -5358,12 +5358,26 @@ public class MainActivity extends Activity {
    if(ok){dialog.dismiss();openSection(true);showTafsirIndex(key);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   }));dialog.show();
  }
+ private boolean tafsirPageActive=false;
+ private String tafsirPageBook=null;
+ private int tafsirPageSurah=0;
+ void mountTafsirPage(String title,LinearLayout content,Runnable back){
+  tafsirPageActive=true;
+  root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffaf9f4);
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(12),dp(8),dp(12),dp(8));
+  TextView backButton=text("‹",28);backButton.setContentDescription("Kembali");backButton.setPadding(dp(12),dp(4),dp(16),dp(4));backButton.setOnClickListener(v->back.run());bar.addView(backButton);
+  TextView heading=text(title,19);heading.setTextColor(0xff176b47);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));root.addView(bar);
+  root.addView(content,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+ }
+ void leaveTafsirPage(){
+  tafsirPageActive=false;tafsirPageBook=null;tafsirPageSurah=0;selected=null;openSection(true);
+ }
  void showTafsirVerseEditor(String bookKey,int surah,int verse,String ayah,TextView indicator){
   if(!isTafsirBook(bookKey)||!TafsirIndex.valid(surah,verse))return;
   String storageKey="tafsir_verse_"+bookKey+"_"+TafsirIndex.verseKey(surah,verse);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   TextView q=text(ayah,21);q.setTypeface(getTafsirQuranFace());q.setTextColor(0xff176b47);q.setGravity(Gravity.RIGHT);q.setTextIsSelectable(true);panel.addView(q);
-  EditText field=new EditText(this);field.setHint("Masukkan kandungan tafsir");field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(prefs.getString(storageKey,""));field.setMinLines(5);field.setMaxLines(12);panel.addView(field,new LinearLayout.LayoutParams(-1,-2));
+  EditText field=new EditText(this);field.setHint("Masukkan kandungan tafsir");field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setText(prefs.getString(storageKey,""));field.setMinLines(5);panel.addView(field,new LinearLayout.LayoutParams(-1,0,1));
   field.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence t,int start,int count,int after){}
    public void onTextChanged(CharSequence t,int start,int before,int count){}
@@ -5373,12 +5387,11 @@ public class MainActivity extends Activity {
     boolean filled=!t.toString().trim().isEmpty();indicator.setText(filled?"✓":"◦");indicator.setTextColor(filled?0xff176b47:0xff8b9290);
    }
   });
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle(TafsirIndex.name(surah)+" · "+verse).setView(panel).setNegativeButton("Tutup",null).create();
-  dialog.show();
+  tafsirPageBook=bookKey;tafsirPageSurah=surah;mountTafsirPage(TafsirIndex.name(surah)+" · "+verse,panel,()->showTafsirIndex(bookKey));
  }
  void showTafsirIndex(String bookKey){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
-  ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(480),getResources().getDisplayMetrics().heightPixels/2)));
+  ScrollView scroll=new ScrollView(this);LinearLayout tree=new LinearLayout(this);tree.setOrientation(1);scroll.addView(tree);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   final LinearLayout[] expanded={null};final TextView[] activeArrow={null};
   for(int n=1;n<=TafsirIndex.SURAH_COUNT;n++){
    final int surah=n;
@@ -5411,7 +5424,7 @@ public class MainActivity extends Activity {
     children.setVisibility(View.VISIBLE);arrow.setText("▾");expanded[0]=children;activeArrow[0]=arrow;
    });
   }
-  new AlertDialog.Builder(this).setTitle(bookKey==null?"Template Tafsir · Indeks al-Quran":prefs.getString("title_"+bookKey,"Kitab Tafsir")).setView(panel).setNegativeButton("Tutup",null).show();
+  tafsirPageBook=bookKey;tafsirPageSurah=0;mountTafsirPage(bookKey==null?"Template Tafsir · Indeks al-Quran":prefs.getString("title_"+bookKey,"Kitab Tafsir"),panel,()->leaveTafsirPage());
  }
  String bookImportName(android.net.Uri uri){
   try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -6328,5 +6341,5 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ public void onBackPressed(){if(tafsirPageActive){if(tafsirPageSurah!=0)showTafsirIndex(tafsirPageBook);else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
