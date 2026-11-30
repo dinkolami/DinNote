@@ -5551,7 +5551,7 @@ public class MainActivity extends Activity {
     public void onGlobalLayout(){
      scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
      scroll.scrollTo(0,move<0?Math.max(0,body.getHeight()-scroll.getHeight()):0);
-     scroll.post(()->{loading[0]=false;});
+     loading[0]=false;
     }
    });
    scroll.postDelayed(()->{
@@ -5563,40 +5563,34 @@ public class MainActivity extends Activity {
     if(p>0)prepare.apply(p-1);
    },360);
   };
-  scroll.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
-   if(loading[0])return;
-   int move=0;
-   if(y>oldY&&y>0&&page[0]+2<offsets.size()&&y+scroll.getHeight()>=body.getHeight()-dp(8))move=1;
-   else if(y<oldY&&y==0&&page[0]>0)move=-1;
-   if(move!=0){
-    final int step=move;loading[0]=true;
-    scroll.post(()->{if(!scroll.isAttachedToWindow()){loading[0]=false;return;}direction[0]=step;page[0]+=step;render[0].run();});
-   }
-  });
-  // At the top, ScrollView cannot report further negative scroll changes.
-  // Detect a deliberate downward finger pull and reuse the previous-page action.
-  float[] edgeY={0},edgeX={0};boolean[] edgeArmed={false},edgeUsed={false};
+  // One edge gesture per touch sequence; no competing scroll-change navigation.
+  float[] lastY={0},lastX={0},pull={0};boolean[] used={false};
   scroll.setOnTouchListener((v,event)->{
-   switch(event.getActionMasked()){
-    case android.view.MotionEvent.ACTION_DOWN:
-     edgeY[0]=event.getY();edgeX[0]=event.getX();edgeArmed[0]=scroll.getScrollY()==0;edgeUsed[0]=false;break;
-    case android.view.MotionEvent.ACTION_MOVE:
-     if(loading[0]||edgeUsed[0])break;
-     if(scroll.getScrollY()>0){edgeArmed[0]=false;break;}
-     if(!edgeArmed[0]){edgeArmed[0]=true;edgeY[0]=event.getY();edgeX[0]=event.getX();break;}
-     float dy=event.getY()-edgeY[0],dx=event.getX()-edgeX[0];
-     if(page[0]>0&&dy>dp(24)&&dy>Math.abs(dx)*1.3f){
-      edgeUsed[0]=true;
-      android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);
-      cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);scroll.onTouchEvent(cancel);cancel.recycle();
-      previous.performClick();return true;
-     }
-     break;
-    case android.view.MotionEvent.ACTION_UP:
-    case android.view.MotionEvent.ACTION_CANCEL:
-     edgeArmed[0]=false;if(edgeUsed[0]){edgeUsed[0]=false;return true;}break;
+   int action=event.getActionMasked();
+   if(action==android.view.MotionEvent.ACTION_DOWN){
+    lastY[0]=event.getY();lastX[0]=event.getX();pull[0]=0;used[0]=false;
+   }else if(action==android.view.MotionEvent.ACTION_MOVE){
+    if(used[0])return true;
+    float dy=event.getY()-lastY[0],dx=event.getX()-lastX[0];
+    lastY[0]=event.getY();lastX[0]=event.getX();
+    if(loading[0]){pull[0]=0;return false;}
+    boolean top=!scroll.canScrollVertically(-1),bottom=!scroll.canScrollVertically(1);
+    int step=dy>0&&top&&page[0]>0?-1:dy<0&&bottom&&page[0]+2<offsets.size()?1:0;
+    if(step==0||Math.abs(dx)>Math.abs(dy)){pull[0]=0;return false;}
+    if(pull[0]*dy<0)pull[0]=0;
+    pull[0]+=dy;
+    if(Math.abs(pull[0])>=dp(8)){
+     used[0]=true;pull[0]=0;
+     android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);
+     cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);scroll.onTouchEvent(cancel);cancel.recycle();
+     scroll.fling(0);
+     if(step<0)previous.performClick();else next.performClick();
+     return true;
+    }
+   }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){
+    boolean consumed=used[0];used[0]=false;pull[0]=0;return consumed;
    }
-   return edgeUsed[0];
+   return used[0];
   });
   render[0].run();
  }
