@@ -2360,6 +2360,9 @@ public class MainActivity extends Activity {
   renderBoxReading(body,collection.toString(),new int[]{13,15,16,18}[level],key);
  }
  void showReaderActions(String key,boolean compact){
+  if(!key.startsWith("m_")&&prefs.getString(key,"").contains("DINPHOTO:")){new AlertDialog.Builder(this).setTitle("Nota").setItems(new String[]{"Lihat gambar","Tindakan nota"},(d,i)->{if(i==0)showPhotoLinks(false);else showReaderActionsBase(key,compact);}).show();return;}showReaderActionsBase(key,compact);
+ }
+ void showReaderActionsBase(String key,boolean compact){
   boolean book=key.startsWith("m_");
   String noun=book?"kitab":"nota";
   String[] labels=compact?new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Mod swipe halaman","Tukar satu / dua kolum","Padam"}:new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Padam"};
@@ -4004,6 +4007,7 @@ public class MainActivity extends Activity {
     if(i==0)showEditorFindReplace();else if(i==1){clearSelectedFormatting();refreshFormatting.run();}else showEditorFormatPresets();
    }).show());
   toolsButton.setContentDescription("Alat penyuntingan tambahan");
+  if(!maktabah){Button photoButton=action("📷",formatBar,()->showPhotoLinks(true));photoButton.setContentDescription("Catatan bergambar");}
   Button referenceButton=action("▥",formatBar,()->chooseStudyReference());referenceButton.setContentDescription("Dual View Maktabah");
   if(isTafsirVerseKey(key)){for(Button extra:new Button[]{checklistButton,readingTagPicker,dividerButton,boxButton})extra.setVisibility(View.GONE);bulletButton.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Senarai").setItems(new String[]{"Bullet","Nombor biasa"},(d,i)->insertEditorText(i==0?"• ":"1. ")).show());}
   editorRoot.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{boolean wide=rr-l>=dp(600);if(wide&&formatScroll.getParent()==editorRoot){formatBar.removeView(toolsButton);bar.addView(toolsButton,bar.indexOfChild(historyButtons[0]));compactFormatButtons(formatBar,true);editorRoot.removeView(formatScroll);spacer.setVisibility(View.GONE);bar.addView(formatScroll,bar.indexOfChild(spacer),new LinearLayout.LayoutParams(0,-2,1));formatScroll.post(()->formatScroll.scrollTo(0,0));}else if(!wide&&formatScroll.getParent()==bar){bar.removeView(toolsButton);formatBar.addView(toolsButton,formatBar.indexOfChild(referenceButton));compactFormatButtons(formatBar,false);bar.removeView(formatScroll);spacer.setVisibility(View.VISIBLE);editorRoot.addView(formatScroll,editorRoot.indexOfChild(metadataTitle)+1,new LinearLayout.LayoutParams(-1,-2));}});
@@ -6141,8 +6145,64 @@ public class MainActivity extends Activity {
   sheet.getCanvas().drawText(numberText,width-margin-footer.measureText(numberText),height-27,footer);
   pdf.finishPage(sheet);
  }
+ static final int DIN_PHOTO_PICK=27181,DIN_PHOTO_CAMERA=27182;
+ android.net.Uri pendingDinPhoto;
+ void showPhotoLinks(boolean editing){
+  String body=editing&&editor!=null?editor.getText().toString():selected==null?"":prefs.getString(selected,"");
+  java.util.ArrayList<String> labels=new java.util.ArrayList<>(), links=new java.util.ArrayList<>();
+  if(editing){labels.add("Tangkap gambar baharu");labels.add("Pilih gambar sedia ada");}
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("DINPHOTO:([A-Za-z0-9_-]+)").matcher(body);
+  while(m.find()){links.add(m.group());labels.add("Gambar "+links.size());}
+  if(labels.isEmpty()){Toast.makeText(this,"Tiada gambar",Toast.LENGTH_SHORT).show();return;}
+  new AlertDialog.Builder(this).setTitle("Catatan Bergambar").setItems(labels.toArray(new String[0]),(d,i)->{
+   if(editing&&i==0){captureDinPhoto();return;}
+   if(editing&&i==1){try{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.setType("image/*");pick.addCategory(Intent.CATEGORY_OPENABLE);pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(pick,DIN_PHOTO_PICK);}catch(Exception e){Toast.makeText(this,"Galeri tidak tersedia",Toast.LENGTH_SHORT).show();}return;}
+   String marker=links.get(i-(editing?2:0));showDinPhoto(marker,editing);
+  }).setNegativeButton("Tutup",null).show();
+ }
+ void captureDinPhoto(){
+  if(android.os.Build.VERSION.SDK_INT<29){Toast.makeText(this,"Kamera memerlukan Android 10 atau lebih baharu",Toast.LENGTH_SHORT).show();return;}
+  try{
+   android.content.ContentValues values=new android.content.ContentValues();
+   values.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"DinNote_"+System.currentTimeMillis()+".jpg");
+   values.put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/jpeg");
+   values.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,"Pictures/DinNote");
+   pendingDinPhoto=getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+   if(pendingDinPhoto==null)throw new java.io.IOException();
+   Intent camera=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+   camera.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,pendingDinPhoto);
+   camera.setClipData(android.content.ClipData.newRawUri("DinNote",pendingDinPhoto));
+   camera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+   startActivityForResult(camera,DIN_PHOTO_CAMERA);
+  }catch(Exception e){if(pendingDinPhoto!=null)try{getContentResolver().delete(pendingDinPhoto,null,null);}catch(Exception ignored){}pendingDinPhoto=null;Toast.makeText(this,"Kamera tidak tersedia",Toast.LENGTH_SHORT).show();}
+ }
+ void insertDinPhoto(android.net.Uri uri){
+  if(editor==null||uri==null)return;
+  String encoded=android.util.Base64.encodeToString(uri.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.URL_SAFE|android.util.Base64.NO_WRAP|android.util.Base64.NO_PADDING);
+  insertEditorText("\nDINPHOTO:"+encoded+"\n");
+ }
+ void showDinPhoto(String marker,boolean editing){
+  android.widget.ImageView image=new android.widget.ImageView(this);image.setAdjustViewBounds(true);
+  android.graphics.Bitmap bitmap=null;
+  try{
+   String address=new String(android.util.Base64.decode(marker.substring(9),android.util.Base64.URL_SAFE),java.nio.charset.StandardCharsets.UTF_8);
+   android.net.Uri uri=android.net.Uri.parse(address);
+   if(!"content".equals(uri.getScheme()))throw new java.io.IOException();
+   android.graphics.BitmapFactory.Options opt=new android.graphics.BitmapFactory.Options();opt.inJustDecodeBounds=true;
+   try(java.io.InputStream in=getContentResolver().openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,opt);}
+   opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>2400)opt.inSampleSize*=2;
+   opt.inJustDecodeBounds=false;
+   try(java.io.InputStream in=getContentResolver().openInputStream(uri)){bitmap=android.graphics.BitmapFactory.decodeStream(in,null,opt);}
+  }catch(Exception ignored){}
+  AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Gambar").setPositiveButton("Tutup",null);
+  if(bitmap==null)dialog.setMessage("Gambar tidak ditemui atau akses tidak tersedia.");else{image.setImageBitmap(bitmap);dialog.setView(image);}
+  if(editing)dialog.setNeutralButton("Buang pautan",(d,w)->{if(editor!=null){int pos=editor.getText().toString().indexOf(marker);if(pos>=0)editor.getText().delete(pos,pos+marker.length());}});
+  dialog.show();
+ }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==DIN_PHOTO_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null){try{getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);insertDinPhoto(data.getData());}catch(Exception e){Toast.makeText(this,"Akses gambar tidak dapat disimpan",Toast.LENGTH_SHORT).show();}}return;}
+  if(request==DIN_PHOTO_CAMERA){android.net.Uri uri=pendingDinPhoto;pendingDinPhoto=null;if(result==RESULT_OK)insertDinPhoto(uri);else if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   android.net.Uri uri=data.getData();
   if(request==PDF_EXPORT_CREATE){try{writePdfExport(uri);Toast.makeText(this,"PDF berjaya disimpan",Toast.LENGTH_LONG).show();}catch(Exception e){android.util.Log.e("DinNote","PDF export failed",e);new AlertDialog.Builder(this).setTitle("Eksport PDF gagal").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK",null).show();}finally{pdfExportTitle="";pdfExportBody="";}return;} if(request==BOOK_TEXT_IMPORT){importBookText(uri);return;}
