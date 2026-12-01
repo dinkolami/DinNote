@@ -702,9 +702,12 @@ public class MainActivity extends Activity {
   LinearLayout recentNotes=new LinearLayout(this);recentNotes.setOrientation(1);
   recentNotes.setPadding(0,0,0,0);card.addView(recentNotes);
   recentNotes.setVisibility(latestCollapsed?View.GONE:View.VISIBLE);
-  ArrayList<String> keys=new ArrayList<>();
-  for(String k:prefs.getAll().keySet())if((k.startsWith("n_")||k.startsWith("m_"))&&prefs.getAll().get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false)&&prefs.getLong("viewed_"+k,0L)>0L)keys.add(k);
-  Collections.sort(keys,(firstKey,secondKey)->{int order=Long.compare(prefs.getLong("viewed_"+secondKey,0L),prefs.getLong("viewed_"+firstKey,0L));return order!=0?order:firstKey.compareTo(secondKey);});
+  android.content.SharedPreferences.Editor migration=prefs.edit();
+  for(java.util.Map.Entry<String,?> e:prefs.getAll().entrySet()){
+   String k=e.getKey();if((k.startsWith("n_")||k.startsWith("m_"))&&e.getValue() instanceof String&&!prefs.contains("created_"+k))migration.putLong("created_"+k,prefs.getLong("updated_"+k,0L));
+  }
+  migration.apply();
+  ArrayList<String> keys=dashboardKeys("created_",true);
   TextView latestCount=dashboardText(Math.min(5,keys.size())+" Topik",10,true);
   latestCount.setTextColor(0xff416653);latestCount.setGravity(Gravity.CENTER);
   latestCount.setPadding(dp(5),dp(3),dp(5),dp(3));
@@ -718,9 +721,9 @@ public class MainActivity extends Activity {
    TextView create=dashboardText("＋  Cipta nota pertama",13,true);create.setGravity(Gravity.CENTER);create.setMinHeight(dp(48));create.setContentDescription("Cipta nota baharu");applyTouchFeedback(create);create.setOnClickListener(v->{maktabah=false;edit(null);});recentNotes.addView(create);
    TextView emblem=dashboardText("☪\n▤",36,true);emblem.setTextColor(0xff566a70);
    emblem.setGravity(Gravity.CENTER);recentNotes.addView(emblem);
-   TextView empty=dashboardText("Belum ada nota atau kitab dilihat",18,true);
+   TextView empty=dashboardText("Belum ada nota atau kitab dimasukkan",18,true);
    empty.setGravity(Gravity.CENTER);empty.setTextColor(0xff4e6269);empty.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);empty.setPadding(dp(8),dp(8),dp(8),dp(4));recentNotes.addView(empty);
-   TextView hint=dashboardText("Nota atau kitab yang dibuka akan muncul di sini.",14,false);
+   TextView hint=dashboardText("Nota atau kitab baharu akan muncul di sini.",14,false);
    hint.setGravity(Gravity.CENTER);hint.setTextColor(0xff656d76);hint.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);hint.setTextSize(13);hint.setPadding(dp(12),dp(6),dp(12),dp(12));recentNotes.addView(hint);
   }else {
    // Two balanced columns of ten on an unfolded Fold6; one column of five on narrow screens.
@@ -739,33 +742,33 @@ public class MainActivity extends Activity {
     String k=keys.get(i);String t=prefs.getString("title_"+k,"").trim();
     if(t.trim().isEmpty())t="Tanpa tajuk";
     // Light emerald list: slightly larger titles, dates consistently aligned right.
-    FrameLayout row=new FrameLayout(this);
+    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);
     row.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));row.setMinimumHeight(dp(42));
     TextView item=dashboardText(t,14,false);
     item.setTextColor(0xff303b42);item.setGravity(Gravity.CENTER_VERTICAL);
     item.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     item.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-    item.setPadding(dp(10),dp(4),dp(prefs.getLong("viewed_"+k,0L)>0L?88:10),dp(4));item.setIncludeFontPadding(false);
+    item.setPadding(0,dp(4),0,dp(4));item.setIncludeFontPadding(false);
     item.setMinHeight(dp(42));
     item.setTooltipText(t);item.setContentDescription(t);
     item.setSingleLine(true);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    item.setPadding(dp(33),dp(4),dp(prefs.getLong("viewed_"+k,0L)>0L?88:10),dp(4));
-    row.addView(item,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
+    item.setMinWidth(0);
     android.widget.ImageView dashboardRowIcon=new android.widget.ImageView(this);
     dashboardRowIcon.setImageDrawable(new PostingOutline(k.startsWith("m_")));
     dashboardRowIcon.setColorFilter(0xff536a5c);
     dashboardRowIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-    FrameLayout.LayoutParams dashboardRowIconParams=new FrameLayout.LayoutParams(dp(17),dp(17),Gravity.LEFT|Gravity.CENTER_VERTICAL);
-    dashboardRowIconParams.leftMargin=dp(7);row.addView(dashboardRowIcon,dashboardRowIconParams);
+    LinearLayout.LayoutParams dashboardRowIconParams=new LinearLayout.LayoutParams(dp(17),dp(17));
+    dashboardRowIconParams.rightMargin=dp(9);row.addView(dashboardRowIcon,dashboardRowIconParams);
+    row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
     item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    long when=prefs.getLong("viewed_"+k,0L);
+    long when=prefs.getLong("created_"+k,0L);
     if(when>0L){
      TextView date=dashboardText(new java.text.SimpleDateFormat("dd MMM",new java.util.Locale("ms","MY")).format(new java.util.Date(when)),9,false);
      date.setTextColor(0xff416653);date.setGravity(Gravity.CENTER);date.setSingleLine(true);date.setTextDirection(View.TEXT_DIRECTION_LTR);
      android.graphics.drawable.GradientDrawable dateFrame=homeGlossy(new int[]{0,1,3}[i%3],20);dateFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);date.setBackground(dateFrame);date.setTextColor(0xff174d37);date.setIncludeFontPadding(false);date.setMaxLines(1);date.setEllipsize(android.text.TextUtils.TruncateAt.END);
      date.setPadding(dp(4),dp(1),dp(4),dp(1));
-     FrameLayout.LayoutParams dateParams=new FrameLayout.LayoutParams(-2,-2,Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-     dateParams.rightMargin=dp(8);row.addView(date,dateParams);date.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);date.setContentDescription("Dilihat pada "+new java.text.SimpleDateFormat("dd MMMM",new java.util.Locale("ms","MY")).format(new java.util.Date(when)));
+     LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-2,-2);
+     dateParams.leftMargin=dp(4);row.addView(date,dateParams);date.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);date.setContentDescription("Dimasukkan pada "+new java.text.SimpleDateFormat("dd MMMM",new java.util.Locale("ms","MY")).format(new java.util.Date(when)));
     }
     LinearLayout.LayoutParams itemParams=new LinearLayout.LayoutParams(-1,-2);
     itemParams.bottomMargin=dp(2);
@@ -3514,7 +3517,7 @@ public class MainActivity extends Activity {
      String dest=k.substring(0,k.length()-sourceKey.length())+target;Object val=entry.getValue();
      if(val instanceof String)change.putString(dest,(String)val);else if(val instanceof Long)change.putLong(dest,(Long)val);else if(val instanceof Integer)change.putInt(dest,(Integer)val);else if(val instanceof Boolean)change.putBoolean(dest,(Boolean)val);else if(val instanceof Float)change.putFloat(dest,(Float)val);
     }
-    change.putString("cat_"+target,category).putLong("updated_"+target,System.currentTimeMillis());
+    change.putString("cat_"+target,category).putLong("updated_"+target,System.currentTimeMillis()).putLong("created_"+target,move?prefs.getLong("created_"+sourceKey,prefs.getLong("updated_"+sourceKey,0L)):System.currentTimeMillis());
     if(move){change.putBoolean("deleted_"+sourceKey,true).putLong("trashed_at_"+sourceKey,System.currentTimeMillis());if(sourceKey.equals(prefs.getString("last_edited_key","")))change.putString("last_edited_key",target);}
     if(change.commit()){Toast.makeText(this,move?"Posting dipindahkan":"Posting disalin",Toast.LENGTH_SHORT).show();read(target);}else Toast.makeText(this,"Gagal menyimpan posting",Toast.LENGTH_LONG).show();
    }).show();
@@ -3528,7 +3531,7 @@ public class MainActivity extends Activity {
   boolean saved=prefs.edit().putString(copyKey,prefs.getString(sourceKey,""))
    .putString("title_"+copyKey,copyTitle)
    .putString("cat_"+copyKey,prefs.getString("cat_"+sourceKey,"Tanpa kategori"))
-   .putLong("updated_"+copyKey,System.currentTimeMillis()).commit();
+   .putLong("created_"+copyKey,System.currentTimeMillis()).putLong("updated_"+copyKey,System.currentTimeMillis()).commit();
   if(saved){android.widget.Toast.makeText(this,"Salinan berjaya dibuat",android.widget.Toast.LENGTH_SHORT).show();read(copyKey);}
   else android.widget.Toast.makeText(this,"Gagal membuat salinan",android.widget.Toast.LENGTH_LONG).show();
  }
@@ -3790,7 +3793,7 @@ public class MainActivity extends Activity {
    new AlertDialog.Builder(this).setTitle("Pratonton Import").setView(scroll).setNegativeButton("Semak semula",null).setPositiveButton("Import",(d,w)->{
     String key="n_"+java.util.UUID.randomUUID().toString();
     android.content.SharedPreferences.Editor changes=prefs.edit();if(template!=null){changes.putBoolean("custom_groups_"+key,true);for(String sub:names)changes.putString("lecture_group_"+key+"_"+sub,groups.optString(sub,""));}
-    boolean ok=changes.putString(key,body.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+    boolean ok=changes.putString(key,body.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
     if(ok){input.dismiss();maktabah=false;try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
    }).show();
   }));input.show();
@@ -3806,7 +3809,7 @@ public class MainActivity extends Activity {
    android.content.SharedPreferences.Editor changes=prefs.edit();
    if(blank||template!=null)changes.putBoolean("custom_groups_"+key,true);
    if(template!=null)try{org.json.JSONObject groups=new org.json.JSONObject(prefs.getString("lecture_template_groups_"+template,"{}"));java.util.Iterator<String> it=groups.keys();while(it.hasNext()){String sub=it.next();changes.putString("lecture_group_"+key+"_"+sub,groups.getString(sub));}}catch(org.json.JSONException ignored){}
-   boolean ok=changes.putString(key,body).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+   boolean ok=changes.putString(key,body).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
    if(ok){dialog.dismiss();maktabah=false;try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
   }));dialog.show();
  }
@@ -5045,7 +5048,9 @@ public class MainActivity extends Activity {
    !category.equals(prefs.getString("cat_"+selected,"Tanpa kategori"));
   if(changed){
    if(!isNew&&prefs.contains(selected))snapshotBeforeAutosave(selected,prefs.getString(selected,""),prefs.getString("title_"+selected,""),prefs.getString("cat_"+selected,"Tanpa kategori"));
-   prefs.edit().putString(selected,value).putString("title_"+selected,title)
+   android.content.SharedPreferences.Editor saveChange=prefs.edit();
+   if(!prefs.contains("created_"+selected))saveChange.putLong("created_"+selected,isNew?System.currentTimeMillis():prefs.getLong("updated_"+selected,0L));
+   saveChange.putString(selected,value).putString("title_"+selected,title)
     .putString("cat_"+selected,category).putLong("updated_"+selected,System.currentTimeMillis())
     .putString("last_edited_key",selected).apply();
   }
@@ -5471,7 +5476,7 @@ public class MainActivity extends Activity {
    if(value.isEmpty()||value.length()>500000||value.matches("https?://\\\\S+")){body.setError("Masukkan teks kitab, bukan pautan sahaja (maksimum 500,000 aksara)");return;}
    String key="m_"+java.util.UUID.randomUUID().toString();
    if(!ref.isEmpty())value+="\n\nSumber: "+ref;
-   boolean ok=prefs.edit().putString(key,value).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+   boolean ok=prefs.edit().putString(key,value).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
    if(ok){dialog.dismiss();openSection(true);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   }));dialog.show();
  }
@@ -5565,7 +5570,7 @@ public class MainActivity extends Activity {
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
    String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Masukkan nama kitab");return;}
    String key="m_"+java.util.UUID.randomUUID().toString();
-   boolean ok=prefs.edit().putString(key,"").putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab › Tafsir").putString("book_author_"+key,author.getText().toString().trim()).putString("book_template_"+key,"tafsir-v1").putLong("updated_"+key,System.currentTimeMillis()).commit();
+   boolean ok=prefs.edit().putString(key,"").putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab › Tafsir").putString("book_author_"+key,author.getText().toString().trim()).putString("book_template_"+key,"tafsir-v1").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
    if(ok){dialog.dismiss();openSection(true);showTafsirIndex(key);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   }));dialog.show();
  }
@@ -5809,7 +5814,7 @@ public class MainActivity extends Activity {
   EditText name=new EditText(this);name.setSingleLine(true);name.setText(filename.replaceFirst("\\.[^.]+$",""));
   new AlertDialog.Builder(this).setTitle("Simpan PDF asal").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{
    String key="m_"+java.util.UUID.randomUUID().toString();
-   boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)).putString("title_"+key,name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+   boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)).putString("title_"+key,name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
    if(ok)openSection(true);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   }).show();
  }
@@ -5926,7 +5931,7 @@ public class MainActivity extends Activity {
    if(extractPdf){String previewText=body.substring(0,Math.min(5000,body.length()));previewText=previewText.replace("\\r\\n","\n").replace("\\n","\n");TextView sample=text("Pratonton "+Math.min(5000,body.length())+" daripada "+body.length()+" aksara. Semak tulisan Arab/Jawi sebelum simpan:\n\n"+previewText,15);sample.setTextIsSelectable(true);sample.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);sample.setPadding(dp(12),dp(8),dp(12),dp(8));ScrollView preview=new ScrollView(this);preview.addView(sample);importPanel.addView(preview,new LinearLayout.LayoutParams(-1,dp(155)));TextView warning=text((pdfSparsePages>0?"Amaran: "+pdfSparsePages+" daripada "+pdfPages+" halaman mengandungi sangat sedikit teks yang dapat diekstrak. ":"")+"Jika Arab/Jawi rosak atau tidak lengkap, pilih Simpan PDF asal. Jangan simpan teks yang rosak.",12);warning.setTextColor(0xff875b25);warning.setPadding(dp(12),dp(6),dp(12),dp(8));importPanel.addView(warning);}
    AlertDialog.Builder importDialog=new AlertDialog.Builder(this).setTitle(extractPdf?"Semak ekstrak PDF":"Import kitab").setView(importPanel).setNegativeButton("Batal",null).setPositiveButton("Simpan teks",(d,w)->{
     String key="m_"+java.util.UUID.randomUUID().toString();
-    boolean ok=prefs.edit().putString(key,body).putString("title_"+key,name.getText().toString().trim().isEmpty()?"Kitab import":name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+    boolean ok=prefs.edit().putString(key,body).putString("title_"+key,name.getText().toString().trim().isEmpty()?"Kitab import":name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
     if(ok)openSection(true);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
    });
    if(extractPdf){
@@ -5952,7 +5957,7 @@ public class MainActivity extends Activity {
       .setNegativeButton("Semak semula",null)
       .setPositiveButton("Ya, simpan teks",(confirm,which)->{
        String key="m_"+java.util.UUID.randomUUID().toString();
-       boolean ok=prefs.edit().putString(key,body).putString("title_"+key,name.getText().toString().trim().isEmpty()?"Kitab import":name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+       boolean ok=prefs.edit().putString(key,body).putString("title_"+key,name.getText().toString().trim().isEmpty()?"Kitab import":name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
        if(ok){previewDialog.dismiss();openSection(true);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
       }).show();
     });
@@ -6105,7 +6110,7 @@ public class MainActivity extends Activity {
    confirm.setOnShowListener(v->confirm.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
     String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Masukkan tajuk");return;}
     String key="n_"+java.util.UUID.randomUUID().toString();
-    boolean ok=prefs.edit().putString(key,draft.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("updated_"+key,System.currentTimeMillis()).commit();
+    boolean ok=prefs.edit().putString(key,draft.toString()).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
     if(ok){confirm.dismiss();openSection(false);edit(key);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
    }));confirm.show();
   }).show();
@@ -6240,7 +6245,7 @@ public class MainActivity extends Activity {
    for(org.json.JSONObject item:checked){
     boolean book=item.getString("section").equals("maktabah");
     String id=(book?"m_":"n_")+java.util.UUID.randomUUID().toString();
-    edit.putString(id,item.getString("content"));
+    edit.putString(id,item.getString("content")).putLong("created_"+id,System.currentTimeMillis());
     edit.putString("title_"+id,item.getString("title"));
     edit.putString("cat_"+id,item.optString("category","Tanpa kategori"));
    }
