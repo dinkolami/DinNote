@@ -4218,7 +4218,7 @@ public class MainActivity extends Activity {
   final String symbol;EditorDividerSpan(String kind){symbol=kind.equals("FLOWER")?"✿":kind.equals("GEOMETRIC")?"❖":"❧";}
   int width(){return editor==null?dp(120):Math.max(dp(24),editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight()-dp(22));}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   if(fm!=null){fm.ascent=-dp(10);fm.top=fm.ascent;fm.descent=dp(10);fm.bottom=fm.descent;}return width();
+   if(fm!=null){fm.ascent=-dp(17);fm.top=fm.ascent;fm.descent=dp(17);fm.bottom=fm.descent;}return width();
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    drawIslamicOrnament(c,x+width()*0.05f,(top+bottom)/2f,width()*0.90f,symbol.equals("✿")?"FLOWER":symbol.equals("❖")?"GEOMETRIC":"CLASSIC");
