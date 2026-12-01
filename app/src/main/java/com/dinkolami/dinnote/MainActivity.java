@@ -4555,22 +4555,35 @@ public class MainActivity extends Activity {
   while(diagrams.find()){
    renderOrdinaryBoxReading(body,source.substring(previous,diagrams.start()),fontSize,key);
    final String diagram=diagrams.group(1);
-   TextView launch=text("◇  Carta Ilmu — Mermaid",fontSize);
-   launch.setTextColor(0xff176b47);launch.setGravity(Gravity.CENTER);
-   launch.setPadding(dp(8),dp(12),dp(8),dp(12));
-   launch.setBackground(rounded(0xfff8faf5,0xffc5ae76,8));
-   body.addView(launch,new LinearLayout.LayoutParams(-1,-2));
-   launch.setOnClickListener(v->showMermaidDiagram(diagram));
+   FrameLayout preview=new FrameLayout(this);
+   preview.setBackground(rounded(0xfff8faf5,0xffc5ae76,8));
+   android.webkit.WebView inline=createMermaidView(diagram,true);
+   if(inline==null){TextView fallback=text("◇ Carta Ilmu — buka carta",fontSize);preview.addView(fallback);}
+   else{
+    preview.addView(inline,new FrameLayout.LayoutParams(-1,-1));
+    inline.setWebChromeClient(new android.webkit.WebChromeClient(){
+     @Override public void onReceivedTitle(android.webkit.WebView view,String title){
+      if(title==null||!title.startsWith("DINHEIGHT:"))return;
+      try{int height=Math.max(80,Math.min(420,Integer.parseInt(title.substring(10))+8));
+       ViewGroup.LayoutParams lp=preview.getLayoutParams();if(lp!=null&&lp.height!=dp(height)){lp.height=dp(height);preview.setLayoutParams(lp);}
+      }catch(NumberFormatException ignored){}
+     }
+    });
+    View tap=new View(this);tap.setContentDescription("Besarkan Carta Ilmu");preview.addView(tap,new FrameLayout.LayoutParams(-1,-1));
+    tap.setOnClickListener(v->showMermaidDiagram(diagram));
+   }
+   body.addView(preview,new LinearLayout.LayoutParams(-1,dp(150)));
+   preview.setOnClickListener(v->showMermaidDiagram(diagram));
    previous=diagrams.end();
   }
   renderOrdinaryBoxReading(body,source.substring(previous),fontSize,key);
  }
- void showMermaidDiagram(String source){
+ android.webkit.WebView createMermaidView(String source,boolean inline){
   android.webkit.WebView chart=new android.webkit.WebView(this);
   android.webkit.WebSettings settings=chart.getSettings();
   settings.setJavaScriptEnabled(true);settings.setAllowFileAccess(false);
   settings.setAllowContentAccess(false);settings.setBlockNetworkLoads(true);
-  settings.setBuiltInZoomControls(true);settings.setDisplayZoomControls(false);
+  settings.setBuiltInZoomControls(!inline);settings.setDisplayZoomControls(false);
   settings.setUseWideViewPort(true);settings.setLoadWithOverviewMode(true);
   chart.setWebViewClient(new android.webkit.WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v,android.webkit.WebResourceRequest request){return true;}
@@ -4580,12 +4593,18 @@ public class MainActivity extends Activity {
    java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
    byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
    engine=bytes.toString("UTF-8");
-  }catch(java.io.IOException e){chart.destroy();Toast.makeText(this,"Enjin Mermaid tidak tersedia",Toast.LENGTH_LONG).show();return;}
+  }catch(java.io.IOException e){chart.destroy();Toast.makeText(this,"Enjin Mermaid tidak tersedia",Toast.LENGTH_LONG).show();return null;}
   String encoded=android.util.Base64.encodeToString(source.getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
-  String html="<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:;\"><style>body{background:#fffdf4;color:#174d37;margin:12px;font-family:sans-serif}svg{max-width:100%;height:auto}pre{white-space:pre-wrap}</style></head><body><div id='chart'>Memuatkan carta...</div><script>"+engine.replace("</script","<\\/script")+"</script><script>(async()=>{const el=document.getElementById('chart');try{const src=new TextDecoder().decode(Uint8Array.from(atob('"+encoded+"'),c=>c.charCodeAt(0)));mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{primaryColor:'#edf4eb',primaryBorderColor:'#b89a49',primaryTextColor:'#174d37',lineColor:'#397c60'}});const result=await mermaid.render('dinchart',src);el.innerHTML=result.svg;}catch(e){el.textContent='Carta tidak dapat dipaparkan: '+e.message;}})();</script></body></html>";
+  String html="<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:;\"><style>body{background:#fffdf4;color:#174d37;margin:12px;font-family:sans-serif}svg{max-width:100%;height:auto}pre{white-space:pre-wrap}</style></head><body><div id='chart'>Memuatkan carta...</div><script>"+engine.replace("</script","<\\/script")+"</script><script>(async()=>{const el=document.getElementById('chart');try{const src=new TextDecoder().decode(Uint8Array.from(atob('"+encoded+"'),c=>c.charCodeAt(0)));mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{primaryColor:'#edf4eb',primaryBorderColor:'#b89a49',primaryTextColor:'#174d37',lineColor:'#397c60'}});const result=await mermaid.render('dinchart',src);el.innerHTML=result.svg;}catch(e){el.textContent='Carta tidak dapat dipaparkan: '+e.message;}const resize=()=>{document.title='DINHEIGHT:'+Math.ceil(el.getBoundingClientRect().height+24);};resize();if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(el);})();</script></body></html>";
+  chart.post(()->chart.loadDataWithBaseURL(null,html,"text/html","UTF-8",null));
+  return chart;
+ }
+ void showMermaidDiagram(String source){
+  android.webkit.WebView chart=createMermaidView(source,false);
+  if(chart==null)return;
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Carta Ilmu").setView(chart).setPositiveButton("Tutup",null).create();
   dialog.setOnDismissListener(d->{chart.stopLoading();chart.destroy();});
-  dialog.show();chart.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+  dialog.show();
  }
  void renderOrdinaryBoxReading(LinearLayout body,String source,int fontSize,String key){
   source=repairBoxStructure(normalizeStructuralMarkers(source));
