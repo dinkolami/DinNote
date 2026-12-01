@@ -4337,8 +4337,6 @@ public class MainActivity extends Activity {
   if(start>=0)enlargeSacredArabic(value,start,value.length());
  }
  void refreshEditorBoxes(android.text.Editable e){
-  for(CompactLatinReadingSpan span:e.getSpans(0,e.length(),CompactLatinReadingSpan.class))e.removeSpan(span);
-  if(e.length()>0&&!prefs.getBoolean("reader_wide_spacing",false))e.setSpan(new CompactLatinReadingSpan(),0,e.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   refreshSacredArabic(e);
   refreshEditorArabicFont(e);
   for(LectureHeadingVisualSpan span:e.getSpans(0,e.length(),LectureHeadingVisualSpan.class))e.removeSpan(span);
