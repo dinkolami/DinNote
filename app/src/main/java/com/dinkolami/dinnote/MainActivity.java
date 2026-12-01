@@ -3337,7 +3337,7 @@ public class MainActivity extends Activity {
      if(line.trim().isEmpty()){View paragraphGap=new View(this);readingRows.addView(paragraphGap,new LinearLayout.LayoutParams(-1,dp(8)));continue;}
      TextView paragraph=text("",readingSizes[fontLevel]);paragraph.setText(mixedReaderDirection(readerLabelText(line)));applySharedTextMetrics(paragraph);
      paragraph.setTextColor(0xff303c43);paragraph.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-     paragraph.setTextIsSelectable(!cleanReading);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setPadding(dp(4),dp(1),dp(4),dp(1));
+     paragraph.setTextIsSelectable(!cleanReading);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setIncludeFontPadding(false);paragraph.setPadding(dp(4),0,dp(4),prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1));
      paragraph.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);readingRows.addView(paragraph);
     }
    }
@@ -4665,7 +4665,7 @@ public class MainActivity extends Activity {
   value=value.replaceAll("(?m)^[ \\t]*\\*{1,2}[ \\t]*$","");
   if(value.isEmpty())return;
   // Compact only the displayed lecture prose; retain stored text and source line indices.
-  if(Boolean.TRUE.equals(body.getTag(0x7f0f7ffd)))value=value.replaceAll("\\n[\\t ]*\\n(?:[\\t ]*\\n)*","\n");
+  // Preserve explicit blank lines in lecture reading as well.
   // A structural newline separates blocks; other readers retain additional blank lines.
   if(value.endsWith("\n"))value=value.substring(0,value.length()-1);
   if(value.isEmpty())return;
@@ -4675,7 +4675,7 @@ public class MainActivity extends Activity {
   for(SectionGapSpan gap:compact.getSpans(0,compact.length(),SectionGapSpan.class))compact.removeSpan(gap);
   t.setText(mixedReaderDirection(compact));applySharedTextMetrics(t);
   // Give mixed Arabic/Malay paragraphs comfortable baseline clearance.
-  if(value.codePoints().anyMatch(cp->cp>=0x0600&&cp<=0x06ff))t.setLineSpacing(dp(3),1.08f);t.setTextColor(0xff24292f);t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);t.setTextIsSelectable(true);t.setPadding(dp(2),dp(2),dp(2),dp(2));
+  t.setTextColor(0xff24292f);t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);t.setTextIsSelectable(true);t.setPadding(dp(2),dp(2),dp(2),dp(2));
   LinearLayout.LayoutParams paragraphParams=new LinearLayout.LayoutParams(-1,-2);
   // Keep Arabic paragraphs spacious; tighten Malay-only prose slightly.
   boolean containsArabic=value.codePoints().anyMatch(cp->cp>=0x0600&&cp<=0x06ff);
