@@ -3181,7 +3181,7 @@ public class MainActivity extends Activity {
      itemRow.setGravity(Gravity.TOP);itemRow.setPadding(dp(6),dp(2),dp(6),dp(2));
      String marker=isNumber?numbered.group(1):(isIconHeading?"❖":marked.group(1));
      String value=isNumber?numbered.group(2):(isIconHeading?(iconHeading.group(1)==null?"Huraian":iconHeading.group(1)):marked.group(2));
-     boolean arabicHeading=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(value).find();
+     boolean arabicHeading=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,0,value.length());
      // Pearl-and-gold medallion; Arabic headings put the number on the right.
      String displayMarker=marker;
      if(isNumber&&arabicHeading){
@@ -3234,7 +3234,7 @@ public class MainActivity extends Activity {
      }
      if(!arabicHeading)itemRow.addView(medallion,medalParams);
      TextView valueView=text("",readingSizes[fontLevel]);valueView.setText(readerLabelText(value));applySharedTextMetrics(valueView);valueView.setTextColor(0xff303c43);
-     valueView.setTextDirection(arabicHeading?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);valueView.setTextIsSelectable(true);
+     valueView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);valueView.setTextIsSelectable(true);
      valueView.setGravity((arabicHeading?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);
      valueView.setPadding(dp(1),0,dp(1),0);
      valueView.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
