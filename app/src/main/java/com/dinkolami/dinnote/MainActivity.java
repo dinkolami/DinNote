@@ -3222,6 +3222,13 @@ public class MainActivity extends Activity {
      LinearLayout.LayoutParams medalParams=new LinearLayout.LayoutParams(dp(isNumber?18:20),dp(isNumber?18:20));
      medalParams.topMargin=dp(isNumber?6:4);
      if(arabicHeading)medalParams.leftMargin=dp(2);else medalParams.rightMargin=dp(1);
+     if(marker.equals("•")){
+      android.graphics.drawable.GradientDrawable bulletRing=new android.graphics.drawable.GradientDrawable();
+      bulletRing.setShape(android.graphics.drawable.GradientDrawable.OVAL);bulletRing.setColor(android.graphics.Color.TRANSPARENT);bulletRing.setStroke(dp(1),0xff397c60);medallion.setBackground(bulletRing);
+      medallion.removeAllViews();View dot=new View(this);android.graphics.drawable.GradientDrawable dotBg=new android.graphics.drawable.GradientDrawable();dotBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);dotBg.setColor(0xffb89a49);dot.setBackground(dotBg);medallion.addView(dot,new FrameLayout.LayoutParams(dp(4),dp(4),Gravity.CENTER));
+      medalParams.width=dp(10);medalParams.height=dp(10);medalParams.topMargin=Math.max(0,((int)android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,readingSizes[fontLevel],getResources().getDisplayMetrics())-dp(10))/2);
+      if(arabicHeading)medalParams.leftMargin=dp(4);else medalParams.rightMargin=dp(4);
+     }
      if(!arabicHeading)itemRow.addView(medallion,medalParams);
      TextView valueView=text("",readingSizes[fontLevel]);valueView.setText(readerLabelText(value));applySharedTextMetrics(valueView);valueView.setTextColor(0xff303c43);
      valueView.setTextDirection(arabicHeading?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);valueView.setTextIsSelectable(true);
