@@ -91,3 +91,26 @@ val prepareAmiriQuran by tasks.registering {
 }
 android.sourceSets.getByName("main").assets.srcDir(amiriQuranAssets)
 tasks.named("preBuild").configure { dependsOn(prepareAmiriQuran) }
+
+
+ // Offline Mermaid engine: bundled at build time, never fetched by the reader.
+val mermaidAssets = layout.buildDirectory.dir("generated/mermaidAssets")
+val prepareMermaid by tasks.registering {
+    inputs.property("mermaidVersion", "10.9.3")
+    outputs.dir(mermaidAssets)
+    doLast {
+        val dir = mermaidAssets.get().asFile.resolve("mermaid")
+        dir.mkdirs()
+        val base = "https://cdn.jsdelivr.net/npm/mermaid@10.9.3/"
+        for ((source, name) in listOf("dist/mermaid.min.js" to "mermaid.min.js", "LICENSE" to "LICENSE")) {
+            val connection = URI(base + source).toURL().openConnection()
+            connection.connectTimeout = 30000
+            connection.readTimeout = 60000
+            val bytes = connection.getInputStream().use { it.readBytes() }
+            require(bytes.size > (if (name.endsWith(".js")) 100000 else 100)) { "Invalid Mermaid asset: " + name }
+            dir.resolve(name).writeBytes(bytes)
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(mermaidAssets)
+tasks.named("preBuild").configure { dependsOn(prepareMermaid) }
