@@ -3001,7 +3001,7 @@ public class MainActivity extends Activity {
   content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(1),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
-  boolean hasBoxes=fullReadingText.matches("(?s).*---KOTAK(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)---.*");
+  boolean hasBoxes=fullReadingText.matches("(?s).*---KOTAK(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)---.*")||MERMAID_FENCE.matcher(fullReadingText).find();
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---|---")){hasLists=true;break;}
   for(String line:displayLines)if(line.matches("^\\s*(?:\\d+\\)\\s+|[•☐☑✓]\\s+).*")){hasLists=true;break;}
@@ -4548,7 +4548,46 @@ public class MainActivity extends Activity {
   if(out.length()>0)out.setLength(out.length()-1);
   return out.toString();
  }
+ static final java.util.regex.Pattern MERMAID_FENCE=java.util.regex.Pattern.compile("(?ms)^\\x60\\x60\\x60mermaid[ \\t]*\\r?\\n(.*?)^\\x60\\x60\\x60[ \\t]*(?:\\r?\\n|$)");
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
+  java.util.regex.Matcher diagrams=MERMAID_FENCE.matcher(source);
+  int previous=0;
+  while(diagrams.find()){
+   renderOrdinaryBoxReading(body,source.substring(previous,diagrams.start()),fontSize,key);
+   final String diagram=diagrams.group(1);
+   TextView launch=text("◇  Carta Ilmu — Mermaid",fontSize);
+   launch.setTextColor(0xff176b47);launch.setGravity(Gravity.CENTER);
+   launch.setPadding(dp(8),dp(12),dp(8),dp(12));
+   launch.setBackground(rounded(0xfff8faf5,0xffc5ae76,8));
+   body.addView(launch,new LinearLayout.LayoutParams(-1,-2));
+   launch.setOnClickListener(v->showMermaidDiagram(diagram));
+   previous=diagrams.end();
+  }
+  renderOrdinaryBoxReading(body,source.substring(previous),fontSize,key);
+ }
+ void showMermaidDiagram(String source){
+  android.webkit.WebView chart=new android.webkit.WebView(this);
+  android.webkit.WebSettings settings=chart.getSettings();
+  settings.setJavaScriptEnabled(true);settings.setAllowFileAccess(false);
+  settings.setAllowContentAccess(false);settings.setBlockNetworkLoads(true);
+  settings.setBuiltInZoomControls(true);settings.setDisplayZoomControls(false);
+  settings.setUseWideViewPort(true);settings.setLoadWithOverviewMode(true);
+  chart.setWebViewClient(new android.webkit.WebViewClient(){
+   @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v,android.webkit.WebResourceRequest request){return true;}
+  });
+  String engine;
+  try(java.io.InputStream in=getAssets().open("mermaid/mermaid.min.js")){
+   java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+   byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)bytes.write(buffer,0,n);
+   engine=bytes.toString("UTF-8");
+  }catch(java.io.IOException e){chart.destroy();Toast.makeText(this,"Enjin Mermaid tidak tersedia",Toast.LENGTH_LONG).show();return;}
+  String encoded=android.util.Base64.encodeToString(source.getBytes(java.nio.charset.StandardCharsets.UTF_8),android.util.Base64.NO_WRAP);
+  String html="<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:;\"><style>body{background:#fffdf4;color:#174d37;margin:12px;font-family:sans-serif}svg{max-width:100%;height:auto}pre{white-space:pre-wrap}</style></head><body><div id='chart'>Memuatkan carta...</div><script>"+engine.replace("</script","<\\/script")+"</script><script>(async()=>{const el=document.getElementById('chart');try{const src=new TextDecoder().decode(Uint8Array.from(atob('"+encoded+"'),c=>c.charCodeAt(0)));mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{primaryColor:'#edf4eb',primaryBorderColor:'#b89a49',primaryTextColor:'#174d37',lineColor:'#397c60'}});const result=await mermaid.render('dinchart',src);el.innerHTML=result.svg;}catch(e){el.textContent='Carta tidak dapat dipaparkan: '+e.message;}})();</script></body></html>";
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Carta Ilmu").setView(chart).setPositiveButton("Tutup",null).create();
+  dialog.setOnDismissListener(d->{chart.stopLoading();chart.destroy();});
+  dialog.show();chart.loadDataWithBaseURL(null,html,"text/html","UTF-8",null);
+ }
+ void renderOrdinaryBoxReading(LinearLayout body,String source,int fontSize,String key){
   source=repairBoxStructure(normalizeStructuralMarkers(source));
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?ms)^---KOTAK(DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)---[ \\t]*\\n(.*?)^---KOTAKTAMAT---[ \\t]*(?:\\n|$)").matcher(source);
   int previous=0;
