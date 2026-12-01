@@ -4221,7 +4221,7 @@ public class MainActivity extends Activity {
    if(fm!=null){fm.ascent=-dp(10);fm.top=fm.ascent;fm.descent=dp(10);fm.bottom=fm.descent;}return width();
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
-   drawIslamicOrnament(c,x,(top+bottom)/2f,width(),symbol.equals("✿")?"FLOWER":symbol.equals("❖")?"GEOMETRIC":"CLASSIC");
+   drawIslamicOrnament(c,x+width()*0.05f,(top+bottom)/2f,width()*0.90f,symbol.equals("✿")?"FLOWER":symbol.equals("❖")?"GEOMETRIC":"CLASSIC");
   }
  }
  // Keep user text out of structural marker lines: a broken marker would expose raw tags.
