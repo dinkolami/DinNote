@@ -3237,7 +3237,7 @@ public class MainActivity extends Activity {
      valueView.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
      itemRow.addView(valueView,new LinearLayout.LayoutParams(0,-2,1));
      if(arabicHeading)itemRow.addView(medallion,medalParams);
-     if(marker.equals("•")){ final TextView bulletText=valueView; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(0))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f);}); }
+     if(marker.equals("•")){ final TextView bulletText=valueView; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(0))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f-(arabicHeading?dp(6):0));}); }
      // Expandable commentary stored separately from the source note.
      if(isIconHeading||isNumber){
       final String commentaryKey="syarahan_"+key+"_"+rowIndex;
