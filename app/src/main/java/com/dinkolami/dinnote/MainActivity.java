@@ -1756,6 +1756,22 @@ public class MainActivity extends Activity {
    value.setSpan(new QuranFlowerSpan(),m.end()-1,m.end(),33);
   }
  }
+ // Display-only paragraph direction: Malay prose containing Arabic stays LTR.
+ android.text.SpannableStringBuilder mixedReaderDirection(android.text.SpannableStringBuilder value){
+  java.util.ArrayList<Integer> starts=new java.util.ArrayList<>();
+  for(int start=0;start<value.length();){
+   int end=start;boolean arabic=false,latin=false;
+   while(end<value.length()&&value.charAt(end)!='\n'){
+    int cp=Character.codePointAt(value,end);
+    if(Character.isLetter(cp)){Character.UnicodeScript script=Character.UnicodeScript.of(cp);if(script==Character.UnicodeScript.ARABIC)arabic=true;else if(script==Character.UnicodeScript.LATIN)latin=true;}
+    end+=Character.charCount(cp);
+   }
+   if(arabic&&latin&&android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,start,end-start))starts.add(start);
+   start=end+1;
+  }
+  for(int i=starts.size()-1;i>=0;i--)value.insert(starts.get(i),"\u200E");
+  return value;
+ }
  android.text.SpannableStringBuilder readerLabelText(String source){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
   java.util.regex.Matcher photoMarkers=java.util.regex.Pattern.compile("DINPHOTO:([A-Za-z0-9_-]+)").matcher(out.toString());
@@ -2980,7 +2996,7 @@ public class MainActivity extends Activity {
   }
   int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int[] readingSizes=new int[]{13,15,16,18}; // Match editor for both Nota and Maktabah.
-  TextView content=text("",readingSizes[fontLevel]);content.setText(readerLabelText(fullReadingText));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
+  TextView content=text("",readingSizes[fontLevel]);content.setText(mixedReaderDirection(readerLabelText(fullReadingText)));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
   content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
   content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(1),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
@@ -3126,7 +3142,7 @@ public class MainActivity extends Activity {
    LinearLayout columns=new LinearLayout(this);columns.setOrientation(LinearLayout.HORIZONTAL);
    columns.setPadding(dp(4),dp(8),dp(4),dp(12));
    // Preserve every original character, including newlines and whitespace at the split.
-    android.text.SpannableStringBuilder formatted=readerLabelText(fullReadingText);
+    android.text.SpannableStringBuilder formatted=mixedReaderDirection(readerLabelText(fullReadingText));
     int visibleMiddle=formatted.length()/2;
     int visibleSplit=formatted.toString().indexOf('\n',visibleMiddle);
     if(visibleSplit<0)visibleSplit=formatted.toString().indexOf(' ',visibleMiddle);
@@ -3319,7 +3335,7 @@ public class MainActivity extends Activity {
 
     }else{
      if(line.trim().isEmpty()){View paragraphGap=new View(this);readingRows.addView(paragraphGap,new LinearLayout.LayoutParams(-1,dp(8)));continue;}
-     TextView paragraph=text("",readingSizes[fontLevel]);paragraph.setText(readerLabelText(line));applySharedTextMetrics(paragraph);
+     TextView paragraph=text("",readingSizes[fontLevel]);paragraph.setText(mixedReaderDirection(readerLabelText(line)));applySharedTextMetrics(paragraph);
      paragraph.setTextColor(0xff303c43);paragraph.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
      paragraph.setTextIsSelectable(!cleanReading);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setPadding(dp(4),dp(1),dp(4),dp(1));
      paragraph.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);readingRows.addView(paragraph);
@@ -4576,7 +4592,7 @@ public class MainActivity extends Activity {
    label.setBackground(null);
    if(sacred){label.setText("❖ "+label.getText());label.setTextSize(11);label.setBackground(null);label.setPadding(0,0,0,dp(4));panel.addView(label,new LinearLayout.LayoutParams(-2,-2));}
    else {label.setTextSize(11);label.setPadding(0,0,0,dp(4));panel.addView(label,new LinearLayout.LayoutParams(-2,-2));}
-   TextView value=text("",fontSize);String boxContent=m.group(2).replaceFirst("\\n$","");android.text.SpannableStringBuilder boxText=readerLabelText(boxContent);if(sacred)enlargeSacredArabic(boxText,0,boxText.length());value.setText(boxText);applySharedTextMetrics(value);value.setTextColor(0xff303c43);
+   TextView value=text("",fontSize);String boxContent=m.group(2).replaceFirst("\\n$","");android.text.SpannableStringBuilder boxText=readerLabelText(boxContent);if(sacred)enlargeSacredArabic(boxText,0,boxText.length());value.setText(mixedReaderDirection(boxText));applySharedTextMetrics(value);value.setTextColor(0xff303c43);
    value.setPadding(0,0,0,0);value.setIncludeFontPadding(false);value.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);value.setTextIsSelectable(true);value.setGravity(Gravity.START);value.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);if(!boxContent.trim().isEmpty())panel.addView(value);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
    // Add a small breathing gap whenever two box blocks meet, regardless of their types.
@@ -4657,7 +4673,7 @@ public class MainActivity extends Activity {
   android.text.SpannableStringBuilder compact=readerLabelText(value);
   // Preserve user-entered blank lines in both reading column modes.
   for(SectionGapSpan gap:compact.getSpans(0,compact.length(),SectionGapSpan.class))compact.removeSpan(gap);
-  t.setText(compact);applySharedTextMetrics(t);
+  t.setText(mixedReaderDirection(compact));applySharedTextMetrics(t);
   // Give mixed Arabic/Malay paragraphs comfortable baseline clearance.
   if(value.codePoints().anyMatch(cp->cp>=0x0600&&cp<=0x06ff))t.setLineSpacing(dp(3),1.08f);t.setTextColor(0xff24292f);t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);t.setTextIsSelectable(true);t.setPadding(dp(2),dp(2),dp(2),dp(2));
   LinearLayout.LayoutParams paragraphParams=new LinearLayout.LayoutParams(-1,-2);
