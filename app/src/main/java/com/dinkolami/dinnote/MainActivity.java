@@ -1197,8 +1197,14 @@ public class MainActivity extends Activity {
   picker.show();
  }
  int postingPage=0; String postingPageContext="";
+ int noteStatusFilter=0;
+ final String[] noteStatusLabels={"Tanpa status","Sedia disampaikan","Dalam penyediaan","Belum lengkap"};
+ int noteStatus(String k){return Math.max(0,Math.min(3,prefs.getInt("note_status_"+k,0)));}
+ boolean matchesNoteStatus(String k){return maktabah||noteStatusFilter==0||noteStatus(k)==noteStatusFilter;}
+ void chooseNoteStatus(String k,String filter){new AlertDialog.Builder(this).setTitle("Status nota").setSingleChoiceItems(noteStatusLabels,noteStatus(k),(d,i)->{prefs.edit().putInt("note_status_"+k,i).apply();d.dismiss();listPage(filter,false);}).setNegativeButton("Batal",null).show();}
+ void chooseNoteStatusFilter(String filter){new AlertDialog.Builder(this).setTitle("Tapis status nota").setSingleChoiceItems(new String[]{"Semua status","Sedia disampaikan","Dalam penyediaan","Belum lengkap"},noteStatusFilter,(d,i)->{noteStatusFilter=i;d.dismiss();listPage(filter,true);}).setNegativeButton("Batal",null).show();}
  void list(String filter){listPage(filter,false);}
- void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter;if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
+ void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter+"|"+(maktabah?0:noteStatusFilter);if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
    boolean pinA=prefs.getBoolean("pinned_"+a,false),pinB=prefs.getBoolean("pinned_"+b,false);
    if(pinA!=pinB)return pinA?-1:1;
    if(maktabah&&prefs.getBoolean("book_manual_order",false)){int rank=Integer.compare(prefs.getInt("book_rank_"+a,Integer.MAX_VALUE),prefs.getInt("book_rank_"+b,Integer.MAX_VALUE));if(rank!=0)return rank;}
@@ -1206,10 +1212,11 @@ public class MainActivity extends Activity {
    if("Kerap dibuka".equals(sortMode)){int byViews=Long.compare(prefs.getLong("viewed_"+b,0),prefs.getLong("viewed_"+a,0));if(byViews!=0)return byViews;}
    long ta=prefs.getLong("updated_"+a,0),tb=prefs.getLong("updated_"+b,0);
    int byDate="Terlama".equals(sortMode)?Long.compare(ta,tb):Long.compare(tb,ta);return byDate!=0?byDate:a.compareTo(b);
-  });int matches=0;for(String k:keys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori"),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;matches++;}if(matches>0){
+  });int matches=0;for(String k:keys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori"),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;if(!matchesNoteStatus(k))continue;matches++;}if(matches>0||(!maktabah&&noteStatusFilter!=0)){
  LinearLayout countRow=new LinearLayout(this);countRow.setOrientation(LinearLayout.HORIZONTAL);countRow.setGravity(Gravity.CENTER_VERTICAL);countRow.setPadding(dp(16),dp(3),dp(12),dp(3));
  TextView countLabel=text(matches+" "+(maktabah?"kitab":"nota"),12);countLabel.setTextColor(0xff687078);countRow.addView(countLabel,new LinearLayout.LayoutParams(0,-2,1));
  TextView bulk=text("☑",19);bulk.setTextColor(0xff216e4e);bulk.setGravity(Gravity.CENTER);bulk.setContentDescription("Pilih posting untuk pindah atau padam");countRow.addView(bulk,new LinearLayout.LayoutParams(dp(36),dp(36)));bulk.setOnClickListener(v->chooseBulkPostings());
+ if(!maktabah){TextView statusFilter=text(noteStatusFilter==0?"☷":"☷ •",19);statusFilter.setTextColor(0xff216e4e);statusFilter.setGravity(Gravity.CENTER);statusFilter.setContentDescription("Tapis status nota");countRow.addView(statusFilter,new LinearLayout.LayoutParams(dp(36),dp(36)));statusFilter.setOnClickListener(v->chooseNoteStatusFilter(pageFilter));}
  String resumeKey=prefs.getString(maktabah?"reading_last_m":"reading_last_n","");
  if(query.isEmpty()&&resumeKey.startsWith(maktabah?"m_":"n_")&&prefs.contains(resumeKey)&&!prefs.getBoolean("deleted_"+resumeKey,false)){
   String resumeTitle=prefs.getString("title_"+resumeKey,"Tanpa tajuk").trim();
@@ -1231,6 +1238,7 @@ public class MainActivity extends Activity {
   String heading=prefs.getString("title_"+candidate,"");
   if(!matchesSearch(heading+" "+body+" "+prefs.getString("cat_"+candidate,"Tanpa kategori"),terms))continue;
   if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+candidate,"Tanpa kategori")))continue;
+  if(!matchesNoteStatus(candidate))continue;
   visibleKeys.add(candidate);
  }
  final int pageCount=Math.max(1,(visibleKeys.size()+29)/30);postingPage=Math.max(0,Math.min(postingPage,pageCount-1));
@@ -1251,7 +1259,7 @@ public class MainActivity extends Activity {
  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
  card.setBackground(homeInsetSurface(k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xffb7d8c2:0xffd4ddd7,16));
  card.setElevation(0);card.setPadding(dp(twoColumnList?12:16),dp(showPreview?3:2),dp(twoColumnList?12:16),dp(showPreview?3:2));
- TextView headingView=text(cardTitle,15);headingView.setTypeface(null,android.graphics.Typeface.BOLD);
+ TextView headingView=text(cardTitle,15);if(!maktabah&&noteStatus(k)>0){int status=noteStatus(k);android.text.SpannableString marked=new android.text.SpannableString("●  "+cardTitle);marked.setSpan(new android.text.style.ForegroundColorSpan(new int[]{0,0xff21865b,0xffb58916,0xff9ca3af}[status]),0,1,33);marked.setSpan(new android.text.style.RelativeSizeSpan(0.65f),0,1,33);headingView.setText(marked);}headingView.setTypeface(null,android.graphics.Typeface.BOLD);
  headingView.setIncludeFontPadding(false);headingView.setSingleLine(true);headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);headingView.setTextColor(0xff30343b);
  LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;card.addView(headingView,compactTitleParams);
  TextView previewView=text(previewText,15);previewView.setTextColor(0xff30343b);
@@ -1276,7 +1284,7 @@ public class MainActivity extends Activity {
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   String label=prefs.getString("title_"+k,"").trim();
   new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
-   .setItems(new String[]{"Padam / Alih ke Tong Sampah"},(d,i)->confirmDelete(k)).setNegativeButton("Batal",null).show();
+   .setItems(maktabah?new String[]{"Padam / Alih ke Tong Sampah"}:new String[]{"Status nota","Padam / Alih ke Tong Sampah"},(d,i)->{if(!maktabah&&i==0)chooseNoteStatus(k,pageFilter);else confirmDelete(k);}).setNegativeButton("Batal",null).show();
   return true;
  });
  card.setOnClickListener(w->{
