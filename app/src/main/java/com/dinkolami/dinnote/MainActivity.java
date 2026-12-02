@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
  }
  void showSettings(){
   new AlertDialog.Builder(this).setTitle("Tetapan DinNote")
-   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi"},(dialog,which)->{
+   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi"},(dialog,which)->{
     if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
       .setSingleChoiceItems(new String[]{"Kecil","Biasa","Besar","Sangat besar"},
@@ -260,6 +260,7 @@ public class MainActivity extends Activity {
     else if(which==4)startContentImport();
     else if(which==5)showTrash();
     else if(which==6)configurePin();
+    else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();}).setNegativeButton("Batal",null).show();}
     else{
      String version="Tidak diketahui";
      try{
@@ -1195,7 +1196,9 @@ public class MainActivity extends Activity {
   picker.setOnShowListener(d->picker.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{boolean all=true;for(boolean on:checked)if(!on){all=false;break;}for(int i=0;i<checked.length;i++){checked[i]=!all;picker.getListView().setItemChecked(i,!all);}}));
   picker.show();
  }
- void list(String filter){filter=filter.trim();String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
+ int postingPage=0; String postingPageContext="";
+ void list(String filter){listPage(filter,false);}
+ void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter;if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
    boolean pinA=prefs.getBoolean("pinned_"+a,false),pinB=prefs.getBoolean("pinned_"+b,false);
    if(pinA!=pinB)return pinA?-1:1;
    if(maktabah&&prefs.getBoolean("book_manual_order",false)){int rank=Integer.compare(prefs.getInt("book_rank_"+a,Integer.MAX_VALUE),prefs.getInt("book_rank_"+b,Integer.MAX_VALUE));if(rank!=0)return rank;}
@@ -1230,6 +1233,8 @@ public class MainActivity extends Activity {
   if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+candidate,"Tanpa kategori")))continue;
   visibleKeys.add(candidate);
  }
+ final int pageCount=Math.max(1,(visibleKeys.size()+29)/30);postingPage=Math.max(0,Math.min(postingPage,pageCount-1));
+ visibleKeys=new ArrayList<>(visibleKeys.subList(postingPage*30,Math.min(visibleKeys.size(),postingPage*30+30)));
  ArrayList<String> displayKeys=new ArrayList<>();
  if(twoColumnList){
   for(int start=0;start<visibleKeys.size();start+=10){
@@ -1248,11 +1253,11 @@ public class MainActivity extends Activity {
  card.setElevation(0);card.setPadding(dp(twoColumnList?12:16),dp(3),dp(twoColumnList?12:16),dp(3));
  TextView headingView=text(cardTitle,15);headingView.setTypeface(null,android.graphics.Typeface.BOLD);
  headingView.setIncludeFontPadding(false);headingView.setSingleLine(true);headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);headingView.setTextColor(0xff30343b);
- LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=-dp(8);card.addView(headingView,compactTitleParams);
+ LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;card.addView(headingView,compactTitleParams);
  TextView previewView=text(previewText,15);previewView.setTextColor(0xff30343b);
  previewView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);previewView.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
  previewView.setIncludeFontPadding(false);previewView.setMaxLines(2);previewView.setMinLines(twoColumnList?2:1);previewView.setEllipsize(android.text.TextUtils.TruncateAt.END);
- previewView.setLineSpacing(dp(1),1.0f);card.addView(previewView,new LinearLayout.LayoutParams(-1,-2));
+ previewView.setLineSpacing(dp(1),1.0f);if(showPreview)card.addView(previewView,new LinearLayout.LayoutParams(-1,-2));
  LinearLayout meta=new LinearLayout(this);meta.setGravity(Gravity.CENTER_VERTICAL);
  TextView categoryView=text(cat,12);categoryView.setIncludeFontPadding(false);categoryView.setTextColor(0xff687078);categoryView.setSingleLine(true);
  categoryView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1260,7 +1265,7 @@ public class MainActivity extends Activity {
  TextView dateView=text(date,12);dateView.setIncludeFontPadding(false);dateView.setTextColor(0xff687078);dateView.setGravity(Gravity.END);
  dateView.setSingleLine(true);dateView.setEllipsize(android.text.TextUtils.TruncateAt.END);
  meta.addView(dateView,new LinearLayout.LayoutParams(-2,-2));
- LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);card.addView(meta,compactMetaParams);
+ LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=showPreview?-dp(8):0;card.addView(meta,compactMetaParams);
  LinearLayout.LayoutParams noteCardParams=new LinearLayout.LayoutParams(twoColumnList?0:-1,-2,twoColumnList?1f:0f);noteCardParams.setMargins(dp(twoColumnList?4:12),dp(2),dp(twoColumnList?4:12),dp(2));card.setContentDescription((prefs.getBoolean("pinned_"+k,false)?"Disemat. ":"")+(maktabah?"Buka kitab: ":"Buka nota: ")+shown+", kategori "+cat+", "+date);applyTouchFeedback(card);card.setFocusable(true);
  if(twoColumnList){
   if(visibleCards%2==0){cardRow=new LinearLayout(this);cardRow.setOrientation(LinearLayout.HORIZONTAL);cardRow.setPadding(dp(8),0,dp(8),0);items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
@@ -1277,7 +1282,10 @@ public class MainActivity extends Activity {
  card.setOnClickListener(w->{
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   lastOpenedCard=k;read(k);
- });}}
+ });}
+ if(pageCount>1){LinearLayout pages=new LinearLayout(this);pages.setGravity(Gravity.CENTER);pages.setPadding(dp(8),dp(8),dp(8),dp(12));Button prev=new Button(this);prev.setText("‹");prev.setEnabled(postingPage>0);pages.addView(prev,new LinearLayout.LayoutParams(dp(48),-2));TextView indicator=text((postingPage+1)+" / "+pageCount,14);indicator.setGravity(Gravity.CENTER);pages.addView(indicator,new LinearLayout.LayoutParams(0,-2,1));Button next=new Button(this);next.setText("›");next.setEnabled(postingPage+1<pageCount);pages.addView(next,new LinearLayout.LayoutParams(dp(48),-2));items.addView(pages);prev.setOnClickListener(v->{postingPage--;listPage(pageFilter,true);});next.setOnClickListener(v->{postingPage++;listPage(pageFilter,true);});}
+ if(pageNavigation&&listScroll!=null)listScroll.post(()->{if(listScroll!=null)listScroll.scrollTo(0,0);});
+ }
 
  android.view.ScaleGestureDetector lectureScale;
  View lectureHighlighted;
