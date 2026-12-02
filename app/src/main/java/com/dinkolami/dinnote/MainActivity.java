@@ -1290,10 +1290,15 @@ public class MainActivity extends Activity {
  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
  card.setBackground(homeInsetSurface(k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xffb7d8c2:0xffd4ddd7,16));
  card.setElevation(0);card.setPadding(dp(twoColumnList?12:16),dp(showPreview?3:2),dp(twoColumnList?12:16),dp(showPreview?3:2));
- TextView headingView=text(cardTitle,15);if(!maktabah&&noteStatus(k)>0){int status=noteStatus(k);android.text.SpannableString marked=new android.text.SpannableString("●  "+cardTitle);marked.setSpan(new android.text.style.ForegroundColorSpan(new int[]{0,0xff21865b,0xffb58916,0xff9ca3af}[status]),0,1,33);marked.setSpan(new android.text.style.RelativeSizeSpan(0.65f),0,1,33);headingView.setText(marked);}headingView.setTypeface(null,android.graphics.Typeface.BOLD);
+ TextView headingView=text(cardTitle,15);headingView.setTypeface(null,android.graphics.Typeface.BOLD);
  headingView.setIncludeFontPadding(false);headingView.setSingleLine(true);headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);headingView.setTextColor(0xff30343b);
- LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;
- card.addView(headingView,compactTitleParams);
+ LinearLayout titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);
+ int status=maktabah?0:noteStatus(k);
+ if(status>0){View dot=new View(this);android.graphics.drawable.GradientDrawable circle=new android.graphics.drawable.GradientDrawable();circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);circle.setColor(new int[]{0,0xff21865b,0xffb58916,0xff9ca3af}[status]);dot.setBackground(circle);LinearLayout.LayoutParams dotParams=new LinearLayout.LayoutParams(dp(8),dp(8));dotParams.leftMargin=dp(2);dotParams.rightMargin=dp(4);titleRow.addView(dot,dotParams);}
+ card.setPadding(dp(6),dp(showPreview?3:2),dp(6),dp(showPreview?3:2));
+ headingView.setPadding(dp(status>0?2:8),dp(5),dp(4),dp(5));titleRow.addView(headingView,new LinearLayout.LayoutParams(0,-2,1f));
+ if(!showPreview){String shortDate=stamp>0?date.substring(0,5)+"\n"+date.substring(6):"—";TextView sideDate=new TextView(this);sideDate.setText(shortDate);sideDate.setTextSize(11);sideDate.setTextColor(0xff687078);sideDate.setIncludeFontPadding(false);sideDate.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);sideDate.setPadding(dp(4),dp(3),dp(5),dp(3));titleRow.addView(sideDate,new LinearLayout.LayoutParams(-2,-2));}
+ LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;card.addView(titleRow,compactTitleParams);
  TextView previewView=text(previewText,15);previewView.setTextColor(0xff30343b);
  previewView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);previewView.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
  previewView.setIncludeFontPadding(false);previewView.setMaxLines(2);previewView.setMinLines(twoColumnList?2:1);previewView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1305,7 +1310,7 @@ public class MainActivity extends Activity {
  TextView dateView=text(date,12);dateView.setIncludeFontPadding(false);dateView.setTextColor(0xff687078);dateView.setGravity(Gravity.END);
  dateView.setSingleLine(true);dateView.setEllipsize(android.text.TextUtils.TruncateAt.END);
  meta.addView(dateView,new LinearLayout.LayoutParams(-2,-2));
- LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);card.addView(meta,compactMetaParams);
+ LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);if(showPreview)card.addView(meta,compactMetaParams);
  LinearLayout.LayoutParams noteCardParams=new LinearLayout.LayoutParams(twoColumnList?0:-1,-2,twoColumnList?1f:0f);noteCardParams.setMargins(dp(twoColumnList?4:12),dp(2),dp(twoColumnList?4:12),dp(2));card.setContentDescription((prefs.getBoolean("pinned_"+k,false)?"Disemat. ":"")+(maktabah?"Buka kitab: ":"Buka nota: ")+shown+", kategori "+cat+", "+date);applyTouchFeedback(card);card.setFocusable(true);
  if(twoColumnList){
   if(visibleCards%2==0){cardRow=new LinearLayout(this);cardRow.setOrientation(LinearLayout.HORIZONTAL);cardRow.setPadding(dp(8),0,dp(8),0);items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
