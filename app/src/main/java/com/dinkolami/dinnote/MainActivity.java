@@ -1292,7 +1292,8 @@ public class MainActivity extends Activity {
  card.setElevation(0);card.setPadding(dp(twoColumnList?12:16),dp(showPreview?3:2),dp(twoColumnList?12:16),dp(showPreview?3:2));
  TextView headingView=text(cardTitle,15);if(!maktabah&&noteStatus(k)>0){int status=noteStatus(k);android.text.SpannableString marked=new android.text.SpannableString("●  "+cardTitle);marked.setSpan(new android.text.style.ForegroundColorSpan(new int[]{0,0xff21865b,0xffb58916,0xff9ca3af}[status]),0,1,33);marked.setSpan(new android.text.style.RelativeSizeSpan(0.65f),0,1,33);headingView.setText(marked);}headingView.setTypeface(null,android.graphics.Typeface.BOLD);
  headingView.setIncludeFontPadding(false);headingView.setSingleLine(true);headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);headingView.setTextColor(0xff30343b);
- LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;card.addView(headingView,compactTitleParams);
+ LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;
+ if(showPreview)card.addView(headingView,compactTitleParams);else{LinearLayout titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);titleRow.addView(headingView,new LinearLayout.LayoutParams(0,-2,1f));String shortDate=stamp>0?new java.text.SimpleDateFormat("dd/MM\\nyyyy",java.util.Locale.getDefault()).format(new java.util.Date(stamp)):"—";TextView sideDate=text(shortDate,11);sideDate.setTextColor(0xff687078);sideDate.setIncludeFontPadding(false);sideDate.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);sideDate.setMaxLines(2);sideDate.setPadding(dp(6),0,0,0);titleRow.addView(sideDate,new LinearLayout.LayoutParams(-2,-2));card.addView(titleRow,new LinearLayout.LayoutParams(-1,-2));}
  TextView previewView=text(previewText,15);previewView.setTextColor(0xff30343b);
  previewView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);previewView.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
  previewView.setIncludeFontPadding(false);previewView.setMaxLines(2);previewView.setMinLines(twoColumnList?2:1);previewView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1304,7 +1305,7 @@ public class MainActivity extends Activity {
  TextView dateView=text(date,12);dateView.setIncludeFontPadding(false);dateView.setTextColor(0xff687078);dateView.setGravity(Gravity.END);
  dateView.setSingleLine(true);dateView.setEllipsize(android.text.TextUtils.TruncateAt.END);
  meta.addView(dateView,new LinearLayout.LayoutParams(-2,-2));
- LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);card.addView(meta,compactMetaParams);
+ LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);if(showPreview)card.addView(meta,compactMetaParams);
  LinearLayout.LayoutParams noteCardParams=new LinearLayout.LayoutParams(twoColumnList?0:-1,-2,twoColumnList?1f:0f);noteCardParams.setMargins(dp(twoColumnList?4:12),dp(2),dp(twoColumnList?4:12),dp(2));card.setContentDescription((prefs.getBoolean("pinned_"+k,false)?"Disemat. ":"")+(maktabah?"Buka kitab: ":"Buka nota: ")+shown+", kategori "+cat+", "+date);applyTouchFeedback(card);card.setFocusable(true);
  if(twoColumnList){
   if(visibleCards%2==0){cardRow=new LinearLayout(this);cardRow.setOrientation(LinearLayout.HORIZONTAL);cardRow.setPadding(dp(8),0,dp(8),0);items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
