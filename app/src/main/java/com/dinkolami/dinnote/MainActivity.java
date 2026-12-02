@@ -1779,6 +1779,33 @@ public class MainActivity extends Activity {
    start=end+1;
   }
  }
+ boolean arabicReadingParagraph(String line){
+  boolean arabic=false;
+  for(int i=0;i<line.length();){int cp=line.codePointAt(i);i+=Character.charCount(cp);if(Character.isLetter(cp)){Character.UnicodeScript script=Character.UnicodeScript.of(cp);if(script==Character.UnicodeScript.LATIN)return false;if(script==Character.UnicodeScript.ARABIC)arabic=true;}}
+  return arabic;
+ }
+ class ArabicReadingGapSpan implements android.text.style.LineHeightSpan {
+  final boolean before,after;
+  ArabicReadingGapSpan(boolean before,boolean after){this.before=before;this.after=after;}
+  @Override public void chooseHeight(CharSequence text,int start,int end,int spanstartv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(!(text instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)text;int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+   if(a<0||b<=a||start>=end)return;
+   if(before&&start<=a&&end>a){fm.ascent-=dp(4);fm.top=Math.min(fm.top,fm.ascent);}
+   if(after&&start<b&&end>=b){fm.descent+=dp(3);fm.bottom=Math.max(fm.bottom,fm.descent);}
+  }
+ }
+ void applyArabicReadingGaps(android.text.Spannable value){
+  String raw=value.toString();String[] lines=raw.split("\\n",-1);int offset=0;
+  for(int i=0;i<lines.length;i++){String line=lines[i];int end=offset+line.length();
+   if(arabicReadingParagraph(line)){
+    boolean before=i>0&&!lines[i-1].trim().isEmpty()&&!arabicReadingParagraph(lines[i-1]);
+    boolean after=i+1<lines.length&&!lines[i+1].trim().isEmpty()&&!arabicReadingParagraph(lines[i+1]);
+    if(before||after)value.setSpan(new ArabicReadingGapSpan(before,after),offset,end,33);
+   }
+   offset=end+1;
+  }
+ }
  class CompactLatinReadingSpan implements android.text.style.LineHeightSpan {
   @Override public void chooseHeight(CharSequence text,int start,int end,int spanstartv,int v,android.graphics.Paint.FontMetricsInt fm){
    boolean latin=false;
@@ -1881,6 +1908,7 @@ public class MainActivity extends Activity {
   }
   refreshSacredArabic(out);
   if(out.length()>0&&!prefs.getBoolean("reader_wide_spacing",false))out.setSpan(new CompactLatinReadingSpan(),0,out.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  applyArabicReadingGaps(out);
   return out;
  }
  int richMask(android.text.Spanned value,int a,int b){
