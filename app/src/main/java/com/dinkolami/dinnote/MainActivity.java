@@ -1197,6 +1197,37 @@ public class MainActivity extends Activity {
   picker.show();
  }
  int postingPage=0; String postingPageContext="";
+ 
+ org.json.JSONArray deliveryRecords(String k){try{return new org.json.JSONArray(prefs.getString("delivery_"+k,"[]"));}catch(Exception e){return new org.json.JSONArray();}}
+ String deliverySearch(String k){if(maktabah)return "";StringBuilder b=new StringBuilder();org.json.JSONArray a=deliveryRecords(k);for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o!=null)b.append(" ").append(o.optString("place"));}return b.toString();}
+ void saveDelivery(String k,org.json.JSONArray a){prefs.edit().putString("delivery_"+k,a.toString()).apply();}
+ void showDelivery(String k,String filter){
+  org.json.JSONArray a=deliveryRecords(k);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(12),dp(16),dp(12));panel.setBackground(rounded(0xfffaf8ef,0xffc5aa69,16));
+  TextView heading=text(prefs.getString("title_"+k,"Tanpa tajuk"),16);heading.setTextColor(0xff176b47);heading.setGravity(Gravity.CENTER);panel.addView(heading);
+  ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(Math.min(320,Math.max(60,a.length()*76)))));
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Rekod Penyampaian").setView(panel).setPositiveButton("Tutup",null).create();
+  if(a.length()==0){TextView empty=text("Belum ada rekod penyampaian",14);empty.setPadding(0,dp(12),0,dp(12));rows.addView(empty);}
+  for(int i=0;i<a.length();i++){final int index=i;org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(8),dp(8));row.setBackground(rounded(0xfffafcf8,0xffd8c69a,12));
+   TextView label=text(o.optString("place")+"\n"+o.optString("date"),14);label.setTextColor(0xff176b47);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   TextView edit=text("✎",22);edit.setPadding(dp(12),dp(8),dp(12),dp(8));edit.setContentDescription("Edit rekod");row.addView(edit);edit.setOnClickListener(v->{dialog.dismiss();editDelivery(k,filter,index);});
+   TextView del=text("×",24);del.setPadding(dp(12),dp(8),dp(12),dp(8));del.setContentDescription("Padam rekod");row.addView(del);del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Padam rekod penyampaian ini?").setPositiveButton("Padam",(d,w)->{a.remove(index);saveDelivery(k,a);dialog.dismiss();listPage(filter,false);showDelivery(k,filter);}).setNegativeButton("Batal",null).show());
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);rows.addView(row,lp);
+  }
+  Button add=new Button(this);add.setText("+ Tambah rekod");add.setTextColor(0xffffffff);add.setBackground(rounded(0xff176b47,0xffc5aa69,12));panel.addView(add);add.setOnClickListener(v->{dialog.dismiss();editDelivery(k,filter,-1);});dialog.show();
+ }
+ void editDelivery(String k,String filter,int index){
+  org.json.JSONArray a=deliveryRecords(k);org.json.JSONObject old=index<0?null:a.optJSONObject(index);
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),dp(8));
+  android.widget.AutoCompleteTextView place=new android.widget.AutoCompleteTextView(this);place.setHint("Nama masjid / surau");place.setSingleLine(true);place.setThreshold(1);
+  java.util.TreeSet<String> names=new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);for(String key:prefs.getAll().keySet())if(key.startsWith("delivery_n_")){org.json.JSONArray records=deliveryRecords(key.substring(9));for(int i=0;i<records.length();i++){org.json.JSONObject o=records.optJSONObject(i);if(o!=null&&!o.optString("place").isEmpty())names.add(o.optString("place"));}}
+  place.setAdapter(new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_dropdown_item_1line,new ArrayList<String>(names)));form.addView(place);if(old!=null)place.setText(old.optString("place"));
+  java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.ROOT);fmt.setLenient(false);java.util.Calendar cal=java.util.Calendar.getInstance();if(old!=null)try{cal.setTime(fmt.parse(old.optString("date")));}catch(Exception ignored){}
+  Button date=new Button(this);date.setText(fmt.format(cal.getTime()));form.addView(date);date.setOnClickListener(v->new android.app.DatePickerDialog(this,(p,y,m,d)->{cal.set(y,m,d);date.setText(fmt.format(cal.getTime()));},cal.get(java.util.Calendar.YEAR),cal.get(java.util.Calendar.MONTH),cal.get(java.util.Calendar.DAY_OF_MONTH)).show());
+  AlertDialog editor=new AlertDialog.Builder(this).setTitle(index<0?"Tambah rekod":"Edit rekod").setView(form).setPositiveButton("Simpan",null).setNegativeButton("Batal",(d,w)->showDelivery(k,filter)).create();
+  editor.setOnShowListener(d->editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String name=place.getText().toString().trim();if(name.isEmpty()){place.setError("Masukkan nama tempat");return;}try{org.json.JSONObject o=new org.json.JSONObject();o.put("place",name);o.put("date",fmt.format(cal.getTime()));if(index<0)a.put(o);else a.put(index,o);saveDelivery(k,a);editor.dismiss();listPage(filter,false);showDelivery(k,filter);}catch(Exception e){Toast.makeText(this,"Rekod tidak dapat disimpan",Toast.LENGTH_SHORT).show();}}));editor.show();
+ }
  int noteStatusFilter=0;
  final String[] noteStatusLabels={"Tanpa status","Sedia disampaikan","Dalam penyediaan","Belum lengkap"};
  int noteStatus(String k){return Math.max(0,Math.min(3,prefs.getInt("note_status_"+k,0)));}
@@ -1212,7 +1243,7 @@ public class MainActivity extends Activity {
    if("Kerap dibuka".equals(sortMode)){int byViews=Long.compare(prefs.getLong("viewed_"+b,0),prefs.getLong("viewed_"+a,0));if(byViews!=0)return byViews;}
    long ta=prefs.getLong("updated_"+a,0),tb=prefs.getLong("updated_"+b,0);
    int byDate="Terlama".equals(sortMode)?Long.compare(ta,tb):Long.compare(tb,ta);return byDate!=0?byDate:a.compareTo(b);
-  });int matches=0;for(String k:keys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori"),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;if(!matchesNoteStatus(k))continue;matches++;}if(matches>0||(!maktabah&&noteStatusFilter!=0)){
+  });int matches=0;for(String k:keys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori")+deliverySearch(k),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;if(!matchesNoteStatus(k))continue;matches++;}if(matches>0||(!maktabah&&noteStatusFilter!=0)){
  LinearLayout countRow=new LinearLayout(this);countRow.setOrientation(LinearLayout.HORIZONTAL);countRow.setGravity(Gravity.CENTER_VERTICAL);countRow.setPadding(dp(16),dp(3),dp(12),dp(3));
  TextView countLabel=text(matches+" "+(maktabah?"kitab":"nota"),12);countLabel.setTextColor(0xff687078);countRow.addView(countLabel,new LinearLayout.LayoutParams(0,-2,1));
  TextView bulk=text("☑",19);bulk.setTextColor(0xff216e4e);bulk.setGravity(Gravity.CENTER);bulk.setContentDescription("Pilih posting untuk pindah atau padam");countRow.addView(bulk,new LinearLayout.LayoutParams(dp(36),dp(36)));bulk.setOnClickListener(v->chooseBulkPostings());
@@ -1236,7 +1267,7 @@ public class MainActivity extends Activity {
  for(String candidate:keys){
   String body=prefs.getString(candidate,"");
   String heading=prefs.getString("title_"+candidate,"");
-  if(!matchesSearch(heading+" "+body+" "+prefs.getString("cat_"+candidate,"Tanpa kategori"),terms))continue;
+  if(!matchesSearch(heading+" "+body+" "+prefs.getString("cat_"+candidate,"Tanpa kategori")+deliverySearch(candidate),terms))continue;
   if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+candidate,"Tanpa kategori")))continue;
   if(!matchesNoteStatus(candidate))continue;
   visibleKeys.add(candidate);
@@ -1254,7 +1285,7 @@ public class MainActivity extends Activity {
    }
   }
  }else displayKeys.addAll(visibleKeys);
- for(String k:displayKeys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");String shown=(heading.trim().isEmpty()?(cleanCardPreview(v).isEmpty()?"Tanpa tajuk":cleanCardPreview(v)):heading.trim());shown=shown.replaceAll("\\s+"," ").trim();if(shown.length()>70)shown=shown.substring(0,70)+"…";if(shown.trim().isEmpty())shown="Tanpa tajuk";if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori"),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;String preview=cleanCardPreview(v);if(preview.isEmpty())preview="Belum ada kandungan";String cat=prefs.getString("cat_"+k,"Tanpa kategori").trim();if(cat.isEmpty())cat="Tanpa kategori";long stamp=prefs.getLong("updated_"+k,0);String date=stamp>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(stamp)):"Belum dikemas kini";String previewText=preview;
+ for(String k:displayKeys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");String shown=(heading.trim().isEmpty()?(cleanCardPreview(v).isEmpty()?"Tanpa tajuk":cleanCardPreview(v)):heading.trim());shown=shown.replaceAll("\\s+"," ").trim();if(shown.length()>70)shown=shown.substring(0,70)+"…";if(shown.trim().isEmpty())shown="Tanpa tajuk";if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori")+deliverySearch(k),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;String preview=cleanCardPreview(v);if(preview.isEmpty())preview="Belum ada kandungan";String cat=prefs.getString("cat_"+k,"Tanpa kategori").trim();if(cat.isEmpty())cat="Tanpa kategori";long stamp=prefs.getLong("updated_"+k,0);String date=stamp>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(stamp)):"Belum dikemas kini";String previewText=preview;
  String cardTitle=(prefs.getBoolean("pinned_"+k,false)?"📌  ":"")+(maktabah?"▤  ":"✎  ")+shown;
  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
  card.setBackground(homeInsetSurface(k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xffb7d8c2:0xffd4ddd7,16));
@@ -1284,7 +1315,7 @@ public class MainActivity extends Activity {
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   String label=prefs.getString("title_"+k,"").trim();
   new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
-   .setItems(maktabah?new String[]{"Padam / Alih ke Tong Sampah"}:new String[]{"Status nota","Padam / Alih ke Tong Sampah"},(d,i)->{if(!maktabah&&i==0)chooseNoteStatus(k,pageFilter);else confirmDelete(k);}).setNegativeButton("Batal",null).show();
+   .setItems(maktabah?new String[]{"Padam / Alih ke Tong Sampah"}:new String[]{"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Padam / Alih ke Tong Sampah"},(d,i)->{if(!maktabah&&i==0)chooseNoteStatus(k,pageFilter);else if(!maktabah&&i==1)showDelivery(k,pageFilter);else confirmDelete(k);}).setNegativeButton("Batal",null).show();
   return true;
  });
  card.setOnClickListener(w->{
