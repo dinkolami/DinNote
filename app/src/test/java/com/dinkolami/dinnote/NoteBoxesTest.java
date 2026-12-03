@@ -13,9 +13,10 @@ public final class NoteBoxesTest {
         splitsQuoteFields();
         handlesOptionalQuoteFields();
         recognizesPenuturAndNisbah();
+        recognizesAsalAndRujukan();
         keepsHardWrappedSourceTogether();
         skipsEarlierSourceParagraphs();
-        System.out.println("11 NoteBoxes regression tests passed");
+        System.out.println("12 NoteBoxes regression tests passed");
     }
 
     private static void keepsBoxOrderAndCategories() {
@@ -119,6 +120,22 @@ public final class NoteBoxesTest {
             NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text, source.start);
             equal("Ilmu ialah cahaya.", text.substring(parts.translationStart, parts.translationEnd).trim());
         }
+    }
+
+    private static void recognizesAsalAndRujukan() {
+        String translation = "الْعِلْمُ نُورٌ\nIlmu ialah cahaya.\n";
+        for (String attribution : List.of(
+                "Asal: Nukilan klasik.",
+                "Rujukan: Kitab, halaman 12.",
+                "Asal: Nukilan klasik.\nRujukan: Kitab, halaman 12.")) {
+            String text = translation + attribution + "\n";
+            NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(text, true);
+            equal(true, source.hasText);
+            equal(attribution, text.substring(source.start, source.end));
+            NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text, source.start);
+            equal("Ilmu ialah cahaya.", text.substring(parts.translationStart, parts.translationEnd).trim());
+        }
+        equal(false, NoteBoxes.sourceParagraph(translation + "Asal:\nRujukan: ", true).hasText);
     }
 
     private static void keepsHardWrappedSourceTogether() {

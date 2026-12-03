@@ -19,7 +19,7 @@ final class NoteBoxes {
             + "(?:" + DIAGRAM + "|" + MARKER + "[ \\t]*(?=\\r?$))");
     private static final Pattern QUOTE_DIVIDER = Pattern.compile("(?m)^[ \\t]*---[ \\t]*(?=\\r?$)");
     private static final Pattern SOURCE_LABEL = Pattern.compile(
-            "(?i)^(?:Sumber|Penutur(?:\\h*/\\h*Nisbah)?|Rujukan|Riwayat|المصدر)\\h*[:：]");
+            "(?i)^(?:Sumber|Penutur(?:\\h*/\\h*Nisbah)?|Asal|Rujukan|Riwayat|المصدر)\\h*[:：]");
     private static final Pattern FORMATTING = Pattern.compile("</?[biu]>|<color=#[0-9a-fA-F]{6}>|</color>|\\*");
 
     enum Kind {
@@ -213,18 +213,25 @@ final class NoteBoxes {
         if (lastPart) {
             int end = text.length();
             while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) end--;
-            // Find the label within the final paragraph, including hard-wrapped source text.
+            int start = -1;
+            boolean hasText = false;
+            boolean textBelow = false;
+            // Keep hard-wrapped text and multiple labels in the final paragraph together.
             for (int lineEnd = end; lineEnd > 0;) {
                 int lineStart = text.lastIndexOf('\n', lineEnd - 1) + 1;
                 String line = FORMATTING.matcher(text.substring(lineStart, lineEnd)).replaceAll("").trim();
                 if (line.isEmpty() || line.equals("---") || line.startsWith("```")) break;
                 Matcher label = SOURCE_LABEL.matcher(line);
                 if (label.find()) {
-                    boolean hasText = lineEnd < end || !line.substring(label.end()).trim().isEmpty();
-                    return new SourceParagraph(lineStart, end, hasText);
+                    start = lineStart;
+                    textBelow |= !line.substring(label.end()).trim().isEmpty();
+                    hasText = textBelow;
+                } else {
+                    textBelow = true;
                 }
                 lineEnd = lineStart - 1;
             }
+            if (start >= 0) return new SourceParagraph(start, end, hasText);
         }
         return new SourceParagraph(text.length(), text.length(), false);
     }
