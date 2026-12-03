@@ -2924,7 +2924,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
-  if(isMatanBook(key)){showMatanBook(key,0);return;}
+  if(isMatanBook(key)){showMatanIndex(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
   if("m_qurtubi_fatihah_1".equals(key))appendQurtubiLecture();
@@ -3935,7 +3935,7 @@ public class MainActivity extends Activity {
  void edit(String key){edit(key,-1);}
  void edit(String key,int boxIndex){
   hafazanEditKey=null;
-  if(isMatanBook(key)){showMatanBook(key,0);return;}
+  if(isMatanBook(key)){showMatanIndex(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   try{editContentSafely(key,boxIndex);}
   catch(Exception failure){
@@ -6001,7 +6001,7 @@ public class MainActivity extends Activity {
    String key="m_"+java.util.UUID.randomUUID().toString();String cat=category.getText().toString().trim();
    int amount;try{amount=Integer.parseInt(quantity.getText().toString());}catch(Exception e){amount=0;}if(amount<1||amount>500){quantity.setError("Masukkan 1 hingga 500");return;}
    org.json.JSONArray initial=new org.json.JSONArray();for(int n=0;n<amount;n++)initial.put(new org.json.JSONObject());
-   if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab"+(cat.isEmpty()?"":" › "+cat)).putString("book_author_"+key,author.getText().toString()).putString("book_template_"+key,"matan-v1").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit()){showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+   if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab"+(cat.isEmpty()?"":" › "+cat)).putString("book_author_"+key,author.getText().toString()).putString("book_template_"+key,"matan-v1").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit()){showMatanIndex(key);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   });
   mountTafsirPage("Template Matan",page,()->leaveTafsirPage());
  }
@@ -6109,12 +6109,29 @@ public class MainActivity extends Activity {
   inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
   for(int n:new int[]{0,3})inputs[n].setOnTouchListener((v,event)->{active[0]=null;return false;});
  }
+ void leaveMatanIndex(){
+  tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openHomeSafely();
+ }
+ void showMatanIndex(String key){
+  if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveMatanIndex();return;}
+  org.json.JSONArray entries=matanEntries(key);
+  LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(16),0,dp(16),dp(8));
+  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);page.addView(top);
+  TextView heading=text("Daftar Isi · "+entries.length()+" matan",14);heading.setTextColor(0xff777777);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+  matanAction("+","Tambah matan",top,()->editMatanEntry(key,entries.length()));
+  EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari matan");search.setTextSize(14);page.addView(search,new LinearLayout.LayoutParams(-1,-2));
+  ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
+  for(int n=0;n<entries.length();n++){final int pos=n;org.json.JSONObject item=entries.optJSONObject(n);String title=item==null?"":item.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?"Matan "+(n+1):title),16);row.setPadding(dp(8),dp(14),dp(8),dp(14));list.addView(row,new LinearLayout.LayoutParams(-1,-2));row.setOnClickListener(v->showMatanBook(key,pos));View line=new View(this);line.setBackgroundColor(0xffeeeeee);list.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));}
+  search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){for(int n=0;n<list.getChildCount();n+=2){TextView row=(TextView)list.getChildAt(n);int visible=row.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(x.toString().toLowerCase(java.util.Locale.ROOT))?View.VISIBLE:View.GONE;row.setVisibility(visible);list.getChildAt(n+1).setVisibility(visible);}}public void afterTextChanged(android.text.Editable x){}});
+  page.setFocusableInTouchMode(true);page.requestFocus();
+  mountTafsirPage(prefs.getString("title_"+key,"Matan"),page,()->leaveMatanIndex());
+ }
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
   org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(12),0,dp(12),dp(8));
-  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);page.addView(nav);TextView backButton=matanAction("‹","Kembali",nav,()->leaveTafsirPage());backButton.setTextSize(28);backButton.setTextColor(0xff176b47);
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);page.addView(nav);TextView backButton=matanAction("‹","Kembali",nav,()->showMatanIndex(key));backButton.setTextSize(28);backButton.setTextColor(0xff176b47);
   org.json.JSONObject current=entries.optJSONObject(index);
   String currentTitle=current==null?"":current.optString("title");
   TextView indexTitle=text(count==0?"Indeks Matan ▾":(index+1)+". "+(currentTitle.isEmpty()?"Matan":currentTitle)+" ▾",16);nav.addView(indexTitle,new LinearLayout.LayoutParams(0,-2,1));
@@ -6170,7 +6187,7 @@ public class MainActivity extends Activity {
    View line=new View(this);line.setBackgroundColor(0xffdddddd);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
-  tafsirPageActive=true;tafsirPageBack=()->leaveTafsirPage();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+  tafsirPageActive=true;tafsirPageBack=()->showMatanIndex(key);root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
  TextView matanReadingText(String value,boolean arabic){
   TextView v=text(value,16);applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
