@@ -6095,7 +6095,7 @@ public class MainActivity extends Activity {
    if(n==index)target=block;
    if(n==editing){inlineMatanEditor(key,n,block);continue;}
    LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);block.addView(header);
-   TextView title=text((n+1)+". "+item.optString("title"),14);title.setTextColor(0xff666666);block.addView(title,0,new LinearLayout.LayoutParams(-1,-2));
+   if(reading){TextView title=text((n+1)+". "+item.optString("title"),14);title.setTextColor(0xff666666);block.addView(title,0,new LinearLayout.LayoutParams(-1,-2));}
    LinearLayout content=new LinearLayout(this);content.setOrientation(1);block.addView(content);
    LinearLayout original=new LinearLayout(this);original.setOrientation(1);content.addView(original);
    TextView arabic=matanReadingText(item.optString("arabic"),true);original.addView(arabic);
