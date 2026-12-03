@@ -6061,6 +6061,23 @@ public class MainActivity extends Activity {
   for(int k=ranges.size()-1;k>=0;k--){int[] p=ranges.get(k);out.delete(p[2],p[3]);out.delete(p[0],p[1]);if(p[2]>p[1])out.setSpan(new android.text.style.RelativeSizeSpan(p[4]/100f),p[0],p[0]+p[2]-p[1],33);}
   return out;
  }
+ TextView dutEditorIcon(String kind,String label,LinearLayout parent,Runnable run){
+  TextView v=new TextView(this){
+   @Override protected void onDraw(android.graphics.Canvas c){
+    super.onDraw(c);c.save();c.translate((getWidth()-dp(22))/2f,(getHeight()-dp(22))/2f);c.scale(dp(22)/24f,dp(22)/24f);
+    android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(kind.equals("check")?0xff176b47:0xff737b80);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+    android.graphics.Path q=new android.graphics.Path();
+    switch(kind){
+     case "bold": q.moveTo(6,12);q.lineTo(13,12);q.cubicTo(21,12,21,21,13,21);q.lineTo(6,21);q.lineTo(6,3);q.lineTo(12,3);q.cubicTo(19,3,19,12,12,12);c.drawPath(q,p);break;
+     case "italic": c.drawLine(10,4,20,4,p);c.drawLine(4,20,14,20,p);c.drawLine(15,4,9,20,p);break;
+     case "underline": q.moveTo(5,3);q.lineTo(5,11);q.cubicTo(5,20,19,20,19,11);q.lineTo(19,3);c.drawPath(q,p);c.drawLine(4,22,20,22,p);break;
+     case "size": q.moveTo(2,18);q.lineTo(8,4);q.lineTo(14,18);c.drawPath(q,p);c.drawLine(4,13,12,13,p);q.reset();q.moveTo(15,18);q.lineTo(19,9);q.lineTo(23,18);c.drawPath(q,p);c.drawLine(17,15,21,15,p);break;
+     default: q.moveTo(4,12);q.lineTo(9,17);q.lineTo(20,6);c.drawPath(q,p);
+    }c.restore();
+   }
+  };
+  v.setContentDescription(label);v.setFocusable(false);v.setFocusableInTouchMode(false);v.setOnClickListener(w->run.run());parent.addView(v,new LinearLayout.LayoutParams(0,dp(44),1));return v;
+ }
  void inlineMatanEditor(String key,int index,LinearLayout panel,LinearLayout fixedToolbar){
   org.json.JSONObject old=matanEntries(key).optJSONObject(index);
   String[] fields={"title","arabic","translation","source","syarah","syarah_arab","notes"};
@@ -6068,7 +6085,7 @@ public class MainActivity extends Activity {
   EditText[] inputs=new EditText[fields.length];
   final EditText[] active={null};
   LinearLayout tools=fixedToolbar;tools.setGravity(Gravity.CENTER_VERTICAL);
-  TextView[] formatting={matanAction("B","Tebal",tools,()->matanStyle(active[0],1)),matanAction("I","Condong",tools,()->matanStyle(active[0],2)),matanAction("U̲","Garis bawah",tools,()->matanStyle(active[0],4)),matanAction("Aa","Saiz teks terpilih",tools,()->matanSize(active[0]))};
+  TextView[] formatting={dutEditorIcon("bold","Tebal",tools,()->matanStyle(active[0],1)),dutEditorIcon("italic","Condong",tools,()->matanStyle(active[0],2)),dutEditorIcon("underline","Garis bawah",tools,()->matanStyle(active[0],4)),dutEditorIcon("size","Saiz teks terpilih",tools,()->matanSize(active[0]))};
   for(TextView b:formatting){b.setFocusable(false);b.setFocusableInTouchMode(false);b.setClickable(true);}
   for(int i=0;i<fields.length;i++){LinearLayout holder=new LinearLayout(this);holder.setOrientation(1);
    if(i>=4){TextView toggle=text(labels[i]+" ▾",14);panel.addView(toggle);holder.setVisibility(prefs.getInt("matan_edit_field_"+key,0)==i-3?View.VISIBLE:View.GONE);toggle.setOnClickListener(v->holder.setVisibility(holder.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
@@ -6086,7 +6103,7 @@ public class MainActivity extends Activity {
    public void onTextChanged(CharSequence s,int start,int before,int count){}
    public void afterTextChanged(android.text.Editable e){refreshEditorArabicFont(e);save.run();}
   });
-  matanAction("✓","Selesai",tools,()->{save.run();showMatanBook(key,index);});
+  dutEditorIcon("check","Selesai",tools,()->{save.run();showMatanBook(key,index);});
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
   inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
   for(int n:new int[]{0,3})inputs[n].setOnTouchListener((v,event)->{active[0]=null;return false;});
@@ -6119,7 +6136,7 @@ public class MainActivity extends Activity {
    View underline=new View(this);underline.setBackgroundColor(active?0xff1684bd:0xffeeeeee);tab.addView(underline,new LinearLayout.LayoutParams(-1,dp(2)));
    tab.setOnClickListener(v->{prefs.edit().putBoolean("matan_reading_"+key,read).apply();showMatanBook(key,index);});
   }
-  LinearLayout fixedToolbar=new LinearLayout(this);if(editing>=0)page.addView(fixedToolbar,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout fixedToolbar=new LinearLayout(this);if(editing>=0){page.addView(fixedToolbar,new LinearLayout.LayoutParams(-1,-2));View toolbarLine=new View(this);toolbarLine.setBackgroundColor(0xffeeeeee);page.addView(toolbarLine,new LinearLayout.LayoutParams(-1,dp(1)));}
   ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);
   View target=null;
