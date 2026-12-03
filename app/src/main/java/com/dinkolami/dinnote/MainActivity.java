@@ -6083,17 +6083,17 @@ public class MainActivity extends Activity {
    LinearLayout content=new LinearLayout(this);content.setOrientation(1);block.addView(content);
    LinearLayout original=new LinearLayout(this);original.setOrientation(1);content.addView(original);
    TextView arabic=matanReadingText(item.optString("arabic"),true);original.addView(arabic);
-   TextView translation=matanReadingText(item.optString("translation"),false);original.addView(translation);
+   TextView translation=matanReadingText(item.optString("translation"),false);original.addView(translation);if(item.optString("arabic").trim().isEmpty()&&item.optString("translation").trim().isEmpty()){arabic.setVisibility(View.GONE);translation.setVisibility(View.GONE);TextView empty=text("Belum diisi",12);empty.setPadding(0,dp(2),0,dp(4));original.addView(empty);}else{if(item.optString("arabic").trim().isEmpty())arabic.setVisibility(View.GONE);if(item.optString("translation").trim().isEmpty())translation.setVisibility(View.GONE);}
    if(!item.optString("source").trim().isEmpty()){TextView source=text(item.optString("source"),12);source.setTextColor(0xff666666);source.setGravity(Gravity.RIGHT);original.addView(source);}
    String[] names={"Matan","Syarah Melayu","Syarah Arab","Catatan"};
    String[] values={item.optString("arabic")+"\n"+item.optString("translation"),item.optString("syarah"),item.optString("syarah_arab"),item.optString("notes")};
-   String[] glyphs={"▤","文","▣","☏"};
+   String[] glyphs={"matan-book","matan-translate","matan-arab","matan-note"};
    View[] panels=new View[4];panels[0]=original;
    for(int j=1;j<4;j++){LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);TextView label=text(names[j],12);label.setTextColor(0xff777777);detail.addView(label);detail.addView(matanReadingText(values[j].isEmpty()?"Belum diisi":values[j],j==2));detail.setVisibility(View.GONE);content.addView(detail);panels[j]=detail;}
    final int[] active={0};TextView[] buttons=new TextView[4];
    for(int j=0;j<4;j++){final int mode=j;buttons[j]=matanAction(glyphs[j],names[j],header,()->{active[0]=mode;for(int k=0;k<4;k++){panels[k].setVisibility(k==mode?View.VISIBLE:View.GONE);buttons[k].setTextColor(k==mode?0xff1684bd:0xff999999);}});buttons[j].setTextColor(j==0?0xff1684bd:0xff999999);buttons[j].setMinWidth(dp(30));buttons[j].setPadding(0,0,0,0);buttons[j].setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));}
-   TextView copy=matanAction("▢","Salin",header,()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText(names[active[0]],values[active[0]]));});
-   TextView edit=matanAction("✎","Edit",header,()->{prefs.edit().putInt("matan_edit_field_"+key,active[0]).apply();editMatanEntry(key,position);});
+   TextView copy=matanAction("matan-copy","Salin",header,()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText(names[active[0]],values[active[0]]));});
+   TextView edit=matanAction("matan-edit","Edit",header,()->{prefs.edit().putInt("matan_edit_field_"+key,active[0]).apply();editMatanEntry(key,position);});
    for(TextView v:new TextView[]{copy,edit}){v.setMinWidth(dp(30));v.setPadding(0,0,0,0);v.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));}
    if(reading)header.setVisibility(View.GONE);
    View line=new View(this);line.setBackgroundColor(0xffdddddd);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
@@ -6119,7 +6119,18 @@ public class MainActivity extends Activity {
   };icon.setContentDescription(label+" (belum aktif)");parent.addView(icon,new LinearLayout.LayoutParams(dp(32),dp(44)));
  }
  TextView matanAction(String label,String description,LinearLayout parent,Runnable run){
-  TextView v=text(label,16);v.setTextColor(0xff777777);v.setGravity(Gravity.CENTER);v.setMinWidth(dp(44));v.setMinHeight(dp(44));v.setPadding(dp(8),0,dp(8),0);v.setContentDescription(description);v.setOnClickListener(w->run.run());parent.addView(v);return v;
+  TextView v=label.startsWith("matan-")?new TextView(this){
+   @Override protected void onDraw(android.graphics.Canvas c){
+    super.onDraw(c);c.save();c.translate((getWidth()-dp(22))/2f,(getHeight()-dp(22))/2f);c.scale(dp(22)/24f,dp(22)/24f);
+    android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(getCurrentTextColor());p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.5f);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    if(label.equals("matan-book")||label.equals("matan-arab")){c.drawRoundRect(3,4,21,20,2,2,p);c.drawLine(12,4,12,20,p);c.drawLine(6,8,9,8,p);c.drawLine(15,8,18,8,p);c.drawLine(6,12,9,12,p);c.drawLine(15,12,18,12,p);if(label.equals("matan-arab"))c.drawLine(15,16,18,16,p);}
+    else if(label.equals("matan-translate")){c.drawRoundRect(2,3,15,15,2,2,p);c.drawLine(6,7,11,7,p);c.drawLine(8,5,8,12,p);c.drawLine(5,12,11,8,p);c.drawLine(13,20,17,10,p);c.drawLine(17,10,22,20,p);c.drawLine(15,17,20,17,p);}
+    else if(label.equals("matan-note")){android.graphics.Path q=new android.graphics.Path();q.moveTo(3,4);q.lineTo(21,4);q.lineTo(21,17);q.lineTo(9,17);q.lineTo(4,21);q.lineTo(4,17);q.close();c.drawPath(q,p);c.drawLine(7,9,17,9,p);c.drawLine(7,13,14,13,p);}
+    else if(label.equals("matan-copy")){c.drawRoundRect(8,8,21,21,2,2,p);c.drawLine(3,15,3,3,p);c.drawLine(3,3,15,3,p);}
+    else {c.drawLine(4,20,8,19,p);c.drawLine(8,19,21,6,p);c.drawLine(21,6,17,2,p);c.drawLine(17,2,4,15,p);c.drawLine(4,15,4,20,p);c.drawLine(14,5,18,9,p);}
+    c.restore();
+   }
+  }:text(label,16);v.setTextColor(0xff777777);v.setGravity(Gravity.CENTER);v.setMinWidth(dp(44));v.setMinHeight(dp(44));v.setPadding(dp(8),0,dp(8),0);v.setContentDescription(description);v.setOnClickListener(w->run.run());parent.addView(v);return v;
  }
  boolean isTafsirBook(String key){return key!=null&&key.startsWith("m_")&&"tafsir-v1".equals(prefs.getString("book_template_"+key,""));}
  void showTafsirIndex(){
