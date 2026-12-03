@@ -6014,7 +6014,7 @@ public class MainActivity extends Activity {
   try{return new org.json.JSONArray(prefs.getString(key,"[]"));}catch(Exception e){return new org.json.JSONArray();}
  }
  void editMatanEntry(String key,int index){
-  org.json.JSONArray entries=matanEntries(key);
+  org.json.JSONArray entries=matanEntries(key);if(index==entries.length())prefs.edit().putInt("matan_edit_field_"+key,0).apply();
   if(index==entries.length()){entries.put(new org.json.JSONObject());if(!prefs.edit().putString(key,entries.toString()).commit())return;}
   prefs.edit().putBoolean("matan_reading_"+key,false).apply();showMatanBook(key,index,index);
  }
@@ -6087,10 +6087,11 @@ public class MainActivity extends Activity {
   LinearLayout tools=fixedToolbar;tools.setGravity(Gravity.CENTER_VERTICAL);
   TextView[] formatting={dutEditorIcon("bold","Tebal",tools,()->matanStyle(active[0],1)),dutEditorIcon("italic","Condong",tools,()->matanStyle(active[0],2)),dutEditorIcon("underline","Garis bawah",tools,()->matanStyle(active[0],4)),dutEditorIcon("size","Saiz teks terpilih",tools,()->matanSize(active[0]))};
   for(TextView b:formatting){b.setFocusable(false);b.setFocusableInTouchMode(false);b.setClickable(true);}
+  int editMode=prefs.getInt("matan_edit_field_"+key,0);
   for(int i=0;i<fields.length;i++){LinearLayout holder=new LinearLayout(this);holder.setOrientation(1);
-   if(i>=4){TextView toggle=text(labels[i]+" ▾",14);panel.addView(toggle);holder.setVisibility(prefs.getInt("matan_edit_field_"+key,0)==i-3?View.VISIBLE:View.GONE);toggle.setOnClickListener(v->holder.setVisibility(holder.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
+   boolean visible=editMode==0?i<4:i==editMode+3;holder.setVisibility(visible?View.VISIBLE:View.GONE);
    panel.addView(holder);inputs[i]=matanField(holder,labels[i],old==null?"":old.optString(fields[i]),i==1||i==5);
-   final EditText field=inputs[i];field.setOnFocusChangeListener((v,focused)->{if(focused)active[0]=field;});field.setOnTouchListener((v,event)->{active[0]=field;return false;});
+   final EditText field=inputs[i];if(visible&&i>=4){field.setHint("Masukkan "+labels[i]);field.setMinLines(4);active[0]=field;}field.setOnFocusChangeListener((v,focused)->{if(focused)active[0]=field;});field.setOnTouchListener((v,event)->{active[0]=field;return false;});
   }
   Runnable save=()->{
    try{org.json.JSONArray entries=matanEntries(key);org.json.JSONObject item=entries.optJSONObject(index);if(item==null)item=new org.json.JSONObject();for(int i=0;i<fields.length;i++)item.put(fields[i],i==0||i==3?inputs[i].getText().toString():encodeMatanEditable(inputs[i].getText()));entries.put(index,item);
@@ -6159,7 +6160,7 @@ public class MainActivity extends Activity {
    String[] values={item.optString("arabic")+"\n"+item.optString("translation"),item.optString("syarah"),item.optString("syarah_arab"),item.optString("notes")};
    String[] glyphs={"matan-book","matan-translate","matan-arab","matan-note"};
    View[] panels=new View[4];panels[0]=original;
-   for(int j=1;j<4;j++){LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);TextView label=text(names[j],12);label.setTextColor(0xff777777);detail.addView(label);detail.addView(matanReadingText(values[j].isEmpty()?"Belum diisi":values[j],j==2));detail.setVisibility(View.GONE);content.addView(detail);panels[j]=detail;}
+   for(int j=1;j<4;j++){LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);TextView label=text(names[j],12);label.setTextColor(0xff777777);detail.addView(label);TextView detailText=matanReadingText(values[j].isEmpty()?"Belum diisi":values[j],j==2);if(values[j].isEmpty()){detailText.setTextIsSelectable(false);detailText.setTextColor(0xff999999);final int mode=j;detailText.setOnClickListener(v->{prefs.edit().putInt("matan_edit_field_"+key,mode).apply();editMatanEntry(key,position);});}detail.addView(detailText);detail.setVisibility(View.GONE);content.addView(detail);panels[j]=detail;}
    final int[] active={0};TextView[] buttons=new TextView[4];
    for(int j=0;j<4;j++){final int mode=j;buttons[j]=matanAction(glyphs[j],names[j],header,()->{active[0]=mode;for(int k=0;k<4;k++){panels[k].setVisibility(k==mode?View.VISIBLE:View.GONE);buttons[k].setTextColor(k==mode?0xff1684bd:0xff999999);}});buttons[j].setTextColor(j==0?0xff1684bd:0xff999999);buttons[j].setMinWidth(dp(30));buttons[j].setPadding(0,0,0,0);buttons[j].setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));}
    TextView copy=matanAction("matan-copy","Salin",header,()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText(names[active[0]],values[active[0]]));});
