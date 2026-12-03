@@ -6065,12 +6065,13 @@ public class MainActivity extends Activity {
   org.json.JSONObject current=entries.optJSONObject(index);
   String currentTitle=current==null?"":current.optString("title");
   TextView indexTitle=text(count==0?"Indeks Matan ▾":(index+1)+". "+(currentTitle.isEmpty()?"Matan":currentTitle)+" ▾",16);nav.addView(indexTitle,new LinearLayout.LayoutParams(0,-2,1));
-  LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);dropdown.setVisibility(View.GONE);page.addView(dropdown);
-  indexTitle.setOnClickListener(v->dropdown.setVisibility(dropdown.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
-  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text("Indeks Matan ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("+","Tambah matan",indexBar,()->editMatanEntry(key,count));
+  LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);dropdown.setBackgroundColor(0xffffffff);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
+  android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xffffffff));popup.setOutsideTouchable(true);popup.setElevation(dp(8));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
+  indexTitle.setOnClickListener(v->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(nav.getWidth());popup.showAsDropDown(nav);}});
+  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text("Indeks Matan ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("+","Tambah matan",indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari matan");dropdown.addView(search);
   ScrollView indexScroll=new ScrollView(this);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
-  for(int n=0;n<count;n++){final int p=n;org.json.JSONObject entry=entries.optJSONObject(n);String title=entry==null?"":entry.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?"Matan "+(n+1):title),15);list.addView(row);row.setOnClickListener(v->showMatanBook(key,p));}
+  for(int n=0;n<count;n++){final int p=n;org.json.JSONObject entry=entries.optJSONObject(n);String title=entry==null?"":entry.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?"Matan "+(n+1):title),15);list.addView(row);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
   search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){for(int n=0;n<list.getChildCount();n++){TextView row=(TextView)list.getChildAt(n);row.setVisibility(row.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(x.toString().toLowerCase(java.util.Locale.ROOT))?View.VISIBLE:View.GONE);}}public void afterTextChanged(android.text.Editable x){}});
   matanAction("+","Tambah matan",nav,()->editMatanEntry(key,count));
   LinearLayout modes=new LinearLayout(this);page.addView(modes);
