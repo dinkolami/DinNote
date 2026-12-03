@@ -2,14 +2,19 @@ import java.net.URI
 
 plugins { id("com.android.application") }
 android { namespace = "com.dinkolami.dinnote"; compileSdk = 35
- defaultConfig { applicationId = "com.dinkolami.dinnote.fresh"; minSdk = 26; targetSdk = 35; versionCode = 2; versionName = "1.0.1-fresh" }
+ defaultConfig { applicationId = "com.dinkolami.dinnote.fresh"; minSdk = 26; targetSdk = 35; versionCode = 3; versionName = "1.0.2-fresh" }
  signingConfigs { create("persistent") { storeFile = file(System.getenv("DINNOTE_KEYSTORE_PATH") ?: "missing-release-key.jks"); storePassword = System.getenv("DINNOTE_STORE_PASSWORD"); keyAlias = System.getenv("DINNOTE_KEY_ALIAS"); keyPassword = System.getenv("DINNOTE_KEY_PASSWORD") } }
  buildTypes { getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("persistent") } }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+ testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 
-dependencies { implementation("com.tom-roush:pdfbox-android:2.0.27.0") }
+dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+}
 
 val alluraAssets = layout.buildDirectory.dir("generated/alluraAssets")
 val prepareAllura by tasks.registering {

@@ -19,7 +19,9 @@ final class NoteBoxes {
             + "(?:" + DIAGRAM + "|" + MARKER + "[ \\t]*(?=\\r?$))");
     private static final Pattern QUOTE_DIVIDER = Pattern.compile("(?m)^[ \\t]*---[ \\t]*(?=\\r?$)");
     private static final Pattern SOURCE_LABEL = Pattern.compile(
-            "(?i)^(?:Sumber|Penutur(?:\\h*/\\h*Nisbah)?|Asal|Rujukan|Riwayat|المصدر)\\h*[:：]");
+            "(?i)^(?:Sumber|Penutur(?: */ *Nisbah)?|Asal|Rujukan|Riwayat|المصدر) *[:：]");
+    private static final Pattern SOURCE_IGNORABLE = Pattern.compile("\\p{Cf}");
+    private static final Pattern SOURCE_SPACES = Pattern.compile("[\\p{Zs}\\t]");
     private static final Pattern FORMATTING = Pattern.compile("</?[biu]>|<color=#[0-9a-fA-F]{6}>|</color>|\\*");
 
     enum Kind {
@@ -211,29 +213,45 @@ final class NoteBoxes {
 
     static SourceParagraph sourceParagraph(String text, boolean lastPart) {
         if (lastPart) {
-            int end = text.length();
-            while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) end--;
-            int start = -1;
+            int start = -1, end = -1;
             boolean hasText = false;
             boolean textBelow = false;
-            // Keep hard-wrapped text and multiple labels in the final paragraph together.
-            for (int lineEnd = end; lineEnd > 0;) {
-                int lineStart = text.lastIndexOf('\n', lineEnd - 1) + 1;
-                String line = FORMATTING.matcher(text.substring(lineStart, lineEnd)).replaceAll("").trim();
-                if (line.isEmpty() || line.equals("---") || line.startsWith("```")) break;
-                Matcher label = SOURCE_LABEL.matcher(line);
-                if (label.find()) {
-                    start = lineStart;
-                    textBelow |= !line.substring(label.end()).trim().isEmpty();
-                    hasText = textBelow;
+            for (int lineEnd = text.length();;) {
+                int lineStart = lineEnd;
+                while (lineStart > 0 && !sourceLineBreak(text.charAt(lineStart - 1))) lineStart--;
+                // Ignore rich-text and directional marks for matching. Keep the original source range.
+                String line = FORMATTING.matcher(text.substring(lineStart, lineEnd)).replaceAll("");
+                line = SOURCE_IGNORABLE.matcher(line).replaceAll("");
+                line = SOURCE_SPACES.matcher(line).replaceAll(" ").trim();
+                if (line.equals("---") || line.startsWith("```")) break;
+                if (line.isEmpty()) {
+                    if (end >= 0) break;
                 } else {
-                    textBelow = true;
+                    if (end < 0) {
+                        end = lineEnd;
+                        while (end > lineStart && (Character.isWhitespace(text.charAt(end - 1))
+                                || Character.isSpaceChar(text.charAt(end - 1)))) end--;
+                    }
+                    Matcher label = SOURCE_LABEL.matcher(line);
+                    if (label.find()) {
+                        start = lineStart;
+                        textBelow |= !line.substring(label.end()).trim().isEmpty();
+                        hasText = textBelow;
+                    } else {
+                        textBelow = true;
+                    }
                 }
+                if (lineStart == 0) break;
                 lineEnd = lineStart - 1;
+                if (lineEnd > 0 && text.charAt(lineEnd) == '\n' && text.charAt(lineEnd - 1) == '\r') lineEnd--;
             }
             if (start >= 0) return new SourceParagraph(start, end, hasText);
         }
         return new SourceParagraph(text.length(), text.length(), false);
+    }
+
+    private static boolean sourceLineBreak(char character) {
+        return character == '\n' || character == '\r' || character == '\u2028' || character == '\u2029';
     }
 
     static final class QuoteParts {

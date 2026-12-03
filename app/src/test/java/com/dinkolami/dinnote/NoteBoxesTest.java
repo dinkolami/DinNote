@@ -16,7 +16,9 @@ public final class NoteBoxesTest {
         recognizesAsalAndRujukan();
         keepsHardWrappedSourceTogether();
         skipsEarlierSourceParagraphs();
-        System.out.println("12 NoteBoxes regression tests passed");
+        recognizesSourceWithCopiedFormatting();
+        recognizesSourceAfterUnicodeLineBreak();
+        System.out.println("14 NoteBoxes regression tests passed");
     }
 
     private static void keepsBoxOrderAndCategories() {
@@ -156,6 +158,30 @@ public final class NoteBoxesTest {
         }
         String beforeNestedBox = "Penutur: Ali bin Abi Talib.\n";
         equal(beforeNestedBox.length(), NoteBoxes.sourceParagraph(beforeNestedBox, false).start);
+    }
+
+    private static void recognizesSourceWithCopiedFormatting() {
+        String attribution = "\u200e\u00a0<b>Sumber</b>\u200f: Sering dinisbahkan kepada Ali bin Abi Talib r.a.";
+        String quote = block(NoteBoxes.Kind.SAHABAT, true,
+                "الْعِلْمُ نُورٌ\nMaksud: Ilmu ialah cahaya.\n\n" + attribution + "\n\n\u200b");
+        NoteBoxes.Document document = NoteBoxes.parse(quote);
+        String content = body(document, document.boxes.get(0));
+        NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(content, true);
+        equal(true, source.hasText);
+        equal(attribution, content.substring(source.start, source.end));
+        NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(content, source.start);
+        equal("Maksud: Ilmu ialah cahaya.", content.substring(parts.translationStart, parts.translationEnd).trim());
+    }
+
+    private static void recognizesSourceAfterUnicodeLineBreak() {
+        String attribution = "Sumber: Nukilan klasik.";
+        for (String separator : List.of("\u2028", "\u2029")) {
+            String content = "Maksud: Amalan bergantung pada niat." + separator + attribution + separator;
+            NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(content, true);
+            equal(true, source.hasText);
+            equal(attribution, content.substring(source.start, source.end));
+        }
+        equal(false, NoteBoxes.sourceParagraph("Sumber:\u200b\u00a0", true).hasText);
     }
 
     private static String block(NoteBoxes.Kind kind, boolean quote, String text) {
