@@ -1,0 +1,249 @@
+package com.dinkolami.dinnote;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+final class NoteBoxes {
+    static final String END = "---KOTAKTAMAT---";
+    static final String PREFIX = "---KOTAK";
+    static final String QUOTE = "PETIKAN";
+    static final String MARKER = PREFIX + "(" + QUOTE
+            + ")?(DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA|TAMAT)---";
+    static final Pattern LINE = Pattern.compile("(?m)^" + MARKER + "[ \\t]*(?=\\r?$)");
+    private static final String DIAGRAM = "(?s:\\x60\\x60\\x60mermaid[ \\t]*\\r?\\n.*?"
+            + "^\\x60\\x60\\x60[ \\t]*(?:\\r?\\n|$))";
+    private static final Pattern STRUCTURE = Pattern.compile("(?m)^"
+            + "(?:" + DIAGRAM + "|" + MARKER + "[ \\t]*(?=\\r?$))");
+    private static final Pattern QUOTE_DIVIDER = Pattern.compile("(?m)^[ \\t]*---[ \\t]*(?=\\r?$)");
+    private static final Pattern SOURCE = Pattern.compile(
+            "(?im)^[ \\t]*(?:Sumber|Rujukan|Riwayat|المصدر)[ \\t]*[:：]([^\\r\\n]*)"
+            + "(?=(?:\\r?\\n[ \\t]*)*\\z)");
+    private static final Pattern FORMATTING = Pattern.compile("</?[biu]>|<color=#[0-9a-fA-F]{6}>|</color>|\\*");
+
+    enum Kind {
+        DALIL("Dalil", 3),
+        HIKMAH("Kalam Hikmah", 14),
+        CATATAN("Catatan Penting", 0),
+        FIRMAN("Firman Allah SWT", 3),
+        SABDA("Sabda Nabi SAW", 3),
+        SAHABAT("Kata Sahabat Rdh.", 12),
+        TABII("Kata Tabi'in Rhm.", 13),
+        ULAMA("Kata Ulama' Rhm.", 14);
+
+        final String label;
+        final int readingMode;
+
+        Kind(String label, int readingMode) {
+            this.label = label;
+            this.readingMode = readingMode;
+        }
+
+        boolean sacred() {
+            return this == FIRMAN || this == SABDA;
+        }
+
+        String opening(boolean quote) {
+            return PREFIX + (quote ? QUOTE : "") + name() + "---";
+        }
+    }
+
+    static final class Box {
+        final Kind kind;
+        final boolean quote;
+        final int index, start, headEnd, bodyStart;
+        final List<Box> children = new ArrayList<>();
+        int bodyEnd, closeEnd, end, depth;
+        boolean closed;
+
+        Box(Matcher opening, String text, int index) {
+            this.kind = Kind.valueOf(opening.group(2));
+            this.quote = opening.group(1) != null;
+            this.index = index;
+            start = opening.start();
+            headEnd = opening.end();
+            bodyStart = afterLine(text, headEnd);
+            bodyEnd = closeEnd = end = text.length();
+        }
+
+        boolean overlaps(int from, int to) {
+            return start < to && end > from;
+        }
+    }
+
+    static final class Document {
+        final String text;
+        final List<Box> boxes = new ArrayList<>();
+        final List<Box> roots = new ArrayList<>();
+        final List<int[]> orphanEnds = new ArrayList<>();
+
+        Document(String text) {
+            this.text = text;
+        }
+
+        Box at(int cursor) {
+            Box current = null;
+            for (Box box : boxes) {
+                if (box.start > cursor) break;
+                if (cursor < box.end || cursor == box.start) current = box;
+            }
+            return current;
+        }
+
+        boolean canWrap(int from, int to) {
+            for (Box box : boxes) {
+                if (box.start >= to && from != to) break;
+                if (from == to) {
+                    if (from > box.start && from < box.end
+                            && (from < box.bodyStart || from > box.bodyEnd)) return false;
+                } else if (box.overlaps(from, to)
+                        && !(from <= box.start && to >= box.closeEnd)
+                        && !(from >= box.bodyStart && to <= box.bodyEnd)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private NoteBoxes() {}
+
+    static Document parse(String text) {
+        Document document = new Document(text);
+        if (!text.contains(PREFIX)) return document;
+        ArrayDeque<Box> open = new ArrayDeque<>();
+        Matcher markers = STRUCTURE.matcher(text);
+        while (markers.find()) {
+            if (markers.group(2) == null) continue;
+            if (markers.group(2).equals("TAMAT")) {
+                if (open.isEmpty()) {
+                    document.orphanEnds.add(new int[]{markers.start(), afterLine(text, markers.end())});
+                    continue;
+                }
+                Box box = open.pop();
+                box.bodyEnd = markers.start();
+                box.closeEnd = markers.end();
+                box.end = afterLine(text, box.closeEnd);
+                box.closed = true;
+            } else {
+                Box box = new Box(markers, text, document.boxes.size());
+                document.boxes.add(box);
+                open.push(box);
+            }
+        }
+
+        open.clear();
+        for (Box box : document.boxes) {
+            // Older malformed runs treated the next opening as the end of an unclosed box.
+            if (!box.closed && box.index + 1 < document.boxes.size()) {
+                box.bodyEnd = box.closeEnd = box.end = document.boxes.get(box.index + 1).start;
+            }
+            while (!open.isEmpty() && box.start >= open.peek().bodyEnd) open.pop();
+            if (open.isEmpty()) {
+                document.roots.add(box);
+            } else {
+                box.depth = open.peek().depth + 1;
+                open.peek().children.add(box);
+            }
+            open.push(box);
+        }
+        return document;
+    }
+
+    static String repair(String text) {
+        Document document = parse(text);
+        List<int[]> edits = new ArrayList<>(document.orphanEnds);
+        for (Box box : document.boxes) {
+            if (!box.closed) edits.add(new int[]{box.end, box.end});
+        }
+        if (edits.isEmpty()) return text;
+        edits.sort((first, second) -> Integer.compare(first[0], second[0]));
+        StringBuilder result = new StringBuilder(text.length());
+        int previous = 0;
+        for (int[] edit : edits) {
+            result.append(text, previous, edit[0]);
+            if (edit[0] == edit[1]) {
+                if (result.length() > 0 && result.charAt(result.length() - 1) != '\n') result.append('\n');
+                result.append(END);
+                if (edit[0] < text.length()) result.append('\n');
+            }
+            previous = edit[1];
+        }
+        return result.append(text, previous, text.length()).toString();
+    }
+
+    static int afterLine(String text, int end) {
+        if (end < text.length() && text.charAt(end) == '\r') end++;
+        if (end < text.length() && text.charAt(end) == '\n') end++;
+        return end;
+    }
+
+    static String normalizeMarker(String line) {
+        if (!line.contains(PREFIX)) return line;
+        String marker = FORMATTING.matcher(line).replaceAll("").trim();
+        return LINE.matcher(marker).matches() ? marker : line;
+    }
+
+    static String removeMarkers(String text) {
+        if (!text.contains(PREFIX)) return text;
+        Matcher markers = STRUCTURE.matcher(text);
+        StringBuilder result = new StringBuilder(text.length());
+        int previous = 0;
+        while (markers.find()) {
+            if (markers.group(2) == null) continue;
+            result.append(text, previous, markers.start());
+            previous = afterLine(text, markers.end());
+        }
+        return result.append(text, previous, text.length()).toString();
+    }
+
+    static final class QuoteParts {
+        final int arabicEnd, translationStart, translationEnd, sourceStart, sourceEnd;
+        final boolean explicitDivider, hasSource;
+
+        QuoteParts(String text) {
+            Matcher source = SOURCE.matcher(text);
+            boolean sourceLine = source.find();
+            sourceStart = sourceLine ? source.start() : text.length();
+            sourceEnd = sourceLine ? source.end() : text.length();
+            hasSource = sourceLine && !source.group(1).trim().isEmpty();
+            translationEnd = sourceStart;
+            Matcher divider = QUOTE_DIVIDER.matcher(text);
+            explicitDivider = divider.find() && divider.start() < sourceStart;
+            if (explicitDivider) {
+                arabicEnd = divider.start();
+                translationStart = afterLine(text, divider.end());
+            } else {
+                arabicEnd = translationStart = translationBoundary(text, sourceStart);
+            }
+        }
+    }
+
+    private static int translationBoundary(String text, int limit) {
+        boolean seenArabic = false;
+        for (int start = 0; start < limit;) {
+            int end = text.indexOf('\n', start);
+            if (end < 0 || end > limit) end = limit;
+            String line = FORMATTING.matcher(text.substring(start, end)).replaceAll("").trim();
+            if (!line.isEmpty()) {
+                boolean arabic = false;
+                boolean latin = false;
+                for (int i = 0; i < line.length();) {
+                    int cp = line.codePointAt(i);
+                    i += Character.charCount(cp);
+                    if (!Character.isLetter(cp)) continue;
+                    Character.UnicodeScript script = Character.UnicodeScript.of(cp);
+                    arabic |= script == Character.UnicodeScript.ARABIC;
+                    latin |= script == Character.UnicodeScript.LATIN;
+                }
+                if (seenArabic && latin) return start;
+                if (!seenArabic && latin) return limit;
+                seenArabic |= arabic;
+            }
+            start = end + 1;
+        }
+        return limit;
+    }
+}
