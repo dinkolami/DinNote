@@ -6131,10 +6131,10 @@ public class MainActivity extends Activity {
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
   org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(12),0,dp(12),dp(8));
-  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);page.addView(nav);TextView backButton=matanAction("‹","Kembali",nav,()->leaveMatanIndex());backButton.setTextSize(28);backButton.setTextColor(0xff176b47);
+
   org.json.JSONObject current=entries.optJSONObject(index);
   String currentTitle=current==null?"":current.optString("title");
-  String bookTitle=prefs.getString("title_"+key,"Matan");TextView indexTitle=text(bookTitle+" — "+(count==0?"Indeks Matan":(index+1)+". "+(currentTitle.isEmpty()?"Matan":currentTitle)),13);indexTitle.setMaxLines(2);indexTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);nav.addView(indexTitle,new LinearLayout.LayoutParams(0,-2,1));
+  String bookTitle=prefs.getString("title_"+key,"Matan");TextView indexTitle=text(bookTitle+" — "+(count==0?"Indeks Matan":(index+1)+". "+(currentTitle.isEmpty()?"Matan":currentTitle)),11);indexTitle.setTextColor(0xff999999);indexTitle.setMaxLines(1);indexTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);indexTitle.setPadding(dp(4),dp(3),dp(4),dp(3));
   LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);android.graphics.drawable.GradientDrawable popupBg=new android.graphics.drawable.GradientDrawable();popupBg.setColor(0xfffdfcf9);popupBg.setCornerRadius(dp(16));popupBg.setStroke(dp(1),0xffeeeeea);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
   android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(popupBg);popup.setOutsideTouchable(true);popup.setElevation(dp(5));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
   
@@ -6150,10 +6150,11 @@ public class MainActivity extends Activity {
   for(int m=0;m<2;m++){
    final boolean read=m==1;boolean active=reading==read;
    LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);modes.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
-   TextView label=text(modeNames[m],14);label.setGravity(Gravity.CENTER);label.setPadding(0,dp(12),0,dp(12));label.setTextColor(active?0xff1684bd:0xff777777);tab.addView(label);
+   TextView label=text(modeNames[m],14);label.setGravity(Gravity.CENTER);label.setPadding(0,dp(7),0,dp(7));label.setTextColor(active?0xff1684bd:0xff777777);tab.addView(label);
    View underline=new View(this);underline.setBackgroundColor(active?0xff1684bd:0xffeeeeee);tab.addView(underline,new LinearLayout.LayoutParams(-1,dp(2)));
    tab.setOnClickListener(v->{prefs.edit().putBoolean("matan_reading_"+key,read).apply();showMatanBook(key,index);});
   }
+  page.addView(indexTitle,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout fixedToolbar=new LinearLayout(this);if(editing>=0){page.addView(fixedToolbar,new LinearLayout.LayoutParams(-1,-2));View toolbarLine=new View(this);toolbarLine.setBackgroundColor(0xffeeeeee);page.addView(toolbarLine,new LinearLayout.LayoutParams(-1,dp(1)));}
   ScrollView scroll=new ScrollView(this){
    float startX,startY;long startTime;boolean eligible;
@@ -6211,7 +6212,7 @@ public class MainActivity extends Activity {
    slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(android.widget.SeekBar b){dragging[0]=true;}public void onProgressChanged(android.widget.SeekBar b,int progress,boolean user){if(user&&reading)scroll.scrollTo(0,Math.round(Math.max(0,body.getHeight()-scroll.getHeight())*progress/1000f));}public void onStopTrackingTouch(android.widget.SeekBar b){dragging[0]=false;if(!reading&&count>0&&b.getProgress()!=index)showMatanBook(key,b.getProgress());}});
    if(reading)scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{int range=Math.max(0,body.getHeight()-scroll.getHeight());if(!dragging[0])slider.setProgress(range==0?0:Math.round(1000f*y/range));int pos=0;for(int k=0;k<blocks.size();k++){if(blocks.get(k).getTop()>y+dp(12))break;pos=positions.get(k);}visibleIndex[0]=pos;org.json.JSONObject item=entries.optJSONObject(pos);String title=item==null?"":item.optString("title");indexTitle.setText(bookTitle+" — "+(pos+1)+". "+(title.isEmpty()?"Matan":title));});
    matanAction("⚙","Tetapan bacaan",navigation,()->showReaderSettings(key));
-   matanAction("☰","Indeks Matan",navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(nav.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
+   matanAction("☰","Indeks Matan",navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
    matanAction("+","Tambah matan",navigation,()->editMatanEntry(key,count));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
