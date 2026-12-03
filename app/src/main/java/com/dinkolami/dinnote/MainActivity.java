@@ -6061,7 +6061,7 @@ public class MainActivity extends Activity {
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
   org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(12),0,dp(12),dp(8));
-  LinearLayout nav=new LinearLayout(this);page.addView(nav);
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);page.addView(nav);TextView backButton=matanAction("‹","Kembali",nav,()->leaveTafsirPage());backButton.setTextSize(28);backButton.setTextColor(0xff176b47);
   org.json.JSONObject current=entries.optJSONObject(index);
   String currentTitle=current==null?"":current.optString("title");
   TextView indexTitle=text(count==0?"Indeks Matan ▾":(index+1)+". "+(currentTitle.isEmpty()?"Matan":currentTitle)+" ▾",16);nav.addView(indexTitle,new LinearLayout.LayoutParams(0,-2,1));
@@ -6116,7 +6116,7 @@ public class MainActivity extends Activity {
    View line=new View(this);line.setBackgroundColor(0xffdddddd);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
-  mountTafsirPage(prefs.getString("title_"+key,"Kitab Matan"),page,()->leaveTafsirPage());
+  tafsirPageActive=true;tafsirPageBack=()->leaveTafsirPage();root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
  TextView matanReadingText(String value,boolean arabic){
   TextView v=text(value,16);applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(formattedReadingText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
