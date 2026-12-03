@@ -6047,6 +6047,16 @@ public class MainActivity extends Activity {
    new AlertDialog.Builder(this).setTitle("Indeks matan").setItems(choices,(d,w)->showMatanBook(key,w)).show();
   });
   action("+ Matan",nav,()->editMatanEntry(key,count));
+  LinearLayout modes=new LinearLayout(this);page.addView(modes);
+  boolean reading=prefs.getBoolean("matan_reading_"+key,false);
+  String[] modeNames={"▤  Matan demi Matan","▥  Membaca"};
+  for(int m=0;m<2;m++){
+   final boolean read=m==1;boolean active=reading==read;
+   LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);modes.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
+   TextView label=text(modeNames[m],14);label.setGravity(Gravity.CENTER);label.setPadding(0,dp(12),0,dp(12));label.setTextColor(active?0xff1684bd:0xff777777);tab.addView(label);
+   View underline=new View(this);underline.setBackgroundColor(active?0xff1684bd:0xffeeeeee);tab.addView(underline,new LinearLayout.LayoutParams(-1,dp(2)));
+   tab.setOnClickListener(v->{prefs.edit().putBoolean("matan_reading_"+key,read).apply();showMatanBook(key,index);});
+  }
   ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);
   View target=null;
@@ -6065,13 +6075,14 @@ public class MainActivity extends Activity {
    matanPlaceholder("share","Kongsi",header);
    matanAction("✎","Edit",header,()->editMatanEntry(key,position));
    matanPlaceholder("more","Lagi",header);
-   TextView arabic=text(item.optString("arabic"),24);arabic.setGravity(Gravity.RIGHT);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextColor(0xff176b47);arabic.setTextIsSelectable(true);arabic.setPadding(0,dp(12),0,dp(12));block.addView(arabic,new LinearLayout.LayoutParams(-1,-2));
+   TextView arabic=text(item.optString("arabic"),24);applySharedTextMetrics(arabic);android.text.SpannableString matanText=new android.text.SpannableString(item.optString("arabic"));applyReaderAmiri(matanText);arabic.setText(matanText);arabic.setGravity(Gravity.RIGHT);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextColor(0xff176b47);arabic.setTextIsSelectable(true);arabic.setPadding(0,dp(12),0,dp(12));block.addView(arabic,new LinearLayout.LayoutParams(-1,-2));
    TextView translation=text(item.optString("translation"),16);translation.setTextColor(0xff222222);translation.setTextIsSelectable(true);block.addView(translation);
    if(!item.optString("source").trim().isEmpty()){TextView source=text(item.optString("source"),12);source.setTextColor(0xff666666);source.setGravity(Gravity.RIGHT);block.addView(source);}
    LinearLayout tabs=new LinearLayout(this);block.addView(tabs);
    String[] labels={"Syarah","Catatan"};String[] fields={"syarah","notes"};
    for(int i=0;i<labels.length;i++){TextView detail=text(item.optString(fields[i]),16);detail.setTextColor(0xff222222);detail.setVisibility(View.GONE);TextView toggle=matanAction(labels[i]+" ▾",labels[i],tabs,()->detail.setVisibility(detail.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));block.addView(detail);}
    TextView lesson=text("Pengajaran",13);lesson.setTextColor(0xff999999);tabs.addView(lesson,1,new LinearLayout.LayoutParams(-2,-2));
+   if(reading){header.setVisibility(View.GONE);tabs.setVisibility(View.GONE);}
    View line=new View(this);line.setBackgroundColor(0xffdddddd);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
