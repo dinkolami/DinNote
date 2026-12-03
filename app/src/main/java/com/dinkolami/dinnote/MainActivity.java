@@ -4873,31 +4873,41 @@ public class MainActivity extends Activity {
  void addNoteBoxTextPart(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   if(content.trim().isEmpty())return;
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
+  NoteBoxes.SourceGap sourceGap=NoteBoxes.sourceGap(content,source.start);
   if(box.quote){
-   NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
+   NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,sourceGap.textEnd());
    String arabic=content.substring(0,parts.arabicEnd).trim();
    String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
-   addNoteBoxTextView(panel,arabic,fontSize,true,false);
+   addNoteBoxTextView(panel,arabic,fontSize,true,false,0);
    if(!arabic.isEmpty()&&!translation.isEmpty()){
     View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);
     LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)));
     divider.setMargins(0,dp(5),0,dp(5));panel.addView(rule,divider);
    }
-   addNoteBoxTextView(panel,translation,fontSize,false,false);
+   addNoteBoxTextView(panel,translation,fontSize,false,false,0);
   }else{
-   String prose=content.substring(0,source.start);
-   prose=prose.replaceFirst(source.start<content.length()?"(?:\\r?\\n[ \\t]*)+\\z":"\\r?\\n$","");
-   addNoteBoxTextView(panel,prose,fontSize,box.kind.sacred(),false);
+   String prose=content.substring(0,sourceGap.textEnd());
+   if(source.start==content.length())prose=prose.replaceFirst("\\r?\\n$","");
+   addNoteBoxTextView(panel,prose,fontSize,box.kind.sacred(),false,0);
   }
-  if(source.hasText)addNoteBoxTextView(panel,content.substring(source.start,source.end).trim(),Math.max(10,fontSize-3),false,true);
+  if(source.hasText){
+   int gap=dp(5);
+   int previousIndex=panel.getChildCount()-1;
+   if(previousIndex>0){
+    View previous=panel.getChildAt(previousIndex);
+    int lineHeight=previous instanceof TextView line?line.getLineHeight():dp(fontSize);
+    gap=Math.max(dp(8),sourceGap.blankLines()*lineHeight);
+   }
+   addNoteBoxTextView(panel,content.substring(source.start,source.end).trim(),Math.max(10,fontSize-3),false,true,gap);
+  }
  }
- void addNoteBoxTextView(LinearLayout panel,String content,int size,boolean enlargeArabic,boolean source){
+ void addNoteBoxTextView(LinearLayout panel,String content,int size,boolean enlargeArabic,boolean source,int topPadding){
   if(content.trim().isEmpty())return;
   android.text.SpannableStringBuilder rich=readerLabelText(content);
   if(enlargeArabic)enlargeSacredArabic(rich,0,rich.length());
   TextView value=text("",size);value.setText(mixedReaderDirection(rich));applySharedTextMetrics(value);value.setTextSize(size);
   value.setTextColor(source?QUOTE_LABEL:0xff303c43);
-  value.setPadding(0,source?dp(5):0,0,0);value.setIncludeFontPadding(false);
+  value.setPadding(0,topPadding,0,0);value.setIncludeFontPadding(false);
   value.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);value.setTextIsSelectable(true);
   value.setGravity(source?Gravity.RIGHT:Gravity.START);
   value.setTextAlignment(source?View.TEXT_ALIGNMENT_VIEW_END:View.TEXT_ALIGNMENT_TEXT_START);

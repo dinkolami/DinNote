@@ -26,20 +26,31 @@ public final class QuoteSourceRenderingTest {
 
     @Test
     public void finishedLectureStylesSourceEditedInPlace() {
-        assertSourceStyle("Sumber: " + ATTRIBUTION, "");
+        assertSourceStyle("Sumber: " + ATTRIBUTION, "\n\n", "", 1);
     }
 
     @Test
     public void finishedLectureStylesSourceWithCopiedDirectionalMarks() {
-        assertSourceStyle("\u200e\u00a0<b>Sumber</b>\u200f: " + ATTRIBUTION, "\n\n\u200b");
+        assertSourceStyle("\u200e\u00a0<b>Sumber</b>\u200f: " + ATTRIBUTION,
+                "\n\u200e\u00a0\n", "\n\n\u200b", 1);
     }
 
-    private static void assertSourceStyle(String attribution, String trailingText) {
+    @Test
+    public void finishedLectureKeepsTwoBlankLinesBeforeSource() {
+        assertSourceStyle("Penutur: " + ATTRIBUTION, "\n\n\n", "", 2);
+    }
+
+    @Test
+    public void finishedLectureUsesCompactGapWithoutBlankLines() {
+        assertSourceStyle("Rujukan: " + ATTRIBUTION, "\n", "", 0);
+    }
+
+    private static void assertSourceStyle(String attribution, String separator, String trailingText, int blankLines) {
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).get();
         activity.prefs = activity.getSharedPreferences("notes", Context.MODE_PRIVATE);
         activity.prefs.edit().putInt("lecture_view_" + KEY, 2).putInt("reader_font_level", 2).apply();
         String note = "\u2063Muqaddimah\n\n" + NoteBoxes.Kind.SAHABAT.opening(true)
-                + "\nمَنْ أَرَادَ وَلِيًّا فَاللَّهُ يَكْفِيهِ\n" + TRANSLATION + "\n\n"
+                + "\nمَنْ أَرَادَ وَلِيًّا فَاللَّهُ يَكْفِيهِ\n" + TRANSLATION + separator
                 + attribution + trailingText + "\n" + NoteBoxes.END + "\n";
         LinearLayout body = new LinearLayout(activity);
 
@@ -55,6 +66,7 @@ public final class QuoteSourceRenderingTest {
         assertTrue((source.getTypeface().getStyle() & Typeface.ITALIC) != 0);
         assertEquals(Gravity.RIGHT, source.getGravity() & Gravity.HORIZONTAL_GRAVITY_MASK);
         assertEquals(View.TEXT_ALIGNMENT_VIEW_END, source.getTextAlignment());
+        assertEquals(Math.max(activity.dp(8), blankLines * translation.getLineHeight()), source.getPaddingTop());
     }
 
     private static TextView findText(View view, String text) {
