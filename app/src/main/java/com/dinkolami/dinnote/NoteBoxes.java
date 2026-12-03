@@ -18,9 +18,8 @@ final class NoteBoxes {
     private static final Pattern STRUCTURE = Pattern.compile("(?m)^"
             + "(?:" + DIAGRAM + "|" + MARKER + "[ \\t]*(?=\\r?$))");
     private static final Pattern QUOTE_DIVIDER = Pattern.compile("(?m)^[ \\t]*---[ \\t]*(?=\\r?$)");
-    private static final Pattern SOURCE = Pattern.compile(
-            "(?im)^[ \\t]*(?:Sumber|Rujukan|Riwayat|المصدر)[ \\t]*[:：]([^\\r\\n]*)"
-            + "(?=(?:\\r?\\n[ \\t]*)*\\z)");
+    private static final Pattern SOURCE_LABEL = Pattern.compile(
+            "(?i)^(?:Sumber|Penutur(?:\\h*/\\h*Nisbah)?|Rujukan|Riwayat|المصدر)\\h*[:：]");
     private static final Pattern FORMATTING = Pattern.compile("</?[biu]>|<color=#[0-9a-fA-F]{6}>|</color>|\\*");
 
     enum Kind {
@@ -199,16 +198,42 @@ final class NoteBoxes {
         return result.append(text, previous, text.length()).toString();
     }
 
-    static final class QuoteParts {
-        final int arabicEnd, translationStart, translationEnd, sourceStart, sourceEnd;
-        final boolean explicitDivider, hasSource;
+    static final class SourceParagraph {
+        final int start, end;
+        final boolean hasText;
 
-        QuoteParts(String text) {
-            Matcher source = SOURCE.matcher(text);
-            boolean sourceLine = source.find();
-            sourceStart = sourceLine ? source.start() : text.length();
-            sourceEnd = sourceLine ? source.end() : text.length();
-            hasSource = sourceLine && !source.group(1).trim().isEmpty();
+        SourceParagraph(int start, int end, boolean hasText) {
+            this.start = start;
+            this.end = end;
+            this.hasText = hasText;
+        }
+    }
+
+    static SourceParagraph sourceParagraph(String text, boolean lastPart) {
+        if (lastPart) {
+            int end = text.length();
+            while (end > 0 && Character.isWhitespace(text.charAt(end - 1))) end--;
+            // Find the label within the final paragraph, including hard-wrapped source text.
+            for (int lineEnd = end; lineEnd > 0;) {
+                int lineStart = text.lastIndexOf('\n', lineEnd - 1) + 1;
+                String line = FORMATTING.matcher(text.substring(lineStart, lineEnd)).replaceAll("").trim();
+                if (line.isEmpty() || line.equals("---") || line.startsWith("```")) break;
+                Matcher label = SOURCE_LABEL.matcher(line);
+                if (label.find()) {
+                    boolean hasText = lineEnd < end || !line.substring(label.end()).trim().isEmpty();
+                    return new SourceParagraph(lineStart, end, hasText);
+                }
+                lineEnd = lineStart - 1;
+            }
+        }
+        return new SourceParagraph(text.length(), text.length(), false);
+    }
+
+    static final class QuoteParts {
+        final int arabicEnd, translationStart, translationEnd;
+        final boolean explicitDivider;
+
+        QuoteParts(String text, int sourceStart) {
             translationEnd = sourceStart;
             Matcher divider = QUOTE_DIVIDER.matcher(text);
             explicitDivider = divider.find() && divider.start() < sourceStart;

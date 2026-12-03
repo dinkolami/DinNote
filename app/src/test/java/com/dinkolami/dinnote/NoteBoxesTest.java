@@ -12,7 +12,10 @@ public final class NoteBoxesTest {
         ignoresMarkersInMermaid();
         splitsQuoteFields();
         handlesOptionalQuoteFields();
-        System.out.println("8 NoteBoxes regression tests passed");
+        recognizesPenuturAndNisbah();
+        keepsHardWrappedSourceTogether();
+        skipsEarlierSourceParagraphs();
+        System.out.println("11 NoteBoxes regression tests passed");
     }
 
     private static void keepsBoxOrderAndCategories() {
@@ -84,23 +87,58 @@ public final class NoteBoxesTest {
 
     private static void splitsQuoteFields() {
         String text = "إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ\n---\nAmalan bergantung pada niat.\nSumber: al-Bukhari\n";
-        NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text);
+        NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(text, true);
+        NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text, source.start);
         equal(true, parts.explicitDivider);
         equal("إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ", text.substring(0, parts.arabicEnd).trim());
         equal("Amalan bergantung pada niat.", text.substring(parts.translationStart, parts.translationEnd).trim());
-        equal("Sumber: al-Bukhari", text.substring(parts.sourceStart, parts.sourceEnd));
-        equal(true, parts.hasSource);
+        equal("Sumber: al-Bukhari", text.substring(source.start, source.end));
+        equal(true, source.hasText);
     }
 
     private static void handlesOptionalQuoteFields() {
         String text = "<b>الْعِلْمُ نُورٌ</b>\nIlmu ialah cahaya.\nSumber: ";
-        NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text);
+        NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(text, true);
+        NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text, source.start);
         equal(false, parts.explicitDivider);
         equal("Ilmu ialah cahaya.", text.substring(parts.translationStart, parts.translationEnd).trim());
-        equal(false, parts.hasSource);
+        equal(false, source.hasText);
         String prose = "Teks Rumi sahaja\nالحمد لله";
-        NoteBoxes.QuoteParts plain = new NoteBoxes.QuoteParts(prose);
+        NoteBoxes.QuoteParts plain = new NoteBoxes.QuoteParts(prose, NoteBoxes.sourceParagraph(prose, true).start);
         equal(prose.length(), plain.translationStart);
+    }
+
+    private static void recognizesPenuturAndNisbah() {
+        String translation = "الْعِلْمُ نُورٌ\nIlmu ialah cahaya.\n\n";
+        for (String label : List.of("Penutur:", "**Penutur / Nisbah:**", "<b>Penutur/Nisbah</b>：")) {
+            String attribution = label + " Sering dinisbahkan kepada Ali bin Abi Talib r.a.";
+            String text = translation + attribution + "\n";
+            NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(text, true);
+            equal(true, source.hasText);
+            equal(attribution, text.substring(source.start, source.end));
+            NoteBoxes.QuoteParts parts = new NoteBoxes.QuoteParts(text, source.start);
+            equal("Ilmu ialah cahaya.", text.substring(parts.translationStart, parts.translationEnd).trim());
+        }
+    }
+
+    private static void keepsHardWrappedSourceTogether() {
+        String attribution = "Penutur / Nisbah:\r\nSering dinisbahkan kepada Ali bin Abi Talib\r\natau ulama klasik.";
+        String text = "Terjemahan.\r\n\r\n" + attribution + "\r\n \t\r\n";
+        NoteBoxes.SourceParagraph source = NoteBoxes.sourceParagraph(text, true);
+        equal(true, source.hasText);
+        equal(attribution, text.substring(source.start, source.end));
+    }
+
+    private static void skipsEarlierSourceParagraphs() {
+        for (String text : List.of(
+                "Sumber: Petikan pertama.\n\nHuraian terakhir.",
+                "Sumber ilmu boleh diperoleh melalui pengajian.",
+                "Penutur: Ayat pertama.\n---\nTerjemahan.",
+                "```mermaid\nSumber: Label dalam rajah\n```")) {
+            equal(text.length(), NoteBoxes.sourceParagraph(text, true).start);
+        }
+        String beforeNestedBox = "Penutur: Ali bin Abi Talib.\n";
+        equal(beforeNestedBox.length(), NoteBoxes.sourceParagraph(beforeNestedBox, false).start);
     }
 
     private static String block(NoteBoxes.Kind kind, boolean quote, String text) {

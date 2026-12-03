@@ -4340,8 +4340,15 @@ public class MainActivity extends Activity {
  String boxLabel(NoteBoxes.Box box){
   return box.kind.label+(box.kind.sacred()&&!box.quote?":":"");
  }
- class QuoteSourceSize extends android.text.style.RelativeSizeSpan {
-  QuoteSourceSize(){super(0.78f);}
+ class QuoteSourceStyle extends android.text.style.MetricAffectingSpan {
+  @Override public void updateDrawState(TextPaint paint){apply(paint);}
+  @Override public void updateMeasureState(TextPaint paint){apply(paint);}
+  private void apply(TextPaint paint){
+   android.graphics.Typeface font=paint.getTypeface();
+   int style=font==null?0:font.getStyle();
+   paint.setTypeface(android.graphics.Typeface.create(font,style|android.graphics.Typeface.ITALIC));
+   paint.setTextSize(paint.getTextSize()*0.78f);
+  }
  }
  class QuoteSourceAlignment extends android.text.style.AlignmentSpan.Standard {
   QuoteSourceAlignment(){super(android.text.Layout.Alignment.ALIGN_OPPOSITE);}
@@ -4372,13 +4379,12 @@ public class MainActivity extends Activity {
    if(tail>box.start)value.setSpan(new BoxBodySpan(box,legacyBoxBackground(box.kind),ink,tail),box.start,tail,33);
    int insetStart=box.quote?box.start:box.bodyStart;
    if(insetStart<box.bodyEnd)value.setSpan(new BoxInsetSpan(),insetStart,box.bodyEnd,33);
-   if(!box.quote&&!box.kind.sacred())continue;
    int from=box.bodyStart;
    for(NoteBoxes.Box child:box.children){
-    applyBoxTextSpans(value,document.text,from,child.start,box);
+    applyBoxTextSpans(value,document.text,from,child.start,box,false);
     from=child.end;
    }
-   applyBoxTextSpans(value,document.text,from,box.bodyEnd,box);
+   applyBoxTextSpans(value,document.text,from,box.bodyEnd,box,true);
   }
   for(int[] orphan:document.orphanEnds){
    int end=orphan[1];
@@ -4386,24 +4392,29 @@ public class MainActivity extends Activity {
    value.setSpan(new BoxMarkerSpan("",QUOTE_LABEL,true),orphan[0],end,33);
   }
  }
- void applyBoxTextSpans(android.text.Spannable value,String text,int start,int end,NoteBoxes.Box box){
-  if(start>=end)return;
-  if(!box.quote){enlargeSacredArabic(value,start,end);return;}
-  NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(text.substring(start,end));
-  enlargeSacredArabic(value,start,start+parts.arabicEnd);
-  if(parts.explicitDivider){
-   int from=start+parts.arabicEnd,to=start+parts.translationStart;
-   while(to>from&&(text.charAt(to-1)=='\n'||text.charAt(to-1)=='\r'))to--;
-   if(to>from){
-    value.setSpan(new BoxMarkerSpan("",QUOTE_LABEL,true),from,to,33);
-    value.setSpan(new QuoteDividerSpan(box.depth,true),from,to,33);
+ void applyBoxTextSpans(android.text.Spannable value,String text,int start,int end,NoteBoxes.Box box,boolean lastPart){
+  if(start>=end||(!lastPart&&!box.quote&&!box.kind.sacred()))return;
+  String content=text.substring(start,end);
+  NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
+  if(box.quote){
+   NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
+   enlargeSacredArabic(value,start,start+parts.arabicEnd);
+   if(parts.explicitDivider){
+    int from=start+parts.arabicEnd,to=start+parts.translationStart;
+    while(to>from&&(text.charAt(to-1)=='\n'||text.charAt(to-1)=='\r'))to--;
+    if(to>from){
+     value.setSpan(new BoxMarkerSpan("",QUOTE_LABEL,true),from,to,33);
+     value.setSpan(new QuoteDividerSpan(box.depth,true),from,to,33);
+    }
+   }else if(parts.translationStart<parts.translationEnd){
+    value.setSpan(new QuoteDividerSpan(box.depth,false),start+parts.translationStart,start+parts.translationEnd,33);
    }
-  }else if(parts.translationStart<parts.translationEnd){
-   value.setSpan(new QuoteDividerSpan(box.depth,false),start+parts.translationStart,start+parts.translationEnd,33);
+  }else if(box.kind.sacred()){
+   enlargeSacredArabic(value,start,start+source.start);
   }
-  if(parts.sourceEnd>parts.sourceStart){
-   value.setSpan(new QuoteSourceSize(),start+parts.sourceStart,start+parts.sourceEnd,33);
-   value.setSpan(new QuoteSourceAlignment(),start+parts.sourceStart,start+parts.sourceEnd,33);
+  if(source.end>source.start){
+   value.setSpan(new QuoteSourceStyle(),start+source.start,start+source.end,33);
+   value.setSpan(new QuoteSourceAlignment(),start+source.start,start+source.end,33);
   }
  }
  View islamicOrnamentView(final String kind){
@@ -4567,7 +4578,7 @@ public class MainActivity extends Activity {
   }
   for(BoxBodySpan span:e.getSpans(0,e.length(),BoxBodySpan.class))e.removeSpan(span);
   for(BoxInsetSpan span:e.getSpans(0,e.length(),BoxInsetSpan.class))e.removeSpan(span);
-  for(QuoteSourceSize span:e.getSpans(0,e.length(),QuoteSourceSize.class))e.removeSpan(span);
+  for(QuoteSourceStyle span:e.getSpans(0,e.length(),QuoteSourceStyle.class))e.removeSpan(span);
   for(QuoteSourceAlignment span:e.getSpans(0,e.length(),QuoteSourceAlignment.class))e.removeSpan(span);
   for(QuoteDividerSpan span:e.getSpans(0,e.length(),QuoteDividerSpan.class))e.removeSpan(span);
   applyBoxSpans(e);
@@ -4841,41 +4852,44 @@ public class MainActivity extends Activity {
 
   int previous=box.bodyStart;
   for(NoteBoxes.Box child:box.children){
-   addNoteBoxText(panel,source.substring(previous,child.start),box,fontSize);
+   addNoteBoxText(panel,source.substring(previous,child.start),box,fontSize,false);
    renderNoteBox(panel,source,child,fontSize,editBox);
    previous=child.end;
   }
-  addNoteBoxText(panel,source.substring(previous,box.bodyEnd),box,fontSize);
+  addNoteBoxText(panel,source.substring(previous,box.bodyEnd),box,fontSize,true);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
   lp.setMargins(dp(2),dp(3),dp(2),dp(3));body.addView(panel,lp);
  }
- void addNoteBoxText(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize){
+ void addNoteBoxText(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   java.util.regex.Matcher diagrams=MERMAID_FENCE.matcher(content);
   int previous=0;
   while(diagrams.find()){
-   addNoteBoxTextPart(panel,content.substring(previous,diagrams.start()),box,fontSize);
+   addNoteBoxTextPart(panel,content.substring(previous,diagrams.start()),box,fontSize,false);
    addInlineMermaid(panel,diagrams.group(1),fontSize);
    previous=diagrams.end();
   }
-  addNoteBoxTextPart(panel,content.substring(previous),box,fontSize);
+  addNoteBoxTextPart(panel,content.substring(previous),box,fontSize,lastPart);
  }
- void addNoteBoxTextPart(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize){
+ void addNoteBoxTextPart(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   if(content.trim().isEmpty())return;
-  if(!box.quote){
-   addNoteBoxTextView(panel,content.replaceFirst("\\r?\\n$",""),fontSize,box.kind.sacred(),false);
-   return;
+  NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
+  if(box.quote){
+   NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
+   String arabic=content.substring(0,parts.arabicEnd).trim();
+   String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
+   addNoteBoxTextView(panel,arabic,fontSize,true,false);
+   if(!arabic.isEmpty()&&!translation.isEmpty()){
+    View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);
+    LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)));
+    divider.setMargins(0,dp(5),0,dp(5));panel.addView(rule,divider);
+   }
+   addNoteBoxTextView(panel,translation,fontSize,false,false);
+  }else{
+   String prose=content.substring(0,source.start);
+   prose=prose.replaceFirst(source.start<content.length()?"(?:\\r?\\n[ \\t]*)+\\z":"\\r?\\n$","");
+   addNoteBoxTextView(panel,prose,fontSize,box.kind.sacred(),false);
   }
-  NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content);
-  String arabic=content.substring(0,parts.arabicEnd).trim();
-  String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
-  addNoteBoxTextView(panel,arabic,fontSize,true,false);
-  if(!arabic.isEmpty()&&!translation.isEmpty()){
-   View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);
-   LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)));
-   divider.setMargins(0,dp(5),0,dp(5));panel.addView(rule,divider);
-  }
-  addNoteBoxTextView(panel,translation,fontSize,false,false);
-  if(parts.hasSource)addNoteBoxTextView(panel,content.substring(parts.sourceStart,parts.sourceEnd).trim(),Math.max(10,fontSize-3),false,true);
+  if(source.hasText)addNoteBoxTextView(panel,content.substring(source.start,source.end).trim(),Math.max(10,fontSize-3),false,true);
  }
  void addNoteBoxTextView(LinearLayout panel,String content,int size,boolean enlargeArabic,boolean source){
   if(content.trim().isEmpty())return;
@@ -4887,7 +4901,10 @@ public class MainActivity extends Activity {
   value.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);value.setTextIsSelectable(true);
   value.setGravity(source?Gravity.RIGHT:Gravity.START);
   value.setTextAlignment(source?View.TEXT_ALIGNMENT_VIEW_END:View.TEXT_ALIGNMENT_TEXT_START);
-  if(source)value.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  if(source){
+   value.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+   value.setTypeface(value.getTypeface(),android.graphics.Typeface.ITALIC);
+  }
   panel.addView(value,new LinearLayout.LayoutParams(-1,-2));
  }
  void addBoxParagraph(LinearLayout body,String value,int fontSize,String key,int baseLine){
