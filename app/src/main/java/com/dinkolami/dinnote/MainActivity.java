@@ -6018,20 +6018,32 @@ public class MainActivity extends Activity {
   if(index==entries.length()){entries.put(new org.json.JSONObject());if(!prefs.edit().putString(key,entries.toString()).commit())return;}
   prefs.edit().putBoolean("matan_reading_"+key,false).apply();showMatanBook(key,index,index);
  }
+ void matanStyle(EditText field,int kind){
+  if(field==null)return;
+  int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
+  if(a<0||b<=a)return;
+  field.getText().setSpan(kind==4?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(kind),a,b,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  if(field.getTag() instanceof Runnable)((Runnable)field.getTag()).run();
+ }
  void inlineMatanEditor(String key,int index,LinearLayout panel){
   org.json.JSONObject old=matanEntries(key).optJSONObject(index);
   String[] fields={"title","arabic","translation","source","syarah","syarah_arab","notes"};
   String[] labels={"Tajuk matan","Matan Arab","Terjemahan","Rujukan","Syarah Melayu","Syarah Arab","Catatan"};
   EditText[] inputs=new EditText[fields.length];
+  final EditText[] active={null};
+  LinearLayout tools=new LinearLayout(this);tools.setBackground(rounded(0xffffffff,0xffd0d7de,8));panel.addView(tools);
+  action("B",tools,()->matanStyle(active[0],1));action("I",tools,()->matanStyle(active[0],2));action("U̲",tools,()->matanStyle(active[0],4));
   for(int i=0;i<fields.length;i++){LinearLayout holder=new LinearLayout(this);holder.setOrientation(1);
    if(i>=4){TextView toggle=text(labels[i]+" ▾",14);panel.addView(toggle);holder.setVisibility(prefs.getInt("matan_edit_field_"+key,0)==i-3?View.VISIBLE:View.GONE);toggle.setOnClickListener(v->holder.setVisibility(holder.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
    panel.addView(holder);inputs[i]=matanField(holder,labels[i],old==null?"":old.optString(fields[i]),i==1||i==5);
+   final EditText field=inputs[i];field.setOnFocusChangeListener((v,focused)->{if(focused)active[0]=field;});
   }
   Runnable save=()->{
-   try{org.json.JSONArray entries=matanEntries(key);org.json.JSONObject item=entries.optJSONObject(index);if(item==null)item=new org.json.JSONObject();for(int i=0;i<fields.length;i++)item.put(fields[i],inputs[i].getText().toString());entries.put(index,item);
+   try{org.json.JSONArray entries=matanEntries(key);org.json.JSONObject item=entries.optJSONObject(index);if(item==null)item=new org.json.JSONObject();for(int i=0;i<fields.length;i++)item.put(fields[i],i==0||i==3?inputs[i].getText().toString():encodeLectureEditable(inputs[i].getText()));entries.put(index,item);
     if(!prefs.edit().putString(key,entries.toString()).putLong("updated_"+key,System.currentTimeMillis()).commit())Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
    }catch(Exception e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
   };
+  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3)inputs[n].setText(formattedReadingText(inputs[n].getText().toString()));
   for(EditText input:inputs)input.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
    public void onTextChanged(CharSequence s,int start,int before,int count){}
@@ -6039,6 +6051,8 @@ public class MainActivity extends Activity {
   });
   LinearLayout actions=new LinearLayout(this);panel.addView(actions);
   action("✓ Selesai",actions,()->{save.run();showMatanBook(key,index);});
+  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
+  inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
  }
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
@@ -6102,7 +6116,7 @@ public class MainActivity extends Activity {
   mountTafsirPage(prefs.getString("title_"+key,"Kitab Matan"),page,()->leaveTafsirPage());
  }
  TextView matanReadingText(String value,boolean arabic){
-  TextView v=text(value,16);applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(value);applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
+  TextView v=text(value,16);applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(formattedReadingText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
  }
  void matanPlaceholder(String kind,String label,LinearLayout parent){
   View icon=new View(this){
