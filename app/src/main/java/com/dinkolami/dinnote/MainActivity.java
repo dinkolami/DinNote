@@ -2924,6 +2924,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
+  if(isMatanBook(key)){showMatanBook(key,0);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
   if("m_qurtubi_fatihah_1".equals(key))appendQurtubiLecture();
@@ -3934,6 +3935,7 @@ public class MainActivity extends Activity {
  void edit(String key){edit(key,-1);}
  void edit(String key,int boxIndex){
   hafazanEditKey=null;
+  if(isMatanBook(key)){showMatanBook(key,0);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   try{editContentSafely(key,boxIndex);}
   catch(Exception failure){
@@ -5931,10 +5933,11 @@ public class MainActivity extends Activity {
   }).show()).setNeutralButton("Susunan asal",(dg,w)->{prefs.edit().putBoolean("book_manual_order",false).apply();notesPage();}).setNegativeButton("Selesai",(dg,w)->notesPage()).show();
  }
  void showHomeBookTemplates(){
-  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab biasa","Template Tafsir","Import / urus kitab")),i->{
+  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab biasa","Template Tafsir","Template Matan","Import / urus kitab")),i->{
    maktabah=true;
    if(i==0)edit(null);
    else if(i==1)showTafsirIndex();
+   else if(i==2)createMatanBook();
    else showBookAddMenu();
   });
  }
@@ -5981,6 +5984,69 @@ public class MainActivity extends Activity {
    catch(Exception failure){android.util.Log.e("DinNote","Amiri Quran unavailable",failure);tafsirQuranFace=android.graphics.Typeface.DEFAULT;Toast.makeText(this,"Font Amiri Quran tidak tersedia",Toast.LENGTH_LONG).show();}
   }
   return tafsirQuranFace;
+ }
+ boolean isMatanBook(String key){return key!=null&&key.startsWith("m_")&&"matan-v1".equals(prefs.getString("book_template_"+key,""));}
+ void createMatanBook(){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  EditText name=new EditText(this);name.setHint("Nama kitab");panel.addView(name);
+  EditText author=new EditText(this);author.setHint("Pengarang");panel.addView(author);
+  EditText category=new EditText(this);category.setHint("Kategori (contoh: Hadis)");panel.addView(category);
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Template Matan").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Cipta",null).create();
+  d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{
+   String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Masukkan nama kitab");return;}
+   String key="m_"+java.util.UUID.randomUUID().toString();
+   String cat=category.getText().toString().trim();
+   if(prefs.edit().putString(key,"").putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab"+(cat.isEmpty()?"":" › "+cat)).putString("book_author_"+key,author.getText().toString()).putString("book_template_"+key,"matan-v1").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit()){d.dismiss();showMatanBook(key,0);}
+  }));d.show();
+ }
+ org.json.JSONArray matanEntries(String key){
+  try{return new org.json.JSONArray(prefs.getString(key,"[]"));}catch(Exception e){return new org.json.JSONArray();}
+ }
+ void editMatanEntry(String key,int index){
+  org.json.JSONArray entries=matanEntries(key);org.json.JSONObject old=entries.optJSONObject(index);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
+  String[] fields={"title","arabic","translation","source","syarah","notes"};
+  String[] labels={"Tajuk matan","Matan Arab","Terjemahan","Rujukan","Syarah","Catatan"};
+  EditText[] inputs=new EditText[fields.length];
+  for(int i=0;i<fields.length;i++){inputs[i]=new EditText(this);inputs[i].setHint(labels[i]);inputs[i].setText(old==null?"":old.optString(fields[i]));if(i==1)inputs[i].setGravity(Gravity.RIGHT);panel.addView(inputs[i]);}
+  ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Matan "+(index+1)).setView(scroll).setNegativeButton("Batal",null).setPositiveButton("Simpan",null).create();
+  d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{
+   if(inputs[1].getText().toString().trim().isEmpty()){inputs[1].setError("Masukkan matan");return;}
+   try{org.json.JSONObject item=new org.json.JSONObject();for(int i=0;i<fields.length;i++)item.put(fields[i],inputs[i].getText().toString());entries.put(index,item);
+    if(prefs.edit().putString(key,entries.toString()).putLong("updated_"+key,System.currentTimeMillis()).commit()){d.dismiss();showMatanBook(key,index);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+   }catch(Exception e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
+  }));d.show();
+ }
+ void showMatanBook(String key,int requested){
+  if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
+  org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
+  LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(12),0,dp(12),dp(8));
+  TextView total=text(count+" matan",13);page.addView(total);
+  LinearLayout nav=new LinearLayout(this);page.addView(nav);
+  action(count==0?"Pilih matan":"Matan "+(index+1)+" ▾",nav,()->{
+   if(count==0)return;String[] choices=new String[count];for(int i=0;i<count;i++){org.json.JSONObject item=entries.optJSONObject(i);choices[i]=(i+1)+". "+(item==null?"":item.optString("title"));}
+   new AlertDialog.Builder(this).setTitle("Indeks matan").setItems(choices,(d,w)->showMatanBook(key,w)).show();
+  });
+  action("+ Matan",nav,()->editMatanEntry(key,count));
+  ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);
+  org.json.JSONObject item=entries.optJSONObject(index);
+  if(item==null){body.addView(text("Belum ada matan. Tekan + Matan.",16));}
+  else{
+   body.addView(text((index+1)+". "+item.optString("title"),18));
+   TextView arabic=text(item.optString("arabic"),24);arabic.setGravity(Gravity.RIGHT);arabic.setTextColor(0xff176b47);arabic.setTextIsSelectable(true);body.addView(arabic);
+   View line=new View(this);line.setBackgroundColor(0xffdddddd);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+   TextView translation=text(item.optString("translation"),16);translation.setTextIsSelectable(true);body.addView(translation);
+   TextView source=text(item.optString("source"),12);source.setGravity(Gravity.RIGHT);body.addView(source);
+   LinearLayout actions=new LinearLayout(this);body.addView(actions);
+   action("Salin",actions,()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Matan",item.optString("arabic")+"\\n"+item.optString("translation")));});
+   action("Edit",actions,()->editMatanEntry(key,index));
+   String[] labels={"Syarah","Catatan"};String[] fields={"syarah","notes"};
+   for(int i=0;i<labels.length;i++){TextView detail=text(item.optString(fields[i]),16);detail.setVisibility(View.GONE);TextView toggle=text(labels[i]+" ▾",16);toggle.setPadding(0,dp(12),0,dp(8));toggle.setOnClickListener(v->detail.setVisibility(detail.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));body.addView(toggle);body.addView(detail);}
+   LinearLayout paging=new LinearLayout(this);page.addView(paging);action("‹",paging,()->{if(index>0)showMatanBook(key,index-1);});action("›",paging,()->{if(index+1<count)showMatanBook(key,index+1);});
+  }
+  mountTafsirPage(prefs.getString("title_"+key,"Kitab Matan"),page,()->leaveTafsirPage());
  }
  boolean isTafsirBook(String key){return key!=null&&key.startsWith("m_")&&"tafsir-v1".equals(prefs.getString("book_template_"+key,""));}
  void showTafsirIndex(){
