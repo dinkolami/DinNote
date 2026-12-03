@@ -6088,6 +6088,7 @@ public class MainActivity extends Activity {
   View target=null;
   if(count==0){body.addView(text("Belum ada matan. Tekan + Matan.",16));}
   for(int n=0;n<count;n++){
+   if(!reading&&n!=index&&n!=editing)continue;
    final int position=n;
    org.json.JSONObject item=entries.optJSONObject(n);if(item==null)continue;
    LinearLayout block=new LinearLayout(this);block.setOrientation(1);block.setPadding(dp(8),dp(12),dp(8),dp(12));body.addView(block);
@@ -6095,7 +6096,6 @@ public class MainActivity extends Activity {
    if(n==editing){inlineMatanEditor(key,n,block);continue;}
    LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);block.addView(header);
    TextView title=text((n+1)+". "+item.optString("title"),14);title.setTextColor(0xff666666);block.addView(title,0,new LinearLayout.LayoutParams(-1,-2));
-   TextView number=text(String.format(java.util.Locale.US,"%02d",n+1),14);number.setTextColor(0xff999999);header.addView(number,new LinearLayout.LayoutParams(0,-2,1));
    LinearLayout content=new LinearLayout(this);content.setOrientation(1);block.addView(content);
    LinearLayout original=new LinearLayout(this);original.setOrientation(1);content.addView(original);
    TextView arabic=matanReadingText(item.optString("arabic"),true);original.addView(arabic);
