@@ -28,6 +28,27 @@ public final class TafsirIndex {
         if (!valid(surah, verse)) throw new IllegalArgumentException("Invalid verse");
         return surah + ":" + verse;
     }
+
+    record Verse(int surah, int number) {
+        Verse {
+            if (!valid(surah, number)) throw new IllegalArgumentException("Invalid verse");
+        }
+
+        String reference() {
+            return verseKey(surah, number);
+        }
+
+        Verse previous() {
+            if (number > 1) return new Verse(surah, number - 1);
+            return surah > 1 ? new Verse(surah - 1, verseCount(surah - 1)) : null;
+        }
+
+        Verse next() {
+            if (number < verseCount(surah)) return new Verse(surah, number + 1);
+            return surah < SURAH_COUNT ? new Verse(surah + 1, 1) : null;
+        }
+    }
+
     private static void checkSurah(int surah) {
         if (surah < 1 || surah > SURAH_COUNT) throw new IllegalArgumentException("Invalid surah");
     }

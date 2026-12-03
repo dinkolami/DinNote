@@ -1,0 +1,10 @@
+Malay Translation - Abdullah Basumayyah, edition 1.0.0
+Publisher: QuranEnc.com
+Edition: https://quranenc.com/en/browse/malay_basumayyah/
+Original SQLite: https://quranenc.com/downloads/sqlite/malay_basumayyah.sqlite
+Usage terms: https://quranenc.com/en/browse/malay_basumayyah/#terms
+SHA-256: 81c2c54bc6d8d6b6ed9328a9a0b4b727869039123d38a96dbc1b5419ea40a7cd
+
+The original database is included verbatim. All 6,236 translations were checked
+against DinNote's surah and verse index. Check QuranEnc.com for a newer edition
+before updating this database.
