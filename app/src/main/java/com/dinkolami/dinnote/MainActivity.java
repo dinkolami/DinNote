@@ -6019,9 +6019,9 @@ public class MainActivity extends Activity {
   prefs.edit().putBoolean("matan_reading_"+key,false).apply();showMatanBook(key,index,index);
  }
  void matanStyle(EditText field,int kind){
-  if(field==null)return;
+  if(field==null){Toast.makeText(this,"Pilih teks matan atau syarah dahulu",Toast.LENGTH_SHORT).show();return;}
   int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
-  if(a<0||b<=a)return;
+  if(a<0||b<=a){Toast.makeText(this,"Tekan lama dan pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
   field.getText().setSpan(kind==4?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(kind),a,b,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   if(field.getTag() instanceof Runnable)((Runnable)field.getTag()).run();
  }
@@ -6032,11 +6032,12 @@ public class MainActivity extends Activity {
   EditText[] inputs=new EditText[fields.length];
   final EditText[] active={null};
   LinearLayout tools=new LinearLayout(this);tools.setBackground(rounded(0xffffffff,0xffd0d7de,8));panel.addView(tools);
-  action("B",tools,()->matanStyle(active[0],1));action("I",tools,()->matanStyle(active[0],2));action("U̲",tools,()->matanStyle(active[0],4));
+  Button[] formatting={action("B",tools,()->matanStyle(active[0],1)),action("I",tools,()->matanStyle(active[0],2)),action("U̲",tools,()->matanStyle(active[0],4))};
+  for(Button b:formatting){b.setFocusable(false);b.setFocusableInTouchMode(false);b.setClickable(true);}
   for(int i=0;i<fields.length;i++){LinearLayout holder=new LinearLayout(this);holder.setOrientation(1);
    if(i>=4){TextView toggle=text(labels[i]+" ▾",14);panel.addView(toggle);holder.setVisibility(prefs.getInt("matan_edit_field_"+key,0)==i-3?View.VISIBLE:View.GONE);toggle.setOnClickListener(v->holder.setVisibility(holder.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));}
    panel.addView(holder);inputs[i]=matanField(holder,labels[i],old==null?"":old.optString(fields[i]),i==1||i==5);
-   final EditText field=inputs[i];field.setOnFocusChangeListener((v,focused)->{if(focused)active[0]=field;});
+   final EditText field=inputs[i];field.setOnFocusChangeListener((v,focused)->{if(focused)active[0]=field;});field.setOnTouchListener((v,event)->{active[0]=field;return false;});
   }
   Runnable save=()->{
    try{org.json.JSONArray entries=matanEntries(key);org.json.JSONObject item=entries.optJSONObject(index);if(item==null)item=new org.json.JSONObject();for(int i=0;i<fields.length;i++)item.put(fields[i],i==0||i==3?inputs[i].getText().toString():encodeLectureEditable(inputs[i].getText()));entries.put(index,item);
@@ -6053,6 +6054,7 @@ public class MainActivity extends Activity {
   action("✓ Selesai",actions,()->{save.run();showMatanBook(key,index);});
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
   inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
+  for(int n:new int[]{0,3})inputs[n].setOnTouchListener((v,event)->{active[0]=null;return false;});
  }
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
