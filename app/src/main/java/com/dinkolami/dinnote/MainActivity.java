@@ -6155,7 +6155,22 @@ public class MainActivity extends Activity {
    tab.setOnClickListener(v->{prefs.edit().putBoolean("matan_reading_"+key,read).apply();showMatanBook(key,index);});
   }
   LinearLayout fixedToolbar=new LinearLayout(this);if(editing>=0){page.addView(fixedToolbar,new LinearLayout.LayoutParams(-1,-2));View toolbarLine=new View(this);toolbarLine.setBackgroundColor(0xffeeeeee);page.addView(toolbarLine,new LinearLayout.LayoutParams(-1,dp(1)));}
-  ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  ScrollView scroll=new ScrollView(this){
+   float startX,startY;long startTime;boolean eligible;
+   @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
+    int action=e.getActionMasked();
+    if(action==android.view.MotionEvent.ACTION_DOWN){startX=e.getX();startY=e.getY();startTime=e.getEventTime();eligible=!reading&&editing<0&&!matanHasSelection(this);}
+    if(action==android.view.MotionEvent.ACTION_POINTER_DOWN||action==android.view.MotionEvent.ACTION_CANCEL)eligible=false;
+    if(action==android.view.MotionEvent.ACTION_MOVE&&Math.abs(e.getY()-startY)>dp(35)&&Math.abs(e.getY()-startY)>Math.abs(e.getX()-startX))eligible=false;
+    if(action==android.view.MotionEvent.ACTION_UP&&eligible&&!matanHasSelection(this)&&e.getEventTime()-startTime<500){
+     float dx=e.getX()-startX,dy=e.getY()-startY;int next=index+(dx<0?1:-1);
+     if(Math.abs(dx)>dp(75)&&Math.abs(dx)>2*Math.abs(dy)&&next>=0&&next<count){
+      android.view.MotionEvent cancel=android.view.MotionEvent.obtain(e);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();post(()->showMatanBook(key,next));return true;
+     }
+    }
+    return super.dispatchTouchEvent(e);
+   }
+  };page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);
   View target=null;
   if(count==0){body.addView(text("Belum ada matan. Tekan + Matan.",16));}
@@ -6178,8 +6193,8 @@ public class MainActivity extends Activity {
    String[] glyphs={"matan-book","matan-translate","matan-arab","matan-note"};
    View[] panels=new View[4];panels[0]=original;
    for(int j=1;j<4;j++){LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);TextView label=text(names[j],12);label.setTextColor(0xff777777);detail.addView(label);TextView detailText=matanReadingText(values[j].isEmpty()?"Belum diisi":values[j],j==2);if(values[j].isEmpty()){detailText.setTextIsSelectable(false);detailText.setTextColor(0xff999999);final int mode=j;detailText.setOnClickListener(v->{prefs.edit().putInt("matan_edit_field_"+key,mode).apply();editMatanEntry(key,position);});}detail.addView(detailText);detail.setVisibility(View.GONE);content.addView(detail);panels[j]=detail;}
-   final int[] active={0};TextView[] buttons=new TextView[4];
-   for(int j=0;j<4;j++){final int mode=j;buttons[j]=matanAction(glyphs[j],names[j],header,()->{active[0]=mode;for(int k=0;k<4;k++){panels[k].setVisibility(k==mode?View.VISIBLE:View.GONE);buttons[k].setTextColor(k==mode?0xff1684bd:0xff999999);}});buttons[j].setTextColor(j==0?0xff1684bd:0xff999999);buttons[j].setMinWidth(dp(30));buttons[j].setPadding(0,0,0,0);buttons[j].setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));}
+   final int[] active={reading?0:Math.max(0,Math.min(3,prefs.getInt("matan_active_section_"+key,0)))};TextView[] buttons=new TextView[4];
+   for(int j=0;j<4;j++){final int mode=j;buttons[j]=matanAction(glyphs[j],names[j],header,()->{active[0]=mode;if(!reading)prefs.edit().putInt("matan_active_section_"+key,mode).apply();for(int k=0;k<4;k++){panels[k].setVisibility(k==mode?View.VISIBLE:View.GONE);buttons[k].setTextColor(k==mode?0xff1684bd:0xff999999);}});panels[j].setVisibility(j==active[0]?View.VISIBLE:View.GONE);buttons[j].setTextColor(j==active[0]?0xff1684bd:0xff999999);buttons[j].setMinWidth(dp(30));buttons[j].setPadding(0,0,0,0);buttons[j].setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));}
    TextView copy=matanAction("matan-copy","Salin",header,()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText(names[active[0]],values[active[0]]));});
    TextView edit=matanAction("matan-edit","Edit",header,()->{prefs.edit().putInt("matan_edit_field_"+key,active[0]).apply();editMatanEntry(key,position);});
    for(TextView v:new TextView[]{copy,edit}){v.setMinWidth(dp(30));v.setPadding(0,0,0,0);v.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));}
@@ -6188,6 +6203,11 @@ public class MainActivity extends Activity {
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
   tafsirPageActive=true;tafsirPageBack=()->showMatanIndex(key);root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+ }
+ boolean matanHasSelection(View v){
+  if(v instanceof TextView){TextView t=(TextView)v;if(t.hasSelection())return true;}
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(matanHasSelection(g.getChildAt(i)))return true;}
+  return false;
  }
  TextView matanReadingText(String value,boolean arabic){
   TextView v=text(value,16);applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
