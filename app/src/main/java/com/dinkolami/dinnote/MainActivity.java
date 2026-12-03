@@ -3644,6 +3644,7 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Alih ke Tong Sampah")
    .setMessage(isTafsirBook(key)?"Kitab tafsir ini bersama kandungan semua ayatnya akan disembunyikan daripada Maktabah dan Compare. Boleh dipulihkan melalui Tetapan > Tong sampah.":"Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
    .setPositiveButton("Alih",(d,w)->{
+    if(editor!=null&&key.equals(selected))save();
     if(!prefs.edit().putBoolean("deleted_"+key,true).putLong("trashed_at_"+key,System.currentTimeMillis()).commit()){
      Toast.makeText(this,"Gagal mengalihkan nota",Toast.LENGTH_LONG).show();return;
     }
@@ -3693,24 +3694,29 @@ public class MainActivity extends Activity {
   }).setNegativeButton("Tutup",null).show();
  }
  void finishEditingSafely(){finishEditingSafely(2);}
- void finishEditingSafely(int targetMode){
-  if(editor==null)return;
+ private boolean flushEditorBeforeExit(){
   save();
   // Include the latest history snapshot in the same durable flush as the note.
   if(!saveHistoryVersion(false)){
+   editorRevision++;
    if(saveIndicator!=null)saveIndicator.setText("⚠ Sejarah gagal");
    Toast.makeText(this,"Sejarah suntingan gagal disimpan. Editor dikekalkan.",Toast.LENGTH_LONG).show();
-   return;
+   return false;
   }
   // Persist queued autosave writes before leaving the editor.
   // If storage fails, retain the editor instead of presenting an unsaved reader.
   if(!prefs.edit().commit()){
+   editorRevision++;
    android.util.Log.e("DinNote","Failed to persist note before leaving editor");
    if(saveIndicator!=null)saveIndicator.setText("⚠ Simpan gagal");
    Toast.makeText(this,"Simpanan gagal. Cuba tekan Selesai sekali lagi.",Toast.LENGTH_LONG).show();
-   return;
+   return false;
   }
-  final String finishedKey=selected;
+  return true;
+ }
+ void finishEditingSafely(int targetMode){
+  if(editor==null||!flushEditorBeforeExit())return;
+  final long checkpoint=editorRevision;
   final EditText oldEditor=editor;
   final EditText oldTitle=titleEditor;
   // Disconnect the IME from editable views before replacing the activity content.
@@ -3723,6 +3729,8 @@ public class MainActivity extends Activity {
   // Let the keyboard and selection controller finish their current event.
   oldEditor.postDelayed(()->{
    if(isFinishing()||isDestroyed()||editor!=oldEditor)return;
+   if(editorRevision!=checkpoint&&!flushEditorBeforeExit())return;
+   final String finishedKey=selected;
    editor=null;titleEditor=null;saveIndicator=null;categoryPicker=null;
    if(finishedKey!=null&&finishedKey.equals(hafazanEditKey)){
     hafazanEditKey=null;
@@ -4019,7 +4027,9 @@ public class MainActivity extends Activity {
   }).setNegativeButton("Tutup",null).show();
  }
  boolean restoringEditorCursor=false;
- void editContentSafely(String key,int boxIndex){readerDetector=null;restoringEditorCursor=false;final int savedCursor=key==null?0:prefs.getInt("edit_cursor_"+key,0);if(key!=null){
+ void editContentSafely(String key,int boxIndex){
+  if(editor!=null&&pendingAutosaveEditor==editor)save();
+  readerDetector=null;restoringEditorCursor=false;final int savedCursor=key==null?0:prefs.getInt("edit_cursor_"+key,0);if(key!=null){
   if(!prefs.contains(key)){
    Toast.makeText(this,"Nota tidak ditemui atau telah dipadam",Toast.LENGTH_LONG).show();
    selected=null;editor=null;titleEditor=null;categoryPicker=null;
@@ -4048,7 +4058,35 @@ public class MainActivity extends Activity {
   });final Runnable[] formatRefresh={null};final android.widget.OverScroller editorMomentum=new android.widget.OverScroller(this);
   // A little more friction keeps editor flings smooth without excessive travel.
   editorMomentum.setFriction(android.view.ViewConfiguration.getScrollFriction()*0.85f);
-  editor=new EditText(this){
+  final boolean tafsirEditor=isTafsirVerseKey(key);
+  class NoteEditText extends EditText{
+   private boolean revealAfterResize;
+   private final android.graphics.Paint caretPaint=new android.graphics.Paint(3);
+   private final Runnable refreshCursorUi=()->{
+    if(editor!=this)return;
+    if(revealAfterResize||(!tafsirEditor&&hasFocus()))revealEditorCursor(this);
+    revealAfterResize=false;
+    if(formatRefresh[0]!=null)formatRefresh[0].run();
+    invalidate();
+   };
+   private final Runnable refreshDecorations=()->{
+    if(editor!=this||android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())>=0)return;
+    refreshEditorBoxes(getText());
+    scheduleCursorUi();
+   };
+   NoteEditText(){
+    super(MainActivity.this);
+    caretPaint.setColor(0xff087b4c);caretPaint.setStrokeWidth(dp(3));
+   }
+   void scheduleCursorUi(){
+    removeCallbacks(refreshCursorUi);
+    postOnAnimation(refreshCursorUi);
+   }
+   void scheduleDecorations(){
+    if(tafsirEditor)return;
+    removeCallbacks(refreshDecorations);
+    postDelayed(refreshDecorations,90);
+   }
    @Override public void computeScroll(){super.computeScroll();if(editorMomentum.computeScrollOffset()){scrollTo(getScrollX(),editorMomentum.getCurrY());postInvalidateOnAnimation();}}
    @Override public boolean onTextContextMenuItem(int id){
     if(id==android.R.id.copy&&getSelectionStart()>=0&&getSelectionEnd()>=0&&getSelectionStart()!=getSelectionEnd()){
@@ -4096,13 +4134,22 @@ public class MainActivity extends Activity {
     if(x<sx||x>sx+getWidth()||bottom<sy||top>sy+getHeight())return;
     top=Math.max(sy,top);bottom=Math.min(sy+getHeight(),bottom);
     if(bottom-top<dp(3))return;
-    android.graphics.Paint caret=new android.graphics.Paint(3);
-    caret.setColor(0xff087b4c);caret.setStrokeWidth(dp(3));
-    canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caret);
+    canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caretPaint);
    }
-   @Override protected void onSelectionChanged(int start,int end){super.onSelectionChanged(start,end);if(editor==this&&start>=0&&end>=0){persistEditorPosition();if(hasFocus()&&!isTafsirVerseKey(key))post(()->revealEditorCursor(this));if(formatRefresh[0]!=null)post(formatRefresh[0]);}}
-   @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);if(editor==this)post(()->revealEditorCursor(this));}
-  };final int[] boxTouchOffset={-1};
+   @Override protected void onSelectionChanged(int start,int end){
+    super.onSelectionChanged(start,end);
+    if(editor!=this||start<0||end<0)return;
+    scheduleEditorPosition(this);
+    scheduleCursorUi();
+   }
+   @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
+    super.onSizeChanged(w,h,oldw,oldh);
+    if(editor==this){revealAfterResize=true;scheduleCursorUi();}
+   }
+  }
+  final NoteEditText activeBody=new NoteEditText();
+  editor=activeBody;
+  final int[] boxTouchOffset={-1};
   editor.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){boxTouchOffset[0]=((EditText)v).getOffsetForPosition(event.getX(),event.getY());}return false;});
   editor.setOnLongClickListener(v->{
    int offset=boxTouchOffset[0];if(offset<0||editor!=v)return false;
@@ -4218,7 +4265,6 @@ public class MainActivity extends Activity {
   restoringEditorCursor=true;
   if(key!=null){int remembered=savedCursor;editor.setText(formattedReadingText(repairBoxStructure(normalizeStructuralMarkers(isLectureTemplate(prefs.getString(key,""))?markLectureHeadings(prefs.getString(key,"")):prefs.getString(key,"")))));editor.setSelection(Math.max(0,Math.min(remembered,editor.length())));}
   if(key!=null&&!isTafsirVerseKey(key)&&isLectureTemplate(prefs.getString(key,""))){attachLectureEditorPanel(editor);preserveLectureHeading(editor);}
-  final EditText activeBody=editor;
   int cursor=savedCursor;
   if(boxIndex>=0){
    java.util.List<NoteBoxes.Box> boxes=NoteBoxes.parse(activeBody.getText().toString()).boxes;
@@ -4226,30 +4272,46 @@ public class MainActivity extends Activity {
   }
   final int resumeCursor=Math.max(0,Math.min(cursor,activeBody.length()));
   activeBody.post(()->{if(editor!=activeBody||activeBody.getParent()==null)return;activeBody.requestFocus();activeBody.setSelection(Math.min(resumeCursor,activeBody.length()));restoringEditorCursor=false;persistEditorPosition();revealEditorCursor(activeBody);});
-  TextWatcher titleWatcher=new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){save();}public void afterTextChanged(Editable e){}};titleEditor.addTextChangedListener(titleWatcher);TextWatcher bodyWatcher=new TextWatcher(){String before="";EditorSnapshot snapshot;public void beforeTextChanged(CharSequence s,int st,int count,int after){if(!restoring[0]){before=s.toString();snapshot=new EditorSnapshot(editor);}}public void onTextChanged(CharSequence s,int st,int beforeCount,int count){}public void afterTextChanged(Editable e){
-   // Samsung IME may still be composing Arabic or Malay text; never insert
-   // numbering or repair structural markers until the composing span ends.
-   boolean imeComposing=android.view.inputmethod.BaseInputConnection.getComposingSpanStart(e)>=0;
-   if(!restoring[0]&&!imeComposing&&!before.equals(e.toString())){
-   int cursor=editor.getSelectionStart();
-   // Do not automatically continue numbered headings after Enter.
-   // Samsung keyboard whitespace/composition could create a duplicate, hard-to-delete
-   // next number. Users can explicitly type the next heading when needed.
-   if(snapshot!=null)undoHistory.addLast(snapshot);if(undoHistory.size()>(isTafsirVerseKey(key)&&e.length()>30000?12:100))undoHistory.removeFirst();redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);}
-   if(!isTafsirVerseKey(key)&&!restoring[0]&&!imeComposing&&repairTypedBoxMarkers(e,restoring))return;
-   // Do not rebuild ReplacementSpans while the keyboard is composing a character:
-   // doing so can leave the caret visually over the newly inserted glyph.
-   final EditText active=editor;
-   int composingStart=android.view.inputmethod.BaseInputConnection.getComposingSpanStart(e);
-   int composingEnd=android.view.inputmethod.BaseInputConnection.getComposingSpanEnd(e);
-   boolean composing=composingStart>=0&&composingEnd>=composingStart;
-   if(!composing&&!isTafsirVerseKey(key))refreshEditorBoxes(e);
-   save();
-   if(active!=null)active.post(()->{
-    if(active!=editor)return;
-    // Spans were already refreshed above; avoid scanning the full note twice per edit.
-     if(isTafsirVerseKey(key))active.invalidate();else revealEditorCursor(active);
-   });}};editor.addTextChangedListener(bodyWatcher);if(isTafsirVerseKey(key)){refreshEditorArabicFont(editor.getText());}else{refreshEditorBoxes(editor.getText());}editor.addOnLayoutChangeListener((v,l,t,rr,bb,ol,ot,orr,ob)->{if(!isTafsirVerseKey(key)&&rr-l!=orr-ol&&v==editor)refreshEditorBoxes(editor.getText());});categoryPicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int position,long id){save();}});}
+  titleEditor.addTextChangedListener(new TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){scheduleEditorSave(activeBody);}
+   public void afterTextChanged(Editable e){}
+  });
+  activeBody.addTextChangedListener(new TextWatcher(){
+   EditorSnapshot snapshot;
+   int changeStart,changeCount;
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){
+    if(!restoring[0])snapshot=new EditorSnapshot(activeBody);
+   }
+   public void onTextChanged(CharSequence s,int start,int before,int count){
+    changeStart=start;changeCount=count;
+   }
+   public void afterTextChanged(Editable e){
+    if(editor!=activeBody)return;
+    // Preserve Samsung IME composition and keep the existing undo boundaries.
+    boolean composing=android.view.inputmethod.BaseInputConnection.getComposingSpanStart(e)>=0;
+    if(!restoring[0]&&!composing){
+     if(snapshot!=null&&!TextUtils.equals(snapshot.value,e)){
+      undoHistory.addLast(snapshot);
+      if(undoHistory.size()>(tafsirEditor&&e.length()>30000?12:100))undoHistory.removeFirst();
+      redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);
+     }
+     if(!tafsirEditor)repairTypedBoxMarkers(e,restoring,changeStart,changeCount);
+    }
+    activeBody.scheduleDecorations();
+    activeBody.scheduleCursorUi();
+    scheduleEditorSave(activeBody);
+   }
+  });
+  if(tafsirEditor)refreshEditorArabicFont(activeBody.getText());else refreshEditorBoxes(activeBody.getText());
+  activeBody.addOnLayoutChangeListener((v,l,t,r,b,oldL,oldT,oldR,oldB)->{
+   if(!tafsirEditor&&r-l!=oldR-oldL&&editor==activeBody)activeBody.scheduleDecorations();
+  });
+  categoryPicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+   public void onNothingSelected(android.widget.AdapterView<?> parent){}
+   public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){scheduleEditorSave(activeBody);}
+  });
+ }
 
  
  void drawSacredBoxIcon(android.graphics.Canvas canvas,boolean book,int ink){
@@ -4462,21 +4524,20 @@ public class MainActivity extends Activity {
   }
  }
  // Keep user text out of structural marker lines: a broken marker would expose raw tags.
- boolean repairTypedBoxMarkers(android.text.Editable e,boolean[] restoring){
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^("+NoteBoxes.MARKER+")([^\\r\\n]+)").matcher(e);
-  if(!m.find())return false;
-  int oldCursor=editor.getSelectionStart();
-  int insertAt=m.start(4);
-  String suffix=m.group(4);
+ private static final java.util.regex.Pattern TYPED_BOX_MARKER=
+  java.util.regex.Pattern.compile("(?m)^("+NoteBoxes.MARKER+")([^\\r\\n]+)");
+ void repairTypedBoxMarkers(android.text.Editable e,boolean[] restoring,int changeStart,int changeCount){
+  int from=changeStart,to=Math.min(e.length(),changeStart+changeCount);
+  while(from>0&&e.charAt(from-1)!='\n'&&e.charAt(from-1)!='\r')from--;
+  while(to<e.length()&&e.charAt(to)!='\n'&&e.charAt(to)!='\r')to++;
+  java.util.regex.Matcher m=TYPED_BOX_MARKER.matcher(e).region(from,to);
+  if(!m.find())return;
+  ArrayList<Integer> breaks=new ArrayList<>();
+  do{breaks.add(m.start(4));}while(m.find());
   restoring[0]=true;
   try{
-   e.replace(insertAt,m.end(4),"\n"+suffix);
-   int newCursor=oldCursor>=insertAt?oldCursor+1:oldCursor;
-   editor.setSelection(Math.max(0,Math.min(newCursor,e.length())));
+   for(int i=breaks.size()-1;i>=0;i--)e.insert(breaks.get(i),"\n");
   }finally{restoring[0]=false;}
-  refreshEditorBoxes(e);save();
-  editor.post(()->revealEditorCursor(editor));
-  return true;
  }
  // Length-preserving display only: editing and persistence keep the original characters.
  static class LectureHeadingDisplay implements android.text.Spanned, android.text.GetChars {
@@ -4490,7 +4551,23 @@ public class MainActivity extends Activity {
    if(source.charAt(start)!='\u2063')return c;
    return i==start?'#':Character.toUpperCase(c);
   }
-  public void getChars(int start,int end,char[] dest,int off){for(int i=start;i<end;i++)dest[off+i-start]=charAt(i);}
+  public void getChars(int start,int end,char[] dest,int off){
+   android.text.TextUtils.getChars(source,start,end,dest,off);
+   if(start==end)return;
+   int lineStart=start;
+   while(lineStart>0&&source.charAt(lineStart-1)!='\n'&&source.charAt(lineStart-1)!='\r')lineStart--;
+   boolean heading=source.charAt(lineStart)=='\u2063';
+   for(int i=start;i<end;i++){
+    int index=off+i-start;
+    char c=dest[index];
+    if(c=='\n'||c=='\r'){
+     lineStart=i+1;
+     heading=lineStart<end&&source.charAt(lineStart)=='\u2063';
+    }else if(heading){
+     dest[index]=i==lineStart?'#':Character.toUpperCase(c);
+    }
+   }
+  }
   public CharSequence subSequence(int start,int end){
    char[] chars=new char[end-start];getChars(start,end,chars,0);
    android.text.SpannableString result=new android.text.SpannableString(new String(chars));
@@ -5283,7 +5360,11 @@ public class MainActivity extends Activity {
  }
  void persistEditorPosition(){
   if(restoringEditorCursor||editor==null||selected==null||editor.getSelectionEnd()<0)return;
-  prefs.edit().putInt("edit_cursor_"+selected,editor.getSelectionEnd()).apply();
+  editorWork.removeCallbacks(writeEditorPosition);
+  pendingCursorEditor=null;
+  String key="edit_cursor_"+selected;
+  int position=editor.getSelectionEnd();
+  if(prefs.getInt(key,-1)!=position)prefs.edit().putInt(key,position).apply();
  }
  static class EditorSnapshot{
  final CharSequence value;final int start,end;
@@ -5302,6 +5383,60 @@ public class MainActivity extends Activity {
   if(y!=active.getScrollY())active.scrollTo(active.getScrollX(),y);
  }
  private static final java.util.concurrent.ExecutorService autosaveFlush=java.util.concurrent.Executors.newSingleThreadExecutor();
+ private static final long EDITOR_SAVE_IDLE_MS=160;
+ private static final long EDITOR_SAVE_MAX_MS=650;
+ private final Handler editorWork=new Handler(Looper.getMainLooper());
+ private EditText pendingAutosaveEditor,pendingCursorEditor;
+ private long autosaveStarted,editorRevision;
+ private final Runnable writeEditorPosition=()->{
+  EditText pending=pendingCursorEditor;pendingCursorEditor=null;
+  if(pending!=null&&pending==editor)persistEditorPosition();
+ };
+ private final Runnable runEditorAutosave=()->{
+  EditText pending=pendingAutosaveEditor;pendingAutosaveEditor=null;
+  if(pending!=null&&pending==editor)save();
+ };
+
+ void scheduleEditorPosition(EditText active){
+  if(restoringEditorCursor||selected==null||active!=editor)return;
+  pendingCursorEditor=active;
+  editorWork.removeCallbacks(writeEditorPosition);
+  editorWork.postDelayed(writeEditorPosition,240);
+ }
+
+ void scheduleEditorSave(EditText active){
+  if(active==null||active!=editor)return;
+  long now=SystemClock.uptimeMillis();
+  if(pendingAutosaveEditor!=active)autosaveStarted=now;
+  pendingAutosaveEditor=active;
+  editorRevision++;
+  markEditorSaving();
+  editorWork.removeCallbacks(runEditorAutosave);
+  // Cap the wait as well as combining closely spaced edits.
+  editorWork.postAtTime(runEditorAutosave,Math.min(now+EDITOR_SAVE_IDLE_MS,autosaveStarted+EDITOR_SAVE_MAX_MS));
+ }
+
+ private void markEditorSaving(){
+  if(saveIndicator==null||"Menyimpan…".contentEquals(saveIndicator.getText()))return;
+  saveIndicator.setText("Menyimpan…");
+  saveIndicator.setTextColor(0xff68756c);
+ }
+
+ private void confirmEditorSave(long revision){
+  final TextView indicator=saveIndicator;
+  final EditText active=editor;
+  if(indicator==null)return;
+  markEditorSaving();
+  final android.content.SharedPreferences store=prefs;
+  autosaveFlush.execute(()->{
+   boolean ok=store.edit().commit();
+   runOnUiThread(()->{
+    if(saveIndicator!=indicator||editor!=active||revision!=editorRevision)return;
+    indicator.setText(ok?"✓ Disimpan":"⚠ Simpan gagal");
+    indicator.setTextColor(ok?0xff246b43:0xffb64545);
+   });
+  });
+ }
  void snapshotBeforeAutosave(String key,String oldBody,String oldTitle,String oldCategory){
   // Preserve the previous content once per editing window, never on every keystroke.
   try{
@@ -5327,10 +5462,19 @@ public class MainActivity extends Activity {
  }
  void save(){
   if(editor==null)return;
+  editorWork.removeCallbacks(runEditorAutosave);
+  pendingAutosaveEditor=null;
+  long revision=++editorRevision;
   String value=encodedEditorText();
-  if(isTafsirVerseKey(selected)){if(!value.equals(prefs.getString(selected,""))){String parent=tafsirParentKey(selected);prefs.edit().putString(selected,value).putLong("updated_"+parent,System.currentTimeMillis()).putString("last_edited_key",parent).apply();}persistEditorPosition();return;}
+  if(isTafsirVerseKey(selected)){
+   if(!value.equals(prefs.getString(selected,""))){String parent=tafsirParentKey(selected);prefs.edit().putString(selected,value).putLong("updated_"+parent,System.currentTimeMillis()).putString("last_edited_key",parent).apply();}
+   persistEditorPosition();confirmEditorSave(revision);return;
+  }
   String title=titleEditor==null?"":titleEditor.getText().toString();
-  if(selected==null&&value.trim().isEmpty()&&title.trim().isEmpty())return;
+  if(selected==null&&value.trim().isEmpty()&&title.trim().isEmpty()){
+   if(saveIndicator!=null){saveIndicator.setText("✓ Disimpan");saveIndicator.setTextColor(0xff246b43);}
+   return;
+  }
   String category=categoryPicker==null||categoryPicker.getSelectedItem()==null?
    "Tanpa kategori":categoryPicker.getSelectedItem().toString();
   boolean isNew=selected==null;
@@ -5348,23 +5492,7 @@ public class MainActivity extends Activity {
     .putString("last_edited_key",selected).apply();
   }
   persistEditorPosition();
-  if(saveIndicator!=null){
-   final TextView indicator=saveIndicator;
-   indicator.setText("Menyimpan…");indicator.setTextColor(0xff68756c);
-   final android.content.SharedPreferences store=prefs;
-   final String savedKey=selected;
-   final String savedValue=value;
-   final String savedTitle=title;
-   final String savedCategory=category;
-   autosaveFlush.execute(()->{
-    boolean ok=store.edit().commit();
-    runOnUiThread(()->{
-     if(saveIndicator!=indicator||editor==null||!savedKey.equals(selected)||!savedValue.equals(encodedEditorText())||!savedTitle.equals(titleEditor==null?"":titleEditor.getText().toString())||!savedCategory.equals(categoryPicker==null||categoryPicker.getSelectedItem()==null?"Tanpa kategori":categoryPicker.getSelectedItem().toString()))return;
-     indicator.setText(ok?"✓ Disimpan":"⚠ Simpan gagal");
-     indicator.setTextColor(ok?0xff246b43:0xffb64545);
-    });
-   });
-  }
+  confirmEditorSave(revision);
  }
 
  void seedSampleArticles(){
