@@ -217,9 +217,12 @@ final class NoteBoxes {
             boolean hasText = false;
             boolean textBelow = false;
             for (int lineEnd = text.length();;) {
-                int lineStart = sourceLineStart(text, lineEnd);
+                int lineStart = lineEnd;
+                while (lineStart > 0 && !sourceLineBreak(text.charAt(lineStart - 1))) lineStart--;
                 // Ignore rich-text and directional marks for matching. Keep the original source range.
-                String line = cleanSourceLine(text.substring(lineStart, lineEnd));
+                String line = FORMATTING.matcher(text.substring(lineStart, lineEnd)).replaceAll("");
+                line = SOURCE_IGNORABLE.matcher(line).replaceAll("");
+                line = SOURCE_SPACES.matcher(line).replaceAll(" ").trim();
                 if (line.equals("---") || line.startsWith("```")) break;
                 if (line.isEmpty()) {
                     if (end >= 0) break;
@@ -239,43 +242,12 @@ final class NoteBoxes {
                     }
                 }
                 if (lineStart == 0) break;
-                lineEnd = previousSourceLineEnd(text, lineStart);
+                lineEnd = lineStart - 1;
+                if (lineEnd > 0 && text.charAt(lineEnd) == '\n' && text.charAt(lineEnd - 1) == '\r') lineEnd--;
             }
             if (start >= 0) return new SourceParagraph(start, end, hasText);
         }
         return new SourceParagraph(text.length(), text.length(), false);
-    }
-
-    record SourceGap(int textEnd, int blankLines) {}
-
-    static SourceGap sourceGap(String text, int sourceStart) {
-        if (sourceStart == text.length()) return new SourceGap(sourceStart, 0);
-        int textEnd = sourceStart;
-        int blankLines = 0;
-        for (int start = sourceStart; start > 0;) {
-            textEnd = previousSourceLineEnd(text, start);
-            start = sourceLineStart(text, textEnd);
-            if (!cleanSourceLine(text.substring(start, textEnd)).isEmpty()) break;
-            blankLines++;
-        }
-        return new SourceGap(textEnd, blankLines);
-    }
-
-    private static String cleanSourceLine(String line) {
-        String plain = FORMATTING.matcher(line).replaceAll("");
-        plain = SOURCE_IGNORABLE.matcher(plain).replaceAll("");
-        return SOURCE_SPACES.matcher(plain).replaceAll(" ").trim();
-    }
-
-    private static int sourceLineStart(String text, int end) {
-        int start = end;
-        while (start > 0 && !sourceLineBreak(text.charAt(start - 1))) start--;
-        return start;
-    }
-
-    private static int previousSourceLineEnd(String text, int start) {
-        int end = start - 1;
-        return end > 0 && text.charAt(end) == '\n' && text.charAt(end - 1) == '\r' ? end - 1 : end;
     }
 
     private static boolean sourceLineBreak(char character) {
