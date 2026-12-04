@@ -6159,6 +6159,7 @@ public class MainActivity extends Activity {
      case "underline": q.moveTo(5,3);q.lineTo(5,11);q.cubicTo(5,20,19,20,19,11);q.lineTo(19,3);c.drawPath(q,p);c.drawLine(4,22,20,22,p);break;
      case "color": q.moveTo(4,17);q.lineTo(12,3);q.lineTo(20,17);c.drawPath(q,p);c.drawLine(7,12,17,12,p);p.setColor(0xffa42e2e);c.drawLine(3,22,21,22,p);break;
      case "size": q.moveTo(2,18);q.lineTo(8,4);q.lineTo(14,18);c.drawPath(q,p);c.drawLine(4,13,12,13,p);q.reset();q.moveTo(15,18);q.lineTo(19,9);q.lineTo(23,18);c.drawPath(q,p);c.drawLine(17,15,21,15,p);break;
+     case "list": case "numbering": for(int k=0;k<3;k++){float y=5+k*7;c.drawLine(9,y,22,y,p);if(kind.equals("list"))c.drawCircle(3,y,1,p);else{p.setStyle(android.graphics.Paint.Style.FILL);p.setTextSize(6);c.drawText(String.valueOf(k+1),1,y+2,p);p.setStyle(android.graphics.Paint.Style.STROKE);}}break;
      default: q.moveTo(4,12);q.lineTo(9,17);q.lineTo(20,6);c.drawPath(q,p);
     }c.restore();
    }
@@ -6166,6 +6167,28 @@ public class MainActivity extends Activity {
   v.setContentDescription(label);v.setFocusable(false);v.setFocusableInTouchMode(false);v.setOnClickListener(w->run.run());android.graphics.drawable.GradientDrawable edge=new android.graphics.drawable.GradientDrawable();edge.setColor(0xffffffff);edge.setStroke(dp(1),0xffe0e0e0);edge.setCornerRadius(dp(6));v.setBackground(edge);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);lp.setMargins(dp(3),dp(2),dp(3),dp(2));parent.addView(v,lp);return v;
  }
  int dutEditorSize(){return 16;}
+ void dutList(EditText field,boolean numbered){
+  if(field==null){Toast.makeText(this,"Pilih ruangan kandungan dahulu",Toast.LENGTH_SHORT).show();return;}
+  android.text.Editable e=field.getText();int a=Math.max(0,Math.min(field.getSelectionStart(),field.getSelectionEnd())),b=Math.max(a,Math.max(field.getSelectionStart(),field.getSelectionEnd()));
+  int start=e.toString().lastIndexOf('\n',a-1)+1,end=e.toString().indexOf('\n',Math.max(a,b-1));if(end<0)end=e.length();
+  String[] lines=e.subSequence(start,end).toString().split("\n",-1);boolean remove=true;String pattern=numbered?"^\\d+\\. ":"^• ";
+  for(String line:lines)if(!line.matches(pattern+".*"))remove=false;
+  int pos=start;
+  for(int i=0;i<lines.length;i++){String line=lines[i];java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(?:• |\\d+\\. )").matcher(line);int old=m.find()?m.end():0;String prefix=remove?"":numbered?(i+1)+". ":"• ";e.replace(pos,pos+old,prefix);pos+=prefix.length()+line.length()-old+1;}
+  field.setSelection(Math.min(e.length(),Math.max(start,pos-1)));
+ }
+ void dutContinueList(EditText field,android.text.Editable e,int at){
+  if(at<0||at>=e.length()||e.charAt(at)!='\n')return;
+  int start=e.toString().lastIndexOf('\n',at-1)+1;String line=e.subSequence(start,at).toString();
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(• |(\\d+)\\. )").matcher(line);
+  if(!m.find())return;
+  if(line.substring(m.end()).trim().isEmpty()){e.delete(start,at+1);field.setSelection(start);return;}
+  String prefix="• ";if(m.group(2)!=null){try{prefix=(Integer.parseInt(m.group(2))+1)+". ";}catch(NumberFormatException ex){return;}}
+  e.insert(at+1,prefix);field.setSelection(at+1+prefix.length());
+ }
+ void dutDivider(LinearLayout parent,int index){
+  View line=new View(this);line.setBackgroundColor(0xffdddddd);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(1));lp.topMargin=dp(3);lp.bottomMargin=dp(3);parent.addView(line,index,lp);
+ }
  void inlineMatanEditor(String key,int index,LinearLayout panel,LinearLayout fixedToolbar){
   org.json.JSONObject old=matanEntries(key).optJSONObject(index);
   String[] fields={"title","arabic","translation","source","syarah","syarah_arab","notes"};
@@ -6173,7 +6196,7 @@ public class MainActivity extends Activity {
   EditText[] inputs=new EditText[fields.length];
   final EditText[] active={null};
   LinearLayout tools=fixedToolbar;tools.setGravity(Gravity.CENTER_VERTICAL);
-  TextView[] formatting={dutEditorIcon("bold","Tebal",tools,()->matanStyle(active[0],1)),dutEditorIcon("italic","Condong",tools,()->matanStyle(active[0],2)),dutEditorIcon("underline","Garis bawah",tools,()->matanStyle(active[0],4)),dutEditorIcon("size","Saiz teks terpilih",tools,()->matanSize(active[0])),dutEditorIcon("color","Warna tulisan",tools,()->matanColor(active[0]))};
+  TextView[] formatting={dutEditorIcon("bold","Tebal",tools,()->matanStyle(active[0],1)),dutEditorIcon("italic","Condong",tools,()->matanStyle(active[0],2)),dutEditorIcon("underline","Garis bawah",tools,()->matanStyle(active[0],4)),dutEditorIcon("size","Saiz teks terpilih",tools,()->matanSize(active[0])),dutEditorIcon("color","Warna tulisan",tools,()->matanColor(active[0])),dutEditorIcon("list","Senarai poin",tools,()->dutList(active[0],false)),dutEditorIcon("numbering","Senarai bernombor",tools,()->dutList(active[0],true))};
   for(TextView b:formatting){b.setFocusable(false);b.setFocusableInTouchMode(false);b.setClickable(true);}
   int editMode=prefs.getInt("matan_edit_field_"+key,0);
   for(int i=0;i<fields.length;i++){LinearLayout holder=new LinearLayout(this);holder.setOrientation(1);
@@ -6188,9 +6211,10 @@ public class MainActivity extends Activity {
   };
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextSize(dutEditorSize());configureDutAlignment(field,false);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
   for(int fieldIndex=0;fieldIndex<inputs.length;fieldIndex++){EditText input=inputs[fieldIndex];configureDutAlignment(input,false);input.addTextChangedListener(new android.text.TextWatcher(){
+   boolean busy=false;int newline=-1;
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
-   public void onTextChanged(CharSequence s,int start,int before,int count){}
-   public void afterTextChanged(android.text.Editable e){refreshEditorArabicFont(e);save.run();}
+   public void onTextChanged(CharSequence s,int start,int before,int count){newline=!busy&&count==1&&s.charAt(start)=='\n'?start:-1;}
+   public void afterTextChanged(android.text.Editable e){if(busy)return;busy=true;try{if(newline>=0)dutContinueList(input,e,newline);refreshEditorArabicFont(e);save.run();}finally{busy=false;}}
   });}
   dutEditorIcon("check","Selesai",tools,()->{save.run();showMatanBook(key,index);});
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
@@ -6280,8 +6304,8 @@ public class MainActivity extends Activity {
    LinearLayout original=new LinearLayout(this);original.setOrientation(1);content.addView(original);
    TextView arabic=matanReadingText(item.optString("arabic"),true);original.addView(arabic);
    if(key.equals("m_demo_ajurrumiyyah_pdf_v1")){TextView heading=matanReadingText(item.optString("title"),true);heading.setTextColor(0xffa42e2e);heading.setGravity(Gravity.CENTER);heading.setTypeface(heading.getTypeface(),android.graphics.Typeface.BOLD);original.addView(heading,0);android.graphics.drawable.GradientDrawable matanBorder=new android.graphics.drawable.GradientDrawable();matanBorder.setColor(0xffffffff);matanBorder.setStroke(dp(1),0xffbbbbbb);arabic.setBackground(matanBorder);arabic.setTextColor(0xff2786b6);arabic.setPadding(dp(8),dp(8),dp(8),dp(8));TextView explanation=matanReadingText(item.optString("syarah_arab"),true);explanation.setTextColor(0xff222222);original.addView(explanation);}
-   TextView translation=matanReadingText(item.optString("translation"),false);original.addView(translation);if(item.optString("arabic").trim().isEmpty()&&item.optString("translation").trim().isEmpty()){arabic.setVisibility(View.GONE);translation.setVisibility(View.GONE);TextView empty=text("Belum diisi",12);empty.setPadding(0,dp(2),0,dp(4));original.addView(empty);}else{if(item.optString("arabic").trim().isEmpty())arabic.setVisibility(View.GONE);if(item.optString("translation").trim().isEmpty())translation.setVisibility(View.GONE);}
-   if(!item.optString("source").trim().isEmpty()){TextView source=text(item.optString("source"),12);source.setTextColor(0xff666666);source.setGravity(reading?Gravity.CENTER:Gravity.RIGHT);original.addView(source);}
+   TextView translation=matanReadingText(item.optString("translation"),false);original.addView(translation);if(!item.optString("arabic").trim().isEmpty()&&!item.optString("translation").trim().isEmpty())dutDivider(original,original.indexOfChild(translation));if(item.optString("arabic").trim().isEmpty()&&item.optString("translation").trim().isEmpty()){arabic.setVisibility(View.GONE);translation.setVisibility(View.GONE);TextView empty=text("Belum diisi",12);empty.setPadding(0,dp(2),0,dp(4));original.addView(empty);}else{if(item.optString("arabic").trim().isEmpty())arabic.setVisibility(View.GONE);if(item.optString("translation").trim().isEmpty())translation.setVisibility(View.GONE);}
+   if(!item.optString("source").trim().isEmpty()){TextView source=text(item.optString("source"),12);source.setTextColor(0xff666666);source.setGravity(reading?Gravity.CENTER:Gravity.RIGHT);if(!item.optString("arabic").trim().isEmpty()||!item.optString("translation").trim().isEmpty())dutDivider(original,original.getChildCount());original.addView(source);}
    String[] dl=dutLabels(key);String[] names={dl[2],dl[3],dl[4],dl[5]};
    String[] values={item.optString("arabic")+"\n"+item.optString("translation"),item.optString("syarah"),item.optString("syarah_arab"),item.optString("notes")};
    String[] glyphs={"matan-book","matan-translate","matan-arab","matan-note"};
