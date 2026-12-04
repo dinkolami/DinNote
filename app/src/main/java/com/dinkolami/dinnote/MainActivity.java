@@ -6015,7 +6015,7 @@ public class MainActivity extends Activity {
  }
  EditText matanField(LinearLayout panel,String label,String value,boolean arabic){
   TextView caption=text(label,12);caption.setTextColor(0xff666666);panel.addView(caption);
-  EditText input=new EditText(this);input.setTextSize(arabic?24:16);input.setTextColor(arabic?0xff176b47:0xff222222);input.setText(value);input.setGravity(Gravity.TOP|(arabic?Gravity.RIGHT:Gravity.LEFT));android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));input.setBackground(border);input.setPadding(dp(8),dp(8),dp(8),dp(12));LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,-2);fieldParams.bottomMargin=dp(10);panel.addView(input,fieldParams);
+  EditText input=new EditText(this);input.setTextSize(dutEditorSize());input.setTextColor(arabic?0xff176b47:0xff222222);input.setText(value);input.setGravity(Gravity.TOP|(arabic?Gravity.RIGHT:Gravity.LEFT));android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));input.setBackground(border);input.setPadding(dp(8),dp(8),dp(8),dp(12));LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,-2);fieldParams.bottomMargin=dp(10);panel.addView(input,fieldParams);
   return input;
  }
  org.json.JSONArray matanEntries(String key){
@@ -6099,6 +6099,15 @@ public class MainActivity extends Activity {
   };
   v.setContentDescription(label);v.setFocusable(false);v.setFocusableInTouchMode(false);v.setOnClickListener(w->run.run());parent.addView(v,new LinearLayout.LayoutParams(0,dp(44),1));return v;
  }
+ int dutEditorSize(){return new int[]{14,16,18,20}[Math.max(0,Math.min(3,prefs.getInt("dut_editor_font_level",0)))];}
+ void chooseDutEditorSize(EditText[] inputs){
+  String[] labels={"14 (Default)","16","18","20"};
+  new AlertDialog.Builder(this).setTitle("Saiz paparan editor").setSingleChoiceItems(labels,Math.max(0,Math.min(3,prefs.getInt("dut_editor_font_level",0))),(d,w)->{
+   prefs.edit().putInt("dut_editor_font_level",w).apply();
+   for(EditText field:inputs)if(field!=null)field.setTextSize(dutEditorSize());
+   d.dismiss();
+  }).setNegativeButton("Batal",null).show();
+ }
  void inlineMatanEditor(String key,int index,LinearLayout panel,LinearLayout fixedToolbar){
   org.json.JSONObject old=matanEntries(key).optJSONObject(index);
   String[] fields={"title","arabic","translation","source","syarah","syarah_arab","notes"};
@@ -6119,12 +6128,13 @@ public class MainActivity extends Activity {
     if(!prefs.edit().putString(key,entries.toString()).putLong("updated_"+key,System.currentTimeMillis()).commit())Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
    }catch(Exception e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
   };
-  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextDirection(n==1||n==5?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
+  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextSize(dutEditorSize());field.setTextDirection(n==1||n==5?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
   for(EditText input:inputs)input.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
    public void onTextChanged(CharSequence s,int start,int before,int count){}
    public void afterTextChanged(android.text.Editable e){refreshEditorArabicFont(e);save.run();}
   });
+  dutEditorIcon("size","Saiz paparan editor",tools,()->chooseDutEditorSize(inputs));
   dutEditorIcon("check","Selesai",tools,()->{save.run();showMatanBook(key,index);});
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
   inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
