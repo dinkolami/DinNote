@@ -6049,7 +6049,7 @@ public class MainActivity extends Activity {
   if(field==null){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
   int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
   if(a<0||b<=a){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
-  String[] labels={"Asal","Kecil","Besar","Sangat besar"};float[] scales={1f,0.85f,1.2f,1.4f};
+  String[] labels={"15 (Default)","16","18","20"};float[] scales={1f,16f/15f,18f/15f,20f/15f};
   new AlertDialog.Builder(this).setTitle("Saiz teks terpilih").setItems(labels,(d,w)->{
    android.text.Editable e=field.getText();if(b>e.length())return;
    for(android.text.style.RelativeSizeSpan span:e.getSpans(a,b,android.text.style.RelativeSizeSpan.class)){
@@ -6075,7 +6075,7 @@ public class MainActivity extends Activity {
  }
  android.text.SpannableStringBuilder matanFormattedText(String value){
   android.text.SpannableStringBuilder out=formattedReadingText(value);
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("<msize=(85|120|140)>(.*?)</msize>",java.util.regex.Pattern.DOTALL).matcher(out.toString());
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("<msize=(85|107|120|133|140)>(.*?)</msize>",java.util.regex.Pattern.DOTALL).matcher(out.toString());
   java.util.ArrayList<int[]> ranges=new java.util.ArrayList<>();
   while(m.find())ranges.add(new int[]{m.start(),m.start(2),m.end(2),m.end(),Integer.parseInt(m.group(1))});
   for(int k=ranges.size()-1;k>=0;k--){int[] p=ranges.get(k);out.delete(p[2],p[3]);out.delete(p[0],p[1]);if(p[2]>p[1])out.setSpan(new android.text.style.RelativeSizeSpan(p[4]/100f),p[0],p[0]+p[2]-p[1],33);}
@@ -6099,15 +6099,7 @@ public class MainActivity extends Activity {
   };
   v.setContentDescription(label);v.setFocusable(false);v.setFocusableInTouchMode(false);v.setOnClickListener(w->run.run());parent.addView(v,new LinearLayout.LayoutParams(0,dp(44),1));return v;
  }
- int dutEditorSize(){return new int[]{14,16,18,20}[Math.max(0,Math.min(3,prefs.getInt("dut_editor_font_level",0)))];}
- void chooseDutEditorSize(EditText[] inputs){
-  String[] labels={"14 (Default)","16","18","20"};
-  new AlertDialog.Builder(this).setTitle("Saiz paparan editor").setSingleChoiceItems(labels,Math.max(0,Math.min(3,prefs.getInt("dut_editor_font_level",0))),(d,w)->{
-   prefs.edit().putInt("dut_editor_font_level",w).apply();
-   for(EditText field:inputs)if(field!=null)field.setTextSize(dutEditorSize());
-   d.dismiss();
-  }).setNegativeButton("Batal",null).show();
- }
+ int dutEditorSize(){return 15;}
  void inlineMatanEditor(String key,int index,LinearLayout panel,LinearLayout fixedToolbar){
   org.json.JSONObject old=matanEntries(key).optJSONObject(index);
   String[] fields={"title","arabic","translation","source","syarah","syarah_arab","notes"};
@@ -6134,7 +6126,6 @@ public class MainActivity extends Activity {
    public void onTextChanged(CharSequence s,int start,int before,int count){}
    public void afterTextChanged(android.text.Editable e){refreshEditorArabicFont(e);save.run();}
   });
-  dutEditorIcon("size","Saiz paparan editor",tools,()->chooseDutEditorSize(inputs));
   dutEditorIcon("check","Selesai",tools,()->{save.run();showMatanBook(key,index);});
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
   inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
@@ -6267,10 +6258,10 @@ public class MainActivity extends Activity {
   outer.addView(page,new LinearLayout.LayoutParams(-1,0,1));return outer;
  }
  void changeDutReadingSize(View body,int delta){
-  int old=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),next=Math.max(0,Math.min(3,old+delta));
+  int old=Math.max(0,Math.min(3,prefs.getInt("dut_reader_font_level",0))),next=Math.max(0,Math.min(3,old+delta));
   if(old==next)return;
-  prefs.edit().putInt("reader_font_level",next).apply();
-  int[] sizes={14,16,18,22};resizeDutReadingViews(body,(float)sizes[next]/sizes[old]);
+  prefs.edit().putInt("dut_reader_font_level",next).apply();
+  int[] sizes={15,16,18,22};resizeDutReadingViews(body,(float)sizes[next]/sizes[old]);
  }
  void resizeDutReadingViews(View v,float ratio){
   if(v instanceof TextView&&"dut_reading_text".equals(v.getTag())){TextView t=(TextView)v;t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,t.getTextSize()*ratio);}
@@ -6286,7 +6277,7 @@ public class MainActivity extends Activity {
   return false;
  }
  TextView matanReadingText(String value,boolean arabic){
-  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
+  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);v.setTextSize(new int[]{15,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("dut_reader_font_level",0)))]);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
  }
  void matanPlaceholder(String kind,String label,LinearLayout parent){
   View icon=new View(this){
