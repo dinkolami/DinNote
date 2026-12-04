@@ -6138,7 +6138,7 @@ public class MainActivity extends Activity {
   for(int n=0;n<entries.length();n++){final int pos=n;org.json.JSONObject item=entries.optJSONObject(n);String title=item==null?"":item.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?"Matan "+(n+1):title),16);row.setPadding(dp(8),dp(14),dp(8),dp(14));list.addView(row,new LinearLayout.LayoutParams(-1,-2));row.setOnClickListener(v->showMatanBook(key,pos));View line=new View(this);line.setBackgroundColor(0xffeeeeee);list.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));}
   search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){for(int n=0;n<list.getChildCount();n+=2){TextView row=(TextView)list.getChildAt(n);int visible=row.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(x.toString().toLowerCase(java.util.Locale.ROOT))?View.VISIBLE:View.GONE;row.setVisibility(visible);list.getChildAt(n+1).setVisibility(visible);}}public void afterTextChanged(android.text.Editable x){}});
   page.setFocusableInTouchMode(true);page.requestFocus();
-  mountTafsirPage(prefs.getString("title_"+key,"Matan"),page,()->leaveMatanIndex());
+  page.setTag("dut_frame");mountTafsirPage(prefs.getString("title_"+key,"Matan"),page,()->leaveMatanIndex());
  }
  void openMatanLastRead(String key){showMatanBook(key,prefs.getBoolean("matan_resume_"+key,false)?prefs.getInt("matan_last_"+key,0):0);}
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
@@ -6232,7 +6232,13 @@ public class MainActivity extends Activity {
    matanAction("+","Tambah matan",navigation,()->editMatanEntry(key,count));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
-  tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else showMatanIndex(key);};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(page,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+  tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else showMatanIndex(key);};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(dutPageFrame(page),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+ }
+ LinearLayout dutPageFrame(LinearLayout page){
+  LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(6),dp(6),dp(6),dp(6));outer.setBackgroundColor(0xffffffff);
+  android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));
+  page.setBackground(border);page.setClipToOutline(true);
+  outer.addView(page,new LinearLayout.LayoutParams(-1,0,1));return outer;
  }
  boolean matanHasSelection(View v){
   if(v instanceof TextView){TextView t=(TextView)v;if(t.hasSelection())return true;}
@@ -6293,7 +6299,7 @@ public class MainActivity extends Activity {
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(12),dp(8),dp(12),dp(8));
   TextView backButton=text("‹",28);backButton.setContentDescription("Kembali");backButton.setPadding(dp(12),dp(4),dp(16),dp(4));backButton.setOnClickListener(v->back.run());bar.addView(backButton);
   TextView heading=text(title,19);heading.setTextColor(0xff176b47);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));root.addView(bar);
-  root.addView(content,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+  root.addView("dut_frame".equals(content.getTag())?dutPageFrame(content):content,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
  void leaveTafsirPage(){
   tafsirPageActive=false;tafsirPageBook=null;tafsirPageSurah=0;selected=null;openSection(true);
