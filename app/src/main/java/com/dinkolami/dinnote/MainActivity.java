@@ -5851,14 +5851,15 @@ public class MainActivity extends Activity {
    }).setNegativeButton("Batal",null).show();
  }
 
+ private static final int BACKUP_MAX_BYTES=200*1024*1024;
  String backupDigest(org.json.JSONObject values) throws Exception{
   java.util.ArrayList<String> keys=new java.util.ArrayList<>();
   java.util.Iterator<String> iterator=values.keys();
   while(iterator.hasNext())keys.add(iterator.next());
   java.util.Collections.sort(keys);
-  StringBuilder canonical=new StringBuilder();
-  for(String key:keys){org.json.JSONArray pair=new org.json.JSONArray();pair.put(key);pair.put(values.get(key));canonical.append(pair.toString()).append(';');}
-  return sha256Hex(canonical.toString());
+  java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+  for(String key:keys){org.json.JSONArray pair=new org.json.JSONArray();pair.put(key);pair.put(values.get(key));digest.update(pair.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));digest.update((byte)';');}
+  StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(java.util.Locale.ROOT,"%02x",b&0xff));return hex.toString();
  }
  String sha256Hex(String value) throws java.security.NoSuchAlgorithmException{
   byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -7264,28 +7265,36 @@ public class MainActivity extends Activity {
     obj.put("data",values);
     // Integrity digest covers the canonical JSON representation of the stored values.
     obj.put("data_sha256",backupDigest(values));
-    byte[] backupBytes=obj.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    if(backupBytes.length>20*1024*1024)throw new java.io.IOException("Sandaran melebihi had 20 MB");
-    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
-     if(out==null)throw new java.io.IOException("Tidak dapat membuka fail");
-     out.write(backupBytes);
-     out.flush();
+    // Write one JSON preference at a time, avoiding a second full-size serialized backup in RAM.
+    java.security.MessageDigest expected=java.security.MessageDigest.getInstance("SHA-256");
+    final long[] written={0};
+    try(java.io.OutputStream raw=getContentResolver().openOutputStream(uri,"wt")){
+     if(raw==null)throw new java.io.IOException("Tidak dapat membuka fail");
+     java.io.OutputStream bounded=new java.io.OutputStream(){
+      @Override public void write(int b)throws java.io.IOException{byte[] one={(byte)b};write(one,0,1);}
+      @Override public void write(byte[] b,int off,int len)throws java.io.IOException{if(written[0]+len>BACKUP_MAX_BYTES)throw new java.io.IOException("Sandaran melebihi had 200 MB");raw.write(b,off,len);expected.update(b,off,len);written[0]+=len;}
+      @Override public void flush()throws java.io.IOException{raw.flush();}
+     };
+     java.io.Writer writer=new java.io.BufferedWriter(new java.io.OutputStreamWriter(bounded,java.nio.charset.StandardCharsets.UTF_8));
+     writer.write("{");java.util.Iterator<String> meta=obj.keys();boolean first=true;
+     while(meta.hasNext()){String k=meta.next();if(k.equals("data"))continue;if(!first)writer.write(",");first=false;writer.write(org.json.JSONObject.quote(k));writer.write(":");writer.write(org.json.JSONObject.valueToString(obj.get(k)));}
+     writer.write(",\"data\":{");java.util.Iterator<String> dataKeys=values.keys();first=true;
+     while(dataKeys.hasNext()){String k=dataKeys.next();if(!first)writer.write(",");first=false;writer.write(org.json.JSONObject.quote(k));writer.write(":");writer.write(org.json.JSONObject.valueToString(values.get(k)));}
+     writer.write("}}");writer.flush();
     }
     // Verify the saved document can be reopened and its bytes match the exported snapshot.
     java.security.MessageDigest verifier=java.security.MessageDigest.getInstance("SHA-256");
-    java.security.MessageDigest expected=java.security.MessageDigest.getInstance("SHA-256");
-    expected.update(backupBytes);
     int verifiedBytes=0;
     try(java.io.InputStream check=getContentResolver().openInputStream(uri)){
      if(check==null)throw new java.io.IOException("Fail sandaran tidak boleh dibaca semula");
      byte[] chunk=new byte[8192];int count;
      while((count=check.read(chunk))!=-1){
       verifiedBytes+=count;
-      if(verifiedBytes>20*1024*1024)throw new java.io.IOException("Fail sandaran terlalu besar");
+      if(verifiedBytes>BACKUP_MAX_BYTES)throw new java.io.IOException("Fail sandaran terlalu besar");
       verifier.update(chunk,0,count);
      }
     }
-    if(verifiedBytes!=backupBytes.length||
+    if(verifiedBytes!=written[0]||
        !java.util.Arrays.equals(expected.digest(),verifier.digest()))
      throw new java.io.IOException("Pengesahan fail sandaran gagal; sila buat sandaran semula");
     Toast.makeText(this,"Backup berjaya disimpan dan disahkan",Toast.LENGTH_LONG).show();
@@ -7302,7 +7311,7 @@ public class MainActivity extends Activity {
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
     if(in==null)throw new java.io.IOException("Fail tidak dapat dibaca");
     byte[] chunk=new byte[8192];int n,total=0;
-    while((n=in.read(chunk))!=-1){total+=n;if(total>20*1024*1024)throw new java.io.IOException("Fail terlalu besar");buffer.write(chunk,0,n);}
+    while((n=in.read(chunk))!=-1){total+=n;if(total>BACKUP_MAX_BYTES)throw new java.io.IOException("Fail melebihi had 200 MB");buffer.write(chunk,0,n);}
    }
    if(buffer.size()==0)throw new java.io.IOException("Fail sandaran kosong; data sedia ada tidak diubah");
    org.json.JSONObject backup=new org.json.JSONObject(new String(buffer.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));
@@ -7363,7 +7372,7 @@ public class MainActivity extends Activity {
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
     if(in==null)throw new java.io.IOException("Fail tidak dapat dibaca");
     byte[] chunk=new byte[8192];int n;int total=0;
-    while((n=in.read(chunk))!=-1){total+=n;if(total>20*1024*1024)throw new java.io.IOException("Fail terlalu besar");buffer.write(chunk,0,n);}
+    while((n=in.read(chunk))!=-1){total+=n;if(total>BACKUP_MAX_BYTES)throw new java.io.IOException("Fail melebihi had 200 MB");buffer.write(chunk,0,n);}
    }
    org.json.JSONObject backup=new org.json.JSONObject(new String(buffer.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));
    if(!"DinNote-backup-v1".equals(backup.optString("format")))throw new java.io.IOException("Format sandaran tidak sah");
