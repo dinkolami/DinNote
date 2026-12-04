@@ -5852,6 +5852,13 @@ public class MainActivity extends Activity {
  }
 
  private static final int BACKUP_MAX_BYTES=200*1024*1024;
+ String backupJsonValue(Object value)throws org.json.JSONException{
+  if(value==null||value==org.json.JSONObject.NULL)return "null";
+  if(value instanceof String)return org.json.JSONObject.quote((String)value);
+  if(value instanceof Number)return org.json.JSONObject.numberToString((Number)value);
+  if(value instanceof Boolean)return value.toString();
+  throw new org.json.JSONException("Jenis nilai sandaran tidak disokong");
+ }
  String backupDigest(org.json.JSONObject values) throws Exception{
   java.util.ArrayList<String> keys=new java.util.ArrayList<>();
   java.util.Iterator<String> iterator=values.keys();
@@ -7277,9 +7284,9 @@ public class MainActivity extends Activity {
      };
      java.io.Writer writer=new java.io.BufferedWriter(new java.io.OutputStreamWriter(bounded,java.nio.charset.StandardCharsets.UTF_8));
      writer.write("{");java.util.Iterator<String> meta=obj.keys();boolean first=true;
-     while(meta.hasNext()){String k=meta.next();if(k.equals("data"))continue;if(!first)writer.write(",");first=false;writer.write(org.json.JSONObject.quote(k));writer.write(":");writer.write(org.json.JSONObject.valueToString(obj.get(k)));}
+     while(meta.hasNext()){String k=meta.next();if(k.equals("data"))continue;if(!first)writer.write(",");first=false;writer.write(org.json.JSONObject.quote(k));writer.write(":");writer.write(backupJsonValue(obj.get(k)));}
      writer.write(",\"data\":{");java.util.Iterator<String> dataKeys=values.keys();first=true;
-     while(dataKeys.hasNext()){String k=dataKeys.next();if(!first)writer.write(",");first=false;writer.write(org.json.JSONObject.quote(k));writer.write(":");writer.write(org.json.JSONObject.valueToString(values.get(k)));}
+     while(dataKeys.hasNext()){String k=dataKeys.next();if(!first)writer.write(",");first=false;writer.write(org.json.JSONObject.quote(k));writer.write(":");writer.write(backupJsonValue(values.get(k)));}
      writer.write("}}");writer.flush();
     }
     // Verify the saved document can be reopened and its bytes match the exported snapshot.
