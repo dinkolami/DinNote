@@ -6007,8 +6007,8 @@ public class MainActivity extends Activity {
  }
  EditText matanField(LinearLayout panel,String label,String value,boolean arabic){
   TextView caption=text(label,12);caption.setTextColor(0xff666666);panel.addView(caption);
-  EditText input=new EditText(this);input.setTextSize(arabic?24:16);input.setTextColor(arabic?0xff176b47:0xff222222);input.setText(value);input.setGravity(Gravity.TOP|(arabic?Gravity.RIGHT:Gravity.LEFT));android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));input.setBackground(border);input.setPadding(dp(10),dp(8),dp(10),dp(12));LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,-2);fieldParams.bottomMargin=dp(10);panel.addView(input,fieldParams);
-  View line=new View(this);line.setBackgroundColor(0xffdddddd);panel.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));return input;
+  EditText input=new EditText(this);input.setTextSize(arabic?24:16);input.setTextColor(arabic?0xff176b47:0xff222222);input.setText(value);input.setGravity(Gravity.TOP|(arabic?Gravity.RIGHT:Gravity.LEFT));android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));input.setBackground(border);input.setPadding(dp(8),dp(8),dp(8),dp(12));LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,-2);fieldParams.bottomMargin=dp(10);panel.addView(input,fieldParams);
+  return input;
  }
  org.json.JSONArray matanEntries(String key){
   try{return new org.json.JSONArray(prefs.getString(key,"[]"));}catch(Exception e){return new org.json.JSONArray();}
@@ -6146,7 +6146,7 @@ public class MainActivity extends Activity {
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
   org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
   if(editing<0&&count>0)prefs.edit().putInt("matan_last_"+key,index).apply();
-  LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(12),0,dp(12),dp(8));
+  LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(editing>=0?6:12),0,dp(editing>=0?6:12),dp(8));
 
   org.json.JSONObject current=entries.optJSONObject(index);
   String currentTitle=current==null?"":current.optString("title");
@@ -6196,7 +6196,7 @@ public class MainActivity extends Activity {
    if(!reading&&n!=index&&n!=editing)continue;
    final int position=n;
    org.json.JSONObject item=entries.optJSONObject(n);if(item==null)continue;
-   LinearLayout block=new LinearLayout(this);block.setOrientation(1);block.setPadding(dp(8),dp(12),dp(8),dp(12));body.addView(block);blocks.add(block);positions.add(n);
+   LinearLayout block=new LinearLayout(this);block.setOrientation(1);block.setPadding(dp(n==editing?2:8),dp(12),dp(n==editing?2:8),dp(12));body.addView(block);blocks.add(block);positions.add(n);
    if(n==index)target=block;
    if(n==editing){inlineMatanEditor(key,n,block,fixedToolbar);continue;}
    LinearLayout header=reading?new LinearLayout(this):bottomActions;header.setGravity(Gravity.CENTER_VERTICAL);
