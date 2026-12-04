@@ -6067,9 +6067,9 @@ public class MainActivity extends Activity {
   EditText category=matanField(panel,"Kategori",prefs.getString("cat_"+key,"Kitab-Kitab"),false);
   name.setSingleLine(true);author.setSingleLine(true);category.setSingleLine(true);
   panel.addView(text("PENAMAAN SUBJEK",12));
-  String[] captions={"Mod satu topik","Mod membaca","Kandungan utama","Huraian Melayu","Huraian Arab","Catatan","Indeks","Nama unit (contoh: Ayat)","Tajuk editor","Terjemahan","Rujukan"};
+  String[] captions={"Mod satu topik","Mod membaca","Kandungan utama","Kandungan 3","Kandungan 2","Catatan","Indeks","Nama unit (contoh: Ayat)","Tajuk editor","Terjemahan","Rujukan"};
   String[] labels=dutLabels(key);EditText[] inputs=new EditText[labels.length];
-  for(int i=0;i<labels.length;i++){inputs[i]=matanField(panel,captions[i],labels[i],false);inputs[i].setSingleLine(true);}
+  for(int i:new int[]{0,1,2,4,3,5,6,7,8,9,10}){inputs[i]=matanField(panel,captions[i],labels[i],false);inputs[i].setSingleLine(true);}
   new AlertDialog.Builder(this).setTitle("Penamaan Subjek").setView(scroll).setNegativeButton("Batal",null).setNeutralButton("Asal",(d,w)->{prefs.edit().remove("dut_labels_"+key).apply();showMatanBook(key,index);}).setPositiveButton("Simpan",(d,w)->{org.json.JSONArray values=new org.json.JSONArray();for(EditText input:inputs)values.put(input.getText().toString().trim());String title=name.getText().toString().trim(),cat=category.getText().toString().trim();if(title.isEmpty())title="DUT baharu";if(cat.isEmpty())cat="Kitab-Kitab";else if(!cat.equals("Kitab-Kitab")&&!cat.startsWith("Kitab-Kitab › "))cat="Kitab-Kitab › "+cat;
   if(prefs.edit().putString("dut_labels_"+key,values.toString()).putString("title_"+key,title).putString("book_author_"+key,author.getText().toString().trim()).putString("cat_"+key,cat).commit())showMatanBook(key,index);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}).show();
  }
