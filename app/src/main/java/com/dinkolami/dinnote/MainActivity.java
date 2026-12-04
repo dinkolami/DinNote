@@ -2924,7 +2924,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
-  if(isMatanBook(key)){showMatanBook(key,0);return;}
+  if(isMatanBook(key)){openMatanLastRead(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
   if("m_qurtubi_fatihah_1".equals(key))appendQurtubiLecture();
@@ -3935,7 +3935,7 @@ public class MainActivity extends Activity {
  void edit(String key){edit(key,-1);}
  void edit(String key,int boxIndex){
   hafazanEditKey=null;
-  if(isMatanBook(key)){showMatanBook(key,0);return;}
+  if(isMatanBook(key)){openMatanLastRead(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   try{editContentSafely(key,boxIndex);}
   catch(Exception failure){
@@ -6007,7 +6007,7 @@ public class MainActivity extends Activity {
  }
  EditText matanField(LinearLayout panel,String label,String value,boolean arabic){
   TextView caption=text(label,12);caption.setTextColor(0xff666666);panel.addView(caption);
-  EditText input=new EditText(this);input.setTextSize(arabic?24:16);input.setTextColor(arabic?0xff176b47:0xff222222);input.setText(value);input.setGravity(Gravity.TOP|(arabic?Gravity.RIGHT:Gravity.LEFT));input.setBackgroundColor(android.graphics.Color.TRANSPARENT);input.setPadding(0,dp(8),0,dp(12));panel.addView(input,new LinearLayout.LayoutParams(-1,-2));
+  EditText input=new EditText(this);input.setTextSize(arabic?24:16);input.setTextColor(arabic?0xff176b47:0xff222222);input.setText(value);input.setGravity(Gravity.TOP|(arabic?Gravity.RIGHT:Gravity.LEFT));android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));input.setBackground(border);input.setPadding(dp(10),dp(8),dp(10),dp(12));LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,-2);fieldParams.bottomMargin=dp(10);panel.addView(input,fieldParams);
   View line=new View(this);line.setBackgroundColor(0xffdddddd);panel.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));return input;
  }
  org.json.JSONArray matanEntries(String key){
@@ -6024,6 +6024,18 @@ public class MainActivity extends Activity {
   if(a<0||b<=a){Toast.makeText(this,"Tekan lama dan pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
   field.getText().setSpan(kind==4?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(kind),a,b,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   if(field.getTag() instanceof Runnable)((Runnable)field.getTag()).run();
+ }
+ void matanColor(EditText field){
+  if(field==null)return;
+  int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
+  if(a<0||b<=a){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
+  String[] labels={"Asal","Hitam","Merah","Biru","Hijau"};int[] colors={0,0xff222222,0xffa42e2e,0xff1565c0,0xff176b47};
+  new AlertDialog.Builder(this).setTitle("Warna tulisan").setItems(labels,(d,w)->{
+   android.text.Editable e=field.getText();if(b>e.length())return;
+   for(UserFontColorSpan span:e.getSpans(a,b,UserFontColorSpan.class)){int x=e.getSpanStart(span),y=e.getSpanEnd(span),color=span.getForegroundColor();e.removeSpan(span);if(x<a)e.setSpan(new UserFontColorSpan(color),x,a,33);if(y>b)e.setSpan(new UserFontColorSpan(color),b,y,33);}
+   if(colors[w]!=0)e.setSpan(new UserFontColorSpan(colors[w]),a,b,33);
+   if(field.getTag() instanceof Runnable)((Runnable)field.getTag()).run();
+  }).show();
  }
  void matanSize(EditText field){
   if(field==null){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
@@ -6071,6 +6083,7 @@ public class MainActivity extends Activity {
      case "bold": q.moveTo(6,12);q.lineTo(13,12);q.cubicTo(21,12,21,21,13,21);q.lineTo(6,21);q.lineTo(6,3);q.lineTo(12,3);q.cubicTo(19,3,19,12,12,12);c.drawPath(q,p);break;
      case "italic": c.drawLine(10,4,20,4,p);c.drawLine(4,20,14,20,p);c.drawLine(15,4,9,20,p);break;
      case "underline": q.moveTo(5,3);q.lineTo(5,11);q.cubicTo(5,20,19,20,19,11);q.lineTo(19,3);c.drawPath(q,p);c.drawLine(4,22,20,22,p);break;
+     case "color": q.moveTo(4,17);q.lineTo(12,3);q.lineTo(20,17);c.drawPath(q,p);c.drawLine(7,12,17,12,p);p.setColor(0xffa42e2e);c.drawLine(3,22,21,22,p);break;
      case "size": q.moveTo(2,18);q.lineTo(8,4);q.lineTo(14,18);c.drawPath(q,p);c.drawLine(4,13,12,13,p);q.reset();q.moveTo(15,18);q.lineTo(19,9);q.lineTo(23,18);c.drawPath(q,p);c.drawLine(17,15,21,15,p);break;
      default: q.moveTo(4,12);q.lineTo(9,17);q.lineTo(20,6);c.drawPath(q,p);
     }c.restore();
@@ -6085,7 +6098,7 @@ public class MainActivity extends Activity {
   EditText[] inputs=new EditText[fields.length];
   final EditText[] active={null};
   LinearLayout tools=fixedToolbar;tools.setGravity(Gravity.CENTER_VERTICAL);
-  TextView[] formatting={dutEditorIcon("bold","Tebal",tools,()->matanStyle(active[0],1)),dutEditorIcon("italic","Condong",tools,()->matanStyle(active[0],2)),dutEditorIcon("underline","Garis bawah",tools,()->matanStyle(active[0],4)),dutEditorIcon("size","Saiz teks terpilih",tools,()->matanSize(active[0]))};
+  TextView[] formatting={dutEditorIcon("bold","Tebal",tools,()->matanStyle(active[0],1)),dutEditorIcon("italic","Condong",tools,()->matanStyle(active[0],2)),dutEditorIcon("underline","Garis bawah",tools,()->matanStyle(active[0],4)),dutEditorIcon("size","Saiz teks terpilih",tools,()->matanSize(active[0])),dutEditorIcon("color","Warna tulisan",tools,()->matanColor(active[0]))};
   for(TextView b:formatting){b.setFocusable(false);b.setFocusableInTouchMode(false);b.setClickable(true);}
   int editMode=prefs.getInt("matan_edit_field_"+key,0);
   for(int i=0;i<fields.length;i++){LinearLayout holder=new LinearLayout(this);holder.setOrientation(1);
@@ -6118,6 +6131,7 @@ public class MainActivity extends Activity {
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(16),0,dp(16),dp(8));
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);page.addView(top);
   TextView heading=text("Daftar Isi · "+entries.length()+" matan",14);heading.setTextColor(0xff777777);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+  matanAction("⚙","Tetapan bacaan",top,()->new AlertDialog.Builder(this).setTitle("Tetapan bacaan").setMultiChoiceItems(new String[]{"Open Last Read"},new boolean[]{prefs.getBoolean("matan_resume_"+key,false)},(d,w,checked)->prefs.edit().putBoolean("matan_resume_"+key,checked).apply()).setPositiveButton("Selesai",null).show());
   matanAction("+","Tambah matan",top,()->editMatanEntry(key,entries.length()));
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari matan");search.setTextSize(14);page.addView(search,new LinearLayout.LayoutParams(-1,-2));
   ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
@@ -6126,10 +6140,12 @@ public class MainActivity extends Activity {
   page.setFocusableInTouchMode(true);page.requestFocus();
   mountTafsirPage(prefs.getString("title_"+key,"Matan"),page,()->leaveMatanIndex());
  }
+ void openMatanLastRead(String key){showMatanBook(key,prefs.getBoolean("matan_resume_"+key,false)?prefs.getInt("matan_last_"+key,0):0);}
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
   org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
+  if(editing<0&&count>0)prefs.edit().putInt("matan_last_"+key,index).apply();
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(12),0,dp(12),dp(8));
 
   org.json.JSONObject current=entries.optJSONObject(index);
