@@ -3,7 +3,7 @@ import android.app.*;import android.os.*;import android.graphics.Color;import an
 public class MainActivity extends Activity {
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
+ public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
   try{installMindmapDemoOnce();home();}
   catch(Exception problem){
@@ -240,19 +240,19 @@ public class MainActivity extends Activity {
    .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi"},(dialog,which)->{
     if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
-      .setSingleChoiceItems(new String[]{"Kecil","Biasa","Besar","Sangat besar","20 sp"},
-       Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1))),(d,choice)->{
+      .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
+       Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),(d,choice)->{
         prefs.edit().putInt("reader_font_level",choice).apply();
         d.dismiss();
         Toast.makeText(this,"Saiz tulisan bacaan dikemas kini",Toast.LENGTH_SHORT).show();
        }).setNegativeButton("Batal",null).show();
     }else if(which==1){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan editor")
-      .setSingleChoiceItems(new String[]{"Kecil","Biasa","Besar","Sangat besar","20 sp"},
-       Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1))),(d,choice)->{
+      .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
+       Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),(d,choice)->{
         prefs.edit().putInt("reader_font_level",choice).putInt("editor_font_level",choice).apply();
         d.dismiss();
-        if(editor!=null)editor.setTextSize(new int[]{13,15,16,18,20}[choice]);
+        if(editor!=null)editor.setTextSize(new int[]{14,16,18,22}[choice]);
         Toast.makeText(this,"Saiz tulisan editor dikemas kini",Toast.LENGTH_SHORT).show();
        }).setNegativeButton("Batal",null).show();
     }else if(which==2)startBackup();
@@ -1344,7 +1344,7 @@ public class MainActivity extends Activity {
    @Override public boolean onScale(android.view.ScaleGestureDetector d){scale*=d.getScaleFactor();return true;}
    @Override public void onScaleEnd(android.view.ScaleGestureDetector d){
     int old=prefs.getInt("reader_font_level",1);
-    int next=Math.max(0,Math.min(4,old+(scale>1.12f?1:scale<0.89f?-1:0)));
+    int next=Math.max(0,Math.min(3,old+(scale>1.12f?1:scale<0.89f?-1:0)));
     if(next!=old)activeRoot.post(()->{if(root==activeRoot&&key.equals(selected)){saveReaderPosition(key);prefs.edit().putInt("reader_font_level",next).apply();read(key);}});
    }
   });
@@ -1462,8 +1462,8 @@ public class MainActivity extends Activity {
   }
   final int availableWidthDp=Math.round(readerBuiltWidthPx/getResources().getDisplayMetrics().density);
   final boolean spread=availableWidthDp>=500&&prefs.getBoolean("reader_two_columns",true);
-  final int fontLevel=Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)));
-  final int fontSize=new int[]{13,15,16,18,20}[fontLevel];
+  final int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
+  final int fontSize=new int[]{14,16,18,22}[fontLevel];
   final int paper=lecturePaper();
   final Runnable[] pageIndex={()->Toast.makeText(this,"Indeks sedang disediakan",Toast.LENGTH_SHORT).show()};
   final String heading=prefs.getString("title_"+key,"");
@@ -1534,7 +1534,7 @@ public class MainActivity extends Activity {
    if(w==3){pageIndex[0].run();return;}
    if(w==2){chooseLecturePaper(key);return;}
    if(w==0){prefs.edit().putBoolean("reader_swipe_mode",false).putBoolean("reader_clean_mode",true).apply();read(key);}
-   else new AlertDialog.Builder(this).setTitle("Saiz tulisan").setItems(new String[]{"Kecil","Biasa","Besar","Lebih besar","20 sp"},(dialog,size)->{prefs.edit().putInt("reader_font_level",size).apply();read(key);}).show();
+   else new AlertDialog.Builder(this).setTitle("Saiz tulisan").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},(dialog,size)->{prefs.edit().putInt("reader_font_level",size).apply();read(key);}).show();
   }).show());
   final TextView pageClock=lectureClock();
   final Runnable hidePageBack=()->{readingFrame.removeView(pageBack);readingFrame.removeView(pageSettings);readingFrame.removeView(pageClock);};
@@ -1975,8 +1975,8 @@ public class MainActivity extends Activity {
   panel.setPadding(dp(16),dp(6),dp(16),dp(12));scroll.addView(panel);
   final AlertDialog[] popup=new AlertDialog[1];
   String[] headings={"SAIZ TULISAN","JARAK BARIS","TULISAN ARAB"};
-  String[][] options={{"Kecil","Biasa","Besar","Sangat besar","20 sp"},{"Biasa","Luas"},{"Font asal","Amiri"}};
-  int font=Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)));
+  String[][] options={{"14 sp","16 sp","18 sp","22 sp"},{"Biasa","Luas"},{"Font asal","Amiri"}};
+  int font=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int[] selected={font,prefs.getBoolean("reader_wide_spacing",false)?1:0,prefs.getBoolean("reader_arabic_clear_font",false)?1:0};
   for(int group=0;group<3;group++){
    final int g=group;
@@ -2487,8 +2487,8 @@ public class MainActivity extends Activity {
   info.setPadding(dp(12),dp(4),dp(12),dp(8));root.addView(info);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(12),dp(4),dp(12),dp(16));scroll.addView(body);
-  int level=Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)));
-  int size=new int[]{13,15,16,18,20}[level];
+  int level=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
+  int size=new int[]{14,16,18,22}[level];
   for(NoteBoxes.Box box:boxes.roots)renderNoteBox(body,boxes.text,box,size,index->{
    int position=scroll.getScrollY();
    edit(key,index);
@@ -2640,8 +2640,8 @@ public class MainActivity extends Activity {
  void applySharedTextMetrics(android.widget.TextView view){
   // GitHub-like reading typography: lightweight sans-serif for prose, with Android font fallback for Arabic.
   view.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL));
-  int level=Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)));
-  view.setTextSize(new int[]{13,15,16,18,20}[level]);
+  int level=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
+  view.setTextSize(new int[]{14,16,18,22}[level]);
   view.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
   view.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
   view.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
@@ -2660,7 +2660,7 @@ public class MainActivity extends Activity {
   ScrollView selectionScroll=new ScrollView(this);
   selectionScroll.setFillViewport(false);
   selectionScroll.setPadding(dp(12),dp(8),dp(12),dp(8));
-  TextView selectable=text("",Math.max(12,new int[]{13,15,16,18,20}[Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)))]));
+  TextView selectable=text("",Math.max(12,new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]));
   selectable.setText(formattedReadingText(cleanText));
   applySharedTextMetrics(selectable);
   selectable.setTextColor(0xff303c43);
@@ -3103,8 +3103,8 @@ public class MainActivity extends Activity {
    chapterLabel.setTextColor(0xff566a70);chapterLabel.setTypeface(null,android.graphics.Typeface.BOLD);
    chapterLabel.setPadding(dp(20),dp(8),dp(20),dp(8));body.addView(chapterLabel);
   }
-  int fontLevel=Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)));
-  int[] readingSizes=new int[]{13,15,16,18,20}; // Match editor for both Nota and Maktabah.
+  int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
+  int[] readingSizes=new int[]{14,16,18,22}; // Match editor for both Nota and Maktabah.
   TextView content=text("",readingSizes[fontLevel]);content.setText(mixedReaderDirection(readerLabelText(fullReadingText)));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
   content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
   content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(1),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
@@ -4159,7 +4159,7 @@ public class MainActivity extends Activity {
    if(box!=null&&offset<=box.headEnd){editor.setSelection(box.headEnd);return manageCurrentBox();}
    return false;
   });
-  editor.setGravity(Gravity.TOP);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{13,15,16,18,20}[Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
+  editor.setGravity(Gravity.TOP);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
   // Preserve the system caret drawable; custom GradientDrawable cursors were invisible on device.
   editor.setPadding(dp(16),dp(10),dp(16),dp(12));editor.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
   formatBar.setTag("editor_format_toolbar");
@@ -4210,7 +4210,7 @@ public class MainActivity extends Activity {
   Button goBottomButton=action("⤓",formatBar,()->{editorMomentum.forceFinished(true);jumpEditorBoundary(true);});
   goBottomButton.setContentDescription("Go Bottom — akhir teks");goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
-  Button fontButton=action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"Kecil","Biasa","Besar","Sangat besar","20 sp"},(d,i)->{prefs.edit().putInt("reader_font_level",i).putInt("editor_font_level",i).apply();if(editor!=null)applySharedTextMetrics(editor);}).show());
+  Button fontButton=action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},(d,i)->{prefs.edit().putInt("reader_font_level",i).putInt("editor_font_level",i).apply();if(editor!=null)applySharedTextMetrics(editor);}).show());
   fontButton.setContentDescription("Saiz tulisan editor");
   // Uniform compact emerald buttons; formatting is highlighted while the caret is inside markup.
   // One shared editor toolbar for Nota and Maktabah: identical actions, order and sizing.
@@ -6384,8 +6384,8 @@ public class MainActivity extends Activity {
   if(filled){
    action("Julat ayat",actions,()->editTafsirRange(bookKey,verse,entry));
    action("Baca penuh",actions,()->{tafsirPageActive=false;read(entry.key());});
-   int level=Math.max(0,Math.min(4,prefs.getInt("reader_font_level",1)));
-   renderBoxReading(body,entry.text(),new int[]{13,15,16,18,20}[level],entry.key());
+   int level=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
+   renderBoxReading(body,entry.text(),new int[]{14,16,18,22}[level],entry.key());
   }else{
    TextView empty=text("Belum ada huraian untuk ayat ini.",14);empty.setPadding(0,dp(6),0,0);body.addView(empty);
   }
@@ -7384,7 +7384,7 @@ public class MainActivity extends Activity {
     // Font levels are integer preferences; reject malformed backups before clearing local data.
     if((key.equals("reader_font_level")||key.equals("editor_font_level"))&&
        (!(value instanceof Number)||((Number)value).doubleValue()%1!=0||
-        ((Number)value).doubleValue()<0||((Number)value).doubleValue()>4))
+        ((Number)value).doubleValue()<0||((Number)value).doubleValue()>3))
      throw new java.io.IOException("Saiz font dalam sandaran tidak sah; data sedia ada tidak diubah");
     if((key.equals("reader_two_columns")||key.equals("reader_wide_spacing")||
         key.equals("reader_clean_mode")||key.equals("reader_swipe_mode"))&&!(value instanceof Boolean))
