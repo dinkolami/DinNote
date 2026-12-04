@@ -5,11 +5,24 @@ public class MainActivity extends Activity {
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
-  try{installMindmapDemoOnce();home();}
+  try{installMindmapDemoOnce();installQuranDutPilotOnce();home();}
   catch(Exception problem){
    android.util.Log.e("DinNote","Home startup failure; entering data-safe recovery",problem);
    showDataSafeRecovery(problem);
   }
+ }
+ boolean isQuranDut(String key){return prefs.getBoolean("dut_quran_"+key,false);}
+ void installQuranDutPilotOnce(){
+  String key="m_demo_quran_dut_v1",flag="demo_quran_dut_v1_installed";
+  if(prefs.getBoolean(flag,false))return;
+  if(prefs.contains(key)){prefs.edit().putBoolean(flag,true).apply();return;}
+  try{
+   String[] ayat={"بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ","الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ","الرَّحْمَٰنِ الرَّحِيمِ"};
+   String[] translations={"Dengan nama Allah Yang Maha Pemurah lagi Maha Penyayang.","Segala puji bagi Allah, Tuhan sekalian alam.","Yang Maha Pemurah lagi Maha Penyayang."};
+   org.json.JSONArray entries=new org.json.JSONArray();
+   for(int i=0;i<ayat.length;i++){org.json.JSONObject item=new org.json.JSONObject();item.put("title","Al-Fatihah · Ayat "+(i+1));item.put("arabic",ayat[i]);item.put("translation",translations[i]);item.put("source","Al-Fatihah 1:"+(i+1)+" · Terjemahan makna ringkas");item.put("syarah","");item.put("syarah_arab","");item.put("notes","");entries.put(item);}
+   prefs.edit().putString(key,entries.toString()).putString("title_"+key,"Al-Quran DUT — Percubaan").putString("cat_"+key,"Kitab-Kitab › Tafsir").putString("book_template_"+key,"matan-v1").putBoolean("dut_quran_"+key,true).putBoolean("matan_resume_"+key,true).putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).putBoolean(flag,true).commit();
+  }catch(Exception e){android.util.Log.e("DinNote","Quran DUT pilot",e);}
  }
  void installMindmapDemoOnce(){
   final String flag="demo_ikhlas_v1_installed";
@@ -6148,7 +6161,7 @@ public class MainActivity extends Activity {
  void inlineMatanEditor(String key,int index,LinearLayout panel,LinearLayout fixedToolbar){
   org.json.JSONObject old=matanEntries(key).optJSONObject(index);
   String[] fields={"title","arabic","translation","source","syarah","syarah_arab","notes"};
-  String[] labels={"Tajuk matan","Matan Arab","Terjemahan","Rujukan","Syarah Melayu","Syarah Arab","Catatan"};
+  String[] labels=isQuranDut(key)?new String[]{"Surah dan ayat","Ayat al-Quran","Terjemahan ayat","Rujukan","Tafsir Melayu","Tafsir Arab","Catatan"}:new String[]{"Tajuk matan","Matan Arab","Terjemahan","Rujukan","Syarah Melayu","Syarah Arab","Catatan"};
   EditText[] inputs=new EditText[fields.length];
   final EditText[] active={null};
   LinearLayout tools=fixedToolbar;tools.setGravity(Gravity.CENTER_VERTICAL);
@@ -6208,7 +6221,7 @@ public class MainActivity extends Activity {
   LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);android.graphics.drawable.GradientDrawable popupBg=new android.graphics.drawable.GradientDrawable();popupBg.setColor(0xfffdfcf9);popupBg.setCornerRadius(dp(16));popupBg.setStroke(dp(1),0xffeeeeea);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
   android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(popupBg);popup.setOutsideTouchable(true);popup.setElevation(dp(5));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
   
-  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text("Indeks Matan ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("+","Tambah matan",indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
+  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((isQuranDut(key)?"Indeks Ayat":"Indeks Matan")+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("+","Tambah matan",indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari matan");android.graphics.drawable.GradientDrawable searchBg=new android.graphics.drawable.GradientDrawable();searchBg.setColor(0xfff3f4f1);searchBg.setCornerRadius(dp(12));searchBg.setStroke(dp(1),0xffe5e8e3);search.setBackground(searchBg);search.setPadding(dp(12),dp(8),dp(12),dp(8));dropdown.addView(search);
   ScrollView indexScroll=new ScrollView(this);indexScroll.setVerticalScrollBarEnabled(false);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
   for(int n=0;n<count;n++){final int p=n;org.json.JSONObject entry=entries.optJSONObject(n);String title=entry==null?"":entry.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?"Matan "+(n+1):title),15);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(n==index?0xffe7f2eb:0xfffdfcf9);rowBg.setCornerRadius(dp(8));rowBg.setStroke(dp(1),n==index?0xffdcebe0:0xfff0efeb);row.setBackground(rowBg);row.setPadding(dp(10),dp(7),dp(10),dp(7));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.topMargin=dp(2);list.addView(row,rowParams);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
@@ -6216,7 +6229,7 @@ public class MainActivity extends Activity {
   
   LinearLayout modes=new LinearLayout(this);page.addView(modes);
   boolean reading=prefs.getBoolean("matan_reading_"+key,false);
-  String[] modeNames={"▤  Matan demi Matan","▥  Membaca"};
+  String[] modeNames={isQuranDut(key)?"▤  Ayat demi Ayat":"▤  Matan demi Matan","▥  Membaca"};
   for(int m=0;m<2;m++){
    final boolean read=m==1;boolean active=reading==read;
    LinearLayout tab=new LinearLayout(this);tab.setOrientation(1);modes.addView(tab,new LinearLayout.LayoutParams(0,-2,1));
@@ -6261,7 +6274,7 @@ public class MainActivity extends Activity {
    if(key.equals("m_demo_ajurrumiyyah_pdf_v1")){TextView heading=matanReadingText(item.optString("title"),true);heading.setTextColor(0xffa42e2e);heading.setGravity(Gravity.CENTER);heading.setTypeface(heading.getTypeface(),android.graphics.Typeface.BOLD);original.addView(heading,0);android.graphics.drawable.GradientDrawable matanBorder=new android.graphics.drawable.GradientDrawable();matanBorder.setColor(0xffffffff);matanBorder.setStroke(dp(1),0xffbbbbbb);arabic.setBackground(matanBorder);arabic.setTextColor(0xff2786b6);arabic.setPadding(dp(8),dp(8),dp(8),dp(8));TextView explanation=matanReadingText(item.optString("syarah_arab"),true);explanation.setTextColor(0xff222222);original.addView(explanation);}
    TextView translation=matanReadingText(item.optString("translation"),false);original.addView(translation);if(item.optString("arabic").trim().isEmpty()&&item.optString("translation").trim().isEmpty()){arabic.setVisibility(View.GONE);translation.setVisibility(View.GONE);TextView empty=text("Belum diisi",12);empty.setPadding(0,dp(2),0,dp(4));original.addView(empty);}else{if(item.optString("arabic").trim().isEmpty())arabic.setVisibility(View.GONE);if(item.optString("translation").trim().isEmpty())translation.setVisibility(View.GONE);}
    if(!item.optString("source").trim().isEmpty()){TextView source=text(item.optString("source"),12);source.setTextColor(0xff666666);source.setGravity(reading?Gravity.CENTER:Gravity.RIGHT);original.addView(source);}
-   String[] names={"Matan","Syarah Melayu","Syarah Arab","Catatan"};
+   String[] names=isQuranDut(key)?new String[]{"Ayat al-Quran","Tafsir Melayu","Tafsir Arab","Catatan"}:new String[]{"Matan","Syarah Melayu","Syarah Arab","Catatan"};
    String[] values={item.optString("arabic")+"\n"+item.optString("translation"),item.optString("syarah"),item.optString("syarah_arab"),item.optString("notes")};
    String[] glyphs={"matan-book","matan-translate","matan-arab","matan-note"};
    View[] panels=new View[4];panels[0]=original;
@@ -6289,7 +6302,7 @@ public class MainActivity extends Activity {
    zoom.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(lastTap[0]!=0&&now-lastTap[0]<=android.view.ViewConfiguration.getDoubleTapTimeout()){zoomHandler.removeCallbacks(enlarge);lastTap[0]=0;changeDutReadingSize(body,-1);}else{lastTap[0]=now;zoomHandler.postDelayed(enlarge,android.view.ViewConfiguration.getDoubleTapTimeout());}});
    zoom.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){zoomHandler.removeCallbacks(enlarge);}});
    matanAction("⚙","Tetapan bacaan",navigation,()->showReaderSettings(key));
-   matanAction("☰","Indeks Matan",navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
+   matanAction("☰",isQuranDut(key)?"Indeks Ayat":"Indeks Matan",navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
    matanAction("+","Tambah matan",navigation,()->editMatanEntry(key,count));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
