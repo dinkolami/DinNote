@@ -6052,7 +6052,7 @@ public class MainActivity extends Activity {
  }
  boolean isMatanBook(String key){return key!=null&&key.startsWith("m_")&&"matan-v1".equals(prefs.getString("book_template_"+key,""));}
  String[] dutDefaultLabels(String key){
-  return isQuranDut(key)?new String[]{"Ayat demi Ayat","Membaca","Ayat al-Quran","Tafsir Melayu","Tafsir Arab","Catatan","Indeks Ayat","Ayat","Surah dan ayat","Terjemahan ayat","Rujukan"}:new String[]{"Matan demi Matan","Membaca","Matan","Syarah Melayu","Syarah Arab","Catatan","Indeks Matan","Matan","Tajuk matan","Terjemahan","Rujukan"};
+  return isQuranDut(key)?new String[]{"Ayat demi Ayat","Membaca","Ayat al-Quran","Tafsir Melayu","Tafsir Arab","Catatan","Indeks Ayat","Ayat","Surah dan ayat","Terjemahan ayat","Rujukan"}:new String[]{"Topik ke Topik","Membaca","Matan","Syarah Melayu","Syarah Arab","Catatan","Indeks Matan","Matan","Tajuk matan","Terjemahan","Rujukan"};
  }
  String[] dutLabels(String key){
   String[] labels=dutDefaultLabels(key);
@@ -6163,7 +6163,7 @@ public class MainActivity extends Activity {
     }c.restore();
    }
   };
-  v.setContentDescription(label);v.setFocusable(false);v.setFocusableInTouchMode(false);v.setOnClickListener(w->run.run());parent.addView(v,new LinearLayout.LayoutParams(0,dp(44),1));return v;
+  v.setContentDescription(label);v.setFocusable(false);v.setFocusableInTouchMode(false);v.setOnClickListener(w->run.run());android.graphics.drawable.GradientDrawable edge=new android.graphics.drawable.GradientDrawable();edge.setColor(0xffffffff);edge.setStroke(dp(1),0xffe0e0e0);edge.setCornerRadius(dp(6));v.setBackground(edge);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);lp.setMargins(dp(3),dp(2),dp(3),dp(2));parent.addView(v,lp);return v;
  }
  int dutEditorSize(){return 16;}
  void inlineMatanEditor(String key,int index,LinearLayout panel,LinearLayout fixedToolbar){
@@ -6186,8 +6186,8 @@ public class MainActivity extends Activity {
     if(!prefs.edit().putString(key,entries.toString()).putLong("updated_"+key,System.currentTimeMillis()).commit())Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
    }catch(Exception e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
   };
-  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextSize(dutEditorSize());configureDutAlignment(field,n==1||n==5);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
-  for(int fieldIndex=0;fieldIndex<inputs.length;fieldIndex++){final boolean arabicDefault=fieldIndex==1||fieldIndex==5;EditText input=inputs[fieldIndex];configureDutAlignment(input,arabicDefault);input.addTextChangedListener(new android.text.TextWatcher(){
+  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextSize(dutEditorSize());configureDutAlignment(field,false);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
+  for(int fieldIndex=0;fieldIndex<inputs.length;fieldIndex++){EditText input=inputs[fieldIndex];configureDutAlignment(input,false);input.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
    public void onTextChanged(CharSequence s,int start,int before,int count){}
    public void afterTextChanged(android.text.Editable e){refreshEditorArabicFont(e);save.run();}
