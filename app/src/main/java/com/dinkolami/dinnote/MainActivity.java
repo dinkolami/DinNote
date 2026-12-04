@@ -5,15 +5,11 @@ public class MainActivity extends Activity {
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
-  try{installMindmapDemoOnce();installAjurrumiyyahPilotOnce();home();}
+  try{installMindmapDemoOnce();home();}
   catch(Exception problem){
    android.util.Log.e("DinNote","Home startup failure; entering data-safe recovery",problem);
    showDataSafeRecovery(problem);
   }
- }
- void installAjurrumiyyahPilotOnce(){
-  String key="m_demo_ajurrumiyyah_pdf_v1",flag="demo_ajurrumiyyah_pdf_v1_installed";if(prefs.getBoolean(flag,false))return;if(prefs.contains(key)){prefs.edit().putBoolean(flag,true).apply();return;}
-  prefs.edit().putString(key,"[{\"title\":\"شُرُوطُ الْكَلَامِ أَرْبَعَةٌ\",\"arabic\":\"الْكَلَامُ هُوَ اللَّفْظُ الْمُرَكَّبُ الْمُفِيدُ بِالْوَضْعِ.\",\"translation\":\"Kalam ialah lafaz yang tersusun, memberikan makna yang sempurna dan menurut ketetapan bahasa Arab.\",\"source\":\"فك الآجرومية، ص ١٣–١٤\",\"syarah_arab\":\"<color=#A42E2E>الْكَلَامُ لُغَةً:</color> عِبَارَةٌ عَمَّا تَحْصُلُ بِسَبَبِهِ فَائِدَةٌ، سَوَاءٌ أَكَانَ لَفْظًا، أَمْ لَمْ يَكُنْ، كَالْخَطِّ، وَالْكِتَابَةِ، وَالْإِشَارَةِ، وَالنُّصُبِ، وَالْعَقْدِ.\\n<color=#A42E2E>الْكَلَامُ اصْطِلَاحًا:</color> هُوَ اللَّفْظُ، الْمُرَكَّبُ، الْمُفِيدُ، بِالْوَضْعِ.\\n<color=#234A80><b>شُرُوطُ الْكَلَامِ، أَرْبَعَةٌ:</b></color>\\n١- أَنْ يَكُونَ لَفْظًا  ٢- وَأَنْ يَكُونَ مُرَكَّبًا  ٣- وَأَنْ يَكُونَ مُفِيدًا  ٤- وَأَنْ يَكُونَ مَوْضُوعًا بِالْوَضْعِ الْعَرَبِيِّ.\\n<color=#A42E2E>اللَّفْظُ لُغَةً:</color> الطَّرْحُ، تَقُولُ: أَكَلْتُ التَّمْرَةَ، وَلَفَظْتُ النَّوَاةَ، أَيْ: طَرَحْتُهَا.\\n<color=#A42E2E>اللَّفْظُ اصْطِلَاحًا:</color> هُوَ الصَّوْتُ، الْمُشْتَمِلُ عَلَى بَعْضِ الْحُرُوفِ الْهِجَائِيَّةِ، الَّتِي تَبْتَدِئُ بِالْأَلِفِ، وَتَنْتَهِي بِالْيَاءِ.\\n<color=#A42E2E>التَّرْكِيبُ لُغَةً:</color> وَضْعُ شَيْءٍ عَلَى شَيْءٍ.\\n<color=#A42E2E>التَّرْكِيبُ اصْطِلَاحًا:</color> مَا تَرَكَّبَ مِنْ كَلِمَتَيْنِ فَأَكْثَرَ، نَحْوُ: «مُحَمَّدٌ مُسَافِرٌ»، وَ«الْعِلْمُ نَافِعٌ»، وَ«يَبْلُغُ الْمُجْتَهِدُ الْمَجْدَ»، وَ«لِكُلِّ مُجْتَهِدٍ نَصِيبٌ».\\n<color=#234A80><b>التَّرْكِيبُ يَنْقَسِمُ إِلَى قِسْمَيْنِ:</b></color>\\n١- تَرْكِيبٌ لَفْظِيٌّ  ٢- وَتَرْكِيبٌ تَقْدِيرِيٌّ.\\n<color=#A42E2E>الْمُفِيدُ لُغَةً:</color> مَا أَفَادَ فَائِدَةً.\\n<color=#A42E2E>الْمُفِيدُ اصْطِلَاحًا:</color> مَا أَفَادَ فَائِدَةً تَامَّةً يَحْسُنُ السُّكُوتُ عَلَيْهَا، بِحَيْثُ لَا يَبْقَى السَّامِعُ مُنْتَظِرًا شَيْئًا آخَرَ.\\n<color=#A42E2E>الْوَضْعُ لُغَةً:</color> الْوِلَادَةُ، تَقُولُ: وَضَعَتِ الْمَرْأَةُ الْحَمْلَ، أَيْ: وَلَدَتْ.\\n<color=#A42E2E>الْوَضْعُ اصْطِلَاحًا:</color> أَنْ تَكُونَ الْأَلْفَاظُ الْمُسْتَعْمَلَةُ فِي الْكَلَامِ مِنَ الْأَلْفَاظِ الَّتِي وَضَعَتْهَا الْعَرَبُ لِلدَّلَالَةِ عَلَى مَعْنًى مِنَ الْمَعَانِي.\",\"syarah\":\"\",\"notes\":\"\"}]").putString("title_"+key,"فَكُّ الْآجُرُّومِيَّةِ (Perintis)").putString("book_author_"+key,"سمير بن يوسف بن سالم بن أحمد الحكمي").putString("cat_"+key,"Kitab-Kitab › Nahu").putString("book_template_"+key,"matan-v1").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).putBoolean(flag,true).commit();
  }
  void installMindmapDemoOnce(){
   final String flag="demo_ikhlas_v1_installed";
@@ -6135,7 +6131,7 @@ public class MainActivity extends Activity {
   for(int n:new int[]{0,3})inputs[n].setOnTouchListener((v,event)->{active[0]=null;return false;});
  }
  void leaveMatanIndex(){
-  tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openHomeSafely();
+  tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openSection(true);
  }
  void showMatanIndex(String key){
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveMatanIndex();return;}
