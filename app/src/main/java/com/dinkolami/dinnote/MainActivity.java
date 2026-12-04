@@ -6061,28 +6061,23 @@ public class MainActivity extends Activity {
  }
  void showDutLabels(String key,int index){
   ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));scroll.addView(panel);
+  panel.addView(text("IDENTITI KOLEKSI",12));
+  EditText name=matanField(panel,"Nama kitab",prefs.getString("title_"+key,"DUT baharu"),false);
+  EditText author=matanField(panel,"Pengarang",prefs.getString("book_author_"+key,""),false);
+  EditText category=matanField(panel,"Kategori",prefs.getString("cat_"+key,"Kitab-Kitab"),false);
+  name.setSingleLine(true);author.setSingleLine(true);category.setSingleLine(true);
+  panel.addView(text("PENAMAAN SUBJEK",12));
   String[] captions={"Mod satu topik","Mod membaca","Kandungan utama","Huraian Melayu","Huraian Arab","Catatan","Indeks","Nama unit (contoh: Ayat)","Tajuk editor","Terjemahan","Rujukan"};
   String[] labels=dutLabels(key);EditText[] inputs=new EditText[labels.length];
   for(int i=0;i<labels.length;i++){inputs[i]=matanField(panel,captions[i],labels[i],false);inputs[i].setSingleLine(true);}
-  new AlertDialog.Builder(this).setTitle("Penamaan Subjek").setView(scroll).setNegativeButton("Batal",null).setNeutralButton("Asal",(d,w)->{prefs.edit().remove("dut_labels_"+key).apply();showMatanBook(key,index);}).setPositiveButton("Simpan",(d,w)->{org.json.JSONArray values=new org.json.JSONArray();for(EditText input:inputs)values.put(input.getText().toString().trim());prefs.edit().putString("dut_labels_"+key,values.toString()).apply();showMatanBook(key,index);}).show();
+  new AlertDialog.Builder(this).setTitle("Penamaan Subjek").setView(scroll).setNegativeButton("Batal",null).setNeutralButton("Asal",(d,w)->{prefs.edit().remove("dut_labels_"+key).apply();showMatanBook(key,index);}).setPositiveButton("Simpan",(d,w)->{org.json.JSONArray values=new org.json.JSONArray();for(EditText input:inputs)values.put(input.getText().toString().trim());String title=name.getText().toString().trim(),cat=category.getText().toString().trim();if(title.isEmpty())title="DUT baharu";if(cat.isEmpty())cat="Kitab-Kitab";else if(!cat.equals("Kitab-Kitab")&&!cat.startsWith("Kitab-Kitab › "))cat="Kitab-Kitab › "+cat;
+  if(prefs.edit().putString("dut_labels_"+key,values.toString()).putString("title_"+key,title).putString("book_author_"+key,author.getText().toString().trim()).putString("cat_"+key,cat).commit())showMatanBook(key,index);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}).show();
  }
  void createMatanBook(){
-  LinearLayout page=new LinearLayout(this);page.setOrientation(1);
-  ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));scroll.addView(panel);
-  EditText name=matanField(panel,"Nama kitab","",false);
-  EditText author=matanField(panel,"Pengarang","",false);
-  EditText category=matanField(panel,"Kategori (contoh: Hadis)","",false);
-  EditText quantity=matanField(panel,"Bilangan topik","40",false);quantity.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-  LinearLayout actions=new LinearLayout(this);page.addView(actions);
-  action("Cipta",actions,()->{
-   String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Masukkan nama kitab");return;}
-   String key="m_"+java.util.UUID.randomUUID().toString();String cat=category.getText().toString().trim();
-   int amount;try{amount=Integer.parseInt(quantity.getText().toString());}catch(Exception e){amount=0;}if(amount<1||amount>500){quantity.setError("Masukkan 1 hingga 500");return;}
-   org.json.JSONArray initial=new org.json.JSONArray();for(int n=0;n<amount;n++)initial.put(new org.json.JSONObject());
-   if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,title).putString("cat_"+key,"Kitab-Kitab"+(cat.isEmpty()?"":" › "+cat)).putString("book_author_"+key,author.getText().toString()).putString("book_template_"+key,"matan-v1").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit()){showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
-  });
-  mountTafsirPage("DUT",page,()->leaveTafsirPage());
+  String key="m_"+java.util.UUID.randomUUID().toString();
+  org.json.JSONArray initial=new org.json.JSONArray();initial.put(new org.json.JSONObject());
+  long now=System.currentTimeMillis();
+  if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,"DUT baharu").putString("cat_"+key,"Kitab-Kitab").putString("book_author_"+key,"").putString("book_template_"+key,"matan-v1").putLong("created_"+key,now).putLong("updated_"+key,now).commit()){maktabah=true;showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
  }
  EditText matanField(LinearLayout panel,String label,String value,boolean arabic){
   TextView caption=text(label,12);caption.setTextColor(0xff666666);panel.addView(caption);
