@@ -6236,6 +6236,12 @@ public class MainActivity extends Activity {
    final boolean[] dragging={false};
    slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(android.widget.SeekBar b){dragging[0]=true;}public void onProgressChanged(android.widget.SeekBar b,int progress,boolean user){if(user&&reading)scroll.scrollTo(0,Math.round(Math.max(0,body.getHeight()-scroll.getHeight())*progress/1000f));}public void onStopTrackingTouch(android.widget.SeekBar b){dragging[0]=false;if(!reading&&count>0&&b.getProgress()!=index)showMatanBook(key,b.getProgress());}});
    if(reading)scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{int range=Math.max(0,body.getHeight()-scroll.getHeight());if(!dragging[0])slider.setProgress(range==0?0:Math.round(1000f*y/range));int pos=0;for(int k=0;k<blocks.size();k++){if(blocks.get(k).getTop()>y+dp(12))break;pos=positions.get(k);}visibleIndex[0]=pos;org.json.JSONObject item=entries.optJSONObject(pos);String title=item==null?"":item.optString("title");indexTitle.setText(bookTitle+" — "+(pos+1)+". "+(title.isEmpty()?"Matan":title));});
+   TextView zoom=matanAction("matan-size","Saiz bacaan: sekali besar, dua kali kecil",navigation,()->{});
+   final android.os.Handler zoomHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+   final Runnable enlarge=()->changeDutReadingSize(body,1);
+   final long[] lastTap={0};
+   zoom.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(lastTap[0]!=0&&now-lastTap[0]<=android.view.ViewConfiguration.getDoubleTapTimeout()){zoomHandler.removeCallbacks(enlarge);lastTap[0]=0;changeDutReadingSize(body,-1);}else{lastTap[0]=now;zoomHandler.postDelayed(enlarge,android.view.ViewConfiguration.getDoubleTapTimeout());}});
+   zoom.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){zoomHandler.removeCallbacks(enlarge);}});
    matanAction("⚙","Tetapan bacaan",navigation,()->showReaderSettings(key));
    matanAction("☰","Indeks Matan",navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
    matanAction("+","Tambah matan",navigation,()->editMatanEntry(key,count));
@@ -6250,6 +6256,16 @@ public class MainActivity extends Activity {
   hideDutVerticalScrollbars(page);
   outer.addView(page,new LinearLayout.LayoutParams(-1,0,1));return outer;
  }
+ void changeDutReadingSize(View body,int delta){
+  int old=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),next=Math.max(0,Math.min(3,old+delta));
+  if(old==next)return;
+  prefs.edit().putInt("reader_font_level",next).apply();
+  int[] sizes={14,16,18,22};resizeDutReadingViews(body,(float)sizes[next]/sizes[old]);
+ }
+ void resizeDutReadingViews(View v,float ratio){
+  if(v instanceof TextView&&"dut_reading_text".equals(v.getTag())){TextView t=(TextView)v;t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,t.getTextSize()*ratio);}
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)resizeDutReadingViews(g.getChildAt(i),ratio);}
+ }
  void hideDutVerticalScrollbars(View v){
   v.setVerticalScrollBarEnabled(false);
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)hideDutVerticalScrollbars(g.getChildAt(i));}
@@ -6260,7 +6276,7 @@ public class MainActivity extends Activity {
   return false;
  }
  TextView matanReadingText(String value,boolean arabic){
-  TextView v=text(value,16);applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
+  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
  }
  void matanPlaceholder(String kind,String label,LinearLayout parent){
   View icon=new View(this){
@@ -6284,6 +6300,7 @@ public class MainActivity extends Activity {
     if(label.equals("matan-book")||label.equals("matan-arab")){c.drawRoundRect(3,4,21,20,2,2,p);c.drawLine(12,4,12,20,p);c.drawLine(6,8,9,8,p);c.drawLine(15,8,18,8,p);c.drawLine(6,12,9,12,p);c.drawLine(15,12,18,12,p);if(label.equals("matan-arab"))c.drawLine(15,16,18,16,p);}
     else if(label.equals("matan-translate")){android.graphics.Path q=new android.graphics.Path();q.moveTo(3,4);q.lineTo(21,4);q.lineTo(21,17);q.lineTo(9,17);q.lineTo(4,21);q.lineTo(4,17);q.lineTo(3,17);q.close();c.drawPath(q,p);c.drawLine(7,8,17,8,p);c.drawLine(7,11,17,11,p);c.drawLine(7,14,13,14,p);}
     else if(label.equals("matan-note")){c.drawRoundRect(5,3,20,21,2,2,p);c.drawLine(3,7,7,7,p);c.drawLine(3,12,7,12,p);c.drawLine(3,17,7,17,p);c.drawLine(10,8,16,8,p);c.drawLine(10,12,16,12,p);c.drawLine(10,16,14,16,p);}
+    else if(label.equals("matan-size")){c.drawLine(2,19,7,6,p);c.drawLine(7,6,12,19,p);c.drawLine(4,14,10,14,p);c.drawLine(13,19,17,10,p);c.drawLine(17,10,21,19,p);c.drawLine(15,16,19,16,p);}
     else if(label.equals("matan-copy")){c.drawRoundRect(8,8,21,21,2,2,p);c.drawLine(3,15,3,3,p);c.drawLine(3,3,15,3,p);}
     else {c.drawLine(4,20,8,19,p);c.drawLine(8,19,21,6,p);c.drawLine(21,6,17,2,p);c.drawLine(17,2,4,15,p);c.drawLine(4,15,4,20,p);c.drawLine(14,5,18,9,p);}
     c.restore();
