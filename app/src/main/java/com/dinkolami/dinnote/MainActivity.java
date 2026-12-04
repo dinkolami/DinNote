@@ -6156,7 +6156,7 @@ public class MainActivity extends Activity {
   
   LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text("Indeks Matan ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("+","Tambah matan",indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari matan");android.graphics.drawable.GradientDrawable searchBg=new android.graphics.drawable.GradientDrawable();searchBg.setColor(0xfff3f4f1);searchBg.setCornerRadius(dp(12));searchBg.setStroke(dp(1),0xffe5e8e3);search.setBackground(searchBg);search.setPadding(dp(12),dp(8),dp(12),dp(8));dropdown.addView(search);
-  ScrollView indexScroll=new ScrollView(this);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
+  ScrollView indexScroll=new ScrollView(this);indexScroll.setVerticalScrollBarEnabled(false);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
   for(int n=0;n<count;n++){final int p=n;org.json.JSONObject entry=entries.optJSONObject(n);String title=entry==null?"":entry.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?"Matan "+(n+1):title),15);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(n==index?0xffe7f2eb:0xfffdfcf9);rowBg.setCornerRadius(dp(8));rowBg.setStroke(dp(1),n==index?0xffdcebe0:0xfff0efeb);row.setBackground(rowBg);row.setPadding(dp(10),dp(7),dp(10),dp(7));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.topMargin=dp(2);list.addView(row,rowParams);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
   search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){for(int n=0;n<list.getChildCount();n++){TextView row=(TextView)list.getChildAt(n);row.setVisibility(row.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(x.toString().toLowerCase(java.util.Locale.ROOT))?View.VISIBLE:View.GONE);}}public void afterTextChanged(android.text.Editable x){}});
   
@@ -6238,7 +6238,12 @@ public class MainActivity extends Activity {
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(6),dp(6),dp(6),dp(6));outer.setBackgroundColor(0xffffffff);
   android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));
   page.setBackground(border);page.setClipToOutline(true);
+  hideDutVerticalScrollbars(page);
   outer.addView(page,new LinearLayout.LayoutParams(-1,0,1));return outer;
+ }
+ void hideDutVerticalScrollbars(View v){
+  v.setVerticalScrollBarEnabled(false);
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)hideDutVerticalScrollbars(g.getChildAt(i));}
  }
  boolean matanHasSelection(View v){
   if(v instanceof TextView){TextView t=(TextView)v;if(t.hasSelection())return true;}
