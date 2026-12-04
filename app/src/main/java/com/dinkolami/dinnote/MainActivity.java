@@ -6178,12 +6178,12 @@ public class MainActivity extends Activity {
     if(!prefs.edit().putString(key,entries.toString()).putLong("updated_"+key,System.currentTimeMillis()).commit())Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
    }catch(Exception e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
   };
-  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextSize(dutEditorSize());field.setTextDirection(n==1||n==5?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
-  for(EditText input:inputs)input.addTextChangedListener(new android.text.TextWatcher(){
+  for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){EditText field=inputs[n];applySharedTextMetrics(field);field.setTextSize(dutEditorSize());configureDutAlignment(field,n==1||n==5);field.setText(matanFormattedText(field.getText().toString()));refreshEditorArabicFont(field.getText());}
+  for(int fieldIndex=0;fieldIndex<inputs.length;fieldIndex++){final boolean arabicDefault=fieldIndex==1||fieldIndex==5;EditText input=inputs[fieldIndex];configureDutAlignment(input,arabicDefault);input.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
    public void onTextChanged(CharSequence s,int start,int before,int count){}
    public void afterTextChanged(android.text.Editable e){refreshEditorArabicFont(e);save.run();}
-  });
+  });}
   dutEditorIcon("check","Selesai",tools,()->{save.run();showMatanBook(key,index);});
   for(int n=0;n<inputs.length;n++)if(n!=0&&n!=3){final EditText f=inputs[n];f.setTag(save);}
   inputs[0].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});inputs[3].setOnFocusChangeListener((v,focused)->{if(focused)active[0]=null;});
@@ -6334,8 +6334,13 @@ public class MainActivity extends Activity {
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(matanHasSelection(g.getChildAt(i)))return true;}
   return false;
  }
+ void configureDutAlignment(TextView view,boolean arabicDefault){
+  view.setGravity(Gravity.TOP|Gravity.START);
+  view.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
+  view.setTextDirection(arabicDefault?View.TEXT_DIRECTION_FIRST_STRONG_RTL:View.TEXT_DIRECTION_FIRST_STRONG_LTR);
+ }
  TextView matanReadingText(String value,boolean arabic){
-  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);v.setTextSize(new int[]{15,16,18,20,22}[Math.max(0,Math.min(4,prefs.getInt("dut_reader_font_level_v2",1)))]);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);v.setGravity(arabic?Gravity.RIGHT:Gravity.LEFT);v.setTextDirection(arabic?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_FIRST_STRONG);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
+  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);v.setTextSize(new int[]{15,16,18,20,22}[Math.max(0,Math.min(4,prefs.getInt("dut_reader_font_level_v2",1)))]);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);configureDutAlignment(v,arabic);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
  }
  void matanPlaceholder(String kind,String label,LinearLayout parent){
   View icon=new View(this){
