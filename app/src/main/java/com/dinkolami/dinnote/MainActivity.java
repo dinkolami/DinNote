@@ -6131,7 +6131,7 @@ public class MainActivity extends Activity {
   for(int n:new int[]{0,3})inputs[n].setOnTouchListener((v,event)->{active[0]=null;return false;});
  }
  void leaveMatanIndex(){
-  tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openSection(true);
+  tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openHomeSafely();
  }
  void showMatanIndex(String key){
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveMatanIndex();return;}
@@ -6241,7 +6241,7 @@ public class MainActivity extends Activity {
    matanAction("+","Tambah matan",navigation,()->editMatanEntry(key,count));
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
-  tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else showMatanIndex(key);};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(dutPageFrame(page),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+  tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else leaveMatanIndex();};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(dutPageFrame(page),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
  LinearLayout dutPageFrame(LinearLayout page){
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(6),dp(6),dp(6),dp(6));outer.setBackgroundColor(0xffffffff);
