@@ -1035,6 +1035,7 @@ public class MainActivity extends Activity {
    ImageView ri=new ImageView(this);ri.setImageDrawable(new PostingOutline(true));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
    applyTouchFeedback(row);row.setOnClickListener(v->{maktabah=true;prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);});
+   row.setOnLongClickListener(v->{showDashboardActions(key);return true;});
   }
   if(count==0){TextView empty=dashboardText("Belum ada topik dibaca",13,false);empty.setTextColor(0xff68756c);empty.setPadding(dp(10),dp(6),dp(10),dp(8));rows.addView(empty);}
   TextView total=dashboardText(count+" Topik",10,true);total.setTextColor(0xff416653);total.setPadding(dp(5),dp(3),dp(5),dp(3));total.setBackground(homeGlossy(0,20));header.addView(total);
@@ -3800,7 +3801,9 @@ public class MainActivity extends Activity {
    .setMessage(isTafsirBook(key)?"Kitab tafsir ini bersama kandungan semua ayatnya akan disembunyikan daripada Maktabah dan Compare. Boleh dipulihkan melalui Tetapan > Tong sampah.":"Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
    .setPositiveButton("Alih",(d,w)->{
     if(editor!=null&&key.equals(selected))save();
-    if(!prefs.edit().putBoolean("deleted_"+key,true).putLong("trashed_at_"+key,System.currentTimeMillis()).commit()){
+    android.content.SharedPreferences.Editor trashTx=prefs.edit().putBoolean("deleted_"+key,true).putLong("trashed_at_"+key,System.currentTimeMillis());
+    if(isMatanBook(key)){org.json.JSONArray old=matanHistory(),next=new org.json.JSONArray();for(int i=0;i<old.length();i++){org.json.JSONObject item=old.optJSONObject(i);if(item!=null&&!key.equals(item.optString("book")))next.put(item);}trashTx.putString("dut_recent_reads",next.toString());}
+    if(!trashTx.commit()){
      Toast.makeText(this,"Gagal mengalihkan nota",Toast.LENGTH_LONG).show();return;
     }
     editor=null;titleEditor=null;categoryPicker=null;saveIndicator=null;selected=null;
