@@ -4247,11 +4247,11 @@ public class MainActivity extends Activity {
   dividerButton.setTextColor(0xff176b47);dividerButton.setContentDescription("Pilih pemisah perenggan Islamik");
   Button boxButton=action("▣",formatBar,()->showTextBoxPicker());
   boxButton.setOnLongClickListener(v->{if(!manageCurrentBox(true))showTextBoxPicker();return true;});boxButton.setTextColor(0xff176b47);boxButton.setContentDescription("Format kotak atau tulisan biasa");
-  Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else insertEditorText("@# ");}).show());
+  Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown","☐  Checklist"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else if(i==3)insertEditorText("@# ");else insertEditorText("☐ ");}).show());
   bulletButton.setContentDescription("Masukkan senarai");
-  Button numberedButton=action("1)",formatBar,()->insertNumberedList());
+  Button numberedButton=action("1)",formatBar,()->insertNumberedList());numberedButton.setVisibility(View.GONE);
   numberedButton.setTextColor(0xff17814a);numberedButton.setContentDescription("Senarai bernombor automatik");
-  Button checklistButton=action("☑",formatBar,()->insertEditorText("☐ "));
+  Button checklistButton=action("☑",formatBar,()->insertEditorText("☐ "));checklistButton.setVisibility(View.GONE);
   checklistButton.setContentDescription("Masukkan kotak semak");
     underlineButton.setContentDescription("Garis bawah teks terpilih");
   // Compact reading-section picker shares the formatting row; no extra toolbar row.
@@ -4263,10 +4263,10 @@ public class MainActivity extends Activity {
    .show());
   readingTagPicker.setTextColor(0xff176b47);
   readingTagPicker.setContentDescription("Bahagian Teks: Matan, Syarahan, Dalil, Terjemahan, Khulasah, Pengajaran & Iktibar");
-  Button goTopButton=action("⇤",formatBar,()->{editorMomentum.forceFinished(true);jumpEditorBoundary(false);});
-  goTopButton.setText("⤒");goTopButton.setContentDescription("Go Top — awal teks");goTopButton.setTextColor(0xff176b47);
+  Button goTopButton=action("↕",formatBar,()->new AlertDialog.Builder(this).setTitle("Navigasi").setItems(new String[]{"Ke atas","Ke bawah"},(d,i)->{editorMomentum.forceFinished(true);jumpEditorBoundary(i==1);}).show());
+  goTopButton.setText("↕");goTopButton.setContentDescription("Navigasi awal atau akhir teks");goTopButton.setTextColor(0xff176b47);
   Button goBottomButton=action("⤓",formatBar,()->{editorMomentum.forceFinished(true);jumpEditorBoundary(true);});
-  goBottomButton.setContentDescription("Go Bottom — akhir teks");goBottomButton.setTextColor(0xff176b47);
+  goBottomButton.setContentDescription("Go Bottom — akhir teks");goBottomButton.setVisibility(View.GONE);goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
   Button fontButton=action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},(d,i)->{prefs.edit().putInt("reader_font_level",i).putInt("editor_font_level",i).apply();if(editor!=null)applySharedTextMetrics(editor);}).show());
   fontButton.setContentDescription("Saiz tulisan editor");
