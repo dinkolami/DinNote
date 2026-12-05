@@ -5163,9 +5163,10 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher ornaments=java.util.regex.Pattern.compile("(?m)^[ \\t]*\\*{0,2}---(FLOWER|GEOMETRIC|CLASSIC)---\\*{0,2}[ \\t]*$").matcher(value);
   int start=0;
   while(ornaments.find()){
-   addPlainBoxParagraph(body,value.substring(start,ornaments.start()),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
+   addPlainBoxParagraph(body,value.substring(start,ornaments.start()).replaceFirst("[ \\t\\r\\n]+$",""),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
    body.addView(islamicOrnamentView(ornaments.group(1)),new LinearLayout.LayoutParams(-1,dp(34)));
    start=ornaments.end();
+   while(start<value.length()&&Character.isWhitespace(value.charAt(start)))start++;
   }
   addPlainBoxParagraph(body,value.substring(start),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
  }
@@ -5218,7 +5219,7 @@ public class MainActivity extends Activity {
  }
  void addPlainBoxText(LinearLayout body,String value,int fontSize){
   value=value.replaceAll("(?m)^[ \\t]*\\*{1,2}[ \\t]*$","");
-  if(value.isEmpty())return;
+  if(value.trim().isEmpty())return;
   // Compact only the displayed lecture prose; retain stored text and source line indices.
   // Preserve explicit blank lines in lecture reading as well.
   // A structural newline separates blocks; other readers retain additional blank lines.
