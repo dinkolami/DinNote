@@ -4491,8 +4491,11 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    android.graphics.Paint q=headingPaint(p);float right=x+getSize(p,t,a,b,null)-dp(1);
    float upper=y+q.ascent()-dp(2),lower=y+q.descent()+dp(2);
-   q.setColor(0xffedf4eb);c.drawRoundRect(x+dp(1),upper,right,lower,dp(10),dp(10),q);
-   q.setColor(0xffc5ae76);q.setStyle(android.graphics.Paint.Style.STROKE);q.setStrokeWidth(dp(1)*0.7f);c.drawRoundRect(x+dp(1),upper,right,lower,dp(10),dp(10),q);
+   // Reuse the template's actual gold/green glow drawable for inline headings.
+   android.graphics.drawable.GradientDrawable frame=rounded(0xffedf4eb,0xffc5ae76,8);
+   frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);
+   frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));
+   frame.draw(c);
    q.setStyle(android.graphics.Paint.Style.FILL);q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(title,(x+right)/2,y,q);
   }
  }
