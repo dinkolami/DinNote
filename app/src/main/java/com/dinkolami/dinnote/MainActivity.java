@@ -4459,6 +4459,21 @@ public class MainActivity extends Activity {
    int light=bg==0xfff3f3f2?0xfff5f6f5:ink==0xff176b47?0xffa5f5bb:0xffffe49a;
    q.setShader(new android.graphics.LinearGradient(0,center-period/2,0,center+period/2,new int[]{dark,light,dark},null,android.graphics.Shader.TileMode.REPEAT));
    c.drawRect(l,top,l+dp(3),bottom,q);q.setShader(null);
+   if(bg==0xfff3f3f2){
+    float w=Math.max(1f,getResources().getDisplayMetrics().density*0.5f),h=w/2f;
+    float x1=l+h,x2=r-h, y1=top+(head?h:0),y2=bottom-(tail?h:0);
+    float rad=Math.min(dp(4),Math.min((x2-x1)/2f,(y2-y1)/2f));
+    q.setColor(0xffaeb4b2);q.setStrokeWidth(w);q.setStyle(android.graphics.Paint.Style.STROKE);
+    android.graphics.Path frame=new android.graphics.Path();
+    frame.moveTo(x1,head?y1+rad:y1);
+    if(head){frame.quadTo(x1,y1,x1+rad,y1);frame.lineTo(x2-rad,y1);frame.quadTo(x2,y1,x2,y1+rad);}
+    else frame.moveTo(x2,y1);
+    frame.lineTo(x2,tail?y2-rad:y2);
+    if(tail){frame.quadTo(x2,y2,x2-rad,y2);frame.lineTo(x1+rad,y2);frame.quadTo(x1,y2,x1,y2-rad);}
+    else frame.moveTo(x1,y2);
+    frame.lineTo(x1,head?y1+rad:y1);
+    c.drawPath(frame,q);q.setStyle(android.graphics.Paint.Style.FILL);
+   }
    if(root!=null&&root.isShown())root.postInvalidateDelayed(80);
   }
  }
@@ -4975,6 +4990,12 @@ public class MainActivity extends Activity {
     float center=(phase*1.8f-0.4f)*height;
     glow.setShader(new android.graphics.LinearGradient(0,center-height*0.4f,0,center+height*0.4f,new int[]{dark,light,dark},null,android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRect(0,0,dp(3),height,glow);
+    if(!box.kind.sacred()){
+     glow.setShader(null);glow.setColor(0xffaeb4b2);glow.setStyle(android.graphics.Paint.Style.STROKE);
+     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.5f),h=w/2f;
+     glow.setStrokeWidth(w);canvas.drawRoundRect(h,h,getWidth()-h,height-h,dp(4),dp(4),glow);
+     glow.setStyle(android.graphics.Paint.Style.FILL);
+    }
     if(isShown())postInvalidateDelayed(80);
    }
   };
