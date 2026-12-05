@@ -1979,6 +1979,16 @@ public class MainActivity extends Activity {
   applySectionIndent(out);
   for(int i=closingRanges.size()-1;i>=0;i--){int[] range=closingRanges.get(i);out.delete(range[0],range[1]);}
   applyBoxSpans(out);
+  // Display-only capsules for standalone bold hash headings; keep saved text intact.
+  java.util.regex.Matcher hashHeadings=java.util.regex.Pattern.compile("(?m)^[ \\t]*#([ \\t]*[^#\\r\\n]+)$").matcher(out.toString());
+  while(hashHeadings.find()){
+   int a=hashHeadings.start(),b=hashHeadings.end(),first=hashHeadings.start(1);
+   while(first<b&&Character.isWhitespace(out.charAt(first)))first++;
+   int last=b;while(last>first&&Character.isWhitespace(out.charAt(last-1)))last--;
+   if(first>=last||(richMask(out,first,last)&android.graphics.Typeface.BOLD)==0)continue;
+   out.setSpan(new PagedLectureHeadingSpan(out.subSequence(first,last).toString()),a,b,33);
+   out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),a,b,33);
+  }
   if(out.length()>0&&!prefs.getBoolean("reader_wide_spacing",false))out.setSpan(new CompactLatinReadingSpan(keepLastLineDescent),0,out.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   applyArabicReadingGaps(out);
   return out;
@@ -2952,7 +2962,7 @@ public class MainActivity extends Activity {
     // Keep spacing attached to the heading so column balancing cannot orphan a spacer.
     int sectionGap=(hasContent?8:0)+Math.min(4,extra*2);
     LinearLayout headingBand=new LinearLayout(this);headingBand.setGravity(Gravity.CENTER);headingBand.setPadding(0,dp(1+sectionGap),0,dp(3));
-    TextView sectionTitle=text(names.get(i).trim().toUpperCase(java.util.Locale.ROOT),13);sectionTitle.setGravity(Gravity.CENTER);sectionTitle.setTypeface(null,android.graphics.Typeface.BOLD);sectionTitle.setTextColor(0xff216e4e);sectionTitle.setIncludeFontPadding(false);sectionTitle.setPadding(dp(9),dp(2),dp(9),dp(2));android.graphics.drawable.GradientDrawable sectionFrame=rounded(0xffedf4eb,0xffc5ae76,8);sectionFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);sectionTitle.setBackground(sectionFrame);headingBand.addView(sectionTitle,new LinearLayout.LayoutParams(-2,-2));body.addView(headingBand,new LinearLayout.LayoutParams(-1,-2));
+    TextView sectionTitle=text(names.get(i).trim().toUpperCase(java.util.Locale.ROOT),15);sectionTitle.setGravity(Gravity.CENTER);sectionTitle.setTypeface(null,android.graphics.Typeface.BOLD);sectionTitle.setTextColor(0xff216e4e);sectionTitle.setIncludeFontPadding(false);sectionTitle.setPadding(dp(9),dp(2),dp(9),dp(2));android.graphics.drawable.GradientDrawable sectionFrame=rounded(0xffedf4eb,0xffc5ae76,8);sectionFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);sectionTitle.setBackground(sectionFrame);headingBand.addView(sectionTitle,new LinearLayout.LayoutParams(-2,-2));body.addView(headingBand,new LinearLayout.LayoutParams(-1,-2));
     renderBoxReading(body,content,size,key);hasContent=true;pendingBlank=Math.max(0,trailing-1);
    }
    return;
@@ -4472,7 +4482,7 @@ public class MainActivity extends Activity {
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
   final String title;
   PagedLectureHeadingSpan(String title){this.title=title;}
-  android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(dp(13));return q;}
+  android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    android.graphics.Paint q=headingPaint(p);
    if(fm!=null){fm.ascent=(int)Math.floor(q.ascent())-dp(4);fm.descent=(int)Math.ceil(q.descent())+dp(4);fm.top=fm.ascent;fm.bottom=fm.descent;}
