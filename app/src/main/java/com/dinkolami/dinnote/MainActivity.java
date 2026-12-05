@@ -454,7 +454,7 @@ public class MainActivity extends Activity {
  int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+0.5f);}
  android.graphics.drawable.GradientDrawable silverGradient(int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xffffffff,0xfffcfcfd,0xfff1f2f4});d.setCornerRadius(dp(radius));d.setStroke(dp(1),0xffe1e4e8);return d;}
- android.graphics.drawable.GradientDrawable subtleNoteBorder(int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(Color.WHITE);d.setCornerRadius(dp(radius));d.setStroke(dp(0.5f),0xffe5e7eb);return d;}
+ android.graphics.drawable.GradientDrawable subtleNoteBorder(int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(Color.WHITE);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,dp(0.5f)),0xffd0d7de);return d;}
  TextView dashboardText(String value,int size,boolean bold){TextView t=text(value,size);t.setPadding(dp(10),dp(8),dp(10),dp(8));if(bold)t.setTypeface(null,1);return t;}
  LinearLayout dashboardCard(){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(Color.WHITE);bg.setCornerRadius(dp(17));bg.setStroke(dp(1),0xffe1e5e4);c.setBackground(bg);c.setElevation(dp(3));return c;}
  void applyTouchFeedback(View view){
@@ -1154,7 +1154,7 @@ public class MainActivity extends Activity {
  }
  android.graphics.drawable.GradientDrawable rounded(int fill,int stroke,int radius){
   android.graphics.drawable.GradientDrawable d=isGoldBorder(stroke)?new GoldGlowDrawable(radius):new android.graphics.drawable.GradientDrawable();
-  d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+  d.setColor(fill);d.setCornerRadius(dp(radius));int red=(stroke>>16)&255,green=(stroke>>8)&255,blue=stroke&255;boolean lightGray=(stroke>>>24)==255&&red>=175&&red<=240&&Math.max(red,Math.max(green,blue))-Math.min(red,Math.min(green,blue))<=18;d.setStroke(lightGray?Math.max(1,dp(0.5f)):dp(1),lightGray?0xffd0d7de:stroke);return d;
  }
 
  void showDashboardNotes(LinearLayout page,boolean important){View view=page.findViewWithTag("dashboard_notes");if(view instanceof LinearLayout)populateDashboardNotes((LinearLayout)view,important);}
@@ -4217,7 +4217,7 @@ public class MainActivity extends Activity {
    if(box!=null&&offset<=box.headEnd){editor.setSelection(box.headEnd);return manageCurrentBox();}
    return false;
   });
-  editor.setGravity(Gravity.TOP);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
+  editor.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);editor.setGravity(Gravity.TOP|new int[]{Gravity.LEFT,Gravity.CENTER_HORIZONTAL,Gravity.RIGHT}[Math.max(0,Math.min(2,prefs.getInt("editor_text_alignment",0)))]);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
   // Preserve the system caret drawable; custom GradientDrawable cursors were invisible on device.
   editor.setPadding(dp(16),dp(10),dp(16),dp(12));editor.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
   formatBar.setTag("editor_format_toolbar");
@@ -4242,6 +4242,13 @@ public class MainActivity extends Activity {
   italicButton.setTypeface(null,android.graphics.Typeface.ITALIC);italicButton.setContentDescription("Condong: tandakan teks terpilih");
   // Keep underline next to bold and italic, visible before horizontally scrolled list tools.
   Button underlineButton=action("U̲",formatBar,()->applyLiveStyle(4));
+  Button alignmentButton=action("≡",formatBar,()->new AlertDialog.Builder(this).setTitle("Penjajaran teks").setItems(new String[]{"Kiri","Tengah","Kanan"},(d,i)->{
+   if(editor==null)return;
+   editor.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
+   editor.setGravity(Gravity.TOP|new int[]{Gravity.LEFT,Gravity.CENTER_HORIZONTAL,Gravity.RIGHT}[i]);
+   prefs.edit().putInt("editor_text_alignment",i).apply();
+  }).show());
+  alignmentButton.setContentDescription("Penjajaran teks: kiri, tengah, kanan");
   Button colorButton=action("A̲",formatBar,()->showFontColorPicker());colorButton.setTextColor(0xffa42e2e);colorButton.setContentDescription("Warna tulisan");
   Button dividerButton=action("✿",formatBar,()->showDividerPicker());
   dividerButton.setTextColor(0xff176b47);dividerButton.setContentDescription("Pilih pemisah perenggan Islamik");
