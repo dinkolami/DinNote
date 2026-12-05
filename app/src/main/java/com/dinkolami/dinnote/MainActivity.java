@@ -6491,6 +6491,38 @@ public class MainActivity extends Activity {
  void leaveMatanIndex(){
   tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openHomeSafely();
  }
+ void dutIndexSettings(String key,int current){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(18),dp(8),dp(18),dp(8));
+  android.widget.CheckBox enabled=new android.widget.CheckBox(this);enabled.setText("Indeks bertingkat");enabled.setChecked(prefs.getBoolean("dut_tree_"+key,isQuranDut(key)));panel.addView(enabled);
+  EditText first=new EditText(this),second=new EditText(this);first.setSingleLine(true);second.setSingleLine(true);first.setHint("Nama peringkat 1");second.setHint("Nama peringkat 2");first.setText(prefs.getString("dut_tree_first_"+key,isQuranDut(key)?"Juzu'":"Bahagian"));second.setText(prefs.getString("dut_tree_second_"+key,isQuranDut(key)?"Surah":"Bab"));panel.addView(first);panel.addView(second);
+  new AlertDialog.Builder(this).setTitle("Tetapan indeks").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{prefs.edit().putBoolean("dut_tree_"+key,enabled.isChecked()).putString("dut_tree_first_"+key,first.getText().toString()).putString("dut_tree_second_"+key,second.getText().toString()).apply();showMatanBook(key,current);}).show();
+ }
+ String[] dutPageGroups(String key,org.json.JSONObject item){
+  String first=item.optString("tree_first"),second=item.optString("tree_second");
+  if(isQuranDut(key)){
+   String title=item.optString("title");java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?i)^(.+?)\\s*[·:–-]\\s*ayat\\s*(\\d+)").matcher(title);
+   if(m.find()){String surah=m.group(1).trim();int ayat=0;try{ayat=Integer.parseInt(m.group(2));}catch(Exception ignored){}
+    if(second.isEmpty())second=surah;
+    String normalized=surah.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]","");
+    if(first.isEmpty()&&(normalized.equals("alfatihah")||normalized.equals("alfaatihah")||normalized.equals("albaqarah")&&ayat<=141))first="Juzu' 1";
+    if(first.isEmpty()&&normalized.equals("albaqarah")&&ayat>=142&&ayat<=252)first="Juzu' 2";
+   }
+  }
+  return new String[]{first.isEmpty()?prefs.getString("dut_tree_first_"+key,"Bahagian")+" — Belum disusun":first,second.isEmpty()?prefs.getString("dut_tree_second_"+key,"Bab")+" — Belum disusun":second};
+ }
+ void dutGroupEditor(String key,org.json.JSONObject item,Runnable refresh){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));EditText a=new EditText(this),b=new EditText(this);a.setSingleLine(true);b.setSingleLine(true);a.setHint(prefs.getString("dut_tree_first_"+key,isQuranDut(key)?"Juzu'":"Bahagian"));b.setHint(prefs.getString("dut_tree_second_"+key,isQuranDut(key)?"Surah":"Bab"));a.setText(item.optString("tree_first"));b.setText(item.optString("tree_second"));panel.addView(a);panel.addView(b);
+  new AlertDialog.Builder(this).setTitle("Kumpulan halaman").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{try{item.put("tree_first",a.getText().toString().trim());item.put("tree_second",b.getText().toString().trim());refresh.run();}catch(Exception ignored){}}).show();
+ }
+ void dutTreeRows(String key,LinearLayout list,org.json.JSONArray entries,int current,android.widget.PopupWindow popup,String query,java.util.Set<String> expanded){
+  list.removeAllViews();java.util.LinkedHashMap<String,java.util.LinkedHashMap<String,java.util.ArrayList<Integer>>> groups=new java.util.LinkedHashMap<>();
+  for(int i=0;i<entries.length();i++){org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;String[] g=dutPageGroups(key,item);if(!query.isEmpty()&&!(g[0]+" "+g[1]+" "+item.optString("title")).toLowerCase(java.util.Locale.ROOT).contains(query))continue;groups.computeIfAbsent(g[0],x->new java.util.LinkedHashMap<>()).computeIfAbsent(g[1],x->new java.util.ArrayList<>()).add(i);}
+  for(String a:groups.keySet()){String ak="A:"+a;boolean open=expanded.contains(ak)||!query.isEmpty();TextView h=text((open?"▾  ":"▸  ")+a,15);h.setPadding(dp(8),dp(10),dp(8),dp(10));h.setTextColor(0xff176b47);list.addView(h);h.setOnClickListener(v->{if(!expanded.add(ak))expanded.remove(ak);dutTreeRows(key,list,entries,current,popup,query,expanded);});if(!open)continue;
+   for(String b:groups.get(a).keySet()){String bk=ak+" / "+b;boolean sub=expanded.contains(bk)||!query.isEmpty();TextView t=text((sub?"▾  ":"▸  ")+b,14);t.setPadding(dp(22),dp(8),dp(8),dp(8));list.addView(t);t.setOnClickListener(v->{if(!expanded.add(bk))expanded.remove(bk);dutTreeRows(key,list,entries,current,popup,query,expanded);});if(!sub)continue;
+    for(int p:groups.get(a).get(b)){org.json.JSONObject item=entries.optJSONObject(p);TextView row=text((p+1)+". "+item.optString("title"),14);row.setPadding(dp(36),dp(8),dp(8),dp(8));if(p==current)row.setBackgroundColor(0xffe7f2eb);list.addView(row);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
+   }
+  }
+ }
  void manageDutPages(String key,int current){
   org.json.JSONArray original=matanEntries(key);
   java.util.ArrayList<org.json.JSONObject> items=new java.util.ArrayList<>();
@@ -6512,6 +6544,7 @@ public class MainActivity extends Activity {
    TextView label=text((i+1)+". "+(title.isEmpty()?dutLabels(key)[7]+" "+(i+1):title),14);label.setPadding(dp(4),dp(10),dp(4),dp(10));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    if(i>0)matanAction("↑","Pindah ke atas",row,()->{java.util.Collections.swap(items,pos,pos-1);refresh[0].run();});
    if(i+1<items.size())matanAction("↓","Pindah ke bawah",row,()->{java.util.Collections.swap(items,pos,pos+1);refresh[0].run();});
+   if(prefs.getBoolean("dut_tree_"+key,isQuranDut(key))&&item!=null)matanAction("≡","Kumpulan halaman",row,()->dutGroupEditor(key,item,refresh[0]));
    matanAction("+","Sisip halaman",row,()->new AlertDialog.Builder(this).setTitle("Sisip halaman").setItems(new String[]{"Sebelum halaman ini","Selepas halaman ini"},(d,w)->{int at=pos+w;items.add(at,new org.json.JSONObject());save.accept(at);}).show());
   }};
   refresh[0].run();dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->save.accept(-1));
@@ -6545,12 +6578,18 @@ public class MainActivity extends Activity {
   LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);android.graphics.drawable.GradientDrawable popupBg=new android.graphics.drawable.GradientDrawable();popupBg.setColor(0xfffdfcf9);popupBg.setCornerRadius(dp(16));popupBg.setStroke(dp(1),0xffeeeeea);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
   android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(popupBg);popup.setOutsideTouchable(true);popup.setElevation(dp(5));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
   
-  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((dutLabels(key)[6])+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("↕","Susun Halaman",indexBar,()->{popup.dismiss();manageDutPages(key,index);});matanAction("+","Tambah "+dutLabels(key)[7],indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
+  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((dutLabels(key)[6])+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("⚙","Tetapan indeks",indexBar,()->{popup.dismiss();dutIndexSettings(key,index);});matanAction("↕","Susun Halaman",indexBar,()->{popup.dismiss();manageDutPages(key,index);});matanAction("+","Tambah "+dutLabels(key)[7],indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari "+dutLabels(key)[7]);android.graphics.drawable.GradientDrawable searchBg=new android.graphics.drawable.GradientDrawable();searchBg.setColor(0xfff3f4f1);searchBg.setCornerRadius(dp(12));searchBg.setStroke(dp(1),0xffe5e8e3);search.setBackground(searchBg);search.setPadding(dp(12),dp(8),dp(12),dp(8));dropdown.addView(search);
   ScrollView indexScroll=new ScrollView(this);indexScroll.setVerticalScrollBarEnabled(false);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
+  if(prefs.getBoolean("dut_tree_"+key,isQuranDut(key))){
+   java.util.Set<String> expanded=new java.util.HashSet<>();org.json.JSONObject selectedItem=entries.optJSONObject(index);if(selectedItem!=null){String[] g=dutPageGroups(key,selectedItem);expanded.add("A:"+g[0]);expanded.add("A:"+g[0]+" / "+g[1]);}
+   dutTreeRows(key,list,entries,index,popup,"",expanded);
+   search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){dutTreeRows(key,list,entries,index,popup,x.toString().toLowerCase(java.util.Locale.ROOT),expanded);}public void afterTextChanged(android.text.Editable x){}});
+  }else{
   for(int n=0;n<count;n++){final int p=n;org.json.JSONObject entry=entries.optJSONObject(n);String title=entry==null?"":entry.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?dutLabels(key)[7]+" "+(n+1):title),15);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(n==index?0xffe7f2eb:0xfffdfcf9);rowBg.setCornerRadius(dp(8));rowBg.setStroke(dp(1),n==index?0xffdcebe0:0xfff0efeb);row.setBackground(rowBg);row.setPadding(dp(10),dp(7),dp(10),dp(7));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.topMargin=dp(2);list.addView(row,rowParams);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
   search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence x,int a,int c,int f){}public void onTextChanged(CharSequence x,int a,int b,int c){for(int n=0;n<list.getChildCount();n++){TextView row=(TextView)list.getChildAt(n);row.setVisibility(row.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(x.toString().toLowerCase(java.util.Locale.ROOT))?View.VISIBLE:View.GONE);}}public void afterTextChanged(android.text.Editable x){}});
   
+  }
   LinearLayout modes=new LinearLayout(this);page.addView(modes);
   boolean reading=prefs.getBoolean("matan_reading_"+key,false);
   String[] modeNames={"▤  "+dutLabels(key)[0],"▥  "+dutLabels(key)[1]};
