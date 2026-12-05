@@ -4329,6 +4329,7 @@ public class MainActivity extends Activity {
   dividerButton.setTextColor(0xff176b47);dividerButton.setContentDescription("Pilih pemisah perenggan Islamik");
   Button fontButton=action("Aa",formatBar,()->showSelectedFontSize());
   fontButton.setContentDescription("Saiz tulisan terpilih");
+  Button tableButton=action("▦",formatBar,()->insertSimpleTable());tableButton.setContentDescription("Masukkan jadual");
   Button boxButton=action("▣",formatBar,()->showTextBoxPicker());
   boxButton.setOnLongClickListener(v->{if(!manageCurrentBox(true))showTextBoxPicker();return true;});boxButton.setTextColor(0xff176b47);boxButton.setContentDescription("Format kotak atau tulisan biasa");
   Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown","☐  Checklist"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else if(i==3)insertEditorText("@# ");else insertEditorText("☐ ");}).show());
@@ -5013,12 +5014,18 @@ public class MainActivity extends Activity {
   body.addView(table,new LinearLayout.LayoutParams(-1,-2));
  }
  void editSimpleTable(String key,String raw){
-  if(key==null||!prefs.contains(key))return;
-  String source=prefs.getString(key,"");int offset=source.indexOf(raw);
-  if(offset<0||source.indexOf(raw,offset+raw.length())>=0){Toast.makeText(this,"Jadual tidak unik. Gunakan Edit Penuh.",Toast.LENGTH_SHORT).show();return;}
+  editSimpleTable(key,raw,null);
+ }
+ void insertSimpleTable(){if(editor==null)return;editSimpleTable(selected,"|  |  |\n|---|---|\n|  |  |",editor);}
+ void editSimpleTable(String key,String raw,EditText target){
+  final boolean inserting=target!=null;
+  if(!inserting&&(key==null||!prefs.contains(key)))return;
+  String source=inserting?"":prefs.getString(key,"");int offset=source.indexOf(raw);
+  final int start=inserting?Math.max(0,target.getSelectionStart()):0,end=inserting?Math.max(0,target.getSelectionEnd()):0;
+  if(!inserting&&(offset<0||source.indexOf(raw,offset+raw.length())>=0)){Toast.makeText(this,"Jadual tidak unik. Gunakan Edit Penuh.",Toast.LENGTH_SHORT).show();return;}
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   TextView label=text("Lebar kolum",14);panel.addView(label);
-  SeekBar ratio=new SeekBar(this);ratio.setMax(60);ratio.setProgress(prefs.getInt("simple_table_ratio_"+key,25)-20);panel.addView(ratio);
+  SeekBar ratio=new SeekBar(this);ratio.setMax(60);ratio.setProgress((inserting?25:prefs.getInt("simple_table_ratio_"+key,25))-20);panel.addView(ratio);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows);
   java.util.ArrayList<EditText[]> fields=new java.util.ArrayList<>();
   java.util.function.Consumer<String[]> add=cells->{LinearLayout row=new LinearLayout(this);row.setOrientation(0);EditText[] pair=new EditText[2];for(int j=0;j<2;j++){EditText e=new EditText(this);e.setText(cells[j].trim());e.setTextSize(15);e.setGravity(Gravity.TOP);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(rounded(0x00ffffff,0xffd0d7d2,4));e.setPadding(dp(5),dp(5),dp(5),dp(5));pair[j]=e;row.addView(e,new LinearLayout.LayoutParams(0,-2,j==0?25:75));}fields.add(pair);rows.addView(row);};
@@ -5029,7 +5036,7 @@ public class MainActivity extends Activity {
   Button minus=new Button(this);minus.setText("− Baris terakhir");minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});panel.addView(minus);resize.run();
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit jadual").setView(scroll).setNegativeButton("Batal",null).setPositiveButton("Save",null).create();
-  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt("simple_table_ratio_"+key,20+ratio.getProgress()).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);}));
+  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(inserting){if(editor!=target){dialog.dismiss();return;}int lo=Math.min(Math.min(start,end),target.length()),hi=Math.min(Math.max(start,end),target.length());target.getText().replace(lo,hi,"\n"+out.toString()+"\n");save();if(selected!=null)prefs.edit().putInt("simple_table_ratio_"+selected,20+ratio.getProgress()).apply();dialog.dismiss();return;}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt("simple_table_ratio_"+key,20+ratio.getProgress()).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);}));
   dialog.show();
  }
  void addTableAwareParagraph(LinearLayout body,String source,int size,String key,int firstLine){
