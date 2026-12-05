@@ -6538,12 +6538,32 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));EditText a=new EditText(this),b=new EditText(this);a.setSingleLine(true);b.setSingleLine(true);a.setHint(prefs.getString("dut_tree_first_"+key,isQuranDut(key)?"Juzu'":"Bahagian"));b.setHint(prefs.getString("dut_tree_second_"+key,isQuranDut(key)?"Surah":"Bab"));a.setText(item.optString("tree_first"));b.setText(item.optString("tree_second"));panel.addView(a);panel.addView(b);
   new AlertDialog.Builder(this).setTitle("Kumpulan halaman").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{try{item.put("tree_first",a.getText().toString().trim());item.put("tree_second",b.getText().toString().trim());refresh.run();}catch(Exception ignored){}}).show();
  }
+ void dutTreeActions(String key,int current,android.widget.PopupWindow popup,String first,String second,int pageIndex,String name){
+  new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Tukar Nama","Padam"},(d,choice)->{
+   if(choice==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(name);
+    new AlertDialog.Builder(this).setTitle("Tukar Nama").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dd,w)->{String value=input.getText().toString().trim();if(!value.isEmpty())dutTreeChange(key,current,popup,first,second,pageIndex,value);}).show();
+   }else new AlertDialog.Builder(this).setTitle("Padam "+name+"?").setMessage(pageIndex>=0?"Halaman ini akan dipadam secara kekal.":"Semua halaman dalam kumpulan ini akan dipadam secara kekal.").setNegativeButton("Batal",null).setPositiveButton("Padam",(dd,w)->dutTreeChange(key,current,popup,first,second,pageIndex,null)).show();
+  }).show();
+ }
+ void dutTreeChange(String key,int current,android.widget.PopupWindow popup,String first,String second,int pageIndex,String rename){
+  try{org.json.JSONArray old=matanEntries(key),result=new org.json.JSONArray();int next=0;
+   for(int i=0;i<old.length();i++){org.json.JSONObject item=old.optJSONObject(i);if(item==null)continue;String[] group=dutPageGroups(key,item);
+    boolean match=pageIndex>=0?i==pageIndex:first.equals(group[0])&&(second==null||second.equals(group[1]));
+    if(match&&rename==null)continue;
+    if(match){if(pageIndex>=0)item.put("title",rename);else if(second==null){item.put("tree_first",rename);item.put("tree_second",group[1]);}else{item.put("tree_first",group[0]);item.put("tree_second",rename);}}
+    if(i<=current)next=result.length();result.put(item);
+   }
+   next=Math.max(0,Math.min(next,result.length()-1));
+   if(!prefs.edit().putString(key,result.toString()).putInt("matan_last_"+key,next).putLong("updated_"+key,System.currentTimeMillis()).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();return;}
+   popup.dismiss();showMatanBook(key,next);
+  }catch(Exception ex){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
+ }
  void dutTreeRows(String key,LinearLayout list,org.json.JSONArray entries,int current,android.widget.PopupWindow popup,String query,java.util.Set<String> expanded){
   list.removeAllViews();java.util.LinkedHashMap<String,java.util.LinkedHashMap<String,java.util.ArrayList<Integer>>> groups=new java.util.LinkedHashMap<>();
   for(int i=0;i<entries.length();i++){org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;String[] g=dutPageGroups(key,item);if(!query.isEmpty()&&!(g[0]+" "+g[1]+" "+item.optString("title")).toLowerCase(java.util.Locale.ROOT).contains(query))continue;groups.computeIfAbsent(g[0],x->new java.util.LinkedHashMap<>()).computeIfAbsent(g[1],x->new java.util.ArrayList<>()).add(i);}
-  for(String a:groups.keySet()){String ak="A:"+a;boolean open=expanded.contains(ak)||!query.isEmpty();TextView h=text((open?"▾  ":"▸  ")+a,15);h.setPadding(dp(8),dp(10),dp(8),dp(10));h.setTextColor(0xff176b47);list.addView(h);h.setOnClickListener(v->{if(!expanded.add(ak))expanded.remove(ak);dutTreeRows(key,list,entries,current,popup,query,expanded);});if(!open)continue;
-   for(String b:groups.get(a).keySet()){String bk=ak+" / "+b;boolean sub=expanded.contains(bk)||!query.isEmpty();TextView t=text((sub?"▾  ":"▸  ")+b,14);t.setPadding(dp(22),dp(8),dp(8),dp(8));list.addView(t);t.setOnClickListener(v->{if(!expanded.add(bk))expanded.remove(bk);dutTreeRows(key,list,entries,current,popup,query,expanded);});if(!sub)continue;
-    for(int p:groups.get(a).get(b)){org.json.JSONObject item=entries.optJSONObject(p);TextView row=text((p+1)+". "+item.optString("title"),14);row.setPadding(dp(36),dp(8),dp(8),dp(8));if(p==current)row.setBackgroundColor(0xffe7f2eb);list.addView(row);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
+  for(String a:groups.keySet()){String ak="A:"+a;boolean open=expanded.contains(ak)||!query.isEmpty();TextView h=text((open?"▾  ":"▸  ")+a,15);h.setPadding(dp(8),dp(10),dp(8),dp(10));h.setTextColor(0xff176b47);list.addView(h);h.setOnLongClickListener(v->{dutTreeActions(key,current,popup,a,null,-1,a);return true;});h.setOnClickListener(v->{if(!expanded.add(ak))expanded.remove(ak);dutTreeRows(key,list,entries,current,popup,query,expanded);});if(!open)continue;
+   for(String b:groups.get(a).keySet()){String bk=ak+" / "+b;boolean sub=expanded.contains(bk)||!query.isEmpty();TextView t=text((sub?"▾  ":"▸  ")+b,14);t.setPadding(dp(22),dp(8),dp(8),dp(8));list.addView(t);t.setOnLongClickListener(v->{dutTreeActions(key,current,popup,a,b,-1,b);return true;});t.setOnClickListener(v->{if(!expanded.add(bk))expanded.remove(bk);dutTreeRows(key,list,entries,current,popup,query,expanded);});if(!sub)continue;
+    for(int p:groups.get(a).get(b)){org.json.JSONObject item=entries.optJSONObject(p);TextView row=text((p+1)+". "+item.optString("title"),14);row.setPadding(dp(36),dp(8),dp(8),dp(8));if(p==current)row.setBackgroundColor(0xffe7f2eb);list.addView(row);row.setOnLongClickListener(v->{dutTreeActions(key,current,popup,a,b,p,item.optString("title"));return true;});row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
    }
   }
  }
