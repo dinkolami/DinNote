@@ -4511,7 +4511,7 @@ public class MainActivity extends Activity {
  class BoxBodySpan implements android.text.style.LineBackgroundSpan {
   final int bg,ink,first,last,depth;final boolean quote;
   final android.graphics.Paint reusablePaint=new android.graphics.Paint(3);
-  BoxBodySpan(NoteBoxes.Box box,int b,int i,int z){bg=b;ink=i;first=box.start;last=z;depth=box.depth;quote=box.quote;}
+  BoxBodySpan(NoteBoxes.Box box,int b,int i,int z){bg=b;ink=i;first=box.start;last=z;depth=box.depth;quote=box.quote||box.kind==NoteBoxes.Kind.HIKMAH;}
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
    // Span offsets are rebased when a paginated reader takes a subsequence.
    int actualFirst=first,actualLast=last;
@@ -4604,12 +4604,13 @@ public class MainActivity extends Activity {
   NoteBoxes.Document document=NoteBoxes.parse(value.toString());
   for(NoteBoxes.Box box:document.boxes){
    int tail=box.closed?box.closeEnd:box.bodyEnd;
-   int ink=box.quote?QUOTE_LABEL:legacyBoxInk(box.kind);
+   boolean plainFrame=box.quote||box.kind==NoteBoxes.Kind.HIKMAH;
+   int ink=plainFrame?QUOTE_LABEL:legacyBoxInk(box.kind);
    String label=boxLabel(box);
-   value.setSpan(new BoxMarkerSpan(label,ink,box.quote),box.start,box.headEnd,33);
-   if(box.closed)value.setSpan(new BoxMarkerSpan("",ink,box.quote),box.bodyEnd,box.closeEnd,33);
+   value.setSpan(new BoxMarkerSpan(label,ink,plainFrame),box.start,box.headEnd,33);
+   if(box.closed)value.setSpan(new BoxMarkerSpan("",ink,plainFrame),box.bodyEnd,box.closeEnd,33);
    if(tail>box.start)value.setSpan(new BoxBodySpan(box,legacyBoxBackground(box.kind),ink,tail),box.start,tail,33);
-   int insetStart=box.quote?box.start:box.bodyStart;
+   int insetStart=plainFrame?box.start:box.bodyStart;
    if(insetStart<box.bodyEnd)value.setSpan(new BoxInsetSpan(),insetStart,box.bodyEnd,33);
    int from=box.bodyStart;
    for(NoteBoxes.Box child:box.children){
@@ -4651,7 +4652,7 @@ public class MainActivity extends Activity {
  }
  View islamicOrnamentView(final String kind){
   View v=new View(this){
-   @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=getWidth()*0.90f;if(w>0)drawIslamicOrnament(c,(getWidth()-w)/2f,getHeight()/2f,w,kind);}
+   @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=Math.min(dp(270),getWidth()*0.90f);if(w>0)drawIslamicOrnament(c,(getWidth()-w)/2f,getHeight()/2f,w,kind);}
   };v.setContentDescription("Pemisah "+kind);return v;
  }
  void drawIslamicOrnament(android.graphics.Canvas c,float x,float y,float w,String kind){
@@ -5053,7 +5054,8 @@ public class MainActivity extends Activity {
   dialog.show();
  }
  void renderNoteBox(LinearLayout body,String source,NoteBoxes.Box box,int fontSize,java.util.function.IntConsumer editBox){
-  LinearLayout panel=box.quote?new LinearLayout(this):new LinearLayout(this){
+  boolean plainFrame=box.quote||box.kind==NoteBoxes.Kind.HIKMAH;
+  LinearLayout panel=plainFrame?new LinearLayout(this):new LinearLayout(this){
    final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    @Override protected void dispatchDraw(android.graphics.Canvas canvas){
     super.dispatchDraw(canvas);
@@ -5075,7 +5077,7 @@ public class MainActivity extends Activity {
    }
   };
   panel.setOrientation(LinearLayout.VERTICAL);
-  if(box.quote){
+  if(plainFrame){
    android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();
    border.setColor(Color.TRANSPARENT);
    border.setCornerRadius(dp(4));
@@ -5091,8 +5093,8 @@ public class MainActivity extends Activity {
    if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffd0d7de);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(9),dp(3),dp(6),dp(3));
   }
 
-  TextView label=text((box.quote?"":"❖  ")+boxLabel(box),11);
-  label.setTextColor(box.quote?QUOTE_LABEL:legacyBoxInk(box.kind));
+  TextView label=text((plainFrame?"":"❖  ")+boxLabel(box),11);
+  label.setTextColor(plainFrame?QUOTE_LABEL:legacyBoxInk(box.kind));
   label.setIncludeFontPadding(false);label.setPadding(0,0,0,dp(box.kind==NoteBoxes.Kind.HIKMAH?10:4));
   if(editBox==null)panel.addView(label,new LinearLayout.LayoutParams(-1,-2));
   else{
@@ -5166,7 +5168,7 @@ public class MainActivity extends Activity {
    addPlainBoxParagraph(body,value.substring(start,ornaments.start()).replaceFirst("[ \\t\\r\\n]+$",""),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
    body.addView(islamicOrnamentView(ornaments.group(1)),new LinearLayout.LayoutParams(-1,dp(34)));
    start=ornaments.end();
-   while(start<value.length()&&Character.isWhitespace(value.charAt(start)))start++;
+   while(start<value.length()&&(value.charAt(start)=='\n'||value.charAt(start)=='\r'||value.charAt(start)==' '||value.charAt(start)=='\t'))start++;
   }
   addPlainBoxParagraph(body,value.substring(start),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
  }
