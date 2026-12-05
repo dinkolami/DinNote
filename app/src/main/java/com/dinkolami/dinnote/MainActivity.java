@@ -4521,11 +4521,11 @@ public class MainActivity extends Activity {
    }
    q.setColor(bg);c.drawRect(l,top,r,bottom,q);
    float period=dp(360),center=(android.os.SystemClock.uptimeMillis()%8500L)/8500f*period;
-   int dark=bg==0xfff3f3f2?0xff737976:ink==0xff176b47?0xff438b65:0xffb49a5d;
-   int light=bg==0xfff3f3f2?0xfff5f6f5:ink==0xff176b47?0xffa5f5bb:0xffffe49a;
+   int dark=(bg==0xfff3f3f2||bg==0xfff8f8f7)?0xff737976:ink==0xff176b47?0xff438b65:0xffb49a5d;
+   int light=(bg==0xfff3f3f2||bg==0xfff8f8f7)?0xfff5f6f5:ink==0xff176b47?0xffa5f5bb:0xffffe49a;
    q.setShader(new android.graphics.LinearGradient(0,center-period/2,0,center+period/2,new int[]{dark,light,dark},null,android.graphics.Shader.TileMode.REPEAT));
    c.drawRect(l,top,l+dp(3),bottom,q);q.setShader(null);
-   if(bg==0xfff3f3f2){
+   if((bg==0xfff3f3f2||bg==0xfff8f8f7)){
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.5f),h=w/2f;
     float x1=l+h,x2=r-h, y1=top+(head?h:0),y2=bottom-(tail?h:0);
     float rad=Math.min(dp(4),Math.min((x2-x1)/2f,(y2-y1)/2f));
@@ -4551,7 +4551,7 @@ public class MainActivity extends Activity {
  static final NoteBoxes.Kind[] QUOTE_KINDS={NoteBoxes.Kind.FIRMAN,NoteBoxes.Kind.SABDA,NoteBoxes.Kind.SAHABAT,NoteBoxes.Kind.ULAMA};
 
  int legacyBoxBackground(NoteBoxes.Kind kind){
-  return kind==NoteBoxes.Kind.FIRMAN?0xfffaf8f0:kind==NoteBoxes.Kind.SABDA?0xfff0f8f2:0xfff3f3f2;
+  return kind==NoteBoxes.Kind.FIRMAN?0xfffaf8f0:kind==NoteBoxes.Kind.SABDA?0xfff0f8f2:kind==NoteBoxes.Kind.HIKMAH?0xfff8f8f7:0xfff3f3f2;
  }
  int legacyBoxInk(NoteBoxes.Kind kind){
   return kind==NoteBoxes.Kind.FIRMAN?0xff96783e:kind==NoteBoxes.Kind.SABDA?0xff176b47:0xff666b68;
