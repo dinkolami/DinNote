@@ -4318,6 +4318,8 @@ public class MainActivity extends Activity {
   Button colorButton=action("A̲",formatBar,()->showFontColorPicker());colorButton.setTextColor(0xffa42e2e);colorButton.setContentDescription("Warna tulisan");
   Button dividerButton=action("✿",formatBar,()->showDividerPicker());
   dividerButton.setTextColor(0xff176b47);dividerButton.setContentDescription("Pilih pemisah perenggan Islamik");
+  Button fontButton=action("Aa",formatBar,()->showSelectedFontSize());
+  fontButton.setContentDescription("Saiz tulisan terpilih");
   Button boxButton=action("▣",formatBar,()->showTextBoxPicker());
   boxButton.setOnLongClickListener(v->{if(!manageCurrentBox(true))showTextBoxPicker();return true;});boxButton.setTextColor(0xff176b47);boxButton.setContentDescription("Format kotak atau tulisan biasa");
   Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown","☐  Checklist"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else if(i==3)insertEditorText("@# ");else insertEditorText("☐ ");}).show());
@@ -4341,8 +4343,6 @@ public class MainActivity extends Activity {
   Button goBottomButton=action("⤓",formatBar,()->jumpEditorBoundary(true,editorMomentum));
   goBottomButton.setContentDescription("Ke akhir kandungan");goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
-  Button fontButton=action("Aa",formatBar,()->showSelectedFontSize());
-  fontButton.setContentDescription("Saiz tulisan terpilih");
   // Uniform compact emerald buttons; formatting is highlighted while the caret is inside markup.
   // One shared editor toolbar for Nota and Maktabah: identical actions, order and sizing.
   Button[] formatButtons={boldButton,italicButton,bulletButton,numberedButton,checklistButton,underlineButton,dividerButton,fontButton};
