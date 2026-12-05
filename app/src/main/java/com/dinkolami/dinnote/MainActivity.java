@@ -1804,6 +1804,13 @@ public class MainActivity extends Activity {
   java.util.ArrayList<int[]> cr=new java.util.ArrayList<>();
   while(colors.find())cr.add(new int[]{colors.start(),colors.start(2),colors.end(2),colors.end(),(int)(0xff000000L|Long.parseLong(colors.group(1),16))});
   for(int j=cr.size()-1;j>=0;j--){int[] p=cr.get(j);out.delete(p[2],p[3]);out.delete(p[0],p[1]);if(p[2]>p[1])out.setSpan(new UserFontColorSpan(p[4]),p[0],p[0]+p[2]-p[1],33);}
+  java.util.regex.Matcher align=java.util.regex.Pattern.compile("(?m)^<align=([012])>").matcher(out.toString());
+  java.util.ArrayList<int[]> alignments=new java.util.ArrayList<>();
+  while(align.find())alignments.add(new int[]{align.start(),align.end(),Integer.parseInt(align.group(1))});
+  for(int j=alignments.size()-1;j>=0;j--){
+   int[] v=alignments.get(j);out.delete(v[0],v[1]);int end=v[0];while(end<out.length()&&out.charAt(end)!='\n')end++;
+   if(end>v[0])out.setSpan(new UserParagraphAlignment(v[2],out,v[0],end),v[0],end<out.length()?end+1:end,android.text.Spanned.SPAN_PARAGRAPH);
+  }
   return out;
  }
  class UserFontColorSpan extends android.text.style.ForegroundColorSpan {UserFontColorSpan(int color){super(color);}}
@@ -1989,7 +1996,12 @@ public class MainActivity extends Activity {
   for(UserFontColorSpan span:e.getSpans(0,e.length(),UserFontColorSpan.class)){int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a>=0&&b>a)java.util.Arrays.fill(colors,a,b,span.getForegroundColor());}
   int bc=0,ic=0,uc=0;
   for(int j=0;j<e.length();j++){bc+=bold[j];ic+=italic[j];uc+=underline[j];changes[j]=(bc>0?1:0)|(ic>0?2:0)|(uc>0?4:0);}
+  int[] alignment=new int[e.length()];
+  for(UserParagraphAlignment span:e.getSpans(0,e.length(),UserParagraphAlignment.class)){
+   int start=e.getSpanStart(span);if(start>=0&&start<e.length())alignment[start]=span.mode+1;
+  }
   while(i<e.length()){
+   if(alignment[i]>0)out.append("<align=").append(alignment[i]-1).append(">");
    if(e.charAt(i)=='\n'||e.charAt(i)=='\u2063'){out.append(e.charAt(i));i++;continue;}
    int mask=changes[i],end=i+1;
    while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&changes[end]==mask&&colors[end]==colors[i])end++;
@@ -1998,6 +2010,32 @@ public class MainActivity extends Activity {
    out.append(e,i,end);
    if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");if(colors[i]!=0)out.append("</color>");i=end;
   }return normalizeStructuralMarkers(out.toString());
+ }
+ class UserParagraphAlignment extends android.text.style.AlignmentSpan.Standard {
+  final int mode;
+  UserParagraphAlignment(int mode,CharSequence text,int start,int end){
+   super(mode==1?android.text.Layout.Alignment.ALIGN_CENTER:
+    (android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(text,start,end-start)==(mode==2)?android.text.Layout.Alignment.ALIGN_NORMAL:android.text.Layout.Alignment.ALIGN_OPPOSITE));
+   this.mode=mode;
+  }
+ }
+ void applyParagraphAlignment(int mode){
+  if(editor==null)return;
+  android.text.Editable e=editor.getText();
+  int a=Math.min(editor.getSelectionStart(),editor.getSelectionEnd()),b=Math.max(editor.getSelectionStart(),editor.getSelectionEnd());
+  if(a<0)return;
+  int start=a;while(start>0&&e.charAt(start-1)!='\n')start--;
+  int limit=b>a?b-1:b;
+  for(int x=start;x<e.length()&&x<=limit;){
+   int y=x;while(y<e.length()&&e.charAt(y)!='\n')y++;
+   int end=y<e.length()?y+1:y;
+   if(y>x&&!e.subSequence(x,y).toString().startsWith("---")){
+    for(UserParagraphAlignment span:e.getSpans(x,end,UserParagraphAlignment.class))if(e.getSpanStart(span)<end&&e.getSpanEnd(span)>x)e.removeSpan(span);
+    e.setSpan(new UserParagraphAlignment(mode,e,x,y),x,end,android.text.Spanned.SPAN_PARAGRAPH);
+   }
+   x=end;
+  }
+  editor.requestLayout();editor.invalidate();save();
  }
  void applyLiveStyle(int kind){
   if(editor==null)return;int a=Math.min(editor.getSelectionStart(),editor.getSelectionEnd()),b=Math.max(editor.getSelectionStart(),editor.getSelectionEnd());
@@ -4217,7 +4255,7 @@ public class MainActivity extends Activity {
    if(box!=null&&offset<=box.headEnd){editor.setSelection(box.headEnd);return manageCurrentBox();}
    return false;
   });
-  editor.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);editor.setGravity(Gravity.TOP|new int[]{Gravity.LEFT,Gravity.CENTER_HORIZONTAL,Gravity.RIGHT}[Math.max(0,Math.min(2,prefs.getInt("editor_text_alignment",0)))]);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
+  editor.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
   // Preserve the system caret drawable; custom GradientDrawable cursors were invisible on device.
   editor.setPadding(dp(16),dp(10),dp(16),dp(12));editor.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
   formatBar.setTag("editor_format_toolbar");
@@ -4244,9 +4282,7 @@ public class MainActivity extends Activity {
   Button underlineButton=action("U̲",formatBar,()->applyLiveStyle(4));
   Button alignmentButton=action("≡",formatBar,()->new AlertDialog.Builder(this).setTitle("Penjajaran teks").setItems(new String[]{"Kiri","Tengah","Kanan"},(d,i)->{
    if(editor==null)return;
-   editor.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
-   editor.setGravity(Gravity.TOP|new int[]{Gravity.LEFT,Gravity.CENTER_HORIZONTAL,Gravity.RIGHT}[i]);
-   prefs.edit().putInt("editor_text_alignment",i).apply();
+   applyParagraphAlignment(i);
   }).show());
   alignmentButton.setContentDescription("Penjajaran teks: kiri, tengah, kanan");
   Button colorButton=action("A̲",formatBar,()->showFontColorPicker());colorButton.setTextColor(0xffa42e2e);colorButton.setContentDescription("Warna tulisan");
