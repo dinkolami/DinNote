@@ -1804,6 +1804,10 @@ public class MainActivity extends Activity {
   java.util.ArrayList<int[]> cr=new java.util.ArrayList<>();
   while(colors.find())cr.add(new int[]{colors.start(),colors.start(2),colors.end(2),colors.end(),(int)(0xff000000L|Long.parseLong(colors.group(1),16))});
   for(int j=cr.size()-1;j>=0;j--){int[] p=cr.get(j);out.delete(p[2],p[3]);out.delete(p[0],p[1]);if(p[2]>p[1])out.setSpan(new UserFontColorSpan(p[4]),p[0],p[0]+p[2]-p[1],33);}
+  java.util.regex.Matcher sizes=java.util.regex.Pattern.compile("<fsize=(14|16|18|22)>(.*?)</fsize>",java.util.regex.Pattern.DOTALL).matcher(out.toString());
+  java.util.ArrayList<int[]> sr=new java.util.ArrayList<>();
+  while(sizes.find())sr.add(new int[]{sizes.start(),sizes.start(2),sizes.end(2),sizes.end(),Integer.parseInt(sizes.group(1))});
+  for(int j=sr.size()-1;j>=0;j--){int[] v=sr.get(j);out.delete(v[2],v[3]);out.delete(v[0],v[1]);if(v[2]>v[1])out.setSpan(new UserFontSizeSpan(v[4]),v[0],v[0]+v[2]-v[1],33);}
   java.util.regex.Matcher align=java.util.regex.Pattern.compile("(?m)^<align=([012])>").matcher(out.toString());
   java.util.ArrayList<int[]> alignments=new java.util.ArrayList<>();
   while(align.find())alignments.add(new int[]{align.start(),align.end(),Integer.parseInt(align.group(1))});
@@ -1992,6 +1996,8 @@ public class MainActivity extends Activity {
   for(android.text.style.UnderlineSpan span:e.getSpans(0,e.length(),android.text.style.UnderlineSpan.class)){
    int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a<0||b<=a)continue;underline[a]++;underline[b]--;
   }
+  int[] sizes=new int[e.length()];
+  for(UserFontSizeSpan span:e.getSpans(0,e.length(),UserFontSizeSpan.class)){int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a>=0&&b>a)java.util.Arrays.fill(sizes,a,b,span.getSize());}
   int[] colors=new int[e.length()];
   for(UserFontColorSpan span:e.getSpans(0,e.length(),UserFontColorSpan.class)){int a=e.getSpanStart(span),b=e.getSpanEnd(span);if(a>=0&&b>a)java.util.Arrays.fill(colors,a,b,span.getForegroundColor());}
   int bc=0,ic=0,uc=0;
@@ -2004,11 +2010,12 @@ public class MainActivity extends Activity {
    if(alignment[i]>0)out.append("<align=").append(alignment[i]-1).append(">");
    if(e.charAt(i)=='\n'||e.charAt(i)=='\u2063'){out.append(e.charAt(i));i++;continue;}
    int mask=changes[i],end=i+1;
-   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&changes[end]==mask&&colors[end]==colors[i])end++;
+   while(end<e.length()&&e.charAt(end)!='\n'&&e.charAt(end)!='\u2063'&&changes[end]==mask&&colors[end]==colors[i]&&sizes[end]==sizes[i])end++;
+   if(sizes[i]>0)out.append("<fsize=").append(sizes[i]).append(">");
    if(colors[i]!=0)out.append(String.format(java.util.Locale.ROOT,"<color=#%06X>",colors[i]&0xffffff));
    if((mask&4)!=0)out.append("<u>");if((mask&1)!=0)out.append("<b>");if((mask&2)!=0)out.append("<i>");
    out.append(e,i,end);
-   if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");if(colors[i]!=0)out.append("</color>");i=end;
+   if((mask&2)!=0)out.append("</i>");if((mask&1)!=0)out.append("</b>");if((mask&4)!=0)out.append("</u>");if(colors[i]!=0)out.append("</color>");if(sizes[i]>0)out.append("</fsize>");i=end;
   }return normalizeStructuralMarkers(out.toString());
  }
  class UserParagraphAlignment extends android.text.style.AlignmentSpan.Standard {
@@ -2036,6 +2043,29 @@ public class MainActivity extends Activity {
    x=end;
   }
   editor.requestLayout();editor.invalidate();save();
+ }
+ class UserFontSizeSpan extends android.text.style.AbsoluteSizeSpan {
+  UserFontSizeSpan(int size){super(size,true);}
+  @Override public void updateDrawState(TextPaint p){p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,getSize(),getResources().getDisplayMetrics()));}
+  @Override public void updateMeasureState(TextPaint p){updateDrawState(p);}
+ }
+ void showSelectedFontSize(){
+  if(editor==null)return;
+  final EditText target=editor;
+  final int a=Math.min(target.getSelectionStart(),target.getSelectionEnd()),b=Math.max(target.getSelectionStart(),target.getSelectionEnd());
+  if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
+  new AlertDialog.Builder(this).setTitle("Saiz tulisan terpilih").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp","Saiz asal"},(d,i)->{
+   if(editor!=target||b>target.length())return;
+   android.text.Editable e=target.getText();
+   for(UserFontSizeSpan span:e.getSpans(a,b,UserFontSizeSpan.class)){
+    int x=e.getSpanStart(span),y=e.getSpanEnd(span),size=span.getSize();
+    if(x>=b||y<=a)continue;e.removeSpan(span);
+    if(x<a)e.setSpan(new UserFontSizeSpan(size),x,a,33);
+    if(y>b)e.setSpan(new UserFontSizeSpan(size),b,y,33);
+   }
+   if(i<4)e.setSpan(new UserFontSizeSpan(new int[]{14,16,18,22}[i]),a,b,33);
+   target.setSelection(a,b);target.requestLayout();target.invalidate();save();
+  }).show();
  }
  void applyLiveStyle(int kind){
   if(editor==null)return;int a=Math.min(editor.getSelectionStart(),editor.getSelectionEnd()),b=Math.max(editor.getSelectionStart(),editor.getSelectionEnd());
@@ -4311,8 +4341,8 @@ public class MainActivity extends Activity {
   Button goBottomButton=action("⤓",formatBar,()->jumpEditorBoundary(true,editorMomentum));
   goBottomButton.setContentDescription("Ke akhir kandungan");goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
-  Button fontButton=action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},(d,i)->{prefs.edit().putInt("reader_font_level",i).putInt("editor_font_level",i).apply();if(editor!=null)applySharedTextMetrics(editor);}).show());
-  fontButton.setContentDescription("Saiz tulisan editor");
+  Button fontButton=action("Aa",formatBar,()->showSelectedFontSize());
+  fontButton.setContentDescription("Saiz tulisan terpilih");
   // Uniform compact emerald buttons; formatting is highlighted while the caret is inside markup.
   // One shared editor toolbar for Nota and Maktabah: identical actions, order and sizing.
   Button[] formatButtons={boldButton,italicButton,bulletButton,numberedButton,checklistButton,underlineButton,dividerButton,fontButton};
