@@ -6488,6 +6488,31 @@ public class MainActivity extends Activity {
  void leaveMatanIndex(){
   tafsirPageActive=false;tafsirPageBack=null;tafsirPageBook=null;selected=null;openHomeSafely();
  }
+ void manageDutPages(String key,int current){
+  org.json.JSONArray original=matanEntries(key);
+  java.util.ArrayList<org.json.JSONObject> items=new java.util.ArrayList<>();
+  for(int i=0;i<original.length();i++)items.add(original.optJSONObject(i));
+  org.json.JSONObject active=original.optJSONObject(current);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+  ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(320)));
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Susun Halaman").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Selesai",null).create();
+  Runnable[] refresh=new Runnable[1];
+  java.util.function.IntConsumer save=(position)->{
+   org.json.JSONArray result=new org.json.JSONArray();for(org.json.JSONObject item:items)result.put(item);
+   int last=items.indexOf(active);if(last<0)last=0;
+   if(!prefs.edit().putString(key,result.toString()).putInt("matan_last_"+key,last).putLong("updated_"+key,System.currentTimeMillis()).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();return;}
+   dialog.dismiss();if(position>=0){prefs.edit().putInt("matan_edit_field_"+key,0).apply();editMatanEntry(key,position);}else showMatanBook(key,last);
+  };
+  refresh[0]=()->{rows.removeAllViews();for(int i=0;i<items.size();i++){
+   final int pos=i;org.json.JSONObject item=items.get(i);String title=item==null?"":item.optString("title");
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));
+   TextView label=text((i+1)+". "+(title.isEmpty()?dutLabels(key)[7]+" "+(i+1):title),14);label.setPadding(dp(4),dp(10),dp(4),dp(10));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   if(i>0)matanAction("↑","Pindah ke atas",row,()->{java.util.Collections.swap(items,pos,pos-1);refresh[0].run();});
+   if(i+1<items.size())matanAction("↓","Pindah ke bawah",row,()->{java.util.Collections.swap(items,pos,pos+1);refresh[0].run();});
+   matanAction("+","Sisip halaman",row,()->new AlertDialog.Builder(this).setTitle("Sisip halaman").setItems(new String[]{"Sebelum halaman ini","Selepas halaman ini"},(d,w)->{int at=pos+w;items.add(at,new org.json.JSONObject());save.accept(at);}).show());
+  }};
+  refresh[0].run();dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->save.accept(-1));
+ }
  void showMatanIndex(String key){
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveMatanIndex();return;}
   org.json.JSONArray entries=matanEntries(key);
@@ -6517,7 +6542,7 @@ public class MainActivity extends Activity {
   LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);android.graphics.drawable.GradientDrawable popupBg=new android.graphics.drawable.GradientDrawable();popupBg.setColor(0xfffdfcf9);popupBg.setCornerRadius(dp(16));popupBg.setStroke(dp(1),0xffeeeeea);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
   android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(popupBg);popup.setOutsideTouchable(true);popup.setElevation(dp(5));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
   
-  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((dutLabels(key)[6])+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("+","Tambah "+dutLabels(key)[7],indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
+  LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((dutLabels(key)[6])+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("↕","Susun Halaman",indexBar,()->{popup.dismiss();manageDutPages(key,index);});matanAction("+","Tambah "+dutLabels(key)[7],indexBar,()->{popup.dismiss();editMatanEntry(key,count);});
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari "+dutLabels(key)[7]);android.graphics.drawable.GradientDrawable searchBg=new android.graphics.drawable.GradientDrawable();searchBg.setColor(0xfff3f4f1);searchBg.setCornerRadius(dp(12));searchBg.setStroke(dp(1),0xffe5e8e3);search.setBackground(searchBg);search.setPadding(dp(12),dp(8),dp(12),dp(8));dropdown.addView(search);
   ScrollView indexScroll=new ScrollView(this);indexScroll.setVerticalScrollBarEnabled(false);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
   for(int n=0;n<count;n++){final int p=n;org.json.JSONObject entry=entries.optJSONObject(n);String title=entry==null?"":entry.optString("title");TextView row=text((n+1)+". "+(title.isEmpty()?dutLabels(key)[7]+" "+(n+1):title),15);android.graphics.drawable.GradientDrawable rowBg=new android.graphics.drawable.GradientDrawable();rowBg.setColor(n==index?0xffe7f2eb:0xfffdfcf9);rowBg.setCornerRadius(dp(8));rowBg.setStroke(dp(1),n==index?0xffdcebe0:0xfff0efeb);row.setBackground(rowBg);row.setPadding(dp(10),dp(7),dp(10),dp(7));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.topMargin=dp(2);list.addView(row,rowParams);row.setOnClickListener(v->{popup.dismiss();showMatanBook(key,p);});}
