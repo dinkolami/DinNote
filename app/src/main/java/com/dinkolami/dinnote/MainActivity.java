@@ -4263,10 +4263,10 @@ public class MainActivity extends Activity {
    .show());
   readingTagPicker.setTextColor(0xff176b47);
   readingTagPicker.setContentDescription("Bahagian Teks: Matan, Syarahan, Dalil, Terjemahan, Khulasah, Pengajaran & Iktibar");
-  Button goTopButton=action("↕",formatBar,()->new AlertDialog.Builder(this).setTitle("Navigasi").setItems(new String[]{"Ke atas","Ke bawah"},(d,i)->{editorMomentum.forceFinished(true);jumpEditorBoundary(i==1);}).show());
-  goTopButton.setText("↕");goTopButton.setContentDescription("Navigasi awal atau akhir teks");goTopButton.setTextColor(0xff176b47);
-  Button goBottomButton=action("⤓",formatBar,()->{editorMomentum.forceFinished(true);jumpEditorBoundary(true);});
-  goBottomButton.setContentDescription("Go Bottom — akhir teks");goBottomButton.setVisibility(View.GONE);goBottomButton.setTextColor(0xff176b47);
+  Button goTopButton=action("⤒",formatBar,()->jumpEditorBoundary(false,editorMomentum));
+  goTopButton.setContentDescription("Ke awal kandungan");goTopButton.setTextColor(0xff176b47);
+  Button goBottomButton=action("⤓",formatBar,()->jumpEditorBoundary(true,editorMomentum));
+  goBottomButton.setContentDescription("Ke akhir kandungan");goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
   Button fontButton=action("Aa",formatBar,()->new AlertDialog.Builder(this).setTitle("Saiz tulisan editor").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},(d,i)->{prefs.edit().putInt("reader_font_level",i).putInt("editor_font_level",i).apply();if(editor!=null)applySharedTextMetrics(editor);}).show());
   fontButton.setContentDescription("Saiz tulisan editor");
@@ -5270,12 +5270,16 @@ public class MainActivity extends Activity {
   editor.getText().replace(a,b,before+selectedText+after);
   editor.setSelection(a+before.length(),a+before.length()+selectedText.length());
  }
- void jumpEditorBoundary(boolean bottom){
+ void jumpEditorBoundary(boolean bottom,android.widget.OverScroller momentum){
   if(editor==null)return;
   final EditText target=editor;
-  target.setSelection(bottom?target.length():0);
-  revealEditorCursor(target);
-  target.post(()->{if(editor!=target)return;android.text.Layout layout=target.getLayout();if(layout==null)return;int viewport=Math.max(1,target.getHeight()-target.getTotalPaddingTop()-target.getTotalPaddingBottom());target.scrollTo(0,bottom?Math.max(0,layout.getHeight()-viewport):0);});
+  momentum.forceFinished(true);
+  android.text.Layout layout=target.getLayout();if(layout==null)return;
+  int viewport=Math.max(1,target.getHeight()-target.getTotalPaddingTop()-target.getTotalPaddingBottom());
+  int end=bottom?Math.max(0,layout.getHeight()-viewport):0;
+  int start=target.getScrollY();
+  momentum.startScroll(0,start,0,end-start,350);
+  target.postInvalidateOnAnimation();
  }
  void insertOriginalPageMarker(){
   if(editor==null)return;
