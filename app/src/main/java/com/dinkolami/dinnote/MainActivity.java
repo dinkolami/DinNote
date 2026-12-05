@@ -6405,7 +6405,7 @@ public class MainActivity extends Activity {
  }
  android.text.SpannableStringBuilder matanFormattedText(String value){
   android.text.SpannableStringBuilder out=formattedReadingText(value);
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("<msize=(85|94|107|113|120|125|133|138|140)>(.*?)</msize>",java.util.regex.Pattern.DOTALL).matcher(out.toString());
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("<msize=([1-9][0-9]{0,2})>(.*?)</msize>",java.util.regex.Pattern.DOTALL).matcher(out.toString());
   java.util.ArrayList<int[]> ranges=new java.util.ArrayList<>();
   while(m.find())ranges.add(new int[]{m.start(),m.start(2),m.end(2),m.end(),Integer.parseInt(m.group(1))});
   for(int k=ranges.size()-1;k>=0;k--){int[] p=ranges.get(k);out.delete(p[2],p[3]);out.delete(p[0],p[1]);if(p[2]>p[1])out.setSpan(new android.text.style.RelativeSizeSpan(p[4]/100f),p[0],p[0]+p[2]-p[1],33);}
