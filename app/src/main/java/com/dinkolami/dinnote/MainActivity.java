@@ -5177,12 +5177,14 @@ public class MainActivity extends Activity {
   // Mixed numbered headings and decorative boxes must retain expandable
   // per-heading commentary, rather than flattening every paragraph to a TextView.
   String[] lines=value.split("\\n",-1);StringBuilder paragraph=new StringBuilder();
+  LinearLayout bulletGroup=null;
   for(int i=0;i<lines.length;i++){
    String line=lines[i];
    java.util.regex.Matcher numbered=java.util.regex.Pattern.compile("^\\s*(\\d+)\\)\\s+(.*)$").matcher(line);
    java.util.regex.Matcher iconHeading=java.util.regex.Pattern.compile("^\\s*@#(?:\\s+(.+))?$").matcher(line);
    boolean isIconHeading=!numbered.matches()&&iconHeading.matches();
    boolean isBullet=line.trim().startsWith("• ");
+   if(!isBullet)bulletGroup=null;
    if(numbered.matches()||isIconHeading||isBullet){
     addPlainBoxText(body,paragraph.toString(),fontSize);paragraph.setLength(0);
     if(!isBullet&&!isIconHeading){if(Boolean.TRUE.equals(body.getTag(0x7f0f7ffe)))addNumberSeparator(body);body.setTag(0x7f0f7ffe,Boolean.TRUE);}
@@ -5214,7 +5216,15 @@ public class MainActivity extends Activity {
     if(isIconHeading||(!isBullet&&note.length()>0)){wrapper.addView(details);if(!isIconHeading)details.setVisibility(View.VISIBLE);}
     View.OnClickListener toggle=v->{boolean open=details.getVisibility()!=View.VISIBLE;details.setVisibility(open?View.VISIBLE:View.GONE);};
     if(isIconHeading){heading.setOnClickListener(toggle);medallion.setOnClickListener(toggle);}
-    body.addView(wrapper);
+    if(isBullet){
+     if(bulletGroup==null){
+      bulletGroup=new LinearLayout(this);bulletGroup.setOrientation(1);
+      android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(4));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),QUOTE_BORDER);bulletGroup.setBackground(frame);bulletGroup.setPadding(dp(5),dp(4),dp(5),dp(4));body.addView(bulletGroup,new LinearLayout.LayoutParams(-1,-2));
+     }else{
+      View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));rp.setMargins(dp(4),dp(2),dp(4),dp(2));bulletGroup.addView(rule,rp);
+     }
+     bulletGroup.addView(wrapper,new LinearLayout.LayoutParams(-1,-2));
+    }else body.addView(wrapper);
    }else{paragraph.append(line);if(i<lines.length-1)paragraph.append('\n');}
   }
   addPlainBoxText(body,paragraph.toString(),fontSize);
