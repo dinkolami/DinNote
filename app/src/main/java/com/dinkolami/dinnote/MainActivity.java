@@ -5227,17 +5227,19 @@ public class MainActivity extends Activity {
   int from=first<0||last<0?target.length():Math.min(first,last);
   int to=first<0||last<0?from:Math.max(first,last);
   NoteBoxes.Document document=NoteBoxes.parse(target.getText().toString());
-  String[] labels=new String[QUOTE_KINDS.length+1];
+  String[] labels=new String[QUOTE_KINDS.length+2];
   for(int i=0;i<QUOTE_KINDS.length;i++)labels[i]=QUOTE_KINDS[i].label;
-  labels[QUOTE_KINDS.length]="Tulisan biasa tanpa kotak";
+  labels[QUOTE_KINDS.length]=NoteBoxes.Kind.HIKMAH.label;
+  labels[QUOTE_KINDS.length+1]="Tulisan biasa tanpa kotak";
   new AlertDialog.Builder(this).setTitle("Format petikan").setItems(labels,(d,i)->{
    if(editor!=target||!document.text.contentEquals(target.getText()))return;
-   if(i==QUOTE_KINDS.length){
+   if(i==QUOTE_KINDS.length+1){
     NoteBoxes.Box box=document.at(from);
     if(box!=null&&to<=box.end)unwrapBox(target,box);
     return;
    }
-   insertBox(target,document,from,to,QUOTE_KINDS[i],true);
+   if(i==QUOTE_KINDS.length)insertBox(target,document,from,to,NoteBoxes.Kind.HIKMAH,false);
+   else insertBox(target,document,from,to,QUOTE_KINDS[i],true);
   }).setNegativeButton("Batal",null).show();
  }
  void insertBox(EditText target,NoteBoxes.Document document,int from,int to,NoteBoxes.Kind kind,boolean quote){
