@@ -3500,7 +3500,7 @@ public class MainActivity extends Activity {
      valueView.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
      itemRow.addView(valueView,new LinearLayout.LayoutParams(0,-2,1));
      if(arabicHeading)itemRow.addView(medallion,medalParams);
-     if(marker.equals("•")){ final TextView bulletText=valueView; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(0))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f-(arabicHeading?dp(8):0));}); }
+     if(marker.equals("•")){ final TextView bulletText=valueView; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(layout.getLineCount()-1))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f-(arabicHeading?dp(8):0));}); }
      // Expandable commentary stored separately from the source note.
      if(isIconHeading||isNumber){
       final String commentaryKey="syarahan_"+key+"_"+rowIndex;
@@ -5206,7 +5206,7 @@ public class MainActivity extends Activity {
      medalParams.width=dp(10);medalParams.height=dp(10);medalParams.setMargins(dp(4),dp(2)+Math.max(0,((int)android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,fontSize,getResources().getDisplayMetrics())-dp(10))/2),dp(4),0);medallion.setLayoutParams(medalParams);
     }
     TextView title=text("",fontSize);title.setText(formattedReadingText(isBullet?line.trim().substring(2):isIconHeading?(iconHeading.group(1)==null?"Huraian":iconHeading.group(1)):numbered.group(2)));title.setTextColor(0xff303c43);title.setPadding(0,dp(2),dp(3),dp(2));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-    if(isBullet){ final TextView bulletText=title; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(0))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f);}); }
+    if(isBullet){ final TextView bulletText=title; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(layout.getLineCount()-1))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f);}); }
     if(isIconHeading)medallion.setContentDescription("Buka atau tutup huraian");
     wrapper.addView(heading);
     LinearLayout details=new LinearLayout(this);details.setOrientation(1);details.setPadding(dp(10),dp(4),dp(10),dp(6));details.setBackground(rounded(0xfff8faf5,0xffd9e4d6,10));details.setVisibility(View.GONE);
