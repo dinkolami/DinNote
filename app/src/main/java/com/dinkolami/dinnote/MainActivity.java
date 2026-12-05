@@ -4289,6 +4289,7 @@ public class MainActivity extends Activity {
     int sx=getScrollX(),sy=getScrollY();
     if(x<sx||x>sx+getWidth()||bottom<sy||top>sy+getHeight())return;
     top=Math.max(sy,top);bottom=Math.min(sy+getHeight(),bottom);
+    if(getText().getSpans(offset,offset,EditorTableRowSpan.class).length>0)top=Math.max(top,bottom-dp(20));
     if(bottom-top<dp(3))return;
     canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caretPaint);
    }
@@ -4845,11 +4846,11 @@ public class MainActivity extends Activity {
    android.text.TextPaint q=new android.text.TextPaint(p);q.setColor(0xff24292f);q.setTypeface(header?android.graphics.Typeface.DEFAULT_BOLD:android.graphics.Typeface.DEFAULT);
    return android.text.StaticLayout.Builder.obtain(cells[i].trim(),0,cells[i].trim().length(),q,Math.max(1,w-dp(8))).setIncludePad(false).build();
   }
-  int height(android.graphics.Paint p){if(separator)return dp(2);int w=width(),left=w*ratio/100;return Math.max(cellLayout(p,0,left).getHeight(),cellLayout(p,1,w-left).getHeight())+dp(10);}
+  int height(android.graphics.Paint p){if(separator)return 1;int w=width(),left=w*ratio/100;return Math.max(cellLayout(p,0,left).getHeight(),cellLayout(p,1,w-left).getHeight())+dp(4);}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-height(p);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;}return width();}
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    int w=width(),left=w*ratio/100;android.graphics.Paint rule=new android.graphics.Paint();rule.setColor(0xffd0d7d2);
-   if(!separator){for(int i=0;i<2;i++){c.save();c.translate(x+(i==0?0:left)+dp(4),y-height(p)+dp(5));cellLayout(p,i,i==0?left:w-left).draw(c);c.restore();}}
+   if(!separator){for(int i=0;i<2;i++){c.save();c.translate(x+(i==0?0:left)+dp(4),y-height(p)+dp(2));cellLayout(p,i,i==0?left:w-left).draw(c);c.restore();}}
    c.drawLine(x,y-1,x+w,y-1,rule);
   }
  }
@@ -5089,7 +5090,9 @@ public class MainActivity extends Activity {
   final int start=inserting?Math.max(0,rangeStart):0,end=inserting?Math.max(0,rangeEnd):0;
   if(!inserting&&(offset<0||source.indexOf(raw,offset+raw.length())>=0)){Toast.makeText(this,"Jadual tidak unik. Gunakan Edit Penuh.",Toast.LENGTH_SHORT).show();return;}
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
-  TextView label=text("Lebar kolum",14);panel.addView(label);
+  LinearLayout tableHeader=new LinearLayout(this);tableHeader.setGravity(Gravity.CENTER_VERTICAL);tableHeader.setPadding(0,dp(4),0,dp(2));
+  TextView tableIcon=text("▦",22);tableIcon.setTextColor(0xff216e4e);tableIcon.setContentDescription("Edit jadual");tableHeader.addView(tableIcon,new LinearLayout.LayoutParams(0,-2,1));
+  TextView label=text("Lebar kolum",13);label.setTextColor(0xff216e4e);tableHeader.addView(label);panel.addView(tableHeader);
   SeekBar ratio=new SeekBar(this);ratio.setMax(60);ratio.setProgress((inserting?25:prefs.getInt(simpleTableRatioKey(key,raw),25))-20);panel.addView(ratio);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows);
   java.util.ArrayList<EditText[]> fields=new java.util.ArrayList<>();
@@ -5107,7 +5110,7 @@ public class MainActivity extends Activity {
   plus.setOnClickListener(v->{add.accept(new String[]{"",""});resize.run();});
   minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});resize.run();
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit jadual").setView(scroll).create();
+  AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).create();
   cancel.setOnClickListener(v->dialog.dismiss());
   confirm.setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(inserting){if(editor!=target){dialog.dismiss();return;}int lo=Math.min(Math.min(start,end),target.length()),hi=Math.min(Math.max(start,end),target.length());target.getText().replace(lo,hi,(lo<hi&&target.getText().subSequence(lo,hi).toString().equals(raw))?out.toString():"\n"+out.toString()+"\n");save();if(selected!=null)prefs.edit().putInt(simpleTableRatioKey(selected,out.toString()),20+ratio.getProgress()).apply();dialog.dismiss();return;}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt(simpleTableRatioKey(key,out.toString()),20+ratio.getProgress()).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);});
   dialog.show();
