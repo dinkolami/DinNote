@@ -4661,19 +4661,14 @@ public class MainActivity extends Activity {
  }
  class ReaderOrnamentSpan extends android.text.style.ReplacementSpan {
   final String kind;ReaderOrnamentSpan(String k){kind=k;}
-  int width(android.graphics.Paint p){return Math.max(dp(60),Math.round(p.measureText("────────────────────────")));}
-  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-dp(10);fm.top=fm.ascent;fm.descent=dp(10);fm.bottom=fm.descent;}return width(p);}
-  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){drawIslamicOrnament(c,x,y,width(p),kind);}
+  int width(android.graphics.Paint p){return dp(270);}
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-dp(17);fm.top=fm.ascent;fm.descent=dp(17);fm.bottom=fm.descent;}return width(p);}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){drawIslamicOrnament(c,x,(top+bottom)/2f,width(p),kind);}
  }
- class EditorDividerSpan extends android.text.style.ReplacementSpan {
-  final String symbol;EditorDividerSpan(String kind){symbol=kind.equals("FLOWER")?"✿":kind.equals("GEOMETRIC")?"❖":"❧";}
-  int width(){return editor==null?dp(120):Math.max(dp(24),editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight()-dp(22));}
-  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   if(fm!=null){fm.ascent=-dp(17);fm.top=fm.ascent;fm.descent=dp(17);fm.bottom=fm.descent;}return width();
-  }
-  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
-   drawIslamicOrnament(c,x+width()*0.05f,(top+bottom)/2f,width()*0.90f,symbol.equals("✿")?"FLOWER":symbol.equals("❖")?"GEOMETRIC":"CLASSIC");
-  }
+ class DividerCenterSpan extends android.text.style.AlignmentSpan.Standard {DividerCenterSpan(){super(android.text.Layout.Alignment.ALIGN_CENTER);}}
+ class EditorDividerSpan extends ReaderOrnamentSpan {
+  EditorDividerSpan(String kind){super(kind);}
+  @Override int width(android.graphics.Paint p){return editor==null?dp(270):Math.max(dp(24),Math.min(dp(270),editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight()-dp(22)));}
  }
  // Keep user text out of structural marker lines: a broken marker would expose raw tags.
  private static final java.util.regex.Pattern TYPED_BOX_MARKER=
@@ -4806,9 +4801,10 @@ public class MainActivity extends Activity {
   while(pageMarks.find())e.setSpan(new OriginalPageSpan("❖ Muka Surat "+pageMarks.group(1)+" ❖"),pageMarks.start(),pageMarks.end(),33);
   applySectionIndent(e);
   refreshEditorNumberIndent(e);
+  for(DividerCenterSpan span:e.getSpans(0,e.length(),DividerCenterSpan.class))e.removeSpan(span);
   for(EditorDividerSpan span:e.getSpans(0,e.length(),EditorDividerSpan.class))e.removeSpan(span);
   java.util.regex.Matcher div=java.util.regex.Pattern.compile("(?m)^---(FLOWER|GEOMETRIC|CLASSIC)---$").matcher(e.toString());
-  while(div.find())e.setSpan(new EditorDividerSpan(div.group(1)),div.start(),div.end(),33);
+  while(div.find()){e.setSpan(new EditorDividerSpan(div.group(1)),div.start(),div.end(),33);e.setSpan(new DividerCenterSpan(),div.start(),div.end(),33);}
 
   for(BoxMarkerSpan span:e.getSpans(0,e.length(),BoxMarkerSpan.class))e.removeSpan(span);
   java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
@@ -5159,7 +5155,7 @@ public class MainActivity extends Activity {
   int start=0;
   while(ornaments.find()){
    addPlainBoxParagraph(body,value.substring(start,ornaments.start()),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
-   body.addView(islamicOrnamentView(ornaments.group(1)),new LinearLayout.LayoutParams(-1,dp(20)));
+   body.addView(islamicOrnamentView(ornaments.group(1)),new LinearLayout.LayoutParams(-1,dp(34)));
    start=ornaments.end();
   }
   addPlainBoxParagraph(body,value.substring(start),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
