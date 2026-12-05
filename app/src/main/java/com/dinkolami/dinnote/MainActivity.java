@@ -4480,7 +4480,7 @@ public class MainActivity extends Activity {
   final String title;final int ink;final boolean quote;
   BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   if(fm!=null){int h=dp(title.isEmpty()?5:22);fm.ascent=-h;fm.top=-h;fm.descent=dp(title.startsWith("Firman")||title.startsWith("Sabda")?4:2);fm.bottom=fm.descent;}
+   if(fm!=null){int h=dp(title.isEmpty()?5:22);fm.ascent=-h;fm.top=-h;fm.descent=dp(title.startsWith("Kalam Hikmah")?8:title.startsWith("Firman")||title.startsWith("Sabda")?4:2);fm.bottom=fm.descent;}
    android.graphics.Paint q=new android.graphics.Paint(p);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(quote?11:13));
    return title.isEmpty()?1:Math.round(q.measureText(title))+dp(quote?12:38);
   }
@@ -4519,17 +4519,20 @@ public class MainActivity extends Activity {
     if(tail)c.drawLine(l,bottom,r,bottom,q);
     return;
    }
+   boolean hikmah=bg==0xfff6f8fa;
+   int saved=c.save();
+   if(hikmah){float rad=Math.min(dp(12),(bottom-top)/2f);android.graphics.Path clip=new android.graphics.Path();float a=head?rad:0,b=tail?rad:0;clip.addRoundRect(new android.graphics.RectF(l,top,r,bottom),new float[]{a,a,a,a,b,b,b,b},android.graphics.Path.Direction.CW);c.clipPath(clip);}
    q.setColor(bg);c.drawRect(l,top,r,bottom,q);
    float period=dp(360),center=(android.os.SystemClock.uptimeMillis()%8500L)/8500f*period;
-   int dark=(bg==0xfff3f3f2||bg==0x80f8f8f7)?0xff737976:ink==0xff176b47?0xff438b65:0xffb49a5d;
-   int light=(bg==0xfff3f3f2||bg==0x80f8f8f7)?0xfff5f6f5:ink==0xff176b47?0xffa5f5bb:0xffffe49a;
+   int dark=(bg==0xfff3f3f2||bg==0xfff6f8fa)?0xff737976:ink==0xff176b47?0xff438b65:0xffb49a5d;
+   int light=(bg==0xfff3f3f2||bg==0xfff6f8fa)?0xfff5f6f5:ink==0xff176b47?0xffa5f5bb:0xffffe49a;
    q.setShader(new android.graphics.LinearGradient(0,center-period/2,0,center+period/2,new int[]{dark,light,dark},null,android.graphics.Shader.TileMode.REPEAT));
    c.drawRect(l,top,l+dp(3),bottom,q);q.setShader(null);
-   if((bg==0xfff3f3f2||bg==0x80f8f8f7)){
+   if((bg==0xfff3f3f2||bg==0xfff6f8fa)){
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.5f),h=w/2f;
     float x1=l+h,x2=r-h, y1=top+(head?h:0),y2=bottom-(tail?h:0);
-    float rad=Math.min(dp(4),Math.min((x2-x1)/2f,(y2-y1)/2f));
-    q.setColor(0xffaeb4b2);q.setStrokeWidth(w);q.setStyle(android.graphics.Paint.Style.STROKE);
+    float rad=Math.min(dp(hikmah?12:4),Math.min((x2-x1)/2f,(y2-y1)/2f));
+    q.setColor(hikmah?0xffd0d7de:0xffaeb4b2);q.setStrokeWidth(w);q.setStyle(android.graphics.Paint.Style.STROKE);
     android.graphics.Path frame=new android.graphics.Path();
     frame.moveTo(x1,head?y1+rad:y1);
     if(head){frame.quadTo(x1,y1,x1+rad,y1);frame.lineTo(x2-rad,y1);frame.quadTo(x2,y1,x2,y1+rad);}
@@ -4540,6 +4543,7 @@ public class MainActivity extends Activity {
     frame.lineTo(x1,head?y1+rad:y1);
     c.drawPath(frame,q);q.setStyle(android.graphics.Paint.Style.FILL);
    }
+   c.restoreToCount(saved);
    if(root!=null&&root.isShown())root.postInvalidateDelayed(80);
   }
  }
@@ -4551,7 +4555,7 @@ public class MainActivity extends Activity {
  static final NoteBoxes.Kind[] QUOTE_KINDS={NoteBoxes.Kind.FIRMAN,NoteBoxes.Kind.SABDA,NoteBoxes.Kind.SAHABAT,NoteBoxes.Kind.ULAMA};
 
  int legacyBoxBackground(NoteBoxes.Kind kind){
-  return kind==NoteBoxes.Kind.FIRMAN?0xfffaf8f0:kind==NoteBoxes.Kind.SABDA?0xfff0f8f2:kind==NoteBoxes.Kind.HIKMAH?0x80f8f8f7:0xfff3f3f2;
+  return kind==NoteBoxes.Kind.FIRMAN?0xfffaf8f0:kind==NoteBoxes.Kind.SABDA?0xfff0f8f2:kind==NoteBoxes.Kind.HIKMAH?0xfff6f8fa:0xfff3f3f2;
  }
  int legacyBoxInk(NoteBoxes.Kind kind){
   return kind==NoteBoxes.Kind.FIRMAN?0xff96783e:kind==NoteBoxes.Kind.SABDA?0xff176b47:0xff666b68;
@@ -5059,7 +5063,7 @@ public class MainActivity extends Activity {
     if(!box.kind.sacred()){
      glow.setShader(null);glow.setColor(0xffaeb4b2);glow.setStyle(android.graphics.Paint.Style.STROKE);
      float w=Math.max(1f,getResources().getDisplayMetrics().density*0.5f),h=w/2f;
-     glow.setStrokeWidth(w);canvas.drawRoundRect(h,h,getWidth()-h,height-h,dp(4),dp(4),glow);
+     glow.setStrokeWidth(w);canvas.drawRoundRect(h,h,getWidth()-h,height-h,dp(box.kind==NoteBoxes.Kind.HIKMAH?12:4),dp(box.kind==NoteBoxes.Kind.HIKMAH?12:4),glow);
      glow.setStyle(android.graphics.Paint.Style.FILL);
     }
     if(isShown())postInvalidateDelayed(80);
@@ -5074,17 +5078,17 @@ public class MainActivity extends Activity {
    panel.setBackground(border);panel.setPadding(dp(9),dp(6),dp(9),dp(6));
   }else{
    android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable();
-   fill.setColor(legacyBoxBackground(box.kind));fill.setCornerRadius(dp(2));
+   fill.setColor(legacyBoxBackground(box.kind));fill.setCornerRadius(dp(box.kind==NoteBoxes.Kind.HIKMAH?12:2));
    android.graphics.drawable.GradientDrawable stripe=new android.graphics.drawable.GradientDrawable();
    stripe.setColor(box.kind==NoteBoxes.Kind.FIRMAN?0xffbba66e:box.kind==NoteBoxes.Kind.SABDA?0xff83a98e:0xff737976);
    android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{stripe,fill});
    layers.setLayerInset(1,dp(3),0,0,0);
-   panel.setBackground(layers);panel.setPadding(dp(9),dp(3),dp(6),dp(3));
+   if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffd0d7de);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(9),dp(3),dp(6),dp(3));
   }
 
   TextView label=text((box.quote?"":"❖  ")+boxLabel(box),11);
   label.setTextColor(box.quote?QUOTE_LABEL:legacyBoxInk(box.kind));
-  label.setIncludeFontPadding(false);label.setPadding(0,0,0,dp(4));
+  label.setIncludeFontPadding(false);label.setPadding(0,0,0,dp(box.kind==NoteBoxes.Kind.HIKMAH?10:4));
   if(editBox==null)panel.addView(label,new LinearLayout.LayoutParams(-1,-2));
   else{
    LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
