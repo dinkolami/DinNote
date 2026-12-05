@@ -5006,7 +5006,7 @@ public class MainActivity extends Activity {
    if(i>0){View rule=new View(this);rule.setBackgroundColor(0xffd0d7d2);table.addView(rule,new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f))));}
    LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
    String[] cells=simpleTableCells(lines[i]);
-   for(int j=0;j<2;j++){TextView cell=text("",size);cell.setText(formattedReadingText(cells[j].trim()));cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-2,j==0?ratio:100-ratio));}
+   for(int j=0;j<2;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-2,j==0?ratio:100-ratio));}
    table.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
