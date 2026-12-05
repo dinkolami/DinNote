@@ -6538,9 +6538,28 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));EditText a=new EditText(this),b=new EditText(this);a.setSingleLine(true);b.setSingleLine(true);a.setHint(prefs.getString("dut_tree_first_"+key,isQuranDut(key)?"Juzu'":"Bahagian"));b.setHint(prefs.getString("dut_tree_second_"+key,isQuranDut(key)?"Surah":"Bab"));a.setText(item.optString("tree_first"));b.setText(item.optString("tree_second"));panel.addView(a);panel.addView(b);
   new AlertDialog.Builder(this).setTitle("Kumpulan halaman").setView(panel).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{try{item.put("tree_first",a.getText().toString().trim());item.put("tree_second",b.getText().toString().trim());refresh.run();}catch(Exception ignored){}}).show();
  }
+ void dutTreeMove(String key,int current,android.widget.PopupWindow popup,String first,String second,int pageIndex,int direction){
+  try{
+   org.json.JSONArray old=matanEntries(key);java.util.LinkedHashMap<String,java.util.ArrayList<Integer>> groups=new java.util.LinkedHashMap<>();
+   for(int i=0;i<old.length();i++){org.json.JSONObject item=old.optJSONObject(i);if(item==null)continue;String[] g=dutPageGroups(key,item);
+    if(pageIndex>=0&&(!first.equals(g[0])||!second.equals(g[1])))continue;
+    if(pageIndex<0&&second!=null&&!first.equals(g[0]))continue;
+    String id=pageIndex>=0?String.valueOf(i):second==null?g[0]:g[1];groups.computeIfAbsent(id,k->new java.util.ArrayList<>()).add(i);
+   }
+   java.util.ArrayList<String> order=new java.util.ArrayList<>(groups.keySet());String target=pageIndex>=0?String.valueOf(pageIndex):second==null?first:second;int pos=order.indexOf(target),dest=pos+direction;
+   if(pos<0||dest<0||dest>=order.size()){Toast.makeText(this,"Sudah di hujung",Toast.LENGTH_SHORT).show();return;}
+   java.util.Collections.swap(order,pos,dest);java.util.ArrayList<Integer> reordered=new java.util.ArrayList<>();java.util.HashSet<Integer> included=new java.util.HashSet<>();
+   for(String id:order){reordered.addAll(groups.get(id));included.addAll(groups.get(id));}
+   org.json.JSONArray result=new org.json.JSONArray();int cursor=0,next=0;
+   for(int i=0;i<old.length();i++){int source=included.contains(i)?reordered.get(cursor++):i;if(source==current)next=i;result.put(old.opt(source));}
+   if(!prefs.edit().putString(key,result.toString()).putInt("matan_last_"+key,next).putLong("updated_"+key,System.currentTimeMillis()).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();return;}
+   popup.dismiss();showMatanBook(key,next);
+  }catch(Exception ex){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
+ }
  void dutTreeActions(String key,int current,android.widget.PopupWindow popup,String first,String second,int pageIndex,String name){
-  new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Tukar Nama","Padam"},(d,choice)->{
-   if(choice==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(name);
+  new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Pindah ke atas","Pindah ke bawah","Tukar Nama","Padam"},(d,choice)->{
+   if(choice<2){dutTreeMove(key,current,popup,first,second,pageIndex,choice==0?-1:1);return;}
+   if(choice==2){EditText input=new EditText(this);input.setSingleLine(true);input.setText(name);
     new AlertDialog.Builder(this).setTitle("Tukar Nama").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dd,w)->{String value=input.getText().toString().trim();if(!value.isEmpty())dutTreeChange(key,current,popup,first,second,pageIndex,value);}).show();
    }else new AlertDialog.Builder(this).setTitle("Padam "+name+"?").setMessage(pageIndex>=0?"Halaman ini akan dipadam secara kekal.":"Semua halaman dalam kumpulan ini akan dipadam secara kekal.").setNegativeButton("Batal",null).setPositiveButton("Padam",(dd,w)->dutTreeChange(key,current,popup,first,second,pageIndex,null)).show();
   }).show();
