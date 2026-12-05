@@ -5097,13 +5097,27 @@ public class MainActivity extends Activity {
   String[] lines=raw.split("\\r?\\n");for(int i=0;i<lines.length;i++)if(i!=1)add.accept(simpleTableCells(lines[i]));
   Runnable resize=()->{int w=20+ratio.getProgress();label.setText("Lebar kolum "+w+":"+(100-w));for(EditText[] pair:fields)for(int j=0;j<2;j++)pair[j].setLayoutParams(new LinearLayout.LayoutParams(0,-1,j==0?w:100-w));};
   ratio.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean u){resize.run();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
-  Button plus=new Button(this);plus.setText("+ Baris");plus.setOnClickListener(v->{add.accept(new String[]{"",""});resize.run();});panel.addView(plus);
-  Button minus=new Button(this);minus.setText("− Baris terakhir");minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});panel.addView(minus);resize.run();
+  LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
+  LinearLayout rowActions=new LinearLayout(this),finishActions=new LinearLayout(this);
+  controls.addView(rowActions);controls.addView(finishActions);panel.addView(controls);
+  Button plus=tableDialogIcon(rowActions,"+","Tambah baris",false);
+  Button minus=tableDialogIcon(rowActions,"−","Buang baris terakhir",false);
+  Button cancel=tableDialogIcon(finishActions,"×","Batal",false);
+  Button confirm=tableDialogIcon(finishActions,"✓","Simpan",true);
+  plus.setOnClickListener(v->{add.accept(new String[]{"",""});resize.run();});
+  minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});resize.run();
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit jadual").setView(scroll).setNegativeButton("Batal",null).setPositiveButton("Save",null).create();
-  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(inserting){if(editor!=target){dialog.dismiss();return;}int lo=Math.min(Math.min(start,end),target.length()),hi=Math.min(Math.max(start,end),target.length());target.getText().replace(lo,hi,(lo<hi&&target.getText().subSequence(lo,hi).toString().equals(raw))?out.toString():"\n"+out.toString()+"\n");save();if(selected!=null)prefs.edit().putInt(simpleTableRatioKey(selected,out.toString()),20+ratio.getProgress()).apply();dialog.dismiss();return;}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt(simpleTableRatioKey(key,out.toString()),20+ratio.getProgress()).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);}));
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit jadual").setView(scroll).create();
+  cancel.setOnClickListener(v->dialog.dismiss());
+  confirm.setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(inserting){if(editor!=target){dialog.dismiss();return;}int lo=Math.min(Math.min(start,end),target.length()),hi=Math.min(Math.max(start,end),target.length());target.getText().replace(lo,hi,(lo<hi&&target.getText().subSequence(lo,hi).toString().equals(raw))?out.toString():"\n"+out.toString()+"\n");save();if(selected!=null)prefs.edit().putInt(simpleTableRatioKey(selected,out.toString()),20+ratio.getProgress()).apply();dialog.dismiss();return;}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt(simpleTableRatioKey(key,out.toString()),20+ratio.getProgress()).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);});
   dialog.show();
   if(dialog.getWindow()!=null){int width=getResources().getDisplayMetrics().widthPixels;dialog.getWindow().setLayout(Math.min(width-dp(16),dp(720)),-2); }
+ }
+ Button tableDialogIcon(LinearLayout row,String symbol,String description,boolean primary){
+  Button button=new Button(this);button.setText(symbol);button.setContentDescription(description);button.setTooltipText(description);
+  button.setTextSize(20);button.setTextColor(0xff216e4e);button.setAllCaps(false);button.setMinHeight(0);button.setMinimumHeight(0);button.setPadding(0,0,0,0);button.setElevation(0);button.setStateListAnimator(null);
+  android.graphics.drawable.GradientDrawable frame=rounded(primary?0xffe6f1e8:0xfffdfefa,0xffb5c8b8,8);frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffb5c8b8);button.setBackground(frame);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);lp.setMargins(dp(3),dp(4),dp(3),dp(2));row.addView(button,lp);return button;
  }
  void addTableAwareParagraph(LinearLayout body,String source,int size,String key,int firstLine){
   java.util.regex.Matcher m=SIMPLE_TABLE.matcher(source);int previous=0,line=firstLine;
