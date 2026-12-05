@@ -3245,7 +3245,7 @@ public class MainActivity extends Activity {
   content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(1),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
-  boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find();
+  boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find();
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---|---")){hasLists=true;break;}
   for(String line:displayLines)if(line.matches("^\\s*(?:\\d+\\)\\s+|[•☐☑✓]\\s+).*")){hasLists=true;break;}
@@ -4993,16 +4993,60 @@ public class MainActivity extends Activity {
   for(int i=from;i<to;i++)if(text.charAt(i)=='\n')count++;
   return count;
  }
+
+ static final java.util.regex.Pattern SIMPLE_TABLE=java.util.regex.Pattern.compile("(?m)^\\|[^|\\r\\n]*\\|[^|\\r\\n]*\\|[ \\t]*\\r?\\n\\|[ \\t]*:?-{3,}:?[ \\t]*\\|[ \\t]*:?-{3,}:?[ \\t]*\\|[ \\t]*(?:\\r?\\n\\|[^|\\r\\n]*\\|[^|\\r\\n]*\\|[ \\t]*)*");
+ String[] simpleTableCells(String line){String v=line.trim();return v.substring(1,v.length()-1).split("\\|",-1);}
+ void addSimpleTable(LinearLayout body,String raw,int size,String key){
+  LinearLayout table=new LinearLayout(this);table.setOrientation(1);
+  String[] lines=raw.split("\\r?\\n");
+  int ratio=prefs.getInt("simple_table_ratio_"+key,25);
+  for(int i=0;i<lines.length;i++){
+   if(i==1)continue;
+   if(i>0){View rule=new View(this);rule.setBackgroundColor(0xffd0d7d2);table.addView(rule,new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f))));}
+   LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
+   String[] cells=simpleTableCells(lines[i]);
+   for(int j=0;j<2;j++){TextView cell=text("",size);cell.setText(formattedReadingText(cells[j].trim()));cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-2,j==0?ratio:100-ratio));}
+   table.addView(row,new LinearLayout.LayoutParams(-1,-2));
+  }
+  View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
+  for(int i=0;i<table.getChildCount();i++){View child=table.getChildAt(i);child.setOnClickListener(open);if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;for(int j=0;j<row.getChildCount();j++)row.getChildAt(j).setOnClickListener(open);}}
+  body.addView(table,new LinearLayout.LayoutParams(-1,-2));
+ }
+ void editSimpleTable(String key,String raw){
+  if(key==null||!prefs.contains(key))return;
+  String source=prefs.getString(key,"");int offset=source.indexOf(raw);
+  if(offset<0||source.indexOf(raw,offset+raw.length())>=0){Toast.makeText(this,"Jadual tidak unik. Gunakan Edit Penuh.",Toast.LENGTH_SHORT).show();return;}
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+  TextView label=text("Lebar kolum",14);panel.addView(label);
+  SeekBar ratio=new SeekBar(this);ratio.setMax(60);ratio.setProgress(prefs.getInt("simple_table_ratio_"+key,25)-20);panel.addView(ratio);
+  LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows);
+  java.util.ArrayList<EditText[]> fields=new java.util.ArrayList<>();
+  java.util.function.Consumer<String[]> add=cells->{LinearLayout row=new LinearLayout(this);row.setOrientation(0);EditText[] pair=new EditText[2];for(int j=0;j<2;j++){EditText e=new EditText(this);e.setText(cells[j].trim());e.setTextSize(15);e.setGravity(Gravity.TOP);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(rounded(0x00ffffff,0xffd0d7d2,4));e.setPadding(dp(5),dp(5),dp(5),dp(5));pair[j]=e;row.addView(e,new LinearLayout.LayoutParams(0,-2,j==0?25:75));}fields.add(pair);rows.addView(row);};
+  String[] lines=raw.split("\\r?\\n");for(int i=0;i<lines.length;i++)if(i!=1)add.accept(simpleTableCells(lines[i]));
+  Runnable resize=()->{int w=20+ratio.getProgress();label.setText("Lebar kolum "+w+":"+(100-w));for(EditText[] pair:fields)for(int j=0;j<2;j++)pair[j].setLayoutParams(new LinearLayout.LayoutParams(0,-2,j==0?w:100-w));};
+  ratio.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean u){resize.run();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+  Button plus=new Button(this);plus.setText("+ Baris");plus.setOnClickListener(v->{add.accept(new String[]{"",""});resize.run();});panel.addView(plus);
+  Button minus=new Button(this);minus.setText("− Baris terakhir");minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});panel.addView(minus);resize.run();
+  ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit jadual").setView(scroll).setNegativeButton("Batal",null).setPositiveButton("Save",null).create();
+  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt("simple_table_ratio_"+key,20+ratio.getProgress()).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);}));
+  dialog.show();
+ }
+ void addTableAwareParagraph(LinearLayout body,String source,int size,String key,int firstLine){
+  java.util.regex.Matcher m=SIMPLE_TABLE.matcher(source);int previous=0,line=firstLine;
+  while(m.find()){addBoxParagraph(body,source.substring(previous,m.start()),size,key,line);addSimpleTable(body,m.group(),size,key);line+=newlines(source,previous,m.end());previous=m.end();}
+  addBoxParagraph(body,source.substring(previous),size,key,line);
+ }
  void addBoxDocumentText(LinearLayout body,String source,int size,String key,int firstLine){
   java.util.regex.Matcher diagrams=MERMAID_FENCE.matcher(source);
   int previous=0,line=firstLine;
   while(diagrams.find()){
-   addBoxParagraph(body,source.substring(previous,diagrams.start()),size,key,line);
+   addTableAwareParagraph(body,source.substring(previous,diagrams.start()),size,key,line);
    addInlineMermaid(body,diagrams.group(1),size);
    line+=newlines(source,previous,diagrams.end());
    previous=diagrams.end();
   }
-  addBoxParagraph(body,source.substring(previous),size,key,line);
+  addTableAwareParagraph(body,source.substring(previous),size,key,line);
  }
  void addInlineMermaid(LinearLayout body,String diagram,int fontSize){
   FrameLayout preview=new FrameLayout(this);
