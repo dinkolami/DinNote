@@ -5059,7 +5059,7 @@ public class MainActivity extends Activity {
  static final java.util.regex.Pattern SIMPLE_TABLE=java.util.regex.Pattern.compile("(?m)^\\|[^|\\r\\n]*\\|[^|\\r\\n]*\\|[ \\t]*\\r?\\n\\|[ \\t]*:?-{3,}:?[ \\t]*\\|[ \\t]*:?-{3,}:?[ \\t]*\\|[ \\t]*(?:\\r?\\n\\|[^|\\r\\n]*\\|[^|\\r\\n]*\\|[ \\t]*)*");
  String[] simpleTableCells(String line){String v=line.trim();return v.substring(1,v.length()-1).split("\\|",-1);}
  String simpleTableRatioKey(String key,String raw){return "simple_table_ratio_v2_"+key+"_"+java.util.UUID.nameUUIDFromBytes(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
- static final int[] TABLE_BG={0xffffffff,0xffe5f2e6,0xfffff4d8,0xffe7eff8,0xfff1e8f5,0xffeeeeee};
+ static final int[] TABLE_BG={0x00000000,0xffe5f2e6,0xfffff4d8,0xffe7eff8,0xfff1e8f5,0xffeeeeee,0xffffffff};
  int tableBgIndex(String key,String raw,int col){return Math.max(0,Math.min(TABLE_BG.length-1,prefs.getInt(simpleTableRatioKey(key,raw)+"_bg"+col,0)));}
  void addSimpleTable(LinearLayout body,String raw,int size,String key){
   LinearLayout table=new LinearLayout(this);table.setOrientation(1);table.setTag("dinnote_simple_table");
@@ -5100,7 +5100,7 @@ public class MainActivity extends Activity {
   java.util.ArrayList<EditText[]> fields=new java.util.ArrayList<>();
   int[] bgChoice={tableBgIndex(key,raw,0),tableBgIndex(key,raw,1)};
   LinearLayout bgRow=new LinearLayout(this);panel.addView(bgRow,panel.indexOfChild(rows));
-  String[] bgNames={"Putih (Default)","Hijau lembut","Emas lembut","Biru lembut","Ungu lembut","Kelabu lembut"};
+  String[] bgNames={"Tiada warna (Default)","Hijau lembut","Emas lembut","Biru lembut","Ungu lembut","Kelabu lembut","Putih"};
   for(int j=0;j<2;j++){final int col=j;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.addView(text("BG Kolum "+(j+1),12));android.widget.Spinner picker=new android.widget.Spinner(this);android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,bgNames);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);picker.setAdapter(adapter);picker.setSelection(bgChoice[j]);group.addView(picker);bgRow.addView(group,new LinearLayout.LayoutParams(0,-2,1));picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> parent,View v,int pos,long id){bgChoice[col]=pos;for(EditText[] pair:fields)pair[col].setBackground(rounded(TABLE_BG[pos],0xffd0d7d2,4));}public void onNothingSelected(android.widget.AdapterView<?> parent){}});}
 
   java.util.function.Consumer<String[]> add=cells->{LinearLayout row=new LinearLayout(this);row.setOrientation(0);EditText[] pair=new EditText[2];for(int j=0;j<2;j++){EditText e=new EditText(this);e.setText(cells[j].trim());e.setTextSize(15);e.setGravity(Gravity.TOP);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(rounded(TABLE_BG[bgChoice[j]],0xffd0d7d2,4));e.setPadding(dp(5),dp(5),dp(5),dp(5));pair[j]=e;row.addView(e,new LinearLayout.LayoutParams(0,-1,j==0?25:75));}fields.add(pair);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));};
