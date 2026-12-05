@@ -1949,6 +1949,15 @@ public class MainActivity extends Activity {
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar";
    out.setSpan(new BoxMarkerSpan(k.equals("TAMAT")?"":label,0xff176b47,false),marks.start(),marks.end(),33);
   }
+  // Blank lines around ornament markers are presentation spacing, not content.
+  // Collapse them only in the reading copy; the saved editor text stays intact.
+  java.util.regex.Matcher ornamentGaps=java.util.regex.Pattern.compile("(?m)(?:^[ \\t]*\\n)*^[ \\t]*---(FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*(?:\\n[ \\t]*(?=\\n))*").matcher(out.toString());
+  java.util.ArrayList<int[]> ornamentTrim=new java.util.ArrayList<>();
+  while(ornamentGaps.find()){
+   int marker=out.toString().indexOf("---"+ornamentGaps.group(1)+"---",ornamentGaps.start());
+   ornamentTrim.add(new int[]{ornamentGaps.start(),marker,marker+ornamentGaps.group(1).length()+6,ornamentGaps.end()});
+  }
+  for(int j=ornamentTrim.size()-1;j>=0;j--){int[] v=ornamentTrim.get(j);out.delete(v[2],v[3]);out.delete(v[0],v[1]);}
   // Use a visible ornament in text-only readers; do not depend on a replacement span
   // surviving pagination, line-height adjustments or selection.
   java.util.regex.Matcher dividers=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(out.toString());
