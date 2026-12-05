@@ -3733,9 +3733,18 @@ public class MainActivity extends Activity {
   if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=group.getChildCount()-1;i>=0;i--){DinPhotoPreviewSpan found=photoAt(group.getChildAt(i),x,y);if(found!=null)return found;}}
   return null;
  }
+ boolean tableTouchSequence;
+ boolean tableAt(View view,float x,float y){
+  if(view==null||view.getVisibility()!=View.VISIBLE)return false;
+  android.graphics.Rect bounds=new android.graphics.Rect();if(!view.getGlobalVisibleRect(bounds)||!bounds.contains((int)x,(int)y))return false;
+  if("dinnote_simple_table".equals(view.getTag()))return true;
+  if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=group.getChildCount()-1;i>=0;i--)if(tableAt(group.getChildAt(i),x,y))return true;}
+  return false;
+ }
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
   int touchAction=event.getActionMasked();
   if(touchAction==android.view.MotionEvent.ACTION_DOWN){
+   tableTouchSequence=editor==null&&tableAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
    autoReadingTouchTarget=null;
    if(editor==null&&readerScroll!=null){android.graphics.Rect bounds=new android.graphics.Rect();if(readerScroll.getGlobalVisibleRect(bounds)&&bounds.contains((int)event.getRawX(),(int)event.getRawY()))autoReadingTouchTarget=readerScroll;}
   }else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){autoReadingTouchTarget=null;}
@@ -3746,7 +3755,7 @@ public class MainActivity extends Activity {
   }
 
   if(lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
-  if(readerDetector!=null)readerDetector.onTouchEvent(event);
+  if(readerDetector!=null&&!tableTouchSequence)readerDetector.onTouchEvent(event);
   return super.dispatchTouchEvent(event);
  }
  void transferPosting(String sourceKey,boolean move){
@@ -5012,7 +5021,7 @@ public class MainActivity extends Activity {
  String[] simpleTableCells(String line){String v=line.trim();return v.substring(1,v.length()-1).split("\\|",-1);}
  String simpleTableRatioKey(String key,String raw){return "simple_table_ratio_v2_"+key+"_"+java.util.UUID.nameUUIDFromBytes(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  void addSimpleTable(LinearLayout body,String raw,int size,String key){
-  LinearLayout table=new LinearLayout(this);table.setOrientation(1);
+  LinearLayout table=new LinearLayout(this);table.setOrientation(1);table.setTag("dinnote_simple_table");
   String[] lines=raw.split("\\r?\\n");
   int ratio=prefs.getInt(simpleTableRatioKey(key,raw),25);
   for(int i=0;i<lines.length;i++){
@@ -5065,7 +5074,7 @@ public class MainActivity extends Activity {
   int previous=0,line=firstLine;
   while(diagrams.find()){
    addTableAwareParagraph(body,source.substring(previous,diagrams.start()),size,key,line);
-   addInlineMermaid(body,diagrams.group(1),size);
+   // Mermaid rendering disabled; retain original source in saved notes.
    line+=newlines(source,previous,diagrams.end());
    previous=diagrams.end();
   }
@@ -5186,7 +5195,7 @@ public class MainActivity extends Activity {
   int previous=0;
   while(diagrams.find()){
    addNoteBoxTextPart(panel,content.substring(previous,diagrams.start()),box,fontSize,false);
-   addInlineMermaid(panel,diagrams.group(1),fontSize);
+   // Mermaid rendering disabled; retain original source in saved notes.
    previous=diagrams.end();
   }
   addNoteBoxTextPart(panel,content.substring(previous),box,fontSize,lastPart);
