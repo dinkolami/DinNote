@@ -3798,7 +3798,7 @@ public class MainActivity extends Activity {
  }
  void confirmDelete(String key){
   new AlertDialog.Builder(this).setTitle("Alih ke Tong Sampah")
-   .setMessage(isTafsirBook(key)?"Kitab tafsir ini bersama kandungan semua ayatnya akan disembunyikan daripada Maktabah dan Compare. Boleh dipulihkan melalui Tetapan > Tong sampah.":"Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
+   .setMessage(isMatanBook(key)?("Kitab \""+prefs.getString("title_"+key,"Tanpa tajuk")+"\" bersama semua halaman akan dialihkan ke Tong Sampah. Semua rekod bacaan kitab ini akan dibuang. Kitab boleh dipulihkan melalui Tetapan > Tong sampah."):isTafsirBook(key)?"Kitab tafsir ini bersama kandungan semua ayatnya akan disembunyikan daripada Maktabah dan Compare. Boleh dipulihkan melalui Tetapan > Tong sampah.":"Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
    .setPositiveButton("Alih",(d,w)->{
     if(editor!=null&&key.equals(selected))save();
     android.content.SharedPreferences.Editor trashTx=prefs.edit().putBoolean("deleted_"+key,true).putLong("trashed_at_"+key,System.currentTimeMillis());
