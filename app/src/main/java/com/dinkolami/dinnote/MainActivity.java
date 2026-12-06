@@ -641,9 +641,15 @@ public class MainActivity extends Activity {
   recentIconParams.leftMargin=dp(0);utilityRow.addView(recentIcon,recentIconParams);
   recentIcon.setOnClickListener(v->new AlertDialog.Builder(this).setItems(new String[]{"Baru dilihat","Semua nota","Maktabah"},(d,i)->{if(i==2)openSection(true);else openSection(false);}).show());
   applyTouchFeedback(recentIcon);
-  TextView searchIcon=dashboardText("⌕",22,true);
+  TextView searchIcon=new TextView(this){
+   @Override protected void onDraw(android.graphics.Canvas canvas){
+    super.onDraw(canvas);
+    android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);pen.setColor(0xff57606a);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(2));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    float x=getWidth()/2f-dp(2),y=getHeight()/2f-dp(2);canvas.drawCircle(x,y,dp(5),pen);canvas.drawLine(x+dp(4),y+dp(4),x+dp(9),y+dp(9),pen);
+   }
+  };
   searchIcon.setGravity(Gravity.CENTER);searchIcon.setTextColor(0xff174d37);
-  searchIcon.setBackground(homeGlossy(3,12));
+  searchIcon.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));
   searchIcon.setContentDescription("Cari nota atau kitab");
   LinearLayout.LayoutParams searchIconParams=new LinearLayout.LayoutParams(dp(36),dp(38));
   searchIconParams.leftMargin=dp(4);utilityRow.addView(searchIcon,searchIconParams);
@@ -975,11 +981,11 @@ public class MainActivity extends Activity {
   java.util.IdentityHashMap<TextView,CharSequence> originals=new java.util.IdentityHashMap<>();
   collectInlineSearch(page,needle,views,ranges,originals);
   if(views.isEmpty()){Toast.makeText(this,"Tiada padanan pada halaman aktif",Toast.LENGTH_SHORT).show();return;}
-  LinearLayout strip=new LinearLayout(this);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(8),0,dp(4),0);
+  LinearLayout strip=new LinearLayout(this);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(10),0,dp(3),0);
   TextView counter=text("",13);strip.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
   int[] current={0};
   android.widget.PopupWindow floating=new android.widget.PopupWindow(strip,-2,-2,false);
-  floating.setBackgroundDrawable(rounded(0xfffffefd,0xffcbd8cf,18));floating.setOutsideTouchable(true);floating.setTouchable(true);floating.setElevation(dp(5));
+  floating.setBackgroundDrawable(rounded(0xfffffefd,0xffcbd8cf,18));floating.setOutsideTouchable(true);floating.setTouchable(true);floating.setElevation(dp(2));
   floating.setOnDismissListener(()->{for(java.util.Map.Entry<TextView,CharSequence> e:originals.entrySet())e.getKey().setText(e.getValue());});
   Runnable jump=()->{
    if(root!=page||!page.isAttachedToWindow())return;
@@ -997,7 +1003,7 @@ public class MainActivity extends Activity {
   action("↓",strip,()->{current[0]=(current[0]+1)%views.size();jump.run();});
   action("✕",strip,()->floating.dismiss());
   counter.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));counter.setMaxWidth(dp(160));
-  for(int j=1;j<strip.getChildCount();j++){View child=strip.getChildAt(j);child.setMinimumHeight(dp(36));child.setMinimumWidth(dp(36));child.setPadding(dp(4),0,dp(4),0);child.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));}
+  for(int j=1;j<strip.getChildCount();j++){View child=strip.getChildAt(j);child.setMinimumHeight(0);child.setMinimumWidth(0);child.setPadding(0,0,0,0);child.setBackgroundColor(Color.TRANSPARENT);child.setElevation(0);if(child instanceof TextView){((TextView)child).setTextColor(0xff174d37);((TextView)child).setTextSize(16);((TextView)child).setGravity(Gravity.CENTER);}child.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(36)));}
   int[] location=new int[2];page.getLocationInWindow(location);floating.showAtLocation(page,Gravity.TOP|Gravity.RIGHT,dp(8),location[1]+dp(48));page.post(jump);
   page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){floating.dismiss();v.removeOnAttachStateChangeListener(this);}});
  }
