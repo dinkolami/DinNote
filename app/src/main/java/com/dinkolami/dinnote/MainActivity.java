@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
   header.setPadding(dp(8),dp(3),dp(8),dp(3));header.setBackgroundColor(Color.TRANSPARENT);
   ImageView menu=headerIcon("⌂",0xff9daeb9,"Halaman utama DinNote");header.addView(menu);
   menu.setOnClickListener(v->home());
-  ImageView settingsMenu=headerIcon("☰",0xff9daeb9,"Menu DinNote dan Tetapan");header.addView(settingsMenu);
+  ImageView settingsMenu=headerIcon("☰",0xff9daeb9,"Menu DinNote dan Tetapan");
   settingsMenu.setOnClickListener(v->showMainMenu());
   ImageView logo=new ImageView(this);logo.setImageBitmap(transparentHeaderLogo());logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setContentDescription("Logo DinNote");logo.setClickable(true);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(rounded(0xfffdfefe,0xffb89543,50));logo.setClipToOutline(true);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(34),dp(34));lp.leftMargin=dp(6);lp.rightMargin=dp(5);header.addView(logo,lp);
@@ -118,8 +118,7 @@ public class MainActivity extends Activity {
   inbox.setOnClickListener(v->openSection(false));
   ImageView bell=headerIcon("▦",0xff216e4e,"Board & Sub-board");header.addView(bell);
   bell.setOnClickListener(v->{if(editor!=null){save();if(selected==null)return;}manageCategories();});
-  ImageView avatar=headerIcon("☪",0xff9daeb9,"Urus kategori");header.addView(avatar);
-  avatar.setOnClickListener(v->manageCategories());
+  header.addView(settingsMenu);
   root.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
   View border=new View(this);border.setBackgroundColor(0xffd5bb72);
   root.addView(border,new LinearLayout.LayoutParams(-1,dp(1)));
