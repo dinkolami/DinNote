@@ -4947,24 +4947,27 @@ public class MainActivity extends Activity {
    }yy+=h+dp(6);}
   }
  }
- class EditorSummaryHiddenSpan extends android.text.style.ReplacementSpan implements android.text.style.LineHeightSpan {
+ class SummaryCollapsedLineHeight implements android.text.style.LineHeightSpan {
   @Override public void chooseHeight(CharSequence text,int start,int end,int spanstartv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(!(text instanceof android.text.Spanned)||start>=end)return;
    android.text.Spanned sp=(android.text.Spanned)text;
    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
-   if(start<a||start>=b||end>b+1)return;
+   if(start<a||start>=b||end>b)return;
    int extra=editor==null?0:Math.round(editor.getLineSpacingExtra());
    fm.top=-1;fm.ascent=-1;fm.descent=-extra;fm.bottom=fm.descent;fm.leading=0;
   }
+ }
+ class EditorSummaryHiddenSpan extends android.text.style.ReplacementSpan {
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=0;fm.top=0;fm.descent=0;fm.bottom=0;}return 0;}
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){}
  }
  void refreshEditorTables(android.text.Editable e){
+  for(SummaryCollapsedLineHeight span:e.getSpans(0,e.length(),SummaryCollapsedLineHeight.class))e.removeSpan(span);
   for(EditorSummaryHiddenSpan span:e.getSpans(0,e.length(),EditorSummaryHiddenSpan.class))e.removeSpan(span);
   for(EditorSummarySpan span:e.getSpans(0,e.length(),EditorSummarySpan.class))e.removeSpan(span);
   for(EditorTableRowSpan span:e.getSpans(0,e.length(),EditorTableRowSpan.class))e.removeSpan(span);
   java.util.regex.Matcher m=SIMPLE_TABLE.matcher(e);
-  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))){int pos=m.start(),row=0;while(pos<m.end()){int end=pos;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>pos){if(row==0)e.setSpan(new EditorSummarySpan(raw,selected),pos,end,33);else e.setSpan(new EditorSummaryHiddenSpan(),pos,end,33);}pos=end+1;row++;}continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
+  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))){int pos=m.start(),row=0;while(pos<m.end()){int end=pos;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>pos){if(row==0)e.setSpan(new EditorSummarySpan(raw,selected),pos,end,33);else {e.setSpan(new EditorSummaryHiddenSpan(),pos,end,33);int lineEnd=end<e.length()&&e.charAt(end)=='\n'?end+1:end;e.setSpan(new SummaryCollapsedLineHeight(),pos,lineEnd,33);}}pos=end+1;row++;}continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
    while(start<m.end()){int end=start;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>start)e.setSpan(new EditorTableRowSpan(e.subSequence(start,end).toString(),row==0,row==1,ratio,new int[]{TABLE_BG[tableBgIndex(selected,raw,0)],TABLE_BG[tableBgIndex(selected,raw,1)]}),start,end,33);start=end+1;row++;}
   }
  }
