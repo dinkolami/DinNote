@@ -950,12 +950,12 @@ public class MainActivity extends Activity {
    }
   });
   AlertDialog results=new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setView(list).setNegativeButton("Tutup",null).create();
-  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");if(normalizeCompareText(prefs.getString(k,"")).contains(needle))searchInsideReader(k,query);else read(k);});results.show();
+  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");read(k);});results.show();
  }
  CharSequence smartSearchLabel(String key,String title,String body,String query){
   android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((key.startsWith("m_")?"▤ ":"✎ ")+title);
   label.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,label.length(),33);
-  String source=formattedReadingText(body).toString().replace("\\r\\n"," ").replace("\\n"," ").replace("\\r"," ").replaceAll("(?i)<\\s*/?\\s*(?:color|size|font|highlight|bg|b|i|u)(?:\\s*=[^>]*|\\s+[^>]*)?\\s*/?\\s*>","").replaceAll("\\s+"," ");
+  String source=formattedReadingText(body).toString().replace("\\r\\n"," ").replace("\\n"," ").replace("\\r"," ").replace("\\/","/").replaceAll("(?i)<\\s*/?\\s*(?:color|size|font|highlight|bg|b|i|u)(?:\\s*=[^>]*|\\s+[^>]*)?\\s*/?\\s*>","").replaceAll("(?i)(?<![\\p{L}\\p{N}])/?(?:color|size|font|highlight|bg)>","").replaceAll("\\s+"," ");
   StringBuilder normal=new StringBuilder();int[] map=new int[source.length()];
   for(int j=0;j<source.length();j++){char ch=normalizeSearchChar(source.charAt(j));if(ch!=0){map[normal.length()]=j;normal.append(ch);}}
   String term=normalizeCompareText(query).trim();int at=normal.indexOf(term);
