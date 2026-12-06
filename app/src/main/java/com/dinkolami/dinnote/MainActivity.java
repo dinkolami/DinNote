@@ -4918,11 +4918,16 @@ public class MainActivity extends Activity {
    }yy+=h+dp(6);}
   }
  }
+ class EditorSummaryHiddenSpan extends android.text.style.ReplacementSpan {
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=0;fm.top=0;fm.descent=0;fm.bottom=0;}return 0;}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){}
+ }
  void refreshEditorTables(android.text.Editable e){
+  for(EditorSummaryHiddenSpan span:e.getSpans(0,e.length(),EditorSummaryHiddenSpan.class))e.removeSpan(span);
   for(EditorSummarySpan span:e.getSpans(0,e.length(),EditorSummarySpan.class))e.removeSpan(span);
   for(EditorTableRowSpan span:e.getSpans(0,e.length(),EditorTableRowSpan.class))e.removeSpan(span);
   java.util.regex.Matcher m=SIMPLE_TABLE.matcher(e);
-  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))){e.setSpan(new EditorSummarySpan(raw,selected),m.start(),m.end(),33);continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
+  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))){int pos=m.start(),row=0;while(pos<m.end()){int end=pos;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>pos){if(row==0)e.setSpan(new EditorSummarySpan(raw,selected),pos,end,33);else e.setSpan(new EditorSummaryHiddenSpan(),pos,end,33);}pos=end+1;row++;}continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
    while(start<m.end()){int end=start;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>start)e.setSpan(new EditorTableRowSpan(e.subSequence(start,end).toString(),row==0,row==1,ratio,new int[]{TABLE_BG[tableBgIndex(selected,raw,0)],TABLE_BG[tableBgIndex(selected,raw,1)]}),start,end,33);start=end+1;row++;}
   }
  }
