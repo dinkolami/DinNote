@@ -5105,26 +5105,27 @@ public class MainActivity extends Activity {
  String simpleTableRatioKey(String key,String raw){return "simple_table_ratio_v2_"+key+"_"+java.util.UUID.nameUUIDFromBytes(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  static final int[] TABLE_BG={0x00000000,0xffe5f2e6,0xfffff4d8,0xffe7eff8,0xfff1e8f5,0xffeeeeee,0xffffffff};
  int tableBgIndex(String key,String raw,int col){return Math.max(0,Math.min(TABLE_BG.length-1,prefs.getInt(simpleTableRatioKey(key,raw)+"_bg"+col,0)));}
+ boolean isSummaryTable(String[] lines){if(lines.length!=5&&lines.length!=7)return false;String[] h=simpleTableCells(lines[0]);return h.length==2&&h[0].trim().startsWith("Bilangan")&&h[1].trim().startsWith("Bilangan");}
  void addSimpleTable(LinearLayout body,String raw,int size,String key){
   LinearLayout table=new LinearLayout(this);table.setOrientation(1);table.setTag("dinnote_simple_table");
   String[] lines=raw.split("\\r?\\n");
   int ratio=prefs.getInt(simpleTableRatioKey(key,raw),25);
   String[] headings=simpleTableCells(lines[0]);
-  boolean summary=lines.length==5&&headings.length==2&&headings[0].trim().startsWith("Bilangan")&&headings[1].trim().startsWith("Bilangan");
+  boolean summary=isSummaryTable(lines);
   boolean numbered=headings.length==2&&headings[0].trim().equalsIgnoreCase("No.")&&headings[1].trim().equalsIgnoreCase("Huraian");
   if(summary||numbered){
    View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
    if(summary){
     for(int r=0;r<2;r++){
-     String[] labels=simpleTableCells(lines[r==0?0:3]),values=simpleTableCells(lines[r==0?2:4]);
+     int labelRow=r==0?0:(lines.length==7?4:3); String[] labels=simpleTableCells(lines[labelRow]),values=simpleTableCells(lines[labelRow==0?2:labelRow+1]); String[] details=lines.length==7?simpleTableCells(lines[r==0?3:6]):new String[]{"",""};
      if(labels.length!=2||values.length!=2)break;
      LinearLayout row=new LinearLayout(this);table.addView(row,new LinearLayout.LayoutParams(-1,-2));
      for(int j=0;j<2;j++){
       LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(12),dp(10),dp(12),dp(12));card.setBackground(rounded(0xfffdfefa,0xffd8ded9,12));
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(card,lp);
-      TextView label=text(labels[j].trim(),Math.max(11,size-3));label.setTextColor(0xff666b68);card.addView(label);
-      TextView value=text(values[j].trim(),size+10);value.setTextColor(0xff176b47);value.setTypeface(null,android.graphics.Typeface.BOLD);value.setPadding(0,dp(5),0,dp(4));card.addView(value);
-      card.setOnClickListener(open);label.setOnClickListener(open);value.setOnClickListener(open);
+      TextView label=text(labels[j].trim(),Math.max(11,size-3));label.setTextColor(0xff666b68);label.setGravity(Gravity.CENTER);card.addView(label);
+      TextView value=text(values[j].trim(),size+10);value.setTextColor(0xff176b47);value.setGravity(Gravity.CENTER);value.setTypeface(null,android.graphics.Typeface.BOLD);value.setPadding(0,dp(5),0,dp(4));card.addView(value);
+      card.setOnClickListener(open);label.setOnClickListener(open);value.setOnClickListener(open);if(j<details.length&&!details[j].trim().isEmpty()){TextView detail=text(details[j].trim(),size);detail.setGravity(Gravity.CENTER);card.addView(detail);detail.setOnClickListener(open);}
      }
     }
    }else{
@@ -5161,7 +5162,7 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Column").setItems(new String[]{"Dua kolum","Tiga kolum","Kad Kesimpulan","Kolum bernombor dengan huraian"},(d,i)->{
    if(i==0)insertSimpleTable();
    else if(i==1)editSimpleTable(selected,"| Ayat | Kalimah bertasydid | Jumlah |\n|---|---|---|\n|  |  |  |",editor);
-   else if(i==2)editSimpleTable(selected,"| Bilangan ayat | Bilangan perkataan |\n|---|---|\n| 7 | 29 |\n| Bilangan huruf | Bilangan tasydid |\n| 156 | 14 |",editor);
+   else if(i==2)editSimpleTable(selected,"| Bilangan ayat | Bilangan perkataan |\n|---|---|\n| 7 | 29 |\n| آيَاتٍ | كَلِمَةً |\n| Bilangan huruf | Bilangan tasydid |\n| 156 | 14 |\n| حَرْفًا | تَشْدِيدَةً |",editor);
    else editSimpleTable(selected,"| No. | Huraian |\n|---|---|\n| 01 |  |\n| 02 |  |",editor);
   }).show();
  }
@@ -5188,8 +5189,8 @@ public class MainActivity extends Activity {
   for(int j=0;j<count;j++){final int col=j;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.addView(text("BG Kolum "+(j+1),12));android.widget.Spinner picker=new android.widget.Spinner(this);android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,bgNames);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);picker.setAdapter(adapter);picker.setSelection(bgChoice[j]);group.addView(picker);bgRow.addView(group,new LinearLayout.LayoutParams(0,-2,1));picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> parent,View v,int pos,long id){bgChoice[col]=pos;for(EditText[] pair:fields)pair[col].setBackground(rounded(TABLE_BG[pos],0xffd0d7d2,4));}public void onNothingSelected(android.widget.AdapterView<?> parent){}});}
 
   java.util.function.Consumer<String[]> add=cells->{LinearLayout row=new LinearLayout(this);row.setOrientation(0);EditText[] pair=new EditText[count];for(int j=0;j<count;j++){EditText e=new EditText(this);e.setText(j<cells.length&&cells[j]!=null?cells[j].trim():"");e.setTextSize(15);e.setGravity(Gravity.TOP);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(rounded(TABLE_BG[bgChoice[j]],0xffd0d7d2,4));e.setPadding(dp(5),dp(5),dp(5),dp(5));pair[j]=e;row.addView(e,new LinearLayout.LayoutParams(0,-1,count==2?(j==0?25:75):1));}fields.add(pair);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));};
-  String[] lines=raw.split("\\r?\\n");for(int i=0;i<lines.length;i++)if(i!=1)add.accept(simpleTableCells(lines[i]));
-  Runnable resize=()->{int w=20+ratio.getProgress();label.setText("Lebar kolum "+w+":"+(100-w));for(EditText[] pair:fields)for(int j=0;j<count;j++)pair[j].setLayoutParams(new LinearLayout.LayoutParams(0,-1,count==2?(j==0?w:100-w):1));};
+  String[] lines=raw.split("\\r?\\n");boolean summaryEdit=isSummaryTable(lines);for(int i=0;i<lines.length;i++)if(i!=1){add.accept(simpleTableCells(lines[i]));if(summaryEdit&&lines.length==5&&(i==2||i==4))add.accept(new String[count]);}if(summaryEdit){tableHeader.setVisibility(View.GONE);ratio.setVisibility(View.GONE);bgRow.setVisibility(View.GONE);for(int i=0;i<fields.size();i++){for(EditText field:fields.get(i)){field.setGravity(Gravity.CENTER);field.setHint(i%3==2?"Keterangan (pilihan)":i%3==0?"Tajuk":"Nilai");field.setTextColor(i%3==1?0xff176b47:0xff24292f);}}}
+  Runnable resize=()->{int w=20+ratio.getProgress();label.setText("Lebar kolum "+w+":"+(100-w));for(EditText[] pair:fields)for(int j=0;j<count;j++)pair[j].setLayoutParams(new LinearLayout.LayoutParams(0,-1,count==2?(summaryEdit?1:(j==0?w:100-w)):1));};
   ratio.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean u){resize.run();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
   LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
   LinearLayout rowActions=new LinearLayout(this),finishActions=new LinearLayout(this);
@@ -5198,8 +5199,8 @@ public class MainActivity extends Activity {
   Button minus=tableDialogIcon(rowActions,"−","Buang baris terakhir",false);
   Button cancel=tableDialogIcon(finishActions,"×","Batal",false);
   Button confirm=tableDialogIcon(finishActions,"✓","Simpan",true);
-  plus.setOnClickListener(v->{add.accept(new String[count]);resize.run();});
-  minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});resize.run();
+  plus.setVisibility(summaryEdit?View.GONE:View.VISIBLE);minus.setVisibility(summaryEdit?View.GONE:View.VISIBLE);plus.setOnClickListener(v->{add.accept(new String[count]);resize.run();});
+  minus.setOnClickListener(v->{if(!summaryEdit&&fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});resize.run();
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
   AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).create();
   cancel.setOnClickListener(v->dialog.dismiss());
