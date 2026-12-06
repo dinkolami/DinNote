@@ -978,21 +978,28 @@ public class MainActivity extends Activity {
   LinearLayout strip=new LinearLayout(this);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(8),0,dp(4),0);
   TextView counter=text("",13);strip.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
   int[] current={0};
+  android.widget.PopupWindow floating=new android.widget.PopupWindow(strip,-2,-2,false);
+  floating.setBackgroundDrawable(rounded(0xfffffefd,0xffcbd8cf,18));floating.setOutsideTouchable(true);floating.setTouchable(true);floating.setElevation(dp(5));
+  floating.setOnDismissListener(()->{for(java.util.Map.Entry<TextView,CharSequence> e:originals.entrySet())e.getKey().setText(e.getValue());});
   Runnable jump=()->{
    if(root!=page||!page.isAttachedToWindow())return;
    int n=current[0];counter.setText(query+"  "+(n+1)+" / "+views.size());
    TextView target=views.get(n);target.post(()->{
-    if(root!=page||!target.isAttachedToWindow()||strip.getParent()!=page)return;
+    if(root!=page||!target.isAttachedToWindow()||!floating.isShowing())return;
     android.text.Layout layout=target.getLayout();if(layout==null)return;
     int line=layout.getLineForOffset(ranges.get(n)[0]);int y=layout.getLineTop(line)+target.getTotalPaddingTop();
     android.graphics.Rect rect=new android.graphics.Rect(0,y,Math.max(1,target.getWidth()),y+Math.max(dp(24),layout.getLineBottom(line)-layout.getLineTop(line)));
-    target.requestRectangleOnScreen(rect,false);
+    View ancestor=target;while(ancestor.getParent() instanceof View && !(ancestor instanceof ScrollView))ancestor=(View)ancestor.getParent();
+    if(ancestor instanceof ScrollView){ScrollView sc=(ScrollView)ancestor;int[] loc=new int[2],sloc=new int[2];target.getLocationOnScreen(loc);sc.getLocationOnScreen(sloc);sc.smoothScrollTo(sc.getScrollX(),Math.max(0,sc.getScrollY()+loc[1]-sloc[1]+y-sc.getHeight()/2));}else target.requestRectangleOnScreen(rect,false);
    });
   };
   action("↑",strip,()->{current[0]=(current[0]+views.size()-1)%views.size();jump.run();});
   action("↓",strip,()->{current[0]=(current[0]+1)%views.size();jump.run();});
-  action("✕",strip,()->{for(java.util.Map.Entry<TextView,CharSequence> e:originals.entrySet())e.getKey().setText(e.getValue());page.removeView(strip);});
-  page.addView(strip,Math.min(1,page.getChildCount()),new LinearLayout.LayoutParams(-1,-2));page.post(jump);
+  action("✕",strip,()->floating.dismiss());
+  counter.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));counter.setMaxWidth(dp(160));
+  for(int j=1;j<strip.getChildCount();j++){View child=strip.getChildAt(j);child.setMinimumHeight(dp(36));child.setMinimumWidth(dp(36));child.setPadding(dp(4),0,dp(4),0);child.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));}
+  int[] location=new int[2];page.getLocationInWindow(location);floating.showAtLocation(page,Gravity.TOP|Gravity.RIGHT,dp(8),location[1]+dp(48));page.post(jump);
+  page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){floating.dismiss();v.removeOnAttachStateChangeListener(this);}});
  }
  CharSequence smartSearchLabel(String key,String title,String body,String query){
   android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((key.startsWith("m_")?"▤ ":"✎ ")+title);
