@@ -654,16 +654,18 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams searchIconParams=new LinearLayout.LayoutParams(dp(36),dp(38));
   searchIconParams.leftMargin=dp(4);utilityRow.addView(searchIcon,searchIconParams);
   searchIcon.setOnClickListener(v->{
-   EditText queryInput=new EditText(this);
-   queryInput.setSingleLine(true);queryInput.setTextSize(15);queryInput.setHint("Cari nota atau kitab");
-   queryInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
-   LinearLayout searchContainer=new LinearLayout(this);searchContainer.setPadding(dp(16),dp(4),dp(16),0);
-   searchContainer.addView(queryInput,new LinearLayout.LayoutParams(-1,-2));
-   new AlertDialog.Builder(this).setTitle("Carian").setView(searchContainer)
-    .setPositiveButton("Cari",(dialog,which)->{
-     String q=queryInput.getText().toString().trim();
-     if(!q.isEmpty())showAllSearchResults(q);
-    }).setNegativeButton("Batal",null).show();
+   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(12),dp(16),dp(12));panel.setBackground(rounded(0xffffffff,0xffcbd8cf,16));
+   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
+   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);panel.addView(header);
+   TextView heading=text("Carian Pintar",17);heading.setTextColor(0xff174d37);heading.setTypeface(null,1);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+   TextView close=text("✕",20);close.setGravity(Gravity.CENTER);header.addView(close,new LinearLayout.LayoutParams(dp(36),dp(36)));close.setOnClickListener(w->dialog.dismiss());
+   EditText queryInput=new EditText(this);queryInput.setSingleLine(true);queryInput.setTextSize(15);queryInput.setHint("Cari nota atau kitab...");queryInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT);queryInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);queryInput.setBackground(rounded(0xffffffff,0xffd0d7de,9));queryInput.setPadding(dp(12),0,dp(12),0);
+   LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,dp(44));fieldParams.topMargin=dp(6);panel.addView(queryInput,fieldParams);
+   TextView submit=text("Cari",15);submit.setTextColor(0xffffffff);submit.setTypeface(null,1);submit.setGravity(Gravity.CENTER);submit.setBackground(rounded(0xff176b47,0xffc9a64c,10));
+   LinearLayout.LayoutParams submitParams=new LinearLayout.LayoutParams(dp(104),dp(36));submitParams.gravity=Gravity.CENTER_HORIZONTAL;submitParams.topMargin=dp(12);panel.addView(submit,submitParams);
+   Runnable search=()->{String q=queryInput.getText().toString().trim();if(!q.isEmpty()){dialog.dismiss();showAllSearchResults(q);}};
+   submit.setOnClickListener(w->search.run());queryInput.setOnEditorActionListener((w,id,event)->{if(id==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){search.run();return true;}return false;});
+   dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);}queryInput.requestFocus();
   });
   applyTouchFeedback(searchIcon);
   // Compact GitHub-style shortcuts, without changing the approved header.
