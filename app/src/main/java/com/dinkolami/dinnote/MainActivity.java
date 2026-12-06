@@ -5138,7 +5138,7 @@ public class MainActivity extends Activity {
      row.setOnClickListener(open);number.setOnClickListener(open);detail.setOnClickListener(open);
     }
    }
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,dp(8));body.addView(table,lp);return;
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,dp(2));body.addView(table,lp);return;
   }
   for(int i=0;i<lines.length;i++){
    if(i==1)continue;
@@ -5151,7 +5151,7 @@ public class MainActivity extends Activity {
   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
   table.setOnClickListener(open);
   for(int i=0;i<table.getChildCount();i++){View child=table.getChildAt(i);child.setOnClickListener(open);if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;for(int j=0;j<row.getChildCount();j++)row.getChildAt(j).setOnClickListener(open);}}
-  LinearLayout.LayoutParams tableParams=new LinearLayout.LayoutParams(-1,-2);tableParams.setMargins(0,dp(6),0,dp(6));body.addView(table,tableParams);
+  LinearLayout.LayoutParams tableParams=new LinearLayout.LayoutParams(-1,-2);tableParams.setMargins(0,dp(6),0,dp(2));body.addView(table,tableParams);
  }
  void editSimpleTable(String key,String raw){
   editSimpleTable(key,raw,null);
@@ -5215,7 +5215,7 @@ public class MainActivity extends Activity {
  }
  void addTableAwareParagraph(LinearLayout body,String source,int size,String key,int firstLine){
   java.util.regex.Matcher m=SIMPLE_TABLE.matcher(source);int previous=0,line=firstLine;
-  while(m.find()){addBoxParagraph(body,source.substring(previous,m.start()),size,key,line);addSimpleTable(body,m.group(),size,key);line+=newlines(source,previous,m.end());previous=m.end();}
+  while(m.find()){addBoxParagraph(body,source.substring(previous,m.start()),size,key,line);addSimpleTable(body,m.group(),size,key);line+=newlines(source,previous,m.end());previous=m.end();if(previous<source.length()&&source.charAt(previous)=='\r'&&previous+1<source.length()&&source.charAt(previous+1)=='\n')previous++;if(previous<source.length()&&source.charAt(previous)=='\n'){previous++;line++;}}
   addBoxParagraph(body,source.substring(previous),size,key,line);
  }
  void addBoxDocumentText(LinearLayout body,String source,int size,String key,int firstLine){
