@@ -950,7 +950,49 @@ public class MainActivity extends Activity {
    }
   });
   AlertDialog results=new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setView(list).setNegativeButton("Tutup",null).create();
-  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");read(k);});results.show();
+  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");read(k);final LinearLayout page=root;if(page!=null)page.post(()->{if(root==page&&page.isAttachedToWindow())showInlineSearch(page,query);});});results.show();
+ }
+
+ void collectInlineSearch(View v,String needle,ArrayList<TextView> views,ArrayList<int[]> ranges,java.util.IdentityHashMap<TextView,CharSequence> originals){
+  if(v instanceof TextView && !(v instanceof Button) && !(v instanceof EditText) && v.getVisibility()==View.VISIBLE){
+   TextView t=(TextView)v;CharSequence original=t.getText();String source=original.toString();
+   StringBuilder normalized=new StringBuilder();int[] offsets=new int[source.length()];
+   for(int j=0;j<source.length();j++){char ch=normalizeSearchChar(source.charAt(j));if(ch!=0){offsets[normalized.length()]=j;normalized.append(ch);}}
+   android.text.SpannableString marked=new android.text.SpannableString(original);
+   for(int at=normalized.indexOf(needle);at>=0;at=normalized.indexOf(needle,at+needle.length())){
+    int a=offsets[at],b=offsets[at+needle.length()-1]+1;
+    while(b<source.length()&&normalizeSearchChar(source.charAt(b))==0)b++;
+    marked.setSpan(new android.text.style.BackgroundColorSpan(0xffffe6a0),a,b,33);views.add(t);ranges.add(new int[]{a,b});
+   }
+   if(views.size()>0&&views.get(views.size()-1)==t){originals.put(t,original);t.setText(marked);}
+  }else if(v instanceof android.view.ViewGroup && v.getVisibility()==View.VISIBLE){
+   android.view.ViewGroup group=(android.view.ViewGroup)v;for(int j=0;j<group.getChildCount();j++)collectInlineSearch(group.getChildAt(j),needle,views,ranges,originals);
+  }
+ }
+ void showInlineSearch(LinearLayout page,String query){
+  String needle=normalizeCompareText(query);if(needle.isEmpty())return;
+  ArrayList<TextView> views=new ArrayList<>();ArrayList<int[]> ranges=new ArrayList<>();
+  java.util.IdentityHashMap<TextView,CharSequence> originals=new java.util.IdentityHashMap<>();
+  collectInlineSearch(page,needle,views,ranges,originals);
+  if(views.isEmpty()){Toast.makeText(this,"Tiada padanan pada halaman aktif",Toast.LENGTH_SHORT).show();return;}
+  LinearLayout strip=new LinearLayout(this);strip.setGravity(Gravity.CENTER_VERTICAL);strip.setPadding(dp(8),0,dp(4),0);
+  TextView counter=text("",13);strip.addView(counter,new LinearLayout.LayoutParams(0,-2,1));
+  int[] current={0};
+  Runnable jump=()->{
+   if(root!=page||!page.isAttachedToWindow())return;
+   int n=current[0];counter.setText(query+"  "+(n+1)+" / "+views.size());
+   TextView target=views.get(n);target.post(()->{
+    if(root!=page||!target.isAttachedToWindow()||strip.getParent()!=page)return;
+    android.text.Layout layout=target.getLayout();if(layout==null)return;
+    int line=layout.getLineForOffset(ranges.get(n)[0]);int y=layout.getLineTop(line)+target.getTotalPaddingTop();
+    android.graphics.Rect rect=new android.graphics.Rect(0,y,Math.max(1,target.getWidth()),y+Math.max(dp(24),layout.getLineBottom(line)-layout.getLineTop(line)));
+    target.requestRectangleOnScreen(rect,false);
+   });
+  };
+  action("↑",strip,()->{current[0]=(current[0]+views.size()-1)%views.size();jump.run();});
+  action("↓",strip,()->{current[0]=(current[0]+1)%views.size();jump.run();});
+  action("✕",strip,()->{for(java.util.Map.Entry<TextView,CharSequence> e:originals.entrySet())e.getKey().setText(e.getValue());page.removeView(strip);});
+  page.addView(strip,Math.min(1,page.getChildCount()),new LinearLayout.LayoutParams(-1,-2));page.post(jump);
  }
  CharSequence smartSearchLabel(String key,String title,String body,String query){
   android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((key.startsWith("m_")?"▤ ":"✎ ")+title);
