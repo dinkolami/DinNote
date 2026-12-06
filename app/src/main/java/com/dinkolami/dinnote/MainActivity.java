@@ -644,12 +644,12 @@ public class MainActivity extends Activity {
   TextView searchIcon=new TextView(this){
    @Override protected void onDraw(android.graphics.Canvas canvas){
     super.onDraw(canvas);
-    android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);pen.setColor(0xff57606a);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(2));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-    float x=getWidth()/2f-dp(2),y=getHeight()/2f-dp(2);canvas.drawCircle(x,y,dp(5),pen);canvas.drawLine(x+dp(4),y+dp(4),x+dp(9),y+dp(9),pen);
+    android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    float x=getWidth()/2f-dp(1),y=getHeight()/2f-dp(1);canvas.drawCircle(x,y,dp(3),pen);canvas.drawLine(x+dp(2),y+dp(2),x+dp(5),y+dp(5),pen);
    }
   };
   searchIcon.setGravity(Gravity.CENTER);searchIcon.setTextColor(0xff174d37);
-  searchIcon.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));
+  searchIcon.setBackground(homeGlossy(2,12));
   searchIcon.setContentDescription("Cari nota atau kitab");
   LinearLayout.LayoutParams searchIconParams=new LinearLayout.LayoutParams(dp(36),dp(38));
   searchIconParams.leftMargin=dp(4);utilityRow.addView(searchIcon,searchIconParams);
