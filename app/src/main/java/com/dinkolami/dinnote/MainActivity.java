@@ -4334,7 +4334,17 @@ public class MainActivity extends Activity {
        int outside=b;
        if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
        if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
-       else if(outside==value.length()){outside=a; if(start==a)break;}
+       else if(outside==value.length()){
+        final int boundary=b;
+        post(()->{
+         if(editor!=this||getText()!=value||value.length()!=boundary)return;
+         int cursor=getSelectionStart();
+         if(cursor<a||cursor>boundary||cursor!=getSelectionEnd())return;
+         value.append('\n');
+         setSelection(value.length());
+        });
+        break;
+       }
        if(outside!=start){setSelection(outside);return;}
       }
       for(BoxMarkerSpan marker:value.getSpans(start,start,BoxMarkerSpan.class)){
