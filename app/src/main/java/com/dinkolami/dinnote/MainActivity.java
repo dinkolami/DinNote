@@ -170,6 +170,12 @@ public class MainActivity extends Activity {
    house.moveTo(px*.28f,px*.43f);house.lineTo(px*.28f,px*.78f);house.lineTo(px*.72f,px*.78f);house.lineTo(px*.72f,px*.43f);
    house.moveTo(px*.44f,px*.78f);house.lineTo(px*.44f,px*.57f);house.lineTo(px*.56f,px*.57f);house.lineTo(px*.56f,px*.78f);
    canvas.drawPath(house,paint);
+  }else if("▦".equals(symbol)){
+   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(px*.045f);
+   for(int row=0;row<2;row++)for(int col=0;col<2;col++){
+    float x=px*(.23f+col*.31f),y=px*(.23f+row*.31f);
+    canvas.drawRoundRect(x,y,x+px*.23f,y+px*.23f,px*.035f,px*.035f,paint);
+   }
   }else{canvas.drawText(symbol,px/2f,px/2f-(fm.ascent+fm.descent)/2f,paint);}
   ImageView view=new ImageView(this);view.setImageBitmap(bitmap);view.setContentDescription(description);
   view.setClickable(true);view.setFocusable(true);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -618,8 +624,9 @@ public class MainActivity extends Activity {
    tile.setBackground(homeGlossy(isBook?1:0,12));tile.setElevation(dp(1));
    TextView symbol=dashboardText(isBook?"▤":"✎",20,false);
    symbol.setTextColor(0xff174d37);symbol.setTextSize(15);symbol.setPadding(0,0,dp(3),0);tile.addView(symbol);
-   TextView label=dashboardText(isBook?"Maktabah":"Nota",isBook?11:12,true);
-   label.setTextColor(0xff174d37);label.setSingleLine(true);label.setAutoSizeTextTypeUniformWithConfiguration(8,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);label.setPadding(0,0,0,0);
+   TextView label=dashboardText(isBook?"Maktabah":"Nota",14,false);
+    label.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+   label.setTextColor(0xff174d37);label.setSingleLine(true);label.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);label.setPadding(0,0,0,0);
    tile.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    TextView count=dashboardText(String.valueOf(isBook?bookCount:noteCount),14,true);
    count.setTextColor(0xff52725e);count.setGravity(Gravity.CENTER);count.setPadding(dp(3),0,dp(3),0);
