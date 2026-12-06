@@ -4898,10 +4898,31 @@ public class MainActivity extends Activity {
    c.drawLine(x,y-1,x+w,y-1,rule);
   }
  }
+ class EditorSummarySpan extends android.text.style.ReplacementSpan {
+  final String[] lines; final String raw; final String key;
+  EditorSummarySpan(String raw,String key){this.raw=raw;this.key=key;lines=raw.split("\\r?\\n");}
+  int width(){return Math.max(dp(80),editor==null?dp(240):editor.getWidth()-editor.getTotalPaddingLeft()-editor.getTotalPaddingRight());}
+  String cell(int row,int col){String[] cells=simpleTableCells(lines[row]);return col<cells.length?cells[col].trim():"";}
+  android.text.StaticLayout layout(android.graphics.Paint p,String value,int kind,int w){
+   android.text.TextPaint q=new android.text.TextPaint(p);q.setColor(kind==0?0xff666b68:0xff176b47);q.setTypeface(kind==1?android.graphics.Typeface.DEFAULT_BOLD:android.graphics.Typeface.DEFAULT);q.setTextSize(Math.max(dp(10),p.getTextSize()+(kind==1?dp(10):kind==0?-dp(3):0)));
+   return android.text.StaticLayout.Builder.obtain(value,0,value.length(),q,Math.max(1,w-dp(24))).setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setIncludePad(true).build();
+  }
+  int cardHeight(android.graphics.Paint p,int row,int col,int w){int label=row==0?0:(lines.length==7?4:3);String detail=lines.length==7?cell(row==0?3:6,col):"";return dp(31)+layout(p,cell(label,col),0,w).getHeight()+layout(p,cell(label==0?2:label+1,col),1,w).getHeight()+(detail.isEmpty()?0:dp(4)+layout(p,detail,2,w).getHeight());}
+  int rowHeight(android.graphics.Paint p,int row){int w=width()/2-dp(6);return Math.max(cardHeight(p,row,0,w),cardHeight(p,row,1,w));}
+  int height(android.graphics.Paint p){return rowHeight(p,0)+rowHeight(p,1)+dp(12);}
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-height(p);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;}return width();}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
+   int w=width()/2-dp(6);float yy=y-height(p)+dp(3);android.graphics.Paint fill=new android.graphics.Paint(3);
+   for(int row=0;row<2;row++){int h=rowHeight(p,row),label=row==0?0:(lines.length==7?4:3);for(int col=0;col<2;col++){float xx=x+col*width()/2+dp(3);android.graphics.RectF rect=new android.graphics.RectF(xx,yy,xx+w,yy+h);fill.setStyle(android.graphics.Paint.Style.FILL);fill.setColor(summaryCardBg(key,raw,col));c.drawRoundRect(rect,dp(12),dp(12),fill);fill.setStyle(android.graphics.Paint.Style.STROKE);fill.setStrokeWidth(dp(1));fill.setColor(0xffd8ded9);c.drawRoundRect(rect,dp(12),dp(12),fill);
+    float ty=yy+dp(10);String[] values={cell(label,col),cell(label==0?2:label+1,col),lines.length==7?cell(row==0?3:6,col):""};for(int k=0;k<3;k++){if(k==2&&values[k].isEmpty())continue;android.text.StaticLayout l=layout(p,values[k],k,w);c.save();c.translate(xx+dp(12),ty);l.draw(c);c.restore();ty+=l.getHeight()+dp(5);}
+   }yy+=h+dp(6);}
+  }
+ }
  void refreshEditorTables(android.text.Editable e){
+  for(EditorSummarySpan span:e.getSpans(0,e.length(),EditorSummarySpan.class))e.removeSpan(span);
   for(EditorTableRowSpan span:e.getSpans(0,e.length(),EditorTableRowSpan.class))e.removeSpan(span);
   java.util.regex.Matcher m=SIMPLE_TABLE.matcher(e);
-  while(m.find()){String raw=m.group();int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
+  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))){e.setSpan(new EditorSummarySpan(raw,selected),m.start(),m.end(),33);continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
    while(start<m.end()){int end=start;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>start)e.setSpan(new EditorTableRowSpan(e.subSequence(start,end).toString(),row==0,row==1,ratio,new int[]{TABLE_BG[tableBgIndex(selected,raw,0)],TABLE_BG[tableBgIndex(selected,raw,1)]}),start,end,33);start=end+1;row++;}
   }
  }
