@@ -4391,7 +4391,7 @@ public class MainActivity extends Activity {
   dividerButton.setTextColor(0xff176b47);dividerButton.setContentDescription("Pilih pemisah perenggan Islamik");
   Button fontButton=action("Aa",formatBar,()->showSelectedFontSize());
   fontButton.setContentDescription("Saiz tulisan terpilih");
-  Button tableButton=action("▦",formatBar,()->insertSimpleTable());tableButton.setContentDescription("Masukkan jadual");
+  Button tableButton=action("▦",formatBar,()->showColumnPicker());tableButton.setContentDescription("Column: dua kolum, tiga kolum, kesimpulan dan huraian");
   Button boxButton=action("▣",formatBar,()->showTextBoxPicker());
   boxButton.setOnLongClickListener(v->{if(!manageCurrentBox(true))showTextBoxPicker();return true;});boxButton.setTextColor(0xff176b47);boxButton.setContentDescription("Format kotak atau tulisan biasa");
   Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown","☐  Checklist"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else if(i==3)insertEditorText("@# ");else insertEditorText("☐ ");}).show());
@@ -4890,11 +4890,11 @@ public class MainActivity extends Activity {
    android.text.TextPaint q=new android.text.TextPaint(p);q.setColor(0xff24292f);q.setTypeface(header?android.graphics.Typeface.DEFAULT_BOLD:android.graphics.Typeface.DEFAULT);
    return android.text.StaticLayout.Builder.obtain(cells[i].trim(),0,cells[i].trim().length(),q,Math.max(1,w-dp(8))).setIncludePad(false).build();
   }
-  int height(android.graphics.Paint p){if(separator)return 1;int w=width(),left=w*ratio/100;return Math.max(cellLayout(p,0,left).getHeight(),cellLayout(p,1,w-left).getHeight())+dp(4);}
+  int cellWidth(int i){return cells.length==2?(i==0?width()*ratio/100:width()-width()*ratio/100):width()/cells.length;} int height(android.graphics.Paint p){if(separator)return 1;int h=0;for(int i=0;i<cells.length;i++)h=Math.max(h,cellLayout(p,i,cellWidth(i)).getHeight());return h+dp(4);}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-height(p);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;}return width();}
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    int w=width(),left=w*ratio/100;android.graphics.Paint rule=new android.graphics.Paint();rule.setColor(0xffd0d7d2);
-   if(!separator){for(int i=0;i<2;i++){android.graphics.Paint fill=new android.graphics.Paint();fill.setColor(bg[i]);c.drawRect(x+(i==0?0:left),y-height(p),x+(i==0?left:w),y,fill);c.save();c.translate(x+(i==0?0:left)+dp(4),y-height(p)+dp(2));cellLayout(p,i,i==0?left:w-left).draw(c);c.restore();}}
+   if(!separator){int pos=0;for(int i=0;i<cells.length;i++){int cw=cellWidth(i);android.graphics.Paint fill=new android.graphics.Paint();fill.setColor(i<bg.length?bg[i]:0);c.drawRect(x+pos,y-height(p),x+pos+cw,y,fill);c.save();c.translate(x+pos+dp(4),y-height(p)+dp(2));cellLayout(p,i,cw).draw(c);c.restore();pos+=cw;}}
    c.drawLine(x,y-1,x+w,y-1,rule);
   }
  }
@@ -5100,7 +5100,7 @@ public class MainActivity extends Activity {
   return count;
  }
 
- static final java.util.regex.Pattern SIMPLE_TABLE=java.util.regex.Pattern.compile("(?m)^\\|[^|\\r\\n]*\\|[^|\\r\\n]*\\|[ \\t]*\\r?\\n\\|[ \\t]*:?-{3,}:?[ \\t]*\\|[ \\t]*:?-{3,}:?[ \\t]*\\|[ \\t]*(?:\\r?\\n\\|[^|\\r\\n]*\\|[^|\\r\\n]*\\|[ \\t]*)*");
+ static final java.util.regex.Pattern SIMPLE_TABLE=java.util.regex.Pattern.compile("(?m)^\\|(?:[^|\\r\\n]*\\|){2,3}[ \\t]*\\r?\\n\\|(?:[ \\t]*:?-{3,}:?[ \\t]*\\|){2,3}[ \\t]*(?:\\r?\\n\\|(?:[^|\\r\\n]*\\|){2,3}[ \\t]*)*");
  String[] simpleTableCells(String line){String v=line.trim();return v.substring(1,v.length()-1).split("\\|",-1);}
  String simpleTableRatioKey(String key,String raw){return "simple_table_ratio_v2_"+key+"_"+java.util.UUID.nameUUIDFromBytes(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
  static final int[] TABLE_BG={0x00000000,0xffe5f2e6,0xfffff4d8,0xffe7eff8,0xfff1e8f5,0xffeeeeee,0xffffffff};
@@ -5114,7 +5114,7 @@ public class MainActivity extends Activity {
    if(i>0){View rule=new View(this);rule.setBackgroundColor(0xffd0d7d2);table.addView(rule,new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f))));}
    LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
    String[] cells=simpleTableCells(lines[i]);
-   for(int j=0;j<2;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,j==0?ratio:100-ratio));}
+   for(int j=0;j<cells.length;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,cells.length==2?(j==0?ratio:100-ratio):1));}
    table.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
@@ -5124,6 +5124,15 @@ public class MainActivity extends Activity {
  }
  void editSimpleTable(String key,String raw){
   editSimpleTable(key,raw,null);
+ }
+ void showColumnPicker(){
+  if(editor==null)return;
+  new AlertDialog.Builder(this).setTitle("Column").setItems(new String[]{"Dua kolum","Tiga kolum","Kad Kesimpulan","Kolum bernombor dengan huraian"},(d,i)->{
+   if(i==0)insertSimpleTable();
+   else if(i==1)editSimpleTable(selected,"| Ayat | Kalimah bertasydid | Jumlah |\n|---|---|---|\n|  |  |  |",editor);
+   else if(i==2)editSimpleTable(selected,"| Bilangan ayat | Bilangan perkataan |\n|---|---|\n| 7 | 29 |\n| Bilangan huruf | Bilangan tasydid |\n| 156 | 14 |",editor);
+   else editSimpleTable(selected,"| No. | Huraian |\n|---|---|\n| 01 |  |\n| 02 |  |",editor);
+  }).show();
  }
  void insertSimpleTable(){if(editor==null)return;editSimpleTable(selected,"|  |  |\n|---|---|\n|  |  |",editor);}
  void editSimpleTable(String key,String raw,EditText target){
@@ -5142,14 +5151,14 @@ public class MainActivity extends Activity {
   SeekBar ratio=new SeekBar(this);ratio.setMax(60);ratio.setProgress(prefs.getInt(simpleTableRatioKey(key,raw),25)-20);panel.addView(ratio);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows);
   java.util.ArrayList<EditText[]> fields=new java.util.ArrayList<>();
-  int[] bgChoice={tableBgIndex(key,raw,0),tableBgIndex(key,raw,1)};
+  final int count=simpleTableCells(raw.split("\\r?\\n")[0]).length;int[] bgChoice=new int[count];for(int j=0;j<count;j++)bgChoice[j]=tableBgIndex(key,raw,j);
   LinearLayout bgRow=new LinearLayout(this);panel.addView(bgRow,panel.indexOfChild(rows));
   String[] bgNames={"Tiada warna (Default)","Hijau lembut","Emas lembut","Biru lembut","Ungu lembut","Kelabu lembut","Putih"};
-  for(int j=0;j<2;j++){final int col=j;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.addView(text("BG Kolum "+(j+1),12));android.widget.Spinner picker=new android.widget.Spinner(this);android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,bgNames);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);picker.setAdapter(adapter);picker.setSelection(bgChoice[j]);group.addView(picker);bgRow.addView(group,new LinearLayout.LayoutParams(0,-2,1));picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> parent,View v,int pos,long id){bgChoice[col]=pos;for(EditText[] pair:fields)pair[col].setBackground(rounded(TABLE_BG[pos],0xffd0d7d2,4));}public void onNothingSelected(android.widget.AdapterView<?> parent){}});}
+  for(int j=0;j<count;j++){final int col=j;LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.addView(text("BG Kolum "+(j+1),12));android.widget.Spinner picker=new android.widget.Spinner(this);android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,bgNames);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);picker.setAdapter(adapter);picker.setSelection(bgChoice[j]);group.addView(picker);bgRow.addView(group,new LinearLayout.LayoutParams(0,-2,1));picker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> parent,View v,int pos,long id){bgChoice[col]=pos;for(EditText[] pair:fields)pair[col].setBackground(rounded(TABLE_BG[pos],0xffd0d7d2,4));}public void onNothingSelected(android.widget.AdapterView<?> parent){}});}
 
-  java.util.function.Consumer<String[]> add=cells->{LinearLayout row=new LinearLayout(this);row.setOrientation(0);EditText[] pair=new EditText[2];for(int j=0;j<2;j++){EditText e=new EditText(this);e.setText(cells[j].trim());e.setTextSize(15);e.setGravity(Gravity.TOP);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(rounded(TABLE_BG[bgChoice[j]],0xffd0d7d2,4));e.setPadding(dp(5),dp(5),dp(5),dp(5));pair[j]=e;row.addView(e,new LinearLayout.LayoutParams(0,-1,j==0?25:75));}fields.add(pair);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));};
+  java.util.function.Consumer<String[]> add=cells->{LinearLayout row=new LinearLayout(this);row.setOrientation(0);EditText[] pair=new EditText[count];for(int j=0;j<count;j++){EditText e=new EditText(this);e.setText(j<cells.length&&cells[j]!=null?cells[j].trim():"");e.setTextSize(15);e.setGravity(Gravity.TOP);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(rounded(TABLE_BG[bgChoice[j]],0xffd0d7d2,4));e.setPadding(dp(5),dp(5),dp(5),dp(5));pair[j]=e;row.addView(e,new LinearLayout.LayoutParams(0,-1,count==2?(j==0?25:75):1));}fields.add(pair);rows.addView(row,new LinearLayout.LayoutParams(-1,-2));};
   String[] lines=raw.split("\\r?\\n");for(int i=0;i<lines.length;i++)if(i!=1)add.accept(simpleTableCells(lines[i]));
-  Runnable resize=()->{int w=20+ratio.getProgress();label.setText("Lebar kolum "+w+":"+(100-w));for(EditText[] pair:fields)for(int j=0;j<2;j++)pair[j].setLayoutParams(new LinearLayout.LayoutParams(0,-1,j==0?w:100-w));};
+  Runnable resize=()->{int w=20+ratio.getProgress();label.setText("Lebar kolum "+w+":"+(100-w));for(EditText[] pair:fields)for(int j=0;j<count;j++)pair[j].setLayoutParams(new LinearLayout.LayoutParams(0,-1,count==2?(j==0?w:100-w):1));};
   ratio.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean u){resize.run();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
   LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
   LinearLayout rowActions=new LinearLayout(this),finishActions=new LinearLayout(this);
@@ -5158,12 +5167,12 @@ public class MainActivity extends Activity {
   Button minus=tableDialogIcon(rowActions,"−","Buang baris terakhir",false);
   Button cancel=tableDialogIcon(finishActions,"×","Batal",false);
   Button confirm=tableDialogIcon(finishActions,"✓","Simpan",true);
-  plus.setOnClickListener(v->{add.accept(new String[]{"",""});resize.run();});
+  plus.setOnClickListener(v->{add.accept(new String[count]);resize.run();});
   minus.setOnClickListener(v->{if(fields.size()>1){fields.remove(fields.size()-1);rows.removeViewAt(rows.getChildCount()-1);}});resize.run();
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
   AlertDialog dialog=new AlertDialog.Builder(this).setView(scroll).create();
   cancel.setOnClickListener(v->dialog.dismiss());
-  confirm.setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);String a=pair[0].getText().toString(),b=pair[1].getText().toString();if(a.contains("|")||b.contains("|")||a.contains("\n")||b.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}if(i>0)out.append('\n');out.append("| ").append(a).append(" | ").append(b).append(" |");if(i==0)out.append("\n|---|---|");}if(inserting){if(editor!=target){dialog.dismiss();return;}int lo=Math.min(Math.min(start,end),target.length()),hi=Math.min(Math.max(start,end),target.length());target.getText().replace(lo,hi,(lo<hi&&target.getText().subSequence(lo,hi).toString().equals(raw))?out.toString():"\n"+out.toString()+"\n");save();if(selected!=null){String k=simpleTableRatioKey(selected,out.toString());prefs.edit().putInt(k,20+ratio.getProgress()).putInt(k+"_bg0",bgChoice[0]).putInt(k+"_bg1",bgChoice[1]).apply();refreshEditorTables(target.getText());target.invalidate();}dialog.dismiss();return;}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt(simpleTableRatioKey(key,out.toString()),20+ratio.getProgress()).putInt(simpleTableRatioKey(key,out.toString())+"_bg0",bgChoice[0]).putInt(simpleTableRatioKey(key,out.toString())+"_bg1",bgChoice[1]).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);});
+  confirm.setOnClickListener(v->{StringBuilder out=new StringBuilder();for(int i=0;i<fields.size();i++){EditText[] pair=fields.get(i);if(i>0)out.append('\n');out.append("|");for(EditText field:pair){String cell=field.getText().toString();if(cell.contains("|")||cell.contains("\n")){Toast.makeText(this,"Gunakan teks satu perenggan tanpa tanda |.",Toast.LENGTH_SHORT).show();return;}out.append(" ").append(cell).append(" |");}if(i==0){out.append("\n|");for(int j=0;j<count;j++)out.append("---|");}}if(inserting){if(editor!=target){dialog.dismiss();return;}int lo=Math.min(Math.min(start,end),target.length()),hi=Math.min(Math.max(start,end),target.length());target.getText().replace(lo,hi,(lo<hi&&target.getText().subSequence(lo,hi).toString().equals(raw))?out.toString():"\n"+out.toString()+"\n");save();if(selected!=null){String k=simpleTableRatioKey(selected,out.toString());prefs.edit().putInt(k,20+ratio.getProgress()).putInt(k+"_bg0",bgChoice[0]).putInt(k+"_bg1",bgChoice[1]).apply();refreshEditorTables(target.getText());target.invalidate();}dialog.dismiss();return;}if(!source.equals(prefs.getString(key,""))){dialog.dismiss();return;}snapshotBeforeAutosave(key,source,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,source.substring(0,offset)+out+source.substring(offset+raw.length())).putInt(simpleTableRatioKey(key,out.toString()),20+ratio.getProgress()).putInt(simpleTableRatioKey(key,out.toString())+"_bg0",bgChoice[0]).putInt(simpleTableRatioKey(key,out.toString())+"_bg1",bgChoice[1]).putLong("updated_"+key,System.currentTimeMillis()).apply();dialog.dismiss();read(key);});
   dialog.show();
   if(dialog.getWindow()!=null){int width=getResources().getDisplayMetrics().widthPixels;dialog.getWindow().setLayout(Math.min(width-dp(16),dp(720)),-2); }
  }
