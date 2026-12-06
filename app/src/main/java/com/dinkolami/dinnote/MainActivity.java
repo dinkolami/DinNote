@@ -5109,18 +5109,49 @@ public class MainActivity extends Activity {
   LinearLayout table=new LinearLayout(this);table.setOrientation(1);table.setTag("dinnote_simple_table");
   String[] lines=raw.split("\\r?\\n");
   int ratio=prefs.getInt(simpleTableRatioKey(key,raw),25);
+  String[] headings=simpleTableCells(lines[0]);
+  boolean summary=lines.length==5&&headings.length==2&&headings[0].trim().startsWith("Bilangan")&&headings[1].trim().startsWith("Bilangan");
+  boolean numbered=headings.length==2&&headings[0].trim().equalsIgnoreCase("No.")&&headings[1].trim().equalsIgnoreCase("Huraian");
+  if(summary||numbered){
+   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
+   if(summary){
+    for(int r=0;r<2;r++){
+     String[] labels=simpleTableCells(lines[r==0?0:3]),values=simpleTableCells(lines[r==0?2:4]);
+     if(labels.length!=2||values.length!=2)break;
+     LinearLayout row=new LinearLayout(this);table.addView(row,new LinearLayout.LayoutParams(-1,-2));
+     for(int j=0;j<2;j++){
+      LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(12),dp(10),dp(12),dp(12));card.setBackground(rounded(0xfffdfefa,0xffd8ded9,12));
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(card,lp);
+      TextView label=text(labels[j].trim(),Math.max(11,size-3));label.setTextColor(0xff666b68);card.addView(label);
+      TextView value=text(values[j].trim(),size+10);value.setTextColor(0xff176b47);value.setTypeface(null,android.graphics.Typeface.BOLD);value.setPadding(0,dp(5),0,dp(4));card.addView(value);
+      card.setOnClickListener(open);label.setOnClickListener(open);value.setOnClickListener(open);
+     }
+    }
+   }else{
+    table.setBackground(rounded(0xfffdfefa,0xffd8ded9,12));table.setPadding(dp(10),dp(4),dp(10),dp(4));
+    for(int i=2;i<lines.length;i++){
+     String[] cells=simpleTableCells(lines[i]);if(cells.length!=2)continue;
+     if(i>2){View rule=new View(this);rule.setBackgroundColor(0xffd8ded9);table.addView(rule,new LinearLayout.LayoutParams(-1,dp(1)));}
+     LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(0,dp(10),0,dp(10));table.addView(row);
+     TextView number=text(cells[0].trim(),size+2);number.setTypeface(null,android.graphics.Typeface.BOLD);number.setGravity(Gravity.CENTER);number.setBackground(rounded(0xffeef1ee,0xffeef1ee,8));row.addView(number,new LinearLayout.LayoutParams(dp(44),dp(44)));
+     TextView detail=text("",size);detail.setText(formattedReadingText(cells[1].trim()));detail.setPadding(dp(10),0,0,0);row.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+     row.setOnClickListener(open);number.setOnClickListener(open);detail.setOnClickListener(open);
+    }
+   }
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,dp(8));body.addView(table,lp);return;
+  }
   for(int i=0;i<lines.length;i++){
    if(i==1)continue;
    if(i>0){View rule=new View(this);rule.setBackgroundColor(0xffd0d7d2);table.addView(rule,new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f))));}
    LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
    String[] cells=simpleTableCells(lines[i]);
-   for(int j=0;j<cells.length;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,cells.length==2?(j==0?ratio:100-ratio):1));}
+   for(int j=0;j<cells.length;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,cells.length==2?(j==0?ratio:100-ratio):(j==1?3:1)));}
    table.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
   table.setOnClickListener(open);
   for(int i=0;i<table.getChildCount();i++){View child=table.getChildAt(i);child.setOnClickListener(open);if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;for(int j=0;j<row.getChildCount();j++)row.getChildAt(j).setOnClickListener(open);}}
-  body.addView(table,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout.LayoutParams tableParams=new LinearLayout.LayoutParams(-1,-2);tableParams.setMargins(0,dp(6),0,dp(6));body.addView(table,tableParams);
  }
  void editSimpleTable(String key,String raw){
   editSimpleTable(key,raw,null);
