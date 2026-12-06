@@ -4296,6 +4296,29 @@ public class MainActivity extends Activity {
     if(bottom-top<dp(3))return;
     canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caretPaint);
    }
+   @Override public boolean onTouchEvent(android.view.MotionEvent event){
+    boolean handled=super.onTouchEvent(event);
+    if(!tafsirEditor&&event.getActionMasked()==android.view.MotionEvent.ACTION_UP&&getSelectionStart()==getSelectionEnd()){
+     android.text.Layout layout=getLayout();
+     if(layout!=null){
+      Editable value=getText();
+      int y=(int)(event.getY()-getTotalPaddingTop()+getScrollY());
+      for(BoxMarkerSpan marker:value.getSpans(0,value.length(),BoxMarkerSpan.class)){
+       int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
+       if(a<0||b<a||!NoteBoxes.END.contentEquals(value.subSequence(a,b)))continue;
+       int line=layout.getLineForOffset(a);
+       if(y>=layout.getLineTop(line)&&y<layout.getLineBottom(line)){
+        int outside=b;
+        if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
+        if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
+        else if(outside==value.length()){value.append('\n');outside++;}
+        setSelection(outside);break;
+       }
+      }
+     }
+    }
+    return handled;
+   }
    @Override protected void onSelectionChanged(int start,int end){
     super.onSelectionChanged(start,end);
     if(editor!=this||start<0||end<0)return;
@@ -4459,7 +4482,9 @@ public class MainActivity extends Activity {
    return false;
   });
   restoringEditorCursor=true;
-  if(key!=null){int remembered=savedCursor;editor.setText(formattedReadingText(repairBoxStructure(normalizeStructuralMarkers(isLectureTemplate(prefs.getString(key,""))?markLectureHeadings(prefs.getString(key,"")):prefs.getString(key,"")))));editor.setSelection(Math.max(0,Math.min(remembered,editor.length())));}
+  if(key!=null){int remembered=savedCursor;String initial=repairBoxStructure(normalizeStructuralMarkers(isLectureTemplate(prefs.getString(key,""))?markLectureHeadings(prefs.getString(key,"")):prefs.getString(key,"")));
+   if(!tafsirEditor&&initial.endsWith(NoteBoxes.END))initial+="\n";
+   editor.setText(formattedReadingText(initial));editor.setSelection(Math.max(0,Math.min(remembered,editor.length())));}
   if(key!=null&&!isTafsirVerseKey(key)&&isLectureTemplate(prefs.getString(key,""))){attachLectureEditorPanel(editor);preserveLectureHeading(editor);}
   int cursor=savedCursor;
   if(boxIndex>=0){
