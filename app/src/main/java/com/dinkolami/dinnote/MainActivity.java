@@ -938,10 +938,31 @@ public class MainActivity extends Activity {
  }
  void showAllSearchResults(String query){
   String needle=normalizeCompareText(query);if(needle.isEmpty())return;
-  ArrayList<String> keys=new ArrayList<>(),labels=new ArrayList<>();
-  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add((k.startsWith("m_")?"▤ ":"✎ ")+title);}
+  ArrayList<String> keys=new ArrayList<>();ArrayList<CharSequence> labels=new ArrayList<>();
+  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add(smartSearchLabel(k,title,body,query));}
   if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Hasil carian").setMessage("Tiada padanan").setPositiveButton("Tutup",null).show();return;}
-  new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setItems(labels.toArray(new String[0]),(d,i)->{String k=keys.get(i);maktabah=k.startsWith("m_");if(normalizeCompareText(prefs.getString(k,"")).contains(needle))searchInsideReader(k,query);else read(k);}).setNegativeButton("Tutup",null).show();
+  new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setItems(labels.toArray(new CharSequence[0]),(d,i)->{String k=keys.get(i);maktabah=k.startsWith("m_");if(normalizeCompareText(prefs.getString(k,"")).contains(needle))searchInsideReader(k,query);else read(k);}).setNegativeButton("Tutup",null).show();
+ }
+ CharSequence smartSearchLabel(String key,String title,String body,String query){
+  android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((key.startsWith("m_")?"▤ ":"✎ ")+title);
+  label.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,label.length(),33);
+  String source=formattedReadingText(body).toString();
+  StringBuilder normal=new StringBuilder();int[] map=new int[source.length()];
+  for(int j=0;j<source.length();j++){char ch=normalizeSearchChar(source.charAt(j));if(ch!=0){map[normal.length()]=j;normal.append(ch);}}
+  String term=normalizeCompareText(query).trim();int at=normal.indexOf(term);
+  if(at<0){for(String word:term.split("\\s+")){if(!word.isEmpty()&&(at=normal.indexOf(word))>=0){term=word;break;}}}
+  if(at<0||term.isEmpty())return label;
+  int a=map[at],b=map[at+term.length()-1]+1;
+  while(b<source.length()&&normalizeSearchChar(source.charAt(b))==0)b++;
+  int from=Math.max(0,a-35),to=Math.min(source.length(),b+55);
+  label.append("\n");int base=label.length();
+  if(from>0)label.append("…");
+  int offset=label.length();
+  label.append(source.substring(from,to).replace('\n',' ').replace('\r',' '));
+  if(to<source.length())label.append("…");
+  label.setSpan(new android.text.style.RelativeSizeSpan(0.85f),base,label.length(),33);
+  label.setSpan(new android.text.style.BackgroundColorSpan(0xffffe6a0),offset+a-from,offset+b-from,33);
+  return label;
  }
  void showHomeSearchResults(String query){
   int hits=0;String first="";
