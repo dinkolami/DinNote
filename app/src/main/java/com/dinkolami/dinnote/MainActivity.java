@@ -3234,11 +3234,20 @@ public class MainActivity extends Activity {
   title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setIncludeFontPadding(true);
   LinearLayout deferredLectureTitle=null;
   if(!cleanReading&&!heading.isEmpty()){
-   LinearLayout titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);
+   LinearLayout titleRow=new LinearLayout(this){
+    final android.graphics.Paint titleRulePaint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    @Override protected void dispatchDraw(android.graphics.Canvas canvas){
+     super.dispatchDraw(canvas);
+     View rule=getChildAt(0);if(rule==null)return;
+     titleRulePaint.setColor(0xffb8c2be);titleRulePaint.setStrokeWidth(dp(1));
+     float y=rule.getBottom()-dp(1)*0.5f;
+     canvas.drawLine(rule.getLeft()+rule.getWidth()/2f,y,getWidth()-getPaddingRight(),y,titleRulePaint);
+    }
+   };titleRow.setOrientation(LinearLayout.HORIZONTAL);
    titleRow.setGravity(Gravity.CENTER_VERTICAL);
    titleRow.setPadding(dp(12),dp(3),dp(8),dp(5));
    View emeraldRule=new View(this);emeraldRule.setBackground(rounded(0xff216e4e,0xff216e4e,2));
-   LinearLayout.LayoutParams ruleParams=new LinearLayout.LayoutParams(dp(3),dp(30));
+   LinearLayout.LayoutParams ruleParams=new LinearLayout.LayoutParams(dp(3),-1);
    titleRow.addView(emeraldRule,ruleParams);
    titleRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
    if(isLectureTemplate(fullReadingText)&&!fullReadingText.contains(" || ")){deferredLectureTitle=titleRow;titleRow.setPadding(dp(12),0,dp(8),dp(2));title.setPadding(dp(12),dp(2),dp(8),dp(2));}else body.addView(titleRow);
