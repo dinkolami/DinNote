@@ -633,7 +633,7 @@ public class MainActivity extends Activity {
   }
   LinearLayout utilityRow=tiles;
   // Home utilities on a separate row, preserving both actions.
-  TextView recentIcon=dashboardText("◷",19,true);
+  TextView recentIcon=dashboardText("◷",24,true);
   recentIcon.setGravity(Gravity.CENTER);recentIcon.setTextColor(0xff174d37);
   recentIcon.setBackground(homeGlossy(2,12));
   recentIcon.setContentDescription("Baru dilihat: pilih paparan");
