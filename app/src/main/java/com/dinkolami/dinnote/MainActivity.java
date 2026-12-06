@@ -2074,7 +2074,7 @@ public class MainActivity extends Activity {
   final EditText target=editor;
   final int a=Math.min(target.getSelectionStart(),target.getSelectionEnd()),b=Math.max(target.getSelectionStart(),target.getSelectionEnd());
   if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
-  new AlertDialog.Builder(this).setTitle("Saiz tulisan terpilih").setItems(new String[]{"14 sp","16 sp","18 sp","22 sp","Saiz asal"},(d,i)->{
+  new AlertDialog.Builder(this).setTitle("Saiz tulisan terpilih").setItems(new String[]{"14 sp","16 sp","18 sp","20 sp","22 sp","Saiz asal"},(d,i)->{
    if(editor!=target||b>target.length())return;
    android.text.Editable e=target.getText();
    for(UserFontSizeSpan span:e.getSpans(a,b,UserFontSizeSpan.class)){
@@ -2083,7 +2083,7 @@ public class MainActivity extends Activity {
     if(x<a)e.setSpan(new UserFontSizeSpan(size),x,a,33);
     if(y>b)e.setSpan(new UserFontSizeSpan(size),b,y,33);
    }
-   if(i<4)e.setSpan(new UserFontSizeSpan(new int[]{14,16,18,22}[i]),a,b,33);
+   if(i<5)e.setSpan(new UserFontSizeSpan(new int[]{14,16,18,20,22}[i]),a,b,33);
    target.setSelection(a,b);target.requestLayout();target.invalidate();save();
   }).show();
  }
