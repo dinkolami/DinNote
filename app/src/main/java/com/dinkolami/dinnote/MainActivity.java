@@ -4292,7 +4292,7 @@ public class MainActivity extends Activity {
     int sx=getScrollX(),sy=getScrollY();
     if(x<sx||x>sx+getWidth()||bottom<sy||top>sy+getHeight())return;
     top=Math.max(sy,top);bottom=Math.min(sy+getHeight(),bottom);
-    if(getText().getSpans(offset,offset,EditorTableRowSpan.class).length>0)top=Math.max(top,bottom-dp(20));
+    if(getText().getSpans(offset,offset,EditorTableRowSpan.class).length>0||getText().getSpans(offset,offset,EditorSummarySpan.class).length>0)top=Math.max(top,bottom-dp(20));
     if(bottom-top<dp(3))return;
     canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caretPaint);
    }
@@ -4327,6 +4327,16 @@ public class MainActivity extends Activity {
     if(!tafsirEditor&&start==end){
      Editable value=getText();
      if(value!=null){
+      java.util.regex.Matcher summaryMatch=SIMPLE_TABLE.matcher(value);
+      while(summaryMatch.find()){
+       int a=summaryMatch.start(),b=summaryMatch.end();
+       if(start<a||start>b||!isSummaryTable(summaryMatch.group().split("\\r?\\n")))continue;
+       int outside=b;
+       if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
+       if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
+       else if(outside==value.length()){outside=a; if(start==a)break;}
+       if(outside!=start){setSelection(outside);return;}
+      }
       for(BoxMarkerSpan marker:value.getSpans(start,start,BoxMarkerSpan.class)){
        int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
        if(a>=0&&b>=a&&start>=a&&start<=b&&NoteBoxes.END.contentEquals(value.subSequence(a,b))){
