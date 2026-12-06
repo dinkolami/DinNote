@@ -2661,7 +2661,11 @@ public class MainActivity extends Activity {
  int autoReadingToken=0;
  boolean autoReadingActive=false;
  ScrollView autoReadingTouchTarget=null;
- void stopAutoReading(){autoReadingActive=false;autoReadingToken++;}
+ ScrollView tapAutoTarget=null;
+ Button tapAutoButton=null;
+ boolean tapAutoPaused=false;
+ boolean tapAutoMoved=false;
+ void stopAutoReading(){autoReadingActive=false;autoReadingToken++;tapAutoTarget=null;tapAutoPaused=false;tapAutoButton=null;}
  void showAutoReading(String key){
   if(readerScroll==null){Toast.makeText(this,"Auto scroll tersedia dalam mod bacaan scroll",Toast.LENGTH_LONG).show();return;}
   if(autoReadingActive){stopAutoReading();Toast.makeText(this,"Auto scroll dihentikan",Toast.LENGTH_SHORT).show();return;}
@@ -2672,12 +2676,12 @@ public class MainActivity extends Activity {
  }
  void startAutoReading(String key,int speed){
   stopAutoReading();final int token=autoReadingToken;final ScrollView target=readerScroll;
-  if(target==null)return;autoReadingActive=true;
-  Toast.makeText(this,"Auto scroll bermula · buka menu untuk berhenti",Toast.LENGTH_LONG).show();
+  if(target==null)return;autoReadingActive=true;tapAutoTarget=target;
+  Toast.makeText(this,"Auto scroll bermula · tap untuk jeda atau sambung",Toast.LENGTH_LONG).show();
   target.postDelayed(new Runnable(){public void run(){
    if(token!=autoReadingToken)return;
    if(!key.equals(selected)||readerScroll!=target||!target.isAttachedToWindow()||editor!=null||!hasWindowFocus()){stopAutoReading();return;}
-   if(autoReadingTouchTarget==target){target.postDelayed(this,40);return;}
+   if(autoReadingTouchTarget==target||tapAutoPaused){target.postDelayed(this,40);return;}
    if(!target.canScrollVertically(1)){stopAutoReading();return;}
    target.scrollBy(0,Math.max(1,dp(speed+1)));target.postDelayed(this,40);
   }},500);
@@ -3231,17 +3235,17 @@ public class MainActivity extends Activity {
     ScrollView target=autoTarget[0];
     if(!autoRunning[0]||target==null||target!=readerScroll||!target.isAttachedToWindow()||!autoButton[0].isAttachedToWindow()||!key.equals(selected)||target.getChildCount()==0){autoRunning[0]=false;autoButton[0].setText("▷");return;}
     long now=android.os.SystemClock.uptimeMillis();
-    if(autoReadingTouchTarget==target){lastFrame[0]=now;target.postDelayed(autoTick[0],16);return;}
+    if(autoReadingTouchTarget==target||tapAutoPaused){lastFrame[0]=now;target.postDelayed(autoTick[0],16);return;}
     float elapsed=Math.min(100L,Math.max(0L,now-lastFrame[0]))/1000f;lastFrame[0]=now;
     float speed=Math.max(6,Math.min(30,prefs.getInt("reader_auto_speed",6)))*getResources().getDisplayMetrics().density;
     remainder[0]+=elapsed*speed;
     int step=(int)remainder[0];remainder[0]-=step;
-    if(step>0){int before=target.getScrollY();target.scrollBy(0,step);if(target.getScrollY()==before){autoRunning[0]=false;autoButton[0].setText("▷");return;}}
+    if(step>0){int before=target.getScrollY();target.scrollBy(0,step);if(target.getScrollY()==before){if(tapAutoTarget==target){tapAutoTarget=null;tapAutoButton=null;tapAutoPaused=false;}autoRunning[0]=false;autoButton[0].setText("▷");return;}}
     target.postDelayed(autoTick[0],16);
    };
    autoButton[0]=action("▷",bar,()->{
-    if(autoRunning[0]){autoRunning[0]=false;if(autoTarget[0]!=null)autoTarget[0].removeCallbacks(autoTick[0]);autoButton[0].setText("▷");return;}
-    if(readerScroll==null)return;autoTarget[0]=readerScroll;autoRunning[0]=true;remainder[0]=0;lastFrame[0]=android.os.SystemClock.uptimeMillis();autoButton[0].setText("Ⅱ");readerScroll.post(autoTick[0]);
+    if(autoRunning[0]){if(tapAutoPaused){tapAutoPaused=false;autoButton[0].setText("Ⅱ");return;}tapAutoTarget=null;tapAutoButton=null;autoRunning[0]=false;if(autoTarget[0]!=null)autoTarget[0].removeCallbacks(autoTick[0]);autoButton[0].setText("▷");return;}
+    if(readerScroll==null)return;stopAutoReading();autoTarget[0]=readerScroll;tapAutoTarget=readerScroll;tapAutoButton=autoButton[0];autoRunning[0]=true;remainder[0]=0;lastFrame[0]=android.os.SystemClock.uptimeMillis();autoButton[0].setText("Ⅱ");readerScroll.post(autoTick[0]);
    });
    autoButton[0].setContentDescription("Auto Scroll — tekan lama untuk kelajuan");autoButton[0].setMinWidth(dp(30));autoButton[0].setMinimumWidth(dp(30));autoButton[0].setPadding(dp(3),0,dp(3),0);
    autoButton[0].setOnLongClickListener(v->{
@@ -3856,9 +3860,14 @@ public class MainActivity extends Activity {
   int touchAction=event.getActionMasked();
   if(touchAction==android.view.MotionEvent.ACTION_DOWN){
    tableTouchSequence=editor==null&&tableAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
-   autoReadingTouchTarget=null;
+   autoReadingTouchTarget=null;tapAutoMoved=false;
    if(editor==null&&readerScroll!=null){android.graphics.Rect bounds=new android.graphics.Rect();if(readerScroll.getGlobalVisibleRect(bounds)&&bounds.contains((int)event.getRawX(),(int)event.getRawY()))autoReadingTouchTarget=readerScroll;}
-  }else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){autoReadingTouchTarget=null;}
+  }else if(touchAction==android.view.MotionEvent.ACTION_MOVE||touchAction==android.view.MotionEvent.ACTION_POINTER_DOWN){if(event.getPointerCount()>1||Math.abs(event.getRawX()-photoDownX)>dp(10)||Math.abs(event.getRawY()-photoDownY)>dp(10))tapAutoMoved=true;}
+  else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){
+   boolean toggle=touchAction==android.view.MotionEvent.ACTION_UP&&autoReadingTouchTarget!=null&&autoReadingTouchTarget==tapAutoTarget&&tapAutoTarget==readerScroll&&!tapAutoMoved&&!tableTouchSequence&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)&&photoAt(getWindow().getDecorView(),event.getRawX(),event.getRawY())==null;
+   autoReadingTouchTarget=null;
+   if(toggle){tapAutoPaused=!tapAutoPaused;if(tapAutoButton!=null)tapAutoButton.setText(tapAutoPaused?"▷":"Ⅱ");android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();return true;}
+  }
   if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){photoDownX=event.getRawX();photoDownY=event.getRawY();}
   if(editor==null&&event.getActionMasked()==android.view.MotionEvent.ACTION_UP&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)){
    DinPhotoPreviewSpan photo=photoAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
