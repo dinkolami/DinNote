@@ -939,7 +939,7 @@ public class MainActivity extends Activity {
  void showAllSearchResults(String query){
   String needle=normalizeCompareText(query);if(needle.isEmpty())return;
   ArrayList<String> keys=new ArrayList<>(),labels=new ArrayList<>();
-  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!normalizeCompareText(title+" "+body).contains(needle))continue;keys.add(k);labels.add((k.startsWith("m_")?"▤ ":"✎ ")+title);}
+  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add((k.startsWith("m_")?"▤ ":"✎ ")+title);}
   if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Hasil carian").setMessage("Tiada padanan").setPositiveButton("Tutup",null).show();return;}
   new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setItems(labels.toArray(new String[0]),(d,i)->{String k=keys.get(i);maktabah=k.startsWith("m_");if(normalizeCompareText(prefs.getString(k,"")).contains(needle))searchInsideReader(k,query);else read(k);}).setNegativeButton("Tutup",null).show();
  }
@@ -947,7 +947,7 @@ public class MainActivity extends Activity {
   int hits=0;String first="";
   for(String k:prefs.getAll().keySet())if(k.startsWith("n_")||k.startsWith("m_")){
    String title=prefs.getString("title_"+k,""),body=prefs.getString(k,"");
-   if(normalizeCompareText(title+" "+body).contains(normalizeCompareText(query))){hits++;first=title;}
+   if(smartSearchMatches(title+" "+body,query)){hits++;first=title;}
   }
   // Results count is announced without replacing the approved home screen.
   if(hits==1)android.widget.Toast.makeText(this,"Ditemui: "+first,android.widget.Toast.LENGTH_SHORT).show();
@@ -7552,9 +7552,8 @@ public class MainActivity extends Activity {
      String source=formattedReadingText((String)snapshot.get(k)).toString();
      StringBuilder normal=new StringBuilder();int[] map=new int[source.length()];int n=0;
      for(int j=0;j<source.length();j++){
-      char c=source.charAt(j);if(c>=0x64b&&c<=0x65f||c==0x670||c==0x640)continue;
-      if(c=='أ'||c=='إ'||c=='آ'||c=='ٱ')c='ا';
-      normal.append(Character.toLowerCase(c));map[n++]=j;
+      char c=normalizeSearchChar(source.charAt(j));if(c==0)continue;
+      normal.append(c);map[n++]=j;
      }
      String title=String.valueOf(snapshot.containsKey("title_"+k)?snapshot.get("title_"+k):"Tanpa tajuk");
      int at=normal.indexOf(needle);
@@ -7678,7 +7677,15 @@ public class MainActivity extends Activity {
   }).show()).setNegativeButton("Kembali",(d,w)->showQuoteCollection()).show();
  }
  String normalizeCompareText(String value){
-  return value.replaceAll("[\\u064B-\\u065F\\u0670\\u0640]","").replaceAll("[أإآٱ]","ا").toLowerCase(java.util.Locale.ROOT);
+  StringBuilder out=new StringBuilder(value.length());for(int i=0;i<value.length();i++){char ch=normalizeSearchChar(value.charAt(i));if(ch!=0)out.append(ch);}return out.toString();
+ }
+ char normalizeSearchChar(char c){
+  if(c>=0x0610&&c<=0x061a||c>=0x064b&&c<=0x065f||c==0x0670||c==0x0640||c>=0x06d6&&c<=0x06dc||c>=0x06df&&c<=0x06e4||c>=0x06e7&&c<=0x06e8||c>=0x06ea&&c<=0x06ed)return 0;
+  if(c=='أ'||c=='إ'||c=='آ'||c=='ٱ')return 'ا';
+  if(c=='ى')return 'ي';
+  return Character.toLowerCase(c);
+ }
+ boolean smartSearchMatches(String content,String query){String normalized=normalizeCompareText(query).trim();return !normalized.isEmpty()&&matchesSearch(content,normalized.split("\\s+"));
  }
  void showComparison(String a,String b){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.HORIZONTAL);panel.setBackgroundColor(0xfff8f7f0);
