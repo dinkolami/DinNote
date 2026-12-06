@@ -4299,6 +4299,22 @@ public class MainActivity extends Activity {
    @Override protected void onSelectionChanged(int start,int end){
     super.onSelectionChanged(start,end);
     if(editor!=this||start<0||end<0)return;
+    // The invisible closing marker is not an editable paragraph. A tap on
+    // its visual blank line must land after the marker, not before it.
+    if(!tafsirEditor&&start==end){
+     Editable value=getText();
+     if(value!=null){
+      for(BoxMarkerSpan marker:value.getSpans(start,start,BoxMarkerSpan.class)){
+       int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
+       if(a>=0&&b>=a&&start>=a&&start<=b&&NoteBoxes.END.contentEquals(value.subSequence(a,b))){
+        int outside=b;
+        if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
+        if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
+        if(outside!=start){setSelection(outside);return;}
+       }
+      }
+     }
+    }
     scheduleEditorPosition(this);
     scheduleCursorUi();
    }
