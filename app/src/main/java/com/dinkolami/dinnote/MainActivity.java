@@ -941,12 +941,21 @@ public class MainActivity extends Activity {
   ArrayList<String> keys=new ArrayList<>();ArrayList<CharSequence> labels=new ArrayList<>();
   for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add(smartSearchLabel(k,title,body,query));}
   if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Hasil carian").setMessage("Tiada padanan").setPositiveButton("Tutup",null).show();return;}
-  new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setItems(labels.toArray(new CharSequence[0]),(d,i)->{String k=keys.get(i);maktabah=k.startsWith("m_");if(normalizeCompareText(prefs.getString(k,"")).contains(needle))searchInsideReader(k,query);else read(k);}).setNegativeButton("Tutup",null).show();
+  android.widget.ListView list=new android.widget.ListView(this);
+  list.setDivider(new android.graphics.drawable.ColorDrawable(0xffe5e7e5));list.setDividerHeight(dp(1));
+  list.setAdapter(new android.widget.ArrayAdapter<CharSequence>(this,android.R.layout.simple_list_item_1,labels){
+   @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
+    TextView row=(TextView)super.getView(position,convertView,parent);
+    row.setTextSize(16);row.setPadding(dp(16),dp(10),dp(16),dp(10));row.setGravity(Gravity.TOP|Gravity.START);row.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);return row;
+   }
+  });
+  AlertDialog results=new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setView(list).setNegativeButton("Tutup",null).create();
+  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");if(normalizeCompareText(prefs.getString(k,"")).contains(needle))searchInsideReader(k,query);else read(k);});results.show();
  }
  CharSequence smartSearchLabel(String key,String title,String body,String query){
   android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((key.startsWith("m_")?"▤ ":"✎ ")+title);
   label.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,label.length(),33);
-  String source=formattedReadingText(body).toString();
+  String source=formattedReadingText(body).toString().replace("\\r\\n"," ").replace("\\n"," ").replace("\\r"," ").replaceAll("(?i)<\\s*/?\\s*(?:color|size|font|highlight|bg|b|i|u)(?:\\s*=[^>]*|\\s+[^>]*)?\\s*/?\\s*>","").replaceAll("\\s+"," ");
   StringBuilder normal=new StringBuilder();int[] map=new int[source.length()];
   for(int j=0;j<source.length();j++){char ch=normalizeSearchChar(source.charAt(j));if(ch!=0){map[normal.length()]=j;normal.append(ch);}}
   String term=normalizeCompareText(query).trim();int at=normal.indexOf(term);
