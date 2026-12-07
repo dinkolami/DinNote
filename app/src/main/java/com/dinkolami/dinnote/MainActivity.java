@@ -3142,7 +3142,7 @@ public class MainActivity extends Activity {
     while(matcher.find()){ss.add(matcher.start());ee.add(matcher.end());}
     if(sectionIndex>=ee.size())return;
     int start=ee.get(sectionIndex),end=sectionIndex+1<ss.size()?ss.get(sectionIndex+1):raw.length();
-    EditText input=new EditText(this);input.setTextSize(size);input.setGravity(Gravity.TOP);input.setMinLines(3);
+    EditText input=new EditText(this);collectionSelection(input,key);input.setTextSize(size);input.setGravity(Gravity.TOP);input.setMinLines(3);
     input.setText(formattedReadingText(raw.substring(start,end).trim()));
     panel.removeAllViews();panel.addView(input);
     input.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.NORMAL));
@@ -4359,13 +4359,14 @@ public class MainActivity extends Activity {
    private final android.graphics.Paint caretPaint=new android.graphics.Paint(3);
    private final Runnable refreshCursorUi=()->{
     if(editor!=this)return;
+    if(hasSelection()){revealAfterResize=false;invalidate();return;}
     if(revealAfterResize||(!tafsirEditor&&hasFocus()))revealEditorCursor(this);
     revealAfterResize=false;
     if(formatRefresh[0]!=null)formatRefresh[0].run();
     invalidate();
    };
    private final Runnable refreshDecorations=()->{
-    if(editor!=this||android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())>=0)return;
+    if(editor!=this||hasSelection()||android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())>=0)return;
     refreshEditorBoxes(getText());
     scheduleCursorUi();
    };
@@ -4494,6 +4495,7 @@ public class MainActivity extends Activity {
       }
      }
     }
+    if(start!=end){removeCallbacks(refreshCursorUi);removeCallbacks(refreshDecorations);invalidate();return;}
     scheduleEditorPosition(this);
     scheduleCursorUi();
    }
@@ -4625,6 +4627,7 @@ public class MainActivity extends Activity {
   });
   final long[] tableTapTime={0};final int[] tableTapStart={-1};final float[] tableDown={0,0};
   editor.setOnTouchListener((v,event)->{
+   if(activeBody.hasSelection()){editorMomentum.forceFinished(true);return false;}
    editorSwipe.onTouchEvent(event);
    if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){tableDown[0]=event.getX();tableDown[1]=event.getY();}
    if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP&&Math.abs(event.getX()-tableDown[0])<dp(12)&&Math.abs(event.getY()-tableDown[1])<dp(12)){
@@ -5972,7 +5975,7 @@ public class MainActivity extends Activity {
  void restore(EditText e){e.setText(value);e.setSelection(Math.max(0,Math.min(start,e.length())),Math.max(0,Math.min(end,e.length())));}
  }
  void revealEditorCursor(EditText active){
-  if(active==null||active!=editor||active.getLayout()==null||active.getHeight()<=0)return;
+  if(active==null||active!=editor||active.hasSelection()||active.getLayout()==null||active.getHeight()<=0)return;
   int caret=active.getSelectionEnd();if(caret<0)return;
   active.bringPointIntoView(Math.min(caret,active.length()));
   android.text.Layout layout=active.getLayout();int line=layout.getLineForOffset(Math.min(caret,active.length()));
