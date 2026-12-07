@@ -2835,7 +2835,16 @@ public class MainActivity extends Activity {
   final int backgroundIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
-  labels[backgroundIndex]="Background Posting: "+((book?prefs.getBoolean("posting_background",true):prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)))?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]=book?"Hidup atau matikan latar Pearl–Gold":"ON/OFF dan pilihan warna latar";
+  final boolean noteBackground=key.startsWith("n_")||!book;
+  final String[] bgNames={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
+  labels[backgroundIndex]="Background Posting: "+((noteBackground?prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)):prefs.getBoolean("posting_background",true))?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
+  final int bgColorIndex=noteBackground?backgroundIndex+1:-1;
+  if(noteBackground){
+   int last=labels.length-1;
+   labels=java.util.Arrays.copyOf(labels,last+2);icons=java.util.Arrays.copyOf(icons,last+2);descriptions=java.util.Arrays.copyOf(descriptions,last+2);
+   labels[last+1]=labels[last];icons[last+1]=icons[last];descriptions[last+1]=descriptions[last];
+   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(5,prefs.getInt("note_bg_tone_"+key,0)))];
+  }
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(dp(12),dp(8),dp(12),dp(10));scroll.addView(panel);
@@ -2866,7 +2875,8 @@ public class MainActivity extends Activity {
    row.setOnClickListener(v->{
     dialog[0].dismiss();
     if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
-    else if(option==backgroundIndex){if(book){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}else{String[] bgNames={"OFF","Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};int current=prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true))?1+Math.max(0,Math.min(5,prefs.getInt("note_bg_tone_"+key,0))):0;new AlertDialog.Builder(this).setTitle("Background Nota").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{android.content.SharedPreferences.Editor change=prefs.edit().putBoolean("note_bg_enabled_"+key,bgChoice!=0);if(bgChoice>0)change.putInt("note_bg_tone_"+key,bgChoice-1);change.apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}}
+    else if(option==backgroundIndex){String prefKey=noteBackground?"note_bg_enabled_"+key:"posting_background";prefs.edit().putBoolean(prefKey,!prefs.getBoolean(prefKey,prefs.getBoolean("posting_background",true))).apply();readContentSafely(key);}
+    else if(option==bgColorIndex){int current=Math.max(0,Math.min(5,prefs.getInt("note_bg_tone_"+key,0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("note_bg_tone_"+key,bgChoice).putBoolean("note_bg_enabled_"+key,true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==hafazanIndex)showHafazan(key);
     else if(option==restartIndex){stopAutoReading();if(readerScroll!=null&&key.equals(selected)){readerScroll.scrollTo(0,0);prefs.edit().putInt("reading_scroll_"+key,0).putInt("reading_progress_permille_"+key,0).apply();}}
     else if(option==contentsIndex)showAutomaticContents(key);
