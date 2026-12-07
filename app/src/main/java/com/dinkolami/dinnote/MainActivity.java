@@ -3006,9 +3006,11 @@ public class MainActivity extends Activity {
    case "Nukilan Ulama": return 1;
    case "Kalam Hikmah":
    case "Kisah Renungan": return 2;
+   case "Kefaqihan":
    case "Perbahasan Hukum":
    case "Kaedah Fiqh":
    case "Realiti Semasa": return 3;
+   case "Muhasabah":
    case "Persoalan Muhasabah":
    case "Tuntutan Amalan":
    case "Khulasah":
@@ -4159,7 +4161,7 @@ public class MainActivity extends Activity {
   showCreationChoices("Pilih Template Import",choices,i->showAutoLectureImport(i==0?null:personal.get(i-1)));
  }
  void showAutoLectureImport(String template){
-  final String[] defaults={"Muqaddimah","Pra Topik","Ayat al-Quran","Hadis Nabawi","Nukilan Ulama","Kisah Renungan","Tuntutan Amalan","Khulasah"};
+  final String[] defaults={"Muqaddimah","Ayat al-Quran","Hadis Nabawi","Nukilan Ulama","Kisah Renungan","Kefaqihan","Muhasabah","Khulasah"};
   ArrayList<String> selected=new ArrayList<>();if(template!=null){java.util.regex.Matcher m=lectureHeadingPattern().matcher(prefs.getString("lecture_template_body_"+template,""));while(m.find())selected.add(m.group(1).trim());}else selected.addAll(java.util.Arrays.asList(defaults));
   if(selected.isEmpty()){Toast.makeText(this,"Template kosong",Toast.LENGTH_SHORT).show();return;}
   final String[] names=selected.toArray(new String[0]);final org.json.JSONObject groups;try{groups=new org.json.JSONObject(template==null?"{}":prefs.getString("lecture_template_groups_"+template,"{}"));}catch(org.json.JSONException e){Toast.makeText(this,"Kategori template tidak sah",Toast.LENGTH_SHORT).show();return;}
@@ -4199,7 +4201,7 @@ public class MainActivity extends Activity {
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
    String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Masukkan tajuk");return;}
    String key="n_"+java.util.UUID.randomUUID().toString();
-   String body="\u2063Muqaddimah\n\n\n\u2063Pra Topik\n\n\n\u2063Ayat al-Quran\n\n\n\u2063Hadis Nabawi\n\n\n\u2063Nukilan Ulama\n\n\n\u2063Kisah Renungan\n\n\n\u2063Tuntutan Amalan\n\n\n\u2063Khulasah\n\n\n";
+   String body="\u2063Muqaddimah\n\n\n\u2063Ayat al-Quran\n\n\n\u2063Hadis Nabawi\n\n\n\u2063Nukilan Ulama\n\n\n\u2063Kisah Renungan\n\n\n\u2063Kefaqihan\n\n\n\u2063Muhasabah\n\n\n\u2063Khulasah\n\n\n";
    if(blank)body="\u2063Subtopik 1\n\n\n";else if(template!=null)body=prefs.getString("lecture_template_body_"+template,body);
    android.content.SharedPreferences.Editor changes=prefs.edit();
    if(blank||template!=null)changes.putBoolean("custom_groups_"+key,true);
