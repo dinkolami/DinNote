@@ -1001,7 +1001,20 @@ public class MainActivity extends Activity {
    resumeIcon.setOnClickListener(v->{maktabah=resumeKey.startsWith("m_");edit(resumeKey);});
    applyTouchFeedback(resumeIcon);
   }
+  View myNoteIcon=new View(this){
+   final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   @Override protected void onDraw(android.graphics.Canvas canvas){
+    super.onDraw(canvas);canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f);canvas.scale(dp(22)/24f,dp(22)/24f);
+    ink.setColor(0xff47745d);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.7f);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    android.graphics.Path path=new android.graphics.Path();path.moveTo(0,-9);path.lineTo(10,-4);path.lineTo(0,1);path.lineTo(-10,-4);path.close();canvas.drawPath(path,ink);
+    for(int y=0;y<=5;y+=5){path.reset();path.moveTo(-10,y);path.lineTo(0,y+5);path.lineTo(10,y);canvas.drawPath(path,ink);}canvas.restore();
+   }
+  };
+  myNoteIcon.setBackground(homeGlossy(0,12));myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
+  LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(3);myNoteParams.rightMargin=dp(3);actions.addView(myNoteIcon,myNoteParams);
+  add.setPadding(dp(2),0,dp(2),0);add.setSingleLine(true);add.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   TextView addBook=dashboardText("＋  Kitab baharu",15,true);
+  addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   addBook.setGravity(Gravity.CENTER);addBook.setTextColor(0xff365c48);
   addBook.setBackground(homeGlossy(0,12));
   LinearLayout.LayoutParams bookActionParams=new LinearLayout.LayoutParams(0,-1,1);bookActionParams.leftMargin=dp(4);
