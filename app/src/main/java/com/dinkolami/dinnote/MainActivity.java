@@ -183,12 +183,25 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(30),dp(30));iconParams.leftMargin=dp(3);iconParams.rightMargin=dp(3);view.setLayoutParams(iconParams);
   return view;
  }
+
+ String collectionSource=null;
+ org.json.JSONArray collectionItems(String id){try{return new org.json.JSONArray(prefs.getString("smart_collection_"+id,"[]"));}catch(Exception e){return new org.json.JSONArray();}}
+ java.util.ArrayList<String> collectionIds(){java.util.ArrayList<String> ids=new java.util.ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("smart_collection_name_"))ids.add(k.substring("smart_collection_name_".length()));java.util.Collections.sort(ids,(a,b)->prefs.getString("smart_collection_name_"+a,"").compareToIgnoreCase(prefs.getString("smart_collection_name_"+b,"")));return ids;}
+ void collectionSave(String id,org.json.JSONArray items){prefs.edit().putString("smart_collection_"+id,items.toString()).apply();}
+ void collectionNew(java.util.function.Consumer<String> done){EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama himpunan");AlertDialog d=new AlertDialog.Builder(this).setTitle("Himpunan baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Cipta",null).create();d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{String n=name.getText().toString().trim();if(n.isEmpty()){name.setError("Masukkan nama");return;}String id=java.util.UUID.randomUUID().toString();prefs.edit().putString("smart_collection_name_"+id,n).putString("smart_collection_"+id,"[]").apply();d.dismiss();done.accept(id);}));d.show();}
+ void collectionAdd(String source,String value){if(value.trim().isEmpty())return;java.util.ArrayList<String> ids=collectionIds();String[] names=new String[ids.size()+1];names[0]="＋ Himpunan baharu";for(int i=0;i<ids.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+ids.get(i),"");java.util.function.Consumer<String> save=id->{org.json.JSONArray items=collectionItems(id);org.json.JSONObject item=new org.json.JSONObject();try{item.put("source",source==null?"":source);item.put("text",value);item.put("title",source==null?"":prefs.getString("title_"+source,""));items.put(item);collectionSave(id,items);Toast.makeText(this,"Disalin ke Himpunan",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}};new AlertDialog.Builder(this).setTitle("Masukkan ke Himpunan").setItems(names,(d,i)->{if(i==0)collectionNew(save);else save.accept(ids.get(i-1));}).show();}
+ void collectionSelection(TextView t,String source){t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){menu.add(0,9137,0,"Masukkan ke Himpunan");return true;}public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){return false;}public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();collectionAdd(source,value);}return true;}public void onDestroyActionMode(android.view.ActionMode mode){}});}
+ void collectionAttach(View v,String source){if(v instanceof TextView&&!(v instanceof EditText)&&((TextView)v).isTextSelectable())collectionSelection((TextView)v,source);if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)collectionAttach(g.getChildAt(i),source);}}
+ void showCollections(){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_index");TextView title=text("Himpunan Pintar",20);root.addView(title);LinearLayout bar=new LinearLayout(this);root.addView(bar);action("＋ Himpunan",bar,()->collectionNew(id->showCollection(id)));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);for(String id:collectionIds()){TextView row=text(prefs.getString("smart_collection_name_"+id,"")+"  ·  "+collectionItems(id).length()+" kandungan",16);list.addView(row);row.setOnClickListener(v->showCollection(id));}}
+ void showCollection(String id){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);action("‹",bar,()->showCollections());TextView title=text(prefs.getString("smart_collection_name_"+id,"Himpunan"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(12),0,dp(12),dp(12));scroll.addView(list);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);list.addView(tools);TextView number=text(String.format(java.util.Locale.US,"%02d  ── ❀ ──",i+1),12);number.setTextColor(0xffb49a60);tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));action("⋮",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Salin ke Himpunan","Naik","Turun","Buka sumber","Padam perenggan"},(d,w)->{if(w==0){collectionAdd(source,value);return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))read(source);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada himpunan sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}).show());TextView body=text(value,16);body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),dp(8));list.addView(body);TextView ref=text(item.optString("title"),11);ref.setTextColor(0xff888888);list.addView(ref);}}
+
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","Himpunan Pintar"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
+    else if(which==4)showCollections();
     else showSettings();
    }).show();
  }
@@ -3178,6 +3191,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
+  collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
   final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
@@ -3369,7 +3383,7 @@ public class MainActivity extends Activity {
   int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int[] readingSizes=new int[]{14,16,18,22}; // Match editor for both Nota and Maktabah.
   TextView content=text("",readingSizes[fontLevel]);content.setText(mixedReaderDirection(readerLabelText(fullReadingText)));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
-  content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
+  content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);collectionSelection(content,key);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
   content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(1),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
@@ -3523,7 +3537,7 @@ public class MainActivity extends Activity {
     CharSequence[] halves={formatted.subSequence(0,visibleSplit),formatted.subSequence(visibleSplit,formatted.length())};
    for(int i=0;i<2;i++){
     TextView page=text("",readingSizes[fontLevel]);page.setText(halves[i]);applySharedTextMetrics(page);page.setTextColor(0xff303c43);
-    page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);page.setTextIsSelectable(true);
+    page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);page.setTextIsSelectable(true);collectionSelection(page,key);
     page.setGravity(Gravity.TOP);page.setPadding(dp(10),dp(8),dp(10),dp(8));
     page.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
@@ -3622,7 +3636,7 @@ public class MainActivity extends Activity {
      }
      if(!arabicHeading)itemRow.addView(medallion,medalParams);
      TextView valueView=text("",readingSizes[fontLevel]);valueView.setText(readerLabelText(value));applySharedTextMetrics(valueView);valueView.setTextColor(0xff303c43);
-     valueView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);valueView.setTextIsSelectable(true);
+     valueView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);valueView.setTextIsSelectable(true);collectionSelection(valueView,key);
      valueView.setGravity((arabicHeading?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);
      valueView.setPadding(dp(1),0,dp(1),0);
      valueView.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
@@ -3709,7 +3723,7 @@ public class MainActivity extends Activity {
      if(line.trim().isEmpty()){View paragraphGap=new View(this);readingRows.addView(paragraphGap,new LinearLayout.LayoutParams(-1,dp(8)));continue;}
      TextView paragraph=text("",readingSizes[fontLevel]);paragraph.setText(mixedReaderDirection(readerLabelText(line)));applySharedTextMetrics(paragraph);
      paragraph.setTextColor(0xff303c43);paragraph.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-     paragraph.setTextIsSelectable(!cleanReading);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setIncludeFontPadding(false);paragraph.setPadding(dp(4),0,dp(4),prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1));
+     paragraph.setTextIsSelectable(!cleanReading);if(!cleanReading)collectionSelection(paragraph,key);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setIncludeFontPadding(false);paragraph.setPadding(dp(4),0,dp(4),prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1));
      paragraph.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);readingRows.addView(paragraph);
     }
    }
@@ -6889,6 +6903,7 @@ public class MainActivity extends Activity {
  void openMatanLastRead(String key){showMatanBook(key,prefs.getBoolean("matan_resume_"+key,false)?prefs.getInt("matan_last_"+key,0):0);}
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
+  collectionSource=key;
   if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){leaveTafsirPage();return;}
   org.json.JSONArray entries=matanEntries(key);int count=entries.length();int index=Math.max(0,Math.min(requested,count-1));
   if(editing<0&&count>0){prefs.edit().putInt("matan_last_"+key,index).apply();recordMatanRead(key,index,entries.optJSONObject(index),prefs.getBoolean("matan_reading_"+key,false)?0:prefs.getInt("matan_active_section_"+key,0));}
@@ -7026,7 +7041,7 @@ public class MainActivity extends Activity {
   view.setTextDirection(arabicDefault?View.TEXT_DIRECTION_FIRST_STRONG_RTL:View.TEXT_DIRECTION_FIRST_STRONG_LTR);
  }
  TextView matanReadingText(String value,boolean arabic){
-  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);v.setTextSize(new int[]{15,16,18,20,22}[Math.max(0,Math.min(4,prefs.getInt("dut_reader_font_level_v2",1)))]);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);configureDutAlignment(v,arabic);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);v.setPadding(0,dp(12),0,dp(12));return v;
+  TextView v=text(value,16);v.setTag("dut_reading_text");applySharedTextMetrics(v);v.setTextSize(new int[]{15,16,18,20,22}[Math.max(0,Math.min(4,prefs.getInt("dut_reader_font_level_v2",1)))]);android.text.SpannableString styled=new android.text.SpannableString(matanFormattedText(value));applyReaderAmiri(styled);v.setText(styled);configureDutAlignment(v,arabic);v.setTextColor(arabic?0xff176b47:0xff222222);v.setTextIsSelectable(true);collectionSelection(v,collectionSource);v.setPadding(0,dp(12),0,dp(12));return v;
  }
  void matanPlaceholder(String kind,String label,LinearLayout parent){
   View icon=new View(this){
@@ -7122,6 +7137,7 @@ public class MainActivity extends Activity {
  }
 
  void showTafsirReading(String bookKey,TafsirIndex.Verse verse){
+  collectionSource=bookKey;
   if(!isTafsirBook(bookKey)||prefs.getBoolean("deleted_"+bookKey,false)){leaveTafsirPage();return;}
   TafsirEntry entry=tafsirEntry(bookKey,verse);
   LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
@@ -8376,5 +8392,5 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ public void onBackPressed(){if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
