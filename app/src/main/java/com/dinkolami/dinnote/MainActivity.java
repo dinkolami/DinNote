@@ -194,6 +194,18 @@ public class MainActivity extends Activity {
  TextView collectionTouchText;
  String collectionTouchSource;
  final java.util.WeakHashMap<View,String> collectionBlocks=new java.util.WeakHashMap<>();
+ final java.util.WeakHashMap<View,String> collectionBlockSources=new java.util.WeakHashMap<>();
+ View blockDown,lastBlockTap;long lastBlockTime;float lastBlockX,lastBlockY;
+ View blockAtPoint(View v,float x,float y){
+  if(v==null||v.getVisibility()!=View.VISIBLE)return null;
+  android.graphics.Rect rect=new android.graphics.Rect();if(!v.getGlobalVisibleRect(rect)||!rect.contains((int)x,(int)y))return null;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=g.getChildCount()-1;i>=0;i--){View found=blockAtPoint(g.getChildAt(i),x,y);if(found!=null)return found;}}
+  return collectionBlocks.containsKey(v)?v:null;
+ }
+ void blockActions(View block){
+  String raw=collectionBlocks.get(block),source=collectionBlockSources.get(block);if(raw==null)return;
+  new AlertDialog.Builder(this).setItems(new String[]{"Salin","Himpunan"},(d,w)->{if(w==1)collectionAddFormatted(source,raw,true);else{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));}}).setNegativeButton("Batal",null).show();
+ }
  String collectionBlockAt(View v){while(v!=null){String raw=collectionBlocks.get(v);if(raw!=null)return raw;android.view.ViewParent parent=v.getParent();v=parent instanceof View?(View)parent:null;}return null;}
  void collectionChoose(TextView t,String source,String value){
   String block=collectionBlockAt(t);
@@ -242,7 +254,7 @@ public class MainActivity extends Activity {
  }
  void collectionAttach(View v,String source){if(v instanceof TextView&&!(v instanceof EditText)&&((TextView)v).isTextSelectable())collectionSelection((TextView)v,source);if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)collectionAttach(g.getChildAt(i),source);}}
  void showCollections(){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_index");TextView title=text("Himpunan Pintar",20);root.addView(title);LinearLayout bar=new LinearLayout(this);root.addView(bar);action("＋ Himpunan",bar,()->collectionNew(id->showCollection(id)));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);for(String id:collectionIds()){TextView row=text(prefs.getString("smart_collection_name_"+id,"")+"  ·  "+collectionItems(id).length()+" kandungan",16);list.addView(row);row.setOnClickListener(v->showCollection(id));}}
- void showCollection(String id){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);action("‹",bar,()->showCollections());TextView title=text(prefs.getString("smart_collection_name_"+id,"Himpunan"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(12),0,dp(12),dp(12));scroll.addView(list);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);list.addView(tools);TextView number=text(String.format(java.util.Locale.US,"%02d  ── ❀ ──",i+1),12);number.setTextColor(0xffb49a60);tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));action("⋮",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Salin ke Himpunan","Naik","Turun","Buka sumber","Padam perenggan"},(d,w)->{if(w==0){collectionAddFormatted(source,value,item.optBoolean("formatted"));return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))read(source);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada himpunan sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}).show());if(item.optBoolean("formatted")){LinearLayout formattedBody=new LinearLayout(this);formattedBody.setOrientation(1);list.addView(formattedBody);collectionSource=source;renderBoxReading(formattedBody,value,16,source);collectionAttach(formattedBody,source);}else{TextView body=text(value,16);body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),dp(8));list.addView(body);}TextView ref=text(item.optString("title"),11);ref.setTextColor(0xff888888);list.addView(ref);}}
+ void showCollection(String id){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);action("‹",bar,()->showCollections());TextView title=text(prefs.getString("smart_collection_name_"+id,"Himpunan"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(12),0,dp(12),dp(12));scroll.addView(list);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);list.addView(tools);TextView number=text(String.format(java.util.Locale.US,"%02d  %s",i+1,item.optString("title")),12);number.setTextColor(0xffb49a60);tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));action("⋮",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Salin ke Himpunan","Naik","Turun","Buka sumber","Padam perenggan"},(d,w)->{if(w==0){collectionAddFormatted(source,value,item.optBoolean("formatted"));return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))read(source);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada himpunan sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}).show());View more=tools.getChildAt(tools.getChildCount()-1);more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(36)));if(item.optBoolean("formatted")){LinearLayout formattedBody=new LinearLayout(this);formattedBody.setOrientation(1);list.addView(formattedBody);collectionSource=source;renderBoxReading(formattedBody,value,16,source);collectionAttach(formattedBody,source);}else{TextView body=text(value,16);body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),dp(8));list.addView(body);}}}
 
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
@@ -3964,6 +3976,7 @@ public class MainActivity extends Activity {
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
   int touchAction=event.getActionMasked();
   if(touchAction==android.view.MotionEvent.ACTION_DOWN){
+   blockDown=editor==null?blockAtPoint(getWindow().getDecorView(),event.getRawX(),event.getRawY()):null;
    collectionTouchText=collectionTextAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
    collectionTouchSource=collectionTouchText==null?null:collectionSelectable.get(collectionTouchText);
    tableTouchSequence=editor==null&&tableAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
@@ -3981,13 +3994,20 @@ public class MainActivity extends Activity {
    if(photo!=null){android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();showDinPhoto(photo.marker,false);return true;}
   }
 
+  if(touchAction==android.view.MotionEvent.ACTION_UP&&blockDown!=null&&!tapAutoMoved&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)){
+   View block=blockDown;blockDown=null;long now=event.getEventTime();
+   if(lastBlockTap==block&&now-lastBlockTime>=100&&now-lastBlockTime<=900&&Math.abs(event.getRawX()-lastBlockX)<dp(40)&&Math.abs(event.getRawY()-lastBlockY)<dp(40)){
+    lastBlockTap=null;android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();blockActions(block);return true;
+   }
+   lastBlockTap=block;lastBlockTime=now;lastBlockX=event.getRawX();lastBlockY=event.getRawY();
+  }else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){lastBlockTap=null;blockDown=null;}
   boolean selecting=collectionTouchText!=null&&(collectionTouchText.hasSelection()||event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout());
   if(!selecting&&lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
-  if(!selecting&&readerDetector!=null&&!tableTouchSequence)readerDetector.onTouchEvent(event);
+  if(!selecting&&readerDetector!=null&&!tableTouchSequence&&blockDown==null&&!(touchAction==android.view.MotionEvent.ACTION_UP&&lastBlockTap!=null))readerDetector.onTouchEvent(event);
   boolean handled=super.dispatchTouchEvent(event);
   if(touchAction==android.view.MotionEvent.ACTION_UP&&collectionTouchText!=null){
    final TextView target=collectionTouchText;final String source=collectionTouchSource;
-   if(selecting)target.postDelayed(()->{if(target.isAttachedToWindow()&&target.hasSelection())showCollectionSelectionShortcut(target,source);},180);
+
    collectionTouchText=null;
   }
   return handled;
@@ -5399,7 +5419,7 @@ public class MainActivity extends Activity {
  int summaryCardBg(String key,String raw,int col){int index=tableBgIndex(key,raw,col);return index==0?0xfffdfefa:TABLE_BG[index];}
  boolean isSummaryTable(String[] lines){if(lines.length!=5&&lines.length!=7)return false;String[] h=simpleTableCells(lines[0]);return h.length==2&&h[0].trim().startsWith("Bilangan")&&h[1].trim().startsWith("Bilangan");}
  void addSimpleTable(LinearLayout body,String raw,int size,String key){
-  LinearLayout table=new LinearLayout(this);table.setOrientation(1);table.setTag("dinnote_simple_table");
+  LinearLayout table=new LinearLayout(this);table.setOrientation(1);table.setTag("dinnote_simple_table");collectionBlocks.put(table,raw);collectionBlockSources.put(table,key);
   String[] lines=raw.split("\\r?\\n");
   int ratio=prefs.getInt(simpleTableRatioKey(key,raw),25);
   String[] headings=simpleTableCells(lines[0]);
@@ -5595,7 +5615,7 @@ public class MainActivity extends Activity {
    }
   };
   panel.setOrientation(LinearLayout.VERTICAL);
-  final String rawBlock=source.substring(box.start,box.end);collectionBlocks.put(panel,rawBlock);
+  final String rawBlock=source.substring(box.start,box.end);collectionBlocks.put(panel,rawBlock);collectionBlockSources.put(panel,collectionSource);
   if(plainFrame){
    android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();
    border.setColor(Color.TRANSPARENT);
@@ -5615,7 +5635,7 @@ public class MainActivity extends Activity {
   TextView label=text((plainFrame?"":"❖  ")+boxLabel(box),11);
   label.setTextColor(plainFrame?QUOTE_LABEL:legacyBoxInk(box.kind));
   label.setIncludeFontPadding(false);label.setPadding(0,0,0,dp(box.kind==NoteBoxes.Kind.HIKMAH?10:4));
-  if(editBox==null){LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));action("＋",heading,()->collectionAddFormatted(collectionSource,rawBlock,true)).setContentDescription("Himpun blok lengkap");panel.addView(heading,new LinearLayout.LayoutParams(-1,-2));}
+  if(editBox==null)panel.addView(label,new LinearLayout.LayoutParams(-1,-2));
   else{
    LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
    heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
@@ -5742,6 +5762,7 @@ public class MainActivity extends Activity {
      }else{
       View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));rp.setMargins(dp(4),dp(2),dp(4),dp(2));bulletGroup.addView(rule,rp);
      }
+     String oldBlock=collectionBlocks.get(bulletGroup);collectionBlocks.put(bulletGroup,oldBlock==null?line:oldBlock+"\n"+line);collectionBlockSources.put(bulletGroup,key);
      bulletGroup.addView(wrapper,new LinearLayout.LayoutParams(-1,-2));
     }else body.addView(wrapper);
    }else{paragraph.append(line);if(i<lines.length-1)paragraph.append('\n');}
