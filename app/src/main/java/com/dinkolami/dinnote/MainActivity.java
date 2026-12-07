@@ -190,7 +190,45 @@ public class MainActivity extends Activity {
  void collectionSave(String id,org.json.JSONArray items){prefs.edit().putString("smart_collection_"+id,items.toString()).apply();}
  void collectionNew(java.util.function.Consumer<String> done){EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama himpunan");AlertDialog d=new AlertDialog.Builder(this).setTitle("Himpunan baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Cipta",null).create();d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{String n=name.getText().toString().trim();if(n.isEmpty()){name.setError("Masukkan nama");return;}String id=java.util.UUID.randomUUID().toString();prefs.edit().putString("smart_collection_name_"+id,n).putString("smart_collection_"+id,"[]").apply();d.dismiss();done.accept(id);}));d.show();}
  void collectionAdd(String source,String value){if(value.trim().isEmpty())return;java.util.ArrayList<String> ids=collectionIds();String[] names=new String[ids.size()+1];names[0]="＋ Himpunan baharu";for(int i=0;i<ids.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+ids.get(i),"");java.util.function.Consumer<String> save=id->{org.json.JSONArray items=collectionItems(id);org.json.JSONObject item=new org.json.JSONObject();try{item.put("source",source==null?"":source);item.put("text",value);item.put("title",source==null?"":prefs.getString("title_"+source,""));items.put(item);collectionSave(id,items);Toast.makeText(this,"Disalin ke Himpunan",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}};new AlertDialog.Builder(this).setTitle("Masukkan ke Himpunan").setItems(names,(d,i)->{if(i==0)collectionNew(save);else save.accept(ids.get(i-1));}).show();}
- void collectionSelection(TextView t,String source){t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){menu.add(0,9137,0,"Himpunan").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){if(menu.findItem(9137)==null){menu.add(0,9137,0,"Himpunan").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}return false;}public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();collectionAdd(source,value);}return true;}public void onDestroyActionMode(android.view.ActionMode mode){}});}
+ TextView collectionTouchText;
+ String collectionTouchSource;
+ final java.util.WeakHashMap<TextView,String> collectionSelectable=new java.util.WeakHashMap<>();
+ TextView collectionTextAt(View v,float x,float y){
+  if(v==null||v.getVisibility()!=View.VISIBLE)return null;
+  android.graphics.Rect bounds=new android.graphics.Rect();
+  if(!v.getGlobalVisibleRect(bounds)||!bounds.contains((int)x,(int)y))return null;
+  if(v instanceof TextView&&collectionSelectable.containsKey((TextView)v))return (TextView)v;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int j=g.getChildCount()-1;j>=0;j--){TextView found=collectionTextAt(g.getChildAt(j),x,y);if(found!=null)return found;}}
+  return null;
+ }
+ void collectionSelection(TextView t,String source){
+  collectionSelectable.put(t,source==null?"":source);
+  t.setLongClickable(true);
+  t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
+   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){menu.add(0,9137,0,"Himpunan").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}
+   public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){if(menu.findItem(9137)==null){menu.add(0,9137,0,"Himpunan").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}return false;}
+   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();collectionAdd(source,value);}return true;}
+   public void onDestroyActionMode(android.view.ActionMode mode){}
+  });
+ }
+ void showCollectionSelectionShortcut(TextView t,String source){
+  // A small explicit fallback remains usable even when the device hides its native floating toolbar.
+  if(root==null||!t.hasSelection())return;
+  View old=root.findViewWithTag("collection_selection_shortcut");if(old!=null)root.removeView(old);
+  LinearLayout strip=new LinearLayout(this);strip.setTag("collection_selection_shortcut");strip.setGravity(Gravity.CENTER);strip.setBackgroundColor(0xfff5f8f5);
+  int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a<0||b<0||a==b)return;
+  final String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();
+  action("Salin",strip,()->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));root.removeView(strip);});
+  action("Himpunan",strip,()->{root.removeView(strip);collectionAdd(source,value);});
+  action("×",strip,()->root.removeView(strip));
+  root.addView(strip,0,new LinearLayout.LayoutParams(-1,-2));
+ }
+ void collectionSelectionFallback(TextView t,String source){
+  if(t==null||!t.isAttachedToWindow())return;
+  int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a<0||b<0||a==b)return;
+  String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();
+  new AlertDialog.Builder(this).setTitle("Teks dipilih").setItems(new String[]{"Salin","Masukkan ke Himpunan"},(d,choice)->{if(choice==0){android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));}else collectionAdd(source,value);}).setNegativeButton("Batal",null).show();
+ }
  void collectionAttach(View v,String source){if(v instanceof TextView&&!(v instanceof EditText)&&((TextView)v).isTextSelectable())collectionSelection((TextView)v,source);if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)collectionAttach(g.getChildAt(i),source);}}
  void showCollections(){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_index");TextView title=text("Himpunan Pintar",20);root.addView(title);LinearLayout bar=new LinearLayout(this);root.addView(bar);action("＋ Himpunan",bar,()->collectionNew(id->showCollection(id)));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);for(String id:collectionIds()){TextView row=text(prefs.getString("smart_collection_name_"+id,"")+"  ·  "+collectionItems(id).length()+" kandungan",16);list.addView(row);row.setOnClickListener(v->showCollection(id));}}
  void showCollection(String id){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Pintar");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);action("‹",bar,()->showCollections());TextView title=text(prefs.getString("smart_collection_name_"+id,"Himpunan"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(12),0,dp(12),dp(12));scroll.addView(list);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);list.addView(tools);TextView number=text(String.format(java.util.Locale.US,"%02d  ── ❀ ──",i+1),12);number.setTextColor(0xffb49a60);tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));action("⋮",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Salin ke Himpunan","Naik","Turun","Buka sumber","Padam perenggan"},(d,w)->{if(w==0){collectionAdd(source,value);return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))read(source);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada himpunan sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}).show());TextView body=text(value,16);body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),dp(8));list.addView(body);TextView ref=text(item.optString("title"),11);ref.setTextColor(0xff888888);list.addView(ref);}}
@@ -3877,8 +3915,8 @@ public class MainActivity extends Activity {
   });
   // Touch events are observed once in dispatchTouchEvent, including selectable text.
   // Long press is a reliable alternative when double tap is intercepted by text selection.
-  body.setOnLongClickListener(v->{edit(key);return true;});
-  scroll.setOnLongClickListener(v->{edit(key);return true;});
+  body.setOnLongClickListener(null);
+  scroll.setOnLongClickListener(null);
   bar.setVisibility(View.VISIBLE);
  }
  float photoDownX,photoDownY;
@@ -3915,6 +3953,8 @@ public class MainActivity extends Activity {
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
   int touchAction=event.getActionMasked();
   if(touchAction==android.view.MotionEvent.ACTION_DOWN){
+   collectionTouchText=collectionTextAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
+   collectionTouchSource=collectionTouchText==null?null:collectionSelectable.get(collectionTouchText);
    tableTouchSequence=editor==null&&tableAt(getWindow().getDecorView(),event.getRawX(),event.getRawY());
    autoReadingTouchTarget=null;tapAutoMoved=false;
    if(editor==null&&readerScroll!=null){android.graphics.Rect bounds=new android.graphics.Rect();if(readerScroll.getGlobalVisibleRect(bounds)&&bounds.contains((int)event.getRawX(),(int)event.getRawY()))autoReadingTouchTarget=readerScroll;}
@@ -3930,9 +3970,16 @@ public class MainActivity extends Activity {
    if(photo!=null){android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();showDinPhoto(photo.marker,false);return true;}
   }
 
-  if(lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
-  if(readerDetector!=null&&!tableTouchSequence)readerDetector.onTouchEvent(event);
-  return super.dispatchTouchEvent(event);
+  boolean selecting=collectionTouchText!=null&&(collectionTouchText.hasSelection()||event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout());
+  if(!selecting&&lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
+  if(!selecting&&readerDetector!=null&&!tableTouchSequence)readerDetector.onTouchEvent(event);
+  boolean handled=super.dispatchTouchEvent(event);
+  if(touchAction==android.view.MotionEvent.ACTION_UP&&collectionTouchText!=null){
+   final TextView target=collectionTouchText;final String source=collectionTouchSource;
+   if(selecting)target.postDelayed(()->{if(target.isAttachedToWindow()&&target.hasSelection())showCollectionSelectionShortcut(target,source);},180);
+   collectionTouchText=null;
+  }
+  return handled;
  }
  void transferPosting(String sourceKey,boolean move){
   if(sourceKey==null||!prefs.contains(sourceKey))return;
