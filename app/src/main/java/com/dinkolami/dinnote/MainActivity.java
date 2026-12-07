@@ -2835,7 +2835,7 @@ public class MainActivity extends Activity {
   final int backgroundIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
-  final boolean noteBackground=key.startsWith("n_")||!book;
+  final boolean noteBackground=true;
   final String[] bgNames={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
   labels[backgroundIndex]="Background Posting: "+((noteBackground?prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)):prefs.getBoolean("posting_background",true))?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
   final int bgColorIndex=noteBackground?backgroundIndex+1:-1;
@@ -2852,24 +2852,25 @@ public class MainActivity extends Activity {
   header.setTypeface(null,android.graphics.Typeface.BOLD);header.setTextColor(0xff566a70);
   header.setPadding(dp(12),dp(10),dp(12),dp(14));panel.addView(header);
   final AlertDialog[] dialog=new AlertDialog[1];
-  // Display Padam immediately after Edit; retain original action indexes and confirmation.
+  final View[] actionRows=new View[labels.length];
+  // Preserve existing action handlers while grouping the visible menu.
   for(int i=0;i<labels.length;i++){
    final int option=i==0?0:(i==1?labels.length-1:i-1);
    boolean danger=option==labels.length-1;
    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
    row.setPadding(dp(12),dp(5),dp(12),dp(5));
    row.setBackground(rounded(danger?0xfffff1f0:0xfff9fbf9,danger?0xffe8bcb8:0xffcbdcd2,10));
-   LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(54));
-   rowParams.bottomMargin=dp(4);panel.addView(row,rowParams);
-   TextView symbol=text(icons[option],21);symbol.setGravity(Gravity.CENTER);
+   LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(46));
+   rowParams.bottomMargin=dp(3);actionRows[option]=row;
+   TextView symbol=text(icons[option],17);symbol.setGravity(Gravity.CENTER);
    symbol.setTextColor(danger?0xffa42e2e:0xff566a70);
    symbol.setBackground(rounded(danger?0xffffdfdc:0xffe2f1e7,danger?0xffffdfdc:0xffe2f1e7,9));
-   row.addView(symbol,new LinearLayout.LayoutParams(dp(38),dp(38)));
+   row.addView(symbol,new LinearLayout.LayoutParams(dp(30),dp(30)));
    LinearLayout words=new LinearLayout(this);words.setOrientation(LinearLayout.VERTICAL);
    words.setPadding(dp(12),0,dp(4),0);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
    TextView label=text(labels[option],14);label.setTypeface(null,android.graphics.Typeface.BOLD);
    label.setTextColor(danger?0xffa42e2e:0xff25372d);words.addView(label);
-   TextView detail=text(descriptions[option],11);detail.setTextColor(danger?0xffa65a56:0xff68766d);words.addView(detail);
+   if(option==backgroundIndex||option==bgColorIndex){TextView detail=text(descriptions[option],11);detail.setTextColor(0xff68766d);words.addView(detail);}
    TextView arrow=text("›",22);arrow.setTextColor(danger?0xffa42e2e:0xff566a70);row.addView(arrow);
    applyTouchFeedback(row);
    row.setOnClickListener(v->{
@@ -2903,6 +2904,33 @@ public class MainActivity extends Activity {
     else confirmDelete(key);
    });
   }
+  panel.addView(actionRows[0],new LinearLayout.LayoutParams(-1,dp(46)));
+  panel.addView(actionRows[1],new LinearLayout.LayoutParams(-1,dp(46)));
+  String[] groupNames={"Tetapan Bacaan","Carian & Indeks","Catatan & Hafazan","Paparan & Background","Salin & Duplikasi","Pindah & Eksport"};
+  String[] groupIcons={"▤","⌕","❖","◐","▢","⇄"};
+  java.util.ArrayList<java.util.ArrayList<Integer>> groups=new java.util.ArrayList<>();
+  for(int g=0;g<groupNames.length;g++)groups.add(new java.util.ArrayList<Integer>());
+  for(int j=2;j<labels.length-1;j++){
+   String name=labels[j];int group=0;
+   if(j==backgroundIndex||j==bgColorIndex||name.contains("kolum")||name.startsWith("Arab–Melayu"))group=3;
+   else if(j==3||j==contentsIndex||name.equals("Indeks Kitab"))group=1;
+   else if(j==hafazanIndex||name.startsWith("Nota Tepi")||name.startsWith("Catatan Kaki")||name.startsWith("Penanda"))group=2;
+   else if(j==2||j==4)group=4;
+   else if(j==transferIndex||j==transferIndex+1||name.equals("Eksport PDF"))group=5;
+   groups.get(group).add(j);
+  }
+  final String[] actionLabels=labels;
+  for(int g=0;g<groupNames.length;g++){
+   final int group=g;final java.util.ArrayList<Integer> ids=groups.get(g);if(ids.isEmpty())continue;
+   LinearLayout groupRow=new LinearLayout(this);groupRow.setGravity(Gravity.CENTER_VERTICAL);groupRow.setPadding(dp(12),0,dp(12),0);
+   groupRow.setBackground(rounded(0xfff9fbf9,0xffcbdcd2,10));
+   TextView groupIcon=text(groupIcons[g],17);groupIcon.setGravity(Gravity.CENTER);groupRow.addView(groupIcon,new LinearLayout.LayoutParams(dp(30),dp(30)));
+   TextView groupLabel=text(groupNames[g],14);groupLabel.setPadding(dp(12),0,0,0);groupRow.addView(groupLabel,new LinearLayout.LayoutParams(0,-2,1));groupRow.addView(text("›",20));
+   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(46));gp.topMargin=dp(3);panel.addView(groupRow,gp);
+   applyTouchFeedback(groupRow);
+   groupRow.setOnClickListener(v->{String[] choices=new String[ids.size()];for(int k=0;k<choices.length;k++)choices[k]=actionLabels[ids.get(k)];new AlertDialog.Builder(this).setTitle(groupNames[group]).setItems(choices,(sub,choice)->{sub.dismiss();actionRows[ids.get(choice)].performClick();}).setNegativeButton("Kembali",null).show();});
+  }
+  panel.addView(actionRows[labels.length-1],new LinearLayout.LayoutParams(-1,dp(46)));
   dialog[0]=new AlertDialog.Builder(this).setView(scroll).setNegativeButton("Tutup",null).create();
   dialog[0].show();
   android.view.Window window=dialog[0].getWindow();
@@ -3332,7 +3360,7 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
-  int paperColor=0xfffffefd;boolean noteBg=key.startsWith("n_");boolean bgEnabled=noteBg?prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)):prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
+  int paperColor=0xfffffefd;boolean noteBg=true;boolean bgEnabled=noteBg?prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)):prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    int[][] tones={{0xffe6f2e9,0xfffdfdf9,0xfffff5d9},{0xffdceee1,0xfffbfdfb,0xffe6f2df},{0xffe1edf9,0xfffcfdff,0xffe7eff9},{0xffe8ebee,0xfffdfdfd,0xffe9ecef},{0xfff5e9d5,0xfffffdf8,0xfff9edd7},{0xffeee5f5,0xfffdfbff,0xfff0e8f8}};int tone=noteBg?Math.max(0,Math.min(tones.length-1,prefs.getInt("note_bg_tone_"+key,0))):0;
    android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone]);shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
   }else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
