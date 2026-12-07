@@ -2837,13 +2837,13 @@ public class MainActivity extends Activity {
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
   final boolean noteBackground=true;
   final String[] bgNames={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
-  labels[backgroundIndex]="Background Posting: "+((noteBackground?prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)):prefs.getBoolean("posting_background",true))?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
+  labels[backgroundIndex]="Background Posting: "+(prefs.getBoolean("posting_background",true)?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
   final int bgColorIndex=noteBackground?backgroundIndex+1:-1;
   if(noteBackground){
    int last=labels.length-1;
    labels=java.util.Arrays.copyOf(labels,last+2);icons=java.util.Arrays.copyOf(icons,last+2);descriptions=java.util.Arrays.copyOf(descriptions,last+2);
    labels[last+1]=labels[last];icons[last+1]=icons[last];descriptions[last+1]=descriptions[last];
-   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(5,prefs.getInt("note_bg_tone_"+key,0)))];
+   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)))];
   }
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
@@ -2876,8 +2876,8 @@ public class MainActivity extends Activity {
    row.setOnClickListener(v->{
     dialog[0].dismiss();
     if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
-    else if(option==backgroundIndex){String prefKey=noteBackground?"note_bg_enabled_"+key:"posting_background";prefs.edit().putBoolean(prefKey,!prefs.getBoolean(prefKey,prefs.getBoolean("posting_background",true))).apply();readContentSafely(key);}
-    else if(option==bgColorIndex){int current=Math.max(0,Math.min(5,prefs.getInt("note_bg_tone_"+key,0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("note_bg_tone_"+key,bgChoice).putBoolean("note_bg_enabled_"+key,true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
+    else if(option==bgColorIndex){int current=Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==hafazanIndex)showHafazan(key);
     else if(option==restartIndex){stopAutoReading();if(readerScroll!=null&&key.equals(selected)){readerScroll.scrollTo(0,0);prefs.edit().putInt("reading_scroll_"+key,0).putInt("reading_progress_permille_"+key,0).apply();}}
     else if(option==contentsIndex)showAutomaticContents(key);
@@ -3360,8 +3360,8 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
-  int paperColor=0xfffffefd;boolean noteBg=true;boolean bgEnabled=noteBg?prefs.getBoolean("note_bg_enabled_"+key,prefs.getBoolean("posting_background",true)):prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
-   int[][] tones={{0xffe6f2e9,0xfffdfdf9,0xfffff5d9},{0xffdceee1,0xfffbfdfb,0xffe6f2df},{0xffe1edf9,0xfffcfdff,0xffe7eff9},{0xffe8ebee,0xfffdfdfd,0xffe9ecef},{0xfff5e9d5,0xfffffdf8,0xfff9edd7},{0xffeee5f5,0xfffdfbff,0xfff0e8f8}};int tone=noteBg?Math.max(0,Math.min(tones.length-1,prefs.getInt("note_bg_tone_"+key,0))):0;
+  int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
+   int[][] tones={{0xffe6f2e9,0xfffdfdf9,0xfffff5d9},{0xffdceee1,0xfffbfdfb,0xffe6f2df},{0xffe1edf9,0xfffcfdff,0xffe7eff9},{0xffe8ebee,0xfffdfdfd,0xffe9ecef},{0xfff5e9d5,0xfffffdf8,0xfff9edd7},{0xffeee5f5,0xfffdfbff,0xfff0e8f8}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
    android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone]);shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
   }else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
