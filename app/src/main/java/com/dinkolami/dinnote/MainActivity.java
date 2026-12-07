@@ -3996,7 +3996,7 @@ public class MainActivity extends Activity {
 
   if(touchAction==android.view.MotionEvent.ACTION_UP&&blockDown!=null&&!tapAutoMoved&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)){
    View block=blockDown;blockDown=null;long now=event.getEventTime();
-   if(lastBlockTap==block&&now-lastBlockTime>=100&&now-lastBlockTime<=900&&Math.abs(event.getRawX()-lastBlockX)<dp(40)&&Math.abs(event.getRawY()-lastBlockY)<dp(40)){
+   if(lastBlockTap==block&&now-lastBlockTime>=350&&now-lastBlockTime<=900&&Math.abs(event.getRawX()-lastBlockX)<dp(40)&&Math.abs(event.getRawY()-lastBlockY)<dp(40)){
     lastBlockTap=null;android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();blockActions(block);return true;
    }
    lastBlockTap=block;lastBlockTime=now;lastBlockX=event.getRawX();lastBlockY=event.getRawY();
@@ -5426,7 +5426,7 @@ public class MainActivity extends Activity {
   boolean summary=isSummaryTable(lines);
   boolean numbered=headings.length==2&&headings[0].trim().equalsIgnoreCase("No.")&&headings[1].trim().equalsIgnoreCase("Huraian");
   if(summary||numbered){
-   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
+   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
    if(summary){
     for(int r=0;r<2;r++){
      int labelRow=r==0?0:(lines.length==7?4:3); String[] labels=simpleTableCells(lines[labelRow]),values=simpleTableCells(lines[labelRow==0?2:labelRow+1]); String[] details=lines.length==7?simpleTableCells(lines[r==0?3:6]):new String[]{"",""};
@@ -5461,7 +5461,7 @@ public class MainActivity extends Activity {
    for(int j=0;j<cells.length;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,cells.length==2?(j==0?ratio:100-ratio):(j==1?3:1)));}
    table.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
-  View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<550){last=0;editSimpleTable(key,raw);}else last=now;}};
+  View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
   table.setOnClickListener(open);
   for(int i=0;i<table.getChildCount();i++){View child=table.getChildAt(i);child.setOnClickListener(open);if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;for(int j=0;j<row.getChildCount();j++)row.getChildAt(j).setOnClickListener(open);}}
   LinearLayout.LayoutParams tableParams=new LinearLayout.LayoutParams(-1,-2);tableParams.setMargins(0,dp(6),0,dp(2));body.addView(table,tableParams);
