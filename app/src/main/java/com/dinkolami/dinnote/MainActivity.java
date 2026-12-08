@@ -5476,6 +5476,23 @@ public class MainActivity extends Activity {
   String[] lines=raw.split("\\r?\\n");
   int ratio=prefs.getInt(simpleTableRatioKey(key,raw),25);
   String[] headings=simpleTableCells(lines[0]);
+  if(headings.length==3&&headings[0].trim().equals("DSP-KHULASAH")&&headings[1].trim().equals("Huraian")&&headings[2].trim().equals("Rujukan")){
+   table.setBackground(rounded(0xfffdfefa,0xffd8ded9,12));table.setPadding(dp(12),dp(6),dp(12),dp(6));
+   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
+   int index=0;
+   for(int i=2;i<lines.length;i++){
+    String[] cells=simpleTableCells(lines[i]);if(cells.length!=3)continue;
+    if(index>0){View rule=new View(this);rule.setBackgroundColor(0xffd8ded9);table.addView(rule,new LinearLayout.LayoutParams(-1,dp(1)));}
+    LinearLayout row=new LinearLayout(this);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.TOP);row.setPadding(0,dp(12),0,dp(12));table.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    TextView number=text(String.format(java.util.Locale.US,"%02d",++index),size+10);number.setTextColor(index%2==1?0xff47745d:0xff92743b);number.setTypeface(null,android.graphics.Typeface.BOLD);number.setGravity(Gravity.CENTER);row.addView(number,new LinearLayout.LayoutParams(dp(44),-2));
+    LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(8),0,0,0);row.addView(content,new LinearLayout.LayoutParams(0,-2,1));
+    TextView arabic=text(cells[0].trim(),size+2);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setGravity(Gravity.RIGHT);content.addView(arabic,new LinearLayout.LayoutParams(-1,-2));
+    TextView meaning=text(cells[1].trim(),size);meaning.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);meaning.setGravity(Gravity.LEFT);meaning.setPadding(0,dp(5),0,dp(4));content.addView(meaning,new LinearLayout.LayoutParams(-1,-2));
+    TextView ref=text(cells[2].trim(),Math.max(11,size-3));ref.setTextColor(0xff748078);ref.setGravity(Gravity.RIGHT);content.addView(ref,new LinearLayout.LayoutParams(-1,-2));
+    row.setOnClickListener(open);number.setOnClickListener(open);arabic.setOnClickListener(open);meaning.setOnClickListener(open);ref.setOnClickListener(open);
+   }
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,dp(4));body.addView(table,lp);return;
+  }
   boolean summary=isSummaryTable(lines);
   boolean numbered=headings.length==2&&headings[0].trim().equalsIgnoreCase("No.")&&headings[1].trim().equalsIgnoreCase("Huraian");
   if(summary||numbered){
