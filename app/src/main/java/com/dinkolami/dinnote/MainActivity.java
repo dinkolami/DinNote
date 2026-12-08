@@ -674,7 +674,24 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
    float radius=dp(11);android.graphics.RectF rect=new android.graphics.RectF(b.left+1,b.top+1,b.right-1,b.bottom-1);
-   paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0x55fdfcf7);canvas.drawRoundRect(rect,radius,radius,paint);
+   paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffcf8ed);canvas.drawRoundRect(rect,radius,radius,paint);
+   // Subtle original Islamic geometric ornament, confined to the wisdom card.
+   canvas.save();
+   android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);canvas.clipPath(clip);
+   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(Math.max(0.7f,dp(1)*0.65f));paint.setColor(0x22b18b42);
+   float unit=dp(13);
+   for(int side:new int[]{-1,1}){
+    float cx=side<0?rect.left+dp(8):rect.right-dp(8);
+    float cy=side<0?rect.top+dp(8):rect.bottom-dp(8);
+    for(int ring=1;ring<=3;ring++){
+     float rr=unit*ring;
+     for(int rot=0;rot<2;rot++){
+      canvas.save();canvas.rotate(45f*rot,cx,cy);
+      canvas.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,paint);canvas.restore();
+     }
+    }
+   }
+   canvas.restore();
    paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1f);paint.setColor(0xffd8c69c);canvas.drawRoundRect(rect,radius,radius,paint);
    float phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
    android.graphics.Path path=new android.graphics.Path();path.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);
