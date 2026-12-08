@@ -673,14 +673,17 @@ public class MainActivity extends Activity {
   android.graphics.Path square=new android.graphics.Path();
   square.addRect(cx-rr,cy-rr,cx+rr,cy+rr,android.graphics.Path.Direction.CW);
   android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.setRotate(45f*rot,cx,cy);square.transform(matrix);
-  p.setShader(null);p.setColor(0x44b18b42);canvas.drawPath(square,p);
+  p.setStrokeJoin(android.graphics.Paint.Join.ROUND);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+  p.setColor(0xffffffff);
+  p.setShader(new android.graphics.RadialGradient(cx,cy,rr*1.45f,new int[]{0x35b18b42,0x28b18b42,0x00b18b42},new float[]{0f,0.72f,1f},android.graphics.Shader.TileMode.CLAMP));
+  canvas.drawPath(square,p);
   android.graphics.PathMeasure measure=new android.graphics.PathMeasure(square,true);
-  float phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
+  float phase=(android.os.SystemClock.uptimeMillis()%12000L)/12000f;
   float[] pos=new float[2];
   for(int i=0;i<2;i++){
    measure.getPosTan(((phase+i*0.5f)%1f)*measure.getLength(),pos,null);
    p.setColor(0xffffffff);
-   p.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(12),i==0?new int[]{0xcc07864d,0x0035b77b}:new int[]{0xeec58b0b,0x00f3c342},null,android.graphics.Shader.TileMode.CLAMP));
+   p.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(20),i==0?new int[]{0x8807864d,0x4435b77b,0x0035b77b}:new int[]{0x99c58b0b,0x44f3c342,0x00f3c342},new float[]{0f,0.45f,1f},android.graphics.Shader.TileMode.CLAMP));
    canvas.drawPath(square,p);
   }
   p.setShader(null);
@@ -694,14 +697,14 @@ public class MainActivity extends Activity {
    // Subtle original Islamic geometric ornament, confined to the wisdom card.
    canvas.save();
    android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);canvas.clipPath(clip);
-   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(Math.max(0.7f,dp(1)*0.65f));paint.setColor(0x22b18b42);
+   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(Math.max(0.5f,dp(1)*0.45f));paint.setColor(0x22b18b42);
    float unit=dp(13);
    for(int side:new int[]{-1,1}){
     float cx=side<0?rect.left+dp(8):rect.right-dp(8);
     float cy=side<0?rect.top+dp(8):rect.bottom-dp(8);
-    for(int ring=1;ring<=3;ring++){
+    for(int ring=1;ring<=2;ring++){
      float rr=unit*ring;
-     for(int rot=0;rot<2;rot++){
+     for(int rot=1;rot<2;rot++){
       drawMovingGeometry(canvas,paint,cx,cy,rr,rot);
      }
     }
@@ -770,15 +773,15 @@ public class MainActivity extends Activity {
    @Override public void draw(android.graphics.Canvas canvas){
     android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
     ornament.setStyle(android.graphics.Paint.Style.STROKE);
-    ornament.setStrokeWidth(Math.max(0.7f,dp(1)*0.65f));ornament.setColor(0x22b18b42);
+    ornament.setStrokeWidth(Math.max(0.5f,dp(1)*0.45f));ornament.setColor(0x22b18b42);
     canvas.save();canvas.clipRect(b);
-    float unit=dp(9);
+    float unit=dp(13);
     for(int side:new int[]{-1,1}){
-     float cx=side<0?b.left+dp(5):b.right-dp(5);
-     float cy=side<0?b.top+dp(5):b.bottom-dp(5);
-     for(int ring=1;ring<=3;ring++){
+     float cx=side<0?b.left+dp(22):b.right-dp(22);
+     float cy=side<0?b.top+dp(10):b.bottom-dp(10);
+     for(int ring=1;ring<=2;ring++){
       float rr=unit*ring;
-      for(int rot=0;rot<2;rot++){
+      for(int rot=1;rot<2;rot++){
        drawMovingGeometry(canvas,ornament,cx,cy,rr,rot);
       }
      }
