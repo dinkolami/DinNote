@@ -4315,7 +4315,7 @@ public class MainActivity extends Activity {
    StringBuilder body=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();java.util.HashSet<String> seen=new java.util.HashSet<>();String category="";
    for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}if(sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append('\u2063').append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
    if(seen.isEmpty()){input.setError("Masukkan sekurang-kurangnya satu subtopik");return;}
-   if(!original.equals(prefs.getString(bodyKey,defaultBody))||!originalGroups.equals(prefs.getString("lecture_template_groups_"+name,"{}"))){input.setError("Template telah berubah. Buka semula.");return;}
+   if(!original.equals(prefs.getString(bodyKey,defaultBody))||!originalGroups.equals(prefs.getString(groupKey,defaultGroups))){input.setError("Template telah berubah. Buka semula.");return;}
    boolean ok=prefs.edit().putString(bodyKey,body.toString()).putString(groupKey,groups.toString()).commit();
    if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template dikemas kini",Toast.LENGTH_SHORT).show();if(asal)showNewNoteTree();else openPersonalTemplateList();
   }));dialog.show();
