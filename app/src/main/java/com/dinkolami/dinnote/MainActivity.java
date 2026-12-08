@@ -610,7 +610,16 @@ public class MainActivity extends Activity {
    for(String node:chain){TextView sep=text(" › ",13);sep.setTextColor(0xff87958c);trail.addView(sep);addBoardTrailLink(trail,boardLeaf(node),node,node.equals(categoryFilter));}
    listHost.addView(trailScroll,new LinearLayout.LayoutParams(-1,dp(32)));trailScroll.post(()->trailScroll.fullScroll(View.FOCUS_RIGHT));
   }
-  sort.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Susunan").setItems(new String[]{"New","Old","Latest Updated","Tajuk A–Z","Kerap dibuka"},(d,i)->{sortMode=new String[]{"New","Old","Latest Updated","Tajuk A–Z","Kerap dibuka"}[i];prefs.edit().putString("posting_sort_mode",sortMode).apply();sort.setContentDescription("Susun: "+sortMode+". Tekan untuk ubah susunan");list(search.getText().toString());}).show());
+  sort.setOnClickListener(v->{
+   String[] choices={"New","Old","Latest Updated","Tajuk A–Z","Kerap dibuka"};
+   CharSequence[] labels=new CharSequence[choices.length];
+   for(int i=0;i<choices.length;i++){
+    android.text.SpannableString label=new android.text.SpannableString(choices[i]+(choices[i].equals(sortMode)?"  ✓":""));
+    if(choices[i].equals(sortMode))label.setSpan(new android.text.style.ForegroundColorSpan(0xff176b47),label.length()-1,label.length(),0);
+    labels[i]=label;
+   }
+   new AlertDialog.Builder(this).setTitle("Susunan").setItems(labels,(d,i)->{sortMode=choices[i];prefs.edit().putString("posting_sort_mode",sortMode).apply();sort.setContentDescription("Susun: "+sortMode+". Tekan untuk ubah susunan");list(search.getText().toString());}).show();
+  });
   View line=new View(this);line.setBackgroundColor(0xffd0d7de);listHost.addView(line,new LinearLayout.LayoutParams(-1,1));ScrollView sc=new ScrollView(this);listScroll=sc;sc.setOverScrollMode(View.OVER_SCROLL_NEVER);sc.setFillViewport(true);sc.setVerticalScrollBarEnabled(true);items=new LinearLayout(this);items.setOrientation(1);items.setPadding(0,0,0,dp(12));sc.addView(items);listHost.addView(sc,new LinearLayout.LayoutParams(-1,0,1));catFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){categoryFilter=cats.get(pos);prefs.edit().putString(maktabah?"board_last_m":"board_last_n",categoryFilter).apply();list(search.getText().toString());}});search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){list(s.toString());}public void afterTextChanged(Editable e){}});list("");
  int restoreY=maktabah?savedBooksScroll:savedNotesScroll;
  sc.post(()->sc.scrollTo(0,Math.max(0,restoreY)));
@@ -7210,7 +7219,19 @@ public class MainActivity extends Activity {
   TextView toggle=text("Info ⌄",12);toggle.setTextColor(0xff687078);toggle.setGravity(Gravity.LEFT);toggle.setPadding(dp(4),dp(10),dp(4),dp(8));body.addView(toggle,new LinearLayout.LayoutParams(-1,-2));
   String details=(key.startsWith("m_")?"Maktabah":"Nota")+" · "+prefs.getString("cat_"+key,"Tanpa kategori")+"\n"+(extra.isEmpty()?"":extra+"\n")+publicationDates(key);
   TextView info=text(details,12);info.setTextColor(0xff687078);info.setGravity(Gravity.LEFT);info.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);info.setPadding(dp(4),0,dp(4),dp(8));info.setVisibility(View.GONE);body.addView(info,new LinearLayout.LayoutParams(-1,-2));
-  toggle.setOnClickListener(v->{boolean opening=info.getVisibility()!=View.VISIBLE;info.setVisibility(opening?View.VISIBLE:View.GONE);toggle.setText(opening?"Info ⌃":"Info ⌄");});
+  toggle.setClickable(true);toggle.setFocusable(true);
+  toggle.setOnClickListener(v->{
+   boolean opening=info.getVisibility()!=View.VISIBLE;
+   info.setVisibility(opening?View.VISIBLE:View.GONE);toggle.setText(opening?"Info ⌃":"Info ⌄");
+   body.requestLayout();
+   if(opening)info.postDelayed(()->{
+    if(info.getVisibility()!=View.VISIBLE||!info.isAttachedToWindow())return;
+    android.graphics.Rect visible=new android.graphics.Rect(0,0,info.getWidth(),info.getHeight());
+    info.requestRectangleOnScreen(visible,false);
+    android.view.ViewParent parent=info.getParent();
+    while(parent!=null){if(parent instanceof ScrollView){((ScrollView)parent).fullScroll(View.FOCUS_DOWN);break;}parent=parent.getParent();}
+   },120);
+  });
  }
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
