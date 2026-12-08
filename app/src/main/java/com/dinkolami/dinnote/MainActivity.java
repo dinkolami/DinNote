@@ -4581,6 +4581,31 @@ public class MainActivity extends Activity {
     removeCallbacks(refreshDecorations);
     postDelayed(refreshDecorations,90);
    }
+   private boolean deleteStructuredDivider(){
+    if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
+    Editable e=getText();int cursor=getSelectionStart();
+    java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(e);
+    while(m.find()){
+     int end=m.end();
+     if(cursor>=m.start()&&cursor<=end+1&&cursor>m.start()){
+      e.delete(m.start(),end<e.length()&&e.charAt(end)=='\n'?end+1:end);
+      setSelection(Math.min(m.start(),e.length()));return true;
+     }
+    }
+    return false;
+   }
+   @Override public boolean onKeyDown(int code,KeyEvent event){
+    if(code==KeyEvent.KEYCODE_DEL&&deleteStructuredDivider())return true;
+    return super.onKeyDown(code,event);
+   }
+   @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info){
+    android.view.inputmethod.InputConnection base=super.onCreateInputConnection(info);
+    if(base==null)return null;
+    return new android.view.inputmethod.InputConnectionWrapper(base,false){
+     @Override public boolean deleteSurroundingText(int before,int after){if(before==1&&after==0&&deleteStructuredDivider())return true;return super.deleteSurroundingText(before,after);}
+     @Override public boolean deleteSurroundingTextInCodePoints(int before,int after){if(before==1&&after==0&&deleteStructuredDivider())return true;return super.deleteSurroundingTextInCodePoints(before,after);}
+    };
+   }
    @Override public void computeScroll(){super.computeScroll();if(editorMomentum.computeScrollOffset()){scrollTo(getScrollX(),editorMomentum.getCurrY());postInvalidateOnAnimation();}}
    @Override public boolean onTextContextMenuItem(int id){
     if(id==android.R.id.copy&&getSelectionStart()>=0&&getSelectionEnd()>=0&&getSelectionStart()!=getSelectionEnd()){
@@ -4876,7 +4901,7 @@ public class MainActivity extends Activity {
       if(undoHistory.size()>(tafsirEditor&&e.length()>30000?12:100))undoHistory.removeFirst();
       redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);
      }
-     if(!tafsirEditor&&changeCount>0)repairTypedBoxMarkers(e,restoring,changeStart,changeCount);
+     if(!tafsirEditor)repairTypedBoxMarkers(e,restoring,changeStart,changeCount);
     }
     activeBody.scheduleDecorations();
     activeBody.scheduleCursorUi();
