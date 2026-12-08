@@ -777,6 +777,9 @@ public class MainActivity extends Activity {
     canvas.save();canvas.clipRect(b);
     float unit=dp(7);
     for(int side:new int[]{-1,1}){
+     canvas.save();
+     float pivotX=side<0?b.left+dp(34):b.right-dp(34);
+     canvas.rotate(side<0?35f:-35f,pivotX,b.exactCenterY());
      for(int col=0;col<5;col++){
       float inset=dp(10+col*12);
       float cx=side<0?b.left+inset:b.right-inset;
@@ -788,6 +791,7 @@ public class MainActivity extends Activity {
       }
       canvas.restore();
      }
+ canvas.restore();
     }
     canvas.restore();
    }
