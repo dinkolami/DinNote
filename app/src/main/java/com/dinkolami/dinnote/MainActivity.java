@@ -4584,6 +4584,11 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
+    for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
+     if(box.closed&&(cursor==box.closeEnd||cursor==box.end||(cursor==box.end+1&&cursor<=e.length()&&e.charAt(cursor-1)=='\n'))){
+      unwrapBox(this,box);return true;
+     }
+    }
     java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(e);
     while(m.find()){
      int end=m.end();
@@ -6001,6 +6006,7 @@ public class MainActivity extends Activity {
   android.text.SpannableString content=new android.text.SpannableString(text.subSequence(box.bodyStart,box.bodyEnd));
   text.replace(box.start,box.end,content);
   target.setSelection(Math.min(target.length(),box.start+content.length()));
+  refreshEditorBoxes(text);target.requestLayout();target.invalidate();
  }
  void showTextBoxPicker(){
   if(editor==null)return;
@@ -6039,6 +6045,7 @@ public class MainActivity extends Activity {
   text.replace(from,to,block);
   int cursor=from+opening.length();
   target.setSelection(Math.min(target.length(),cursor),Math.min(target.length(),cursor+to-from));
+  refreshEditorBoxes(text);target.requestLayout();target.invalidate();
  }
  void showFontColorPicker(){
   if(editor==null)return;final EditText target=editor;
