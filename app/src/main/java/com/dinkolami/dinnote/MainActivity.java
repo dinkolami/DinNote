@@ -4876,7 +4876,7 @@ public class MainActivity extends Activity {
       if(undoHistory.size()>(tafsirEditor&&e.length()>30000?12:100))undoHistory.removeFirst();
       redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);
      }
-     if(!tafsirEditor)repairTypedBoxMarkers(e,restoring,changeStart,changeCount);
+     if(!tafsirEditor&&changeCount>0)repairTypedBoxMarkers(e,restoring,changeStart,changeCount);
     }
     activeBody.scheduleDecorations();
     activeBody.scheduleCursorUi();
