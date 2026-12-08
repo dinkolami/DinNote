@@ -4239,7 +4239,7 @@ public class MainActivity extends Activity {
   LinearLayout lectureBox=newNoteTreeBox(tree);LinearLayout lecture=new LinearLayout(this);lecture.setOrientation(1);
   TextView lectureLabel=addNewNoteTreeRow(lectureBox,"","▾ Nota Kuliah",0,()->{},null);
   lectureBox.addView(lecture);lectureLabel.setOnClickListener(v->{boolean open=lecture.getVisibility()!=View.VISIBLE;lecture.setVisibility(open?View.VISIBLE:View.GONE);lectureLabel.setText((open?"▾ ":"▸ ")+"Nota Kuliah");});
-  addNewNoteTreeRow(lecture,"├─","Template Asal",1,()->{dialog.dismiss();createLectureTemplateWith(null,false);},null);
+  addNewNoteTreeRow(lecture,"├─","Template Asal",1,()->{dialog.dismiss();createLectureTemplateWith(null,false);},()->{dialog.dismiss();manageOriginalTemplate();});
   LinearLayout personal=new LinearLayout(this);personal.setOrientation(1);
   TextView personalLabel=addNewNoteTreeRow(lecture,"├─","▾ Template Saya",1,()->{},null);
   lecture.addView(personal);personalLabel.setOnClickListener(v->{boolean open=personal.getVisibility()!=View.VISIBLE;personal.setVisibility(open?View.VISIBLE:View.GONE);personalLabel.setText((open?"▾ ":"▸ ")+"Template Saya");});
@@ -4297,9 +4297,12 @@ public class MainActivity extends Activity {
    if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template disimpan",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
   }));dialog.show();
  }
+ String originalLectureBody(){return "\u2063Muqaddimah\n\n\n\u2063Ayat al-Quran\n\n\n\u2063Hadis Nabawi\n\n\n\u2063Nukilan Ulama\n\n\n\u2063Kisah Renungan\n\n\n\u2063Kefaqihan\n\n\n\u2063Muhasabah\n\n\n\u2063Penutup\n\n\n";}
+ String originalLectureGroups(){return "{\"Muqaddimah\":\"Pembukaan\",\"Ayat al-Quran\":\"Pengisian Ilmiah\",\"Hadis Nabawi\":\"Pengisian Ilmiah\",\"Nukilan Ulama\":\"Pengisian Ilmiah\",\"Kisah Renungan\":\"Pendidikan Hati\",\"Kefaqihan\":\"Pengukuhan Ilmu\",\"Muhasabah\":\"Penghayatan\",\"Penutup\":\"Penghayatan\"}";}
+ void manageOriginalTemplate(){new AlertDialog.Builder(this).setTitle("Template Asal").setItems(new String[]{"Edit Template Asal","Pulihkan Template Asal"},(d,w)->{if(w==0)editPersonalTemplate(null);else new AlertDialog.Builder(this).setMessage("Pulihkan struktur asal 8 subtopik? Nota sedia ada tidak berubah.").setNegativeButton("Batal",(x,y)->showNewNoteTree()).setPositiveButton("Pulihkan",(x,y)->{prefs.edit().remove("lecture_original_body").remove("lecture_original_groups").apply();showNewNoteTree();}).show();}).setNegativeButton("Batal",(d,w)->showNewNoteTree()).show();}
  void editPersonalTemplate(String name){
-  String original=prefs.getString("lecture_template_body_"+name,"");
-  String originalGroups=prefs.getString("lecture_template_groups_"+name,"{}");
+  boolean asal=name==null;String bodyKey=asal?"lecture_original_body":"lecture_template_body_"+name;String groupKey=asal?"lecture_original_groups":"lecture_template_groups_"+name;String defaultBody=asal?originalLectureBody():"";String defaultGroups=asal?originalLectureGroups():"{}";String original=prefs.getString(bodyKey,defaultBody);
+  String originalGroups=prefs.getString(groupKey,defaultGroups);
   org.json.JSONObject oldGroups;try{oldGroups=new org.json.JSONObject(originalGroups);}catch(org.json.JSONException e){oldGroups=new org.json.JSONObject();}
   StringBuilder initial=new StringBuilder();String previous="";
   java.util.regex.Matcher matcher=lectureHeadingPattern().matcher(original);
@@ -4307,14 +4310,14 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   TextView hint=text("Satu subtopik setiap baris. Gunakan # Nama kategori untuk kumpulan; # sahaja untuk tanpa kategori. Tambah, padam atau susun semula baris. Nota lama tidak berubah.",13);panel.addView(hint);
   EditText input=new EditText(this);input.setGravity(Gravity.TOP);input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);input.setText(initial.toString());panel.addView(input,new LinearLayout.LayoutParams(-1,dp(240)));
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit Template: "+name).setView(panel).setNegativeButton("Batal",(d,w)->openPersonalTemplateList()).setPositiveButton("Simpan",null).create();
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit Template: "+(asal?"Template Asal":name)).setView(panel).setNegativeButton("Batal",(d,w)->{if(asal)showNewNoteTree();else openPersonalTemplateList();}).setPositiveButton("Simpan",null).create();
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
    StringBuilder body=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();java.util.HashSet<String> seen=new java.util.HashSet<>();String category="";
    for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}if(sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append('\u2063').append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
    if(seen.isEmpty()){input.setError("Masukkan sekurang-kurangnya satu subtopik");return;}
-   if(!original.equals(prefs.getString("lecture_template_body_"+name,""))||!originalGroups.equals(prefs.getString("lecture_template_groups_"+name,"{}"))){input.setError("Template telah berubah. Buka semula.");return;}
-   boolean ok=prefs.edit().putString("lecture_template_body_"+name,body.toString()).putString("lecture_template_groups_"+name,groups.toString()).commit();
-   if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template dikemas kini",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
+   if(!original.equals(prefs.getString(bodyKey,defaultBody))||!originalGroups.equals(prefs.getString("lecture_template_groups_"+name,"{}"))){input.setError("Template telah berubah. Buka semula.");return;}
+   boolean ok=prefs.edit().putString(bodyKey,body.toString()).putString(groupKey,groups.toString()).commit();
+   if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template dikemas kini",Toast.LENGTH_SHORT).show();if(asal)showNewNoteTree();else openPersonalTemplateList();
   }));dialog.show();
  }
  void openPersonalTemplateList(){ArrayList<String> names=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("lecture_template_body_"))names.add(k.substring("lecture_template_body_".length()));java.util.Collections.sort(names);showPersonalTemplates(names);}
@@ -4382,8 +4385,8 @@ public class MainActivity extends Activity {
    String body="\u2063Muqaddimah\n\n\n\u2063Ayat al-Quran\n\n\n\u2063Hadis Nabawi\n\n\n\u2063Nukilan Ulama\n\n\n\u2063Kisah Renungan\n\n\n\u2063Kefaqihan\n\n\n\u2063Muhasabah\n\n\n\u2063Penutup\n\n\n";
    if(blank)body="\u2063Subtopik 1\n\n\n";else if(template!=null)body=prefs.getString("lecture_template_body_"+template,body);
    android.content.SharedPreferences.Editor changes=prefs.edit();
-   if(blank||template!=null)changes.putBoolean("custom_groups_"+key,true);
-   if(template!=null)try{org.json.JSONObject groups=new org.json.JSONObject(prefs.getString("lecture_template_groups_"+template,"{}"));java.util.Iterator<String> it=groups.keys();while(it.hasNext()){String sub=it.next();changes.putString("lecture_group_"+key+"_"+sub,groups.getString(sub));}}catch(org.json.JSONException ignored){}
+   boolean customOriginal=!blank&&template==null&&prefs.contains("lecture_original_body");if(customOriginal)body=prefs.getString("lecture_original_body",body);if(blank||template!=null||customOriginal)changes.putBoolean("custom_groups_"+key,true);
+   if(template!=null||customOriginal)try{org.json.JSONObject groups=new org.json.JSONObject(customOriginal?prefs.getString("lecture_original_groups",originalLectureGroups()):prefs.getString("lecture_template_groups_"+template,"{}"));java.util.Iterator<String> it=groups.keys();while(it.hasNext()){String sub=it.next();changes.putString("lecture_group_"+key+"_"+sub,groups.getString(sub));}}catch(org.json.JSONException ignored){}
    boolean ok=changes.putString(key,body).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
    if(ok){dialog.dismiss();maktabah=false;try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
   }));dialog.show();
