@@ -4967,7 +4967,7 @@ public class MainActivity extends Activity {
  class BoxInsetSpan extends android.text.style.LeadingMarginSpan.Standard {
   BoxInsetSpan(){super(dp(9));}
  }
- static final int QUOTE_BORDER=0xffc9c9c9;
+ static final int QUOTE_BORDER=0xffbcbcbc;
  static final int QUOTE_LABEL=0xff626262;
  static final NoteBoxes.Kind[] QUOTE_KINDS={NoteBoxes.Kind.FIRMAN,NoteBoxes.Kind.SABDA,NoteBoxes.Kind.SAHABAT,NoteBoxes.Kind.ULAMA};
 
@@ -5679,7 +5679,7 @@ public class MainActivity extends Activity {
    stripe.setColor(box.kind==NoteBoxes.Kind.FIRMAN?0xffbba66e:box.kind==NoteBoxes.Kind.SABDA?0xff83a98e:0xff737976);
    android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{stripe,fill});
    layers.setLayerInset(1,dp(3),0,0,0);
-   if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffd0d7de);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(9),dp(3),dp(6),dp(3));
+   if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc3cad1);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(9),dp(3),dp(6),dp(3));
   }
 
   TextView label=text((plainFrame?"":"❖  ")+boxLabel(box),11);
@@ -5735,6 +5735,8 @@ public class MainActivity extends Activity {
   if(source.hasText)addNoteBoxTextView(panel,content.substring(source.start,source.end).trim(),Math.max(10,fontSize-3),false,true);
  }
  void addNoteBoxTextView(LinearLayout panel,String content,int size,boolean enlargeArabic,boolean source){
+  if(content.trim().isEmpty())return;
+  if(source)content=content.replaceFirst("(?i)^\\s*Sumber\\s*:\\s*","");
   if(content.trim().isEmpty())return;
   android.text.SpannableStringBuilder rich=readerLabelText(content,true);
   if(enlargeArabic)enlargeSacredArabic(rich,0,rich.length());
