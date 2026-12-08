@@ -4536,7 +4536,7 @@ public class MainActivity extends Activity {
     invalidate();
    };
    private final Runnable refreshDecorations=()->{
-    if(editor!=this||hasSelection()||android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())>=0)return;
+    if(editor!=this||android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())>=0)return;
     refreshEditorBoxes(getText());
     scheduleCursorUi();
    };
@@ -4575,6 +4575,7 @@ public class MainActivity extends Activity {
         start=Math.min(start,length());end=Math.min(end,length());
         getText().replace(start,end,clean);
         setSelection(Math.max(0,Math.min(length(),start+clean.length())));
+        if(!tafsirEditor){post(()->{if(editor==this&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0){refreshEditorBoxes(getText());requestLayout();invalidate();}});}
         return true;
        }
       }
@@ -4637,7 +4638,7 @@ public class MainActivity extends Activity {
       java.util.regex.Matcher summaryMatch=SIMPLE_TABLE.matcher(value);
       while(summaryMatch.find()){
        int a=summaryMatch.start(),b=summaryMatch.end();
-       if(start<a||start>b||!isSummaryTable(summaryMatch.group().split("\\r?\\n")))continue;
+       if(start<a||start>b||(!isSummaryTable(summaryMatch.group().split("\\r?\\n"))&&!isDspKhulasah(summaryMatch.group())))continue;
        int outside=b;
        if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
        if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
@@ -5228,6 +5229,13 @@ public class MainActivity extends Activity {
    c.drawLine(x,y-1,x+w,y-1,rule);
   }
  }
+ boolean isDspKhulasah(String raw){String[] h=simpleTableCells(raw.split("\\r?\\n")[0]);return h.length==3&&h[0].trim().equals("DSP-KHULASAH")&&h[1].trim().equals("Huraian")&&h[2].trim().equals("Rujukan");}
+ class EditorDspSpan extends EditorSummarySpan {
+  EditorDspSpan(String raw,String key){super(raw,key);}
+  android.text.StaticLayout part(android.graphics.Paint p,String v,int kind){android.text.TextPaint q=new android.text.TextPaint(p);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setColor(kind==0?0xff176b47:kind==1?0xff202124:0xff748078);q.setTextSize(Math.max(dp(11),p.getTextSize()+(kind==0?dp(2):kind==2?-dp(3):0)));return android.text.StaticLayout.Builder.obtain(v,0,v.length(),q,Math.max(1,width()-dp(76))).setTextDirection(kind==0?android.text.TextDirectionHeuristics.RTL:android.text.TextDirectionHeuristics.LTR).setAlignment(kind==1?android.text.Layout.Alignment.ALIGN_NORMAL:kind==0?android.text.Layout.Alignment.ALIGN_NORMAL:android.text.Layout.Alignment.ALIGN_OPPOSITE).setIncludePad(false).build();}
+  @Override int height(android.graphics.Paint p){int h=dp(12);for(int i=2;i<lines.length;i++){h+=dp(18);for(int j=0;j<3;j++)h+=part(p,cell(i,j),j).getHeight();}return h;}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){float yy=y-height(p);android.graphics.Paint q=new android.graphics.Paint(3);android.graphics.RectF rect=new android.graphics.RectF(x+1,yy+1,x+width()-1,y-1);q.setColor(0xfffdfefa);c.drawRoundRect(rect,dp(12),dp(12),q);q.setStyle(android.graphics.Paint.Style.STROKE);q.setColor(0xffd8ded9);c.drawRoundRect(rect,dp(12),dp(12),q);q.setStyle(android.graphics.Paint.Style.FILL);yy+=dp(6);for(int i=2;i<lines.length;i++){if(i>2){q.setColor(0xffd8ded9);c.drawLine(x+dp(10),yy,x+width()-dp(10),yy,q);}yy+=dp(7);q.setColor(i%2==0?0xff47745d:0xff92743b);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(p.getTextSize()+dp(6));c.drawText(String.format(java.util.Locale.US,"%02d",i-1),x+dp(10),yy-q.ascent(),q);for(int j=0;j<3;j++){android.text.StaticLayout l=part(p,cell(i,j),j);c.save();c.translate(x+dp(64),yy);l.draw(c);c.restore();yy+=l.getHeight();}yy+=dp(11);}}
+ }
  class EditorSummarySpan extends android.text.style.ReplacementSpan {
   final String[] lines; final String raw; final String key;
   EditorSummarySpan(String raw,String key){this.raw=raw;this.key=key;lines=raw.split("\\r?\\n");}
@@ -5265,7 +5273,7 @@ public class MainActivity extends Activity {
   for(EditorSummarySpan span:e.getSpans(0,e.length(),EditorSummarySpan.class))e.removeSpan(span);
   for(EditorTableRowSpan span:e.getSpans(0,e.length(),EditorTableRowSpan.class))e.removeSpan(span);
   java.util.regex.Matcher m=SIMPLE_TABLE.matcher(e);
-  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))){int pos=m.start(),row=0;while(pos<m.end()){int end=pos;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>pos){if(row==0)e.setSpan(new EditorSummarySpan(raw,selected),pos,end,33);else e.setSpan(new EditorSummaryHiddenSpan(),pos,end,33);}pos=end+1;row++;}continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
+  while(m.find()){String raw=m.group();if(isSummaryTable(raw.split("\\r?\\n"))||isDspKhulasah(raw)){int pos=m.start(),row=0;while(pos<m.end()){int end=pos;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>pos){if(row==0)e.setSpan(isDspKhulasah(raw)?new EditorDspSpan(raw,selected):new EditorSummarySpan(raw,selected),pos,end,33);else e.setSpan(new EditorSummaryHiddenSpan(),pos,end,33);}pos=end+1;row++;}continue;}int ratio=prefs.getInt(simpleTableRatioKey(selected,raw),25);int start=m.start(),row=0;
    while(start<m.end()){int end=start;while(end<m.end()&&e.charAt(end)!='\n')end++;if(end>start)e.setSpan(new EditorTableRowSpan(e.subSequence(start,end).toString(),row==0,row==1,ratio,new int[]{TABLE_BG[tableBgIndex(selected,raw,0)],TABLE_BG[tableBgIndex(selected,raw,1)]}),start,end,33);start=end+1;row++;}
   }
  }
