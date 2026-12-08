@@ -3929,7 +3929,7 @@ public class MainActivity extends Activity {
   String readingText=prefs.getString(key,"").trim();
   String countable=NoteBoxes.removeMarkers(normalizeStructuralMarkers(readingText)).replaceAll("(?m)^---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$","").replaceAll("</?[biu]>","").trim();
   int wordCount=0;java.util.regex.Matcher words=java.util.regex.Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*").matcher(countable);while(words.find())wordCount++;
-  long readingUpdated=prefs.getLong("updated_"+key,0L);String updatedLabel=readingUpdated>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(readingUpdated)):"—";TextView wordCounter=text(wordCount+" perkataan  ·  Dikemas kini "+updatedLabel,12);
+  TextView wordCounter=text(wordCount+" perkataan\n"+publicationDates(key),12);
   wordCounter.setTextColor(0xff687078);
   wordCounter.setGravity(Gravity.LEFT|Gravity.BOTTOM);
   wordCounter.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -7205,6 +7205,14 @@ public class MainActivity extends Activity {
   page.setTag("dut_frame");mountTafsirPage(prefs.getString("title_"+key,"Matan"),page,()->leaveMatanIndex());
  }
  void openMatanLastRead(String key){showMatanBook(key,prefs.getBoolean("matan_resume_"+key,false)?prefs.getInt("matan_last_"+key,0):0);}
+ String publicationDates(String key){
+  java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault());
+  long created=prefs.getLong("created_"+key,0L),updated=prefs.getLong("updated_"+key,0L);
+  return "Diterbitkan: "+(created>0?format.format(new java.util.Date(created)):"—")+"\nDikemas kini: "+(updated>0?format.format(new java.util.Date(updated)):"—");
+ }
+ void appendPublicationFooter(LinearLayout body,String key){
+  TextView dates=text(publicationDates(key),12);dates.setTextColor(0xff687078);dates.setGravity(Gravity.LEFT);dates.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);dates.setPadding(dp(4),dp(10),dp(4),dp(8));body.addView(dates,new LinearLayout.LayoutParams(-1,-2));
+ }
  void showMatanBook(String key,int requested){showMatanBook(key,requested,-1);}
  void showMatanBook(String key,int requested,int editing){
   collectionSource=key;
@@ -7291,6 +7299,7 @@ public class MainActivity extends Activity {
    if(reading){TextView more=matanAction("⋯","Pilihan "+dutLabels(key)[7],original,()->{String[] choices={"Salin "+dutLabels(key)[7],"Edit "+dutLabels(key)[7]};new AlertDialog.Builder(this).setItems(choices,(d,w)->{if(w==0)copy.performClick();else edit.performClick();}).show();});more.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);}
    View line=new View(this);line.setBackgroundColor(0xffdddddd);body.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
   }
+  if(editing<0)appendPublicationFooter(body,key);
   if(editing<0){
    View divider=new View(this);divider.setBackgroundColor(0xffeeeeee);page.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
    if(!reading)page.addView(bottomActions,new LinearLayout.LayoutParams(-1,-2));
@@ -7512,6 +7521,7 @@ public class MainActivity extends Activity {
   }else{
    TextView empty=text("Belum ada huraian untuk ayat ini.",14);empty.setPadding(0,dp(6),0,0);body.addView(empty);
   }
+  appendPublicationFooter(body,bookKey);
   selected=null;readerScroll=null;
   mountTafsirPage(surahName,page,()->showTafsirIndex(bookKey,verse.surah()));
   root.setTag("tafsir_reading");
