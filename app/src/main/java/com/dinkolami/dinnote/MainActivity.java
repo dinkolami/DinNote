@@ -669,6 +669,22 @@ public class MainActivity extends Activity {
   }
   target.setText(arabic.length()>0?arabic.toString():entry.split("\\r?\\n",2)[0].trim());
  }
+ void drawMovingGeometry(android.graphics.Canvas canvas,android.graphics.Paint p,float cx,float cy,float rr,int rot){
+  android.graphics.Path square=new android.graphics.Path();
+  square.addRect(cx-rr,cy-rr,cx+rr,cy+rr,android.graphics.Path.Direction.CW);
+  android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.setRotate(45f*rot,cx,cy);square.transform(matrix);
+  p.setShader(null);p.setColor(0x44b18b42);canvas.drawPath(square,p);
+  android.graphics.PathMeasure measure=new android.graphics.PathMeasure(square,true);
+  float phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
+  float[] pos=new float[2];
+  for(int i=0;i<2;i++){
+   measure.getPosTan(((phase+i*0.5f)%1f)*measure.getLength(),pos,null);
+   p.setColor(0xffffffff);
+   p.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(12),i==0?new int[]{0xcc07864d,0x0035b77b}:new int[]{0xeec58b0b,0x00f3c342},null,android.graphics.Shader.TileMode.CLAMP));
+   canvas.drawPath(square,p);
+  }
+  p.setShader(null);
+ }
  class WisdomGlowFrame extends android.graphics.drawable.Drawable {
   final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
@@ -686,8 +702,7 @@ public class MainActivity extends Activity {
     for(int ring=1;ring<=3;ring++){
      float rr=unit*ring;
      for(int rot=0;rot<2;rot++){
-      canvas.save();canvas.rotate(45f*rot,cx,cy);
-      canvas.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,paint);canvas.restore();
+      drawMovingGeometry(canvas,paint,cx,cy,rr,rot);
      }
     }
    }
@@ -764,8 +779,7 @@ public class MainActivity extends Activity {
      for(int ring=1;ring<=3;ring++){
       float rr=unit*ring;
       for(int rot=0;rot<2;rot++){
-       canvas.save();canvas.rotate(45f*rot,cx,cy);
-       canvas.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,ornament);canvas.restore();
+       drawMovingGeometry(canvas,ornament,cx,cy,rr,rot);
       }
      }
     }
@@ -791,7 +805,7 @@ public class MainActivity extends Activity {
   dashboardHost.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);
   page.setPadding(dp(splitHome?2:10),dp(6),dp(10),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");
-  android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
+  android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();homeHeader.invalidate();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
   // Use the actual measured dashboard height. Avoid scaleY, synthetic spacer
   // and fixed-height wrapper: all three created a scrollable empty tail.
   scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
