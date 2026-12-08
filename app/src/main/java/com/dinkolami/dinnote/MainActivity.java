@@ -775,15 +775,18 @@ public class MainActivity extends Activity {
     ornament.setStyle(android.graphics.Paint.Style.STROKE);
     ornament.setStrokeWidth(Math.max(0.5f,dp(1)*0.45f));ornament.setColor(0x22b18b42);
     canvas.save();canvas.clipRect(b);
-    float unit=dp(13);
+    float unit=dp(7);
     for(int side:new int[]{-1,1}){
-     float cx=side<0?b.left+dp(22):b.right-dp(22);
-     float cy=side<0?b.top+dp(10):b.bottom-dp(10);
-     for(int ring=1;ring<=2;ring++){
-      float rr=unit*ring;
-      for(int rot=1;rot<2;rot++){
-       drawMovingGeometry(canvas,ornament,cx,cy,rr,rot);
+     for(int col=0;col<5;col++){
+      float inset=dp(10+col*12);
+      float cx=side<0?b.left+inset:b.right-inset;
+      float cy=side<0?b.top+dp(10):b.bottom-dp(10);
+      canvas.saveLayerAlpha(b.left,b.top,b.right,b.bottom,255-col*42);
+      for(int row=0;row<3;row++){
+       float yy=cy+(side<0?1:-1)*dp(row*12);
+       drawMovingGeometry(canvas,ornament,cx,yy,unit,1);
       }
+      canvas.restore();
      }
     }
     canvas.restore();
