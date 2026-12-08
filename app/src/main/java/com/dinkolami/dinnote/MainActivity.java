@@ -750,7 +750,31 @@ public class MainActivity extends Activity {
   final View homeHeader=root.getChildAt(0);
   final LivingGradient homeBackground=new LivingGradient();
   root.setBackground(homeBackground);
-  homeHeader.setBackgroundColor(Color.TRANSPARENT);
+  homeHeader.setBackground(new android.graphics.drawable.Drawable(){
+   final android.graphics.Paint ornament=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   @Override public void draw(android.graphics.Canvas canvas){
+    android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
+    ornament.setStyle(android.graphics.Paint.Style.STROKE);
+    ornament.setStrokeWidth(Math.max(0.7f,dp(1)*0.65f));ornament.setColor(0x22b18b42);
+    canvas.save();canvas.clipRect(b);
+    float unit=dp(9);
+    for(int side:new int[]{-1,1}){
+     float cx=side<0?b.left+dp(5):b.right-dp(5);
+     float cy=side<0?b.top+dp(5):b.bottom-dp(5);
+     for(int ring=1;ring<=3;ring++){
+      float rr=unit*ring;
+      for(int rot=0;rot<2;rot++){
+       canvas.save();canvas.rotate(45f*rot,cx,cy);
+       canvas.drawRect(cx-rr,cy-rr,cx+rr,cy+rr,ornament);canvas.restore();
+      }
+     }
+    }
+    canvas.restore();
+   }
+   @Override public void setAlpha(int a){ornament.setAlpha(a);}
+   @Override public void setColorFilter(android.graphics.ColorFilter f){ornament.setColorFilter(f);}
+   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+  });
   root.getChildAt(1).setBackgroundColor(Color.TRANSPARENT);
   final boolean splitHome=homeWindowWidthDp()>=440;
   LinearLayout dashboardHost=root;
