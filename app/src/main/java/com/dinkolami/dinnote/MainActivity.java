@@ -669,47 +669,12 @@ public class MainActivity extends Activity {
   }
   target.setText(arabic.length()>0?arabic.toString():entry.split("\\r?\\n",2)[0].trim());
  }
- void drawMovingGeometry(android.graphics.Canvas canvas,android.graphics.Paint p,float cx,float cy,float rr,int rot){
-  android.graphics.Path square=new android.graphics.Path();
-  square.addRect(cx-rr,cy-rr,cx+rr,cy+rr,android.graphics.Path.Direction.CW);
-  android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.setRotate(45f*rot,cx,cy);square.transform(matrix);
-  p.setStrokeJoin(android.graphics.Paint.Join.ROUND);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-  p.setColor(0xffffffff);
-  p.setShader(new android.graphics.RadialGradient(cx,cy,rr*1.45f,new int[]{0x35b18b42,0x28b18b42,0x00b18b42},new float[]{0f,0.72f,1f},android.graphics.Shader.TileMode.CLAMP));
-  canvas.drawPath(square,p);
-  android.graphics.PathMeasure measure=new android.graphics.PathMeasure(square,true);
-  float phase=(android.os.SystemClock.uptimeMillis()%12000L)/12000f;
-  float[] pos=new float[2];
-  for(int i=0;i<2;i++){
-   measure.getPosTan(((phase+i*0.5f)%1f)*measure.getLength(),pos,null);
-   p.setColor(0xffffffff);
-   p.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(20),i==0?new int[]{0x8807864d,0x4435b77b,0x0035b77b}:new int[]{0x99c58b0b,0x44f3c342,0x00f3c342},new float[]{0f,0.45f,1f},android.graphics.Shader.TileMode.CLAMP));
-   canvas.drawPath(square,p);
-  }
-  p.setShader(null);
- }
  class WisdomGlowFrame extends android.graphics.drawable.Drawable {
   final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
    float radius=dp(11);android.graphics.RectF rect=new android.graphics.RectF(b.left+1,b.top+1,b.right-1,b.bottom-1);
    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffcf8ed);canvas.drawRoundRect(rect,radius,radius,paint);
-   // Subtle original Islamic geometric ornament, confined to the wisdom card.
-   canvas.save();
-   android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);canvas.clipPath(clip);
-   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(Math.max(0.5f,dp(1)*0.45f));paint.setColor(0x22b18b42);
-   float unit=dp(13);
-   for(int side:new int[]{-1,1}){
-    float cx=side<0?rect.left+dp(8):rect.right-dp(8);
-    float cy=side<0?rect.top+dp(8):rect.bottom-dp(8);
-    for(int ring=1;ring<=2;ring++){
-     float rr=unit*ring;
-     for(int rot=1;rot<2;rot++){
-      drawMovingGeometry(canvas,paint,cx,cy,rr,rot);
-     }
-    }
-   }
-   canvas.restore();
    paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1f);paint.setColor(0xffd8c69c);canvas.drawRoundRect(rect,radius,radius,paint);
    float phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
    android.graphics.Path path=new android.graphics.Path();path.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);
@@ -768,37 +733,7 @@ public class MainActivity extends Activity {
   final View homeHeader=root.getChildAt(0);
   final LivingGradient homeBackground=new LivingGradient();
   root.setBackground(homeBackground);
-  homeHeader.setBackground(new android.graphics.drawable.Drawable(){
-   final android.graphics.Paint ornament=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-   @Override public void draw(android.graphics.Canvas canvas){
-    android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
-    ornament.setStyle(android.graphics.Paint.Style.STROKE);
-    ornament.setStrokeWidth(Math.max(0.5f,dp(1)*0.45f));ornament.setColor(0x22b18b42);
-    canvas.save();canvas.clipRect(b);
-    float unit=dp(7);
-    for(int side:new int[]{-1,1}){
-     canvas.save();
-     float pivotX=side<0?b.left+dp(34):b.right-dp(34);
-     canvas.rotate(side<0?35f:-35f,pivotX,b.exactCenterY());
-     for(int col=0;col<5;col++){
-      float inset=dp(10+col*12);
-      float cx=side<0?b.left+inset:b.right-inset;
-      float cy=side<0?b.top+dp(10):b.bottom-dp(10);
-      canvas.saveLayerAlpha(b.left,b.top,b.right,b.bottom,255-col*42);
-      for(int row=0;row<3;row++){
-       float yy=cy+(side<0?1:-1)*dp(row*12);
-       drawMovingGeometry(canvas,ornament,cx,yy,unit,1);
-      }
-      canvas.restore();
-     }
- canvas.restore();
-    }
-    canvas.restore();
-   }
-   @Override public void setAlpha(int a){ornament.setAlpha(a);}
-   @Override public void setColorFilter(android.graphics.ColorFilter f){ornament.setColorFilter(f);}
-   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
-  });
+  homeHeader.setBackgroundColor(Color.TRANSPARENT);
   root.getChildAt(1).setBackgroundColor(Color.TRANSPARENT);
   final boolean splitHome=homeWindowWidthDp()>=440;
   LinearLayout dashboardHost=root;
@@ -815,7 +750,7 @@ public class MainActivity extends Activity {
   dashboardHost.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);
   page.setPadding(dp(splitHome?2:10),dp(6),dp(10),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");
-  android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();homeHeader.invalidate();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
+  android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
   // Use the actual measured dashboard height. Avoid scaleY, synthetic spacer
   // and fixed-height wrapper: all three created a scrollable empty tail.
   scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
