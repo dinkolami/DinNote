@@ -5555,17 +5555,17 @@ public class MainActivity extends Activity {
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
   NoteBoxes.Document document=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
   String text=document.text;
-  if(!document.roots.isEmpty()&&!SIMPLE_TABLE.matcher(text).find()&&!MERMAID_FENCE.matcher(text).find()&&!text.contains("DINPHOTO:")){
-   TextView continuous=text("",fontSize);
-   continuous.setText(mixedReaderDirection(readerLabelText(text)));
-   continuous.setTextColor(0xff303c43);
-   continuous.setGravity(Gravity.TOP);
-   continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-   continuous.setTextIsSelectable(true);
-   continuous.setPadding(dp(4),dp(10),dp(4),dp(12));
-   applySharedTextMetrics(continuous);
-   collectionSelection(continuous,key);
-   body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
+  if(!MERMAID_FENCE.matcher(text).find()&&!text.contains("DINPHOTO:")){
+   java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(text);
+   int start=0;
+   while(tables.find()){
+    addContinuousBoxReading(body,text.substring(start,tables.start()),fontSize,key);
+    addSimpleTable(body,tables.group(),fontSize,key);
+    start=tables.end();
+    if(start<text.length()&&text.charAt(start)=='\r')start++;
+    if(start<text.length()&&text.charAt(start)=='\n')start++;
+   }
+   addContinuousBoxReading(body,text.substring(start),fontSize,key);
    return;
   }
   int previous=0,line=0;
@@ -5576,6 +5576,19 @@ public class MainActivity extends Activity {
    previous=box.end;
   }
   addBoxDocumentText(body,text.substring(previous),fontSize,key,line);
+ }
+ void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key){
+   if(text.trim().isEmpty())return;
+   TextView continuous=text("",fontSize);
+   continuous.setText(mixedReaderDirection(readerLabelText(text)));
+   continuous.setTextColor(0xff303c43);
+   continuous.setGravity(Gravity.TOP);
+   continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+   continuous.setTextIsSelectable(true);
+   continuous.setPadding(dp(4),dp(10),dp(4),dp(12));
+   applySharedTextMetrics(continuous);
+   collectionSelection(continuous,key);
+   body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
  }
  int newlines(String text,int from,int to){
   int count=0;
