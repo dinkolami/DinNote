@@ -4608,8 +4608,7 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
-    // A summary is an atomic visual card. Backspace at its trailing
-    // newline moves to the preceding editable position without corrupting its source.
+    // Backspace removes a summary card as one atomic editable block.
     java.util.regex.Matcher cards=SIMPLE_TABLE.matcher(e);
     while(cards.find()){
      int a=cards.start(),b=cards.end();
@@ -4617,9 +4616,10 @@ public class MainActivity extends Activity {
      int outside=b;
      if(outside<e.length()&&e.charAt(outside)=='\r')outside++;
      if(outside<e.length()&&e.charAt(outside)=='\n')outside++;
-     if(cursor>=a&&cursor<=outside){
-      if(a==0){setSelection(0);return true;}
-      setSelection(a-1);return true;
+     if(cursor>a&&cursor<=outside){
+      // One editable mutation preserves the entire card for undo.
+      e.delete(a,outside);
+      setSelection(Math.min(a,e.length()));return true;
      }
     }
     for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
