@@ -3125,7 +3125,9 @@ public class MainActivity extends Activity {
   return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
  }
  void selectLongReadingText(String key){
-  String raw=prefs.getString(key,"");
+  selectLongReadingSource(prefs.getString(key,""));
+ }
+ void selectLongReadingSource(String raw){
   // Hide decorative control markers in the continuous selection view and clipboard.
   String cleanText=cleanSelectableReadingText(raw);
   ScrollView selectionScroll=new ScrollView(this);
@@ -5553,6 +5555,14 @@ public class MainActivity extends Activity {
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
   NoteBoxes.Document document=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
   String text=document.text;
+  if(!document.roots.isEmpty()){
+   TextView selectAcross=text("Pilih teks rentas kotak",12);
+   selectAcross.setTextColor(0xff718078);
+   selectAcross.setGravity(Gravity.END);
+   selectAcross.setPadding(dp(8),dp(5),dp(8),dp(5));
+   selectAcross.setOnClickListener(v->selectLongReadingSource(text));
+   body.addView(selectAcross,new LinearLayout.LayoutParams(-1,-2));
+  }
   int previous=0,line=0;
   for(NoteBoxes.Box box:document.roots){
    addBoxDocumentText(body,text.substring(previous,box.start),fontSize,key,line);
