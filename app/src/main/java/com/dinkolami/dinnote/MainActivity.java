@@ -6017,7 +6017,12 @@ public class MainActivity extends Activity {
    if(editor!=target||!document.text.contentEquals(target.getText()))return;
    if(choice==5){
     EditText titleInput=new EditText(this);titleInput.setSingleLine(true);titleInput.setText(box.title);
-    new AlertDialog.Builder(this).setTitle("Tukar tajuk").setView(titleInput).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,w)->{
+    android.graphics.drawable.GradientDrawable titleBorder=new android.graphics.drawable.GradientDrawable();
+    titleBorder.setColor(android.graphics.Color.TRANSPARENT);titleBorder.setCornerRadius(dp(8));titleBorder.setStroke(Math.max(1,dp(1)),0xffc3cad1);
+    titleInput.setBackground(titleBorder);titleInput.setPadding(dp(12),dp(10),dp(12),dp(10));
+    LinearLayout titleContainer=new LinearLayout(this);titleContainer.setPadding(dp(20),dp(8),dp(20),dp(4));
+    titleContainer.addView(titleInput,new LinearLayout.LayoutParams(-1,-2));
+    new AlertDialog.Builder(this).setTitle("Tukar tajuk").setView(titleContainer).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,w)->{
      if(editor!=target||!document.text.contentEquals(target.getText()))return;
      String name=titleInput.getText().toString().replaceAll("[\\r\\n]"," ").trim();
      String opening=box.kind.opening(box.quote)+(name.isEmpty()||name.equals(box.kind.label)?"":" "+name);
