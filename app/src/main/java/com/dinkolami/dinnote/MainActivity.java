@@ -4608,9 +4608,6 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
-    for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
-     if(box.kind==NoteBoxes.Kind.HIKMAH&&cursor>box.start&&cursor<=box.bodyStart)return true;
-    }
     // Backspace removes a summary card as one atomic editable block.
     java.util.regex.Matcher cards=SIMPLE_TABLE.matcher(e);
     while(cards.find()){
@@ -4778,14 +4775,11 @@ public class MainActivity extends Activity {
   editor=activeBody;
   collectionSelection(activeBody,key);
   final int[] boxTouchOffset={-1};
-  editor.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)boxTouchOffset[0]=((EditText)v).getOffsetForPosition(event.getX(),event.getY());return false;});
+  editor.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){boxTouchOffset[0]=((EditText)v).getOffsetForPosition(event.getX(),event.getY());}return false;});
   editor.setOnLongClickListener(v->{
-   if(editor!=v||boxTouchOffset[0]<0)return false;
-   NoteBoxes.Document doc=NoteBoxes.parse(editor.getText().toString());
-   NoteBoxes.Box box=doc.at(boxTouchOffset[0]);
-   if(box!=null&&boxTouchOffset[0]<=box.headEnd&&box.kind==NoteBoxes.Kind.HIKMAH){
-    EditText target=editor;target.post(()->showHikmahTitleEditor(target,doc,box));return true;
-   }
+   int offset=boxTouchOffset[0];if(offset<0||editor!=v)return false;
+   NoteBoxes.Box box=NoteBoxes.parse(editor.getText().toString()).at(offset);
+   if(box!=null&&offset<=box.headEnd){editor.setSelection(box.headEnd);return manageCurrentBox();}
    return false;
   });
   editor.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
@@ -5085,7 +5079,7 @@ public class MainActivity extends Activity {
   return kind==NoteBoxes.Kind.FIRMAN?0xff96783e:kind==NoteBoxes.Kind.SABDA?0xff176b47:0xff666b68;
  }
  String boxLabel(NoteBoxes.Box box){
-  return box.title+(box.kind.sacred()&&!box.quote?":":"");
+  return box.kind.label+(box.kind.sacred()&&!box.quote?":":"");
  }
  class QuoteSourceStyle extends android.text.style.MetricAffectingSpan {
   @Override public void updateDrawState(TextPaint paint){apply(paint);}
@@ -5144,9 +5138,9 @@ public class MainActivity extends Activity {
   if(start>=end||(!lastPart&&!box.quote&&!box.kind.sacred()))return;
   String content=text.substring(start,end);
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
-  if(box.quote||box.kind==NoteBoxes.Kind.HIKMAH){
+  if(box.quote){
    NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
-   if(box.quote)enlargeSacredArabic(value,start,start+parts.arabicEnd);
+   enlargeSacredArabic(value,start,start+parts.arabicEnd);
    if(parts.explicitDivider){
     int from=start+parts.arabicEnd,to=start+parts.translationStart;
     while(to>from&&(text.charAt(to-1)=='\n'||text.charAt(to-1)=='\r'))to--;
@@ -5559,17 +5553,6 @@ public class MainActivity extends Activity {
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
   NoteBoxes.Document document=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
   String text=document.text;
-  // A single selectable text surface permits selection across framed paragraphs.
-  // Keep interactive tables and media on their existing renderer.
-  if(!document.roots.isEmpty()&&!SIMPLE_TABLE.matcher(text).find()&&!text.contains("DINPHOTO:")&&!MERMAID_FENCE.matcher(text).find()){
-   TextView continuous=text("",fontSize);
-   continuous.setText(mixedReaderDirection(readerLabelText(text,true)));
-   applySharedTextMetrics(continuous);continuous.setTextSize(fontSize);
-   continuous.setTextColor(0xff303c43);continuous.setTextIsSelectable(true);
-   continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-   collectionSelection(continuous,collectionSource);
-   body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));return;
-  }
   int previous=0,line=0;
   for(NoteBoxes.Box box:document.roots){
    addBoxDocumentText(body,text.substring(previous,box.start),fontSize,key,line);
@@ -5877,11 +5860,11 @@ public class MainActivity extends Activity {
  void addNoteBoxTextPart(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   if(content.trim().isEmpty())return;
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
-  if(box.quote||box.kind==NoteBoxes.Kind.HIKMAH){
+  if(box.quote){
    NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
    String arabic=content.substring(0,parts.arabicEnd).trim();
    String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
-   addNoteBoxTextView(panel,arabic,fontSize,box.quote,false);
+   addNoteBoxTextView(panel,arabic,fontSize,true,false);
    if(!arabic.isEmpty()&&!translation.isEmpty()){
     View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);
     LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)));
@@ -5897,7 +5880,7 @@ public class MainActivity extends Activity {
  }
  void addNoteBoxTextView(LinearLayout panel,String content,int size,boolean enlargeArabic,boolean source){
   if(content.trim().isEmpty())return;
-  if(source)content=content.replaceFirst("(?i)^\\s*Sumber\\s*[:：]\\s*","");
+  if(source)content=content.replaceFirst("(?i)^\\s*Sumber\\s*:\\s*","");
   if(content.trim().isEmpty())return;
   android.text.SpannableStringBuilder rich=readerLabelText(content,true);
   if(enlargeArabic)enlargeSacredArabic(rich,0,rich.length());
@@ -6017,7 +6000,7 @@ public class MainActivity extends Activity {
   if(document.boxes.isEmpty())return false;
   if(choose){
    String[] labels=new String[document.boxes.size()];
-   for(NoteBoxes.Box box:document.boxes)labels[box.index]=box.title;
+   for(NoteBoxes.Box box:document.boxes)labels[box.index]=box.kind.label;
    new AlertDialog.Builder(this).setTitle("Pilih kotak untuk diurus").setItems(labels,(d,i)->{
     if(editor==target&&document.text.contentEquals(target.getText()))showBoxActions(target,document,document.boxes.get(i));
    }).show();
@@ -6028,30 +6011,10 @@ public class MainActivity extends Activity {
   showBoxActions(target,document,box);
   return true;
  }
- void showHikmahTitleEditor(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
-    EditText titleInput=new EditText(this);titleInput.setSingleLine(true);titleInput.setText(box.title);
-    android.graphics.drawable.GradientDrawable titleBorder=new android.graphics.drawable.GradientDrawable();
-    titleBorder.setColor(android.graphics.Color.TRANSPARENT);titleBorder.setCornerRadius(dp(8));titleBorder.setStroke(Math.max(1,dp(1)),0xffc3cad1);
-    titleInput.setBackground(titleBorder);titleInput.setPadding(dp(12),dp(10),dp(12),dp(10));
-    LinearLayout titleContainer=new LinearLayout(this);titleContainer.setPadding(dp(20),dp(8),dp(20),dp(4));
-    titleContainer.addView(titleInput,new LinearLayout.LayoutParams(-1,-2));
-    new AlertDialog.Builder(this).setTitle("Tukar tajuk").setView(titleContainer).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,w)->{
-     if(editor!=target)return;
-     NoteBoxes.Document current=NoteBoxes.parse(target.getText().toString());
-     NoteBoxes.Box live=current.at(box.start);
-     if(live==null||live.kind!=NoteBoxes.Kind.HIKMAH||live.start!=box.start)return;
-     String name=titleInput.getText().toString().replaceAll("[\\r\\n]"," ").trim();
-     String opening=box.kind.opening(box.quote)+(name.isEmpty()||name.equals(box.kind.label)?"":" "+name);
-     target.getText().replace(live.start,live.headEnd,opening);
-     refreshEditorBoxes(target.getText());
-     target.setSelection(Math.min(target.length(),live.start+opening.length()+1));
-    }).show();
- }
  void showBoxActions(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
-  String[] actions=box.kind==NoteBoxes.Kind.HIKMAH?new String[]{"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah","Tukar tajuk"}:new String[]{"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah"};
-  new AlertDialog.Builder(this).setTitle(box.title).setItems(actions,(d,choice)->{
+  String[] actions={"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah"};
+  new AlertDialog.Builder(this).setTitle(box.kind.label).setItems(actions,(d,choice)->{
    if(editor!=target||!document.text.contentEquals(target.getText()))return;
-   if(choice==5){showHikmahTitleEditor(target,document,box);return;}
    if(choice==1){unwrapBox(target,box);return;}
    if(choice==2){
     android.text.SpannableStringBuilder duplicate=new android.text.SpannableStringBuilder();
