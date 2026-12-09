@@ -4608,6 +4608,20 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
+    // A summary is an atomic visual card. Backspace at its trailing
+    // newline moves to the preceding editable position without corrupting its source.
+    java.util.regex.Matcher cards=SIMPLE_TABLE.matcher(e);
+    while(cards.find()){
+     int a=cards.start(),b=cards.end();
+     if(!isSummaryTable(cards.group().split("\\r?\\n"))&&!isDspKhulasah(cards.group()))continue;
+     int outside=b;
+     if(outside<e.length()&&e.charAt(outside)=='\r')outside++;
+     if(outside<e.length()&&e.charAt(outside)=='\n')outside++;
+     if(cursor>=a&&cursor<=outside){
+      if(a==0){setSelection(0);return true;}
+      setSelection(a-1);return true;
+     }
+    }
     for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
      if(box.closed&&(cursor==box.closeEnd||cursor==box.end||(cursor==box.end+1&&cursor<=e.length()&&e.charAt(cursor-1)=='\n'))){
       unwrapBox(this,box);return true;
@@ -4720,7 +4734,7 @@ public class MainActivity extends Activity {
       java.util.regex.Matcher summaryMatch=SIMPLE_TABLE.matcher(value);
       while(summaryMatch.find()){
        int a=summaryMatch.start(),b=summaryMatch.end();
-       if(start<a||start>b||(!isSummaryTable(summaryMatch.group().split("\\r?\\n"))&&!isDspKhulasah(summaryMatch.group())))continue;
+       if(start<=a||start>b||(!isSummaryTable(summaryMatch.group().split("\\r?\\n"))&&!isDspKhulasah(summaryMatch.group())))continue;
        int outside=b;
        if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
        if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
