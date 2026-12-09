@@ -4778,29 +4778,14 @@ public class MainActivity extends Activity {
   editor=activeBody;
   collectionSelection(activeBody,key);
   final int[] boxTouchOffset={-1};
-  final long[] titleTapTime={0};final int[] titleTapStart={-1};final boolean[] titleTouch={false};
-  editor.setOnTouchListener((v,event)->{
-   if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){
-    EditText target=(EditText)v;boxTouchOffset[0]=target.getOffsetForPosition(event.getX(),event.getY());
-    NoteBoxes.Document doc=NoteBoxes.parse(target.getText().toString());
-    NoteBoxes.Box box=doc.at(boxTouchOffset[0]);
-    titleTouch[0]=box!=null&&box.kind==NoteBoxes.Kind.HIKMAH&&boxTouchOffset[0]<=box.headEnd;
-    if(titleTouch[0]){
-     long now=android.os.SystemClock.uptimeMillis();
-     if(titleTapStart[0]==box.start&&now-titleTapTime[0]<=android.view.ViewConfiguration.getDoubleTapTimeout()){
-      titleTapTime[0]=0;titleTapStart[0]=-1;
-      target.post(()->{if(editor==target&&doc.text.contentEquals(target.getText()))showHikmahTitleEditor(target,doc,box);});
-     }else{titleTapTime[0]=now;titleTapStart[0]=box.start;}
-     return true;
-    }
-   }
-   if(titleTouch[0]){if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP||event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL)titleTouch[0]=false;return true;}
-   return false;
-  });
+  editor.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)boxTouchOffset[0]=((EditText)v).getOffsetForPosition(event.getX(),event.getY());return false;});
   editor.setOnLongClickListener(v->{
-   int offset=boxTouchOffset[0];if(offset<0||editor!=v)return false;
-   NoteBoxes.Box box=NoteBoxes.parse(editor.getText().toString()).at(offset);
-   if(box!=null&&offset<=box.headEnd){editor.setSelection(box.headEnd);return manageCurrentBox();}
+   if(editor!=v||boxTouchOffset[0]<0)return false;
+   NoteBoxes.Document doc=NoteBoxes.parse(editor.getText().toString());
+   NoteBoxes.Box box=doc.at(boxTouchOffset[0]);
+   if(box!=null&&boxTouchOffset[0]<=box.headEnd&&box.kind==NoteBoxes.Kind.HIKMAH){
+    EditText target=editor;target.post(()->showHikmahTitleEditor(target,doc,box));return true;
+   }
    return false;
   });
   editor.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
@@ -5574,6 +5559,17 @@ public class MainActivity extends Activity {
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
   NoteBoxes.Document document=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
   String text=document.text;
+  // A single selectable text surface permits selection across framed paragraphs.
+  // Keep interactive tables and media on their existing renderer.
+  if(!document.roots.isEmpty()&&!SIMPLE_TABLE.matcher(text).find()&&!text.contains("DINPHOTO:")&&!MERMAID_FENCE.matcher(text).find()){
+   TextView continuous=text("",fontSize);
+   continuous.setText(mixedReaderDirection(readerLabelText(text,true)));
+   applySharedTextMetrics(continuous);continuous.setTextSize(fontSize);
+   continuous.setTextColor(0xff303c43);continuous.setTextIsSelectable(true);
+   continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+   collectionSelection(continuous,collectionSource);
+   body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));return;
+  }
   int previous=0,line=0;
   for(NoteBoxes.Box box:document.roots){
    addBoxDocumentText(body,text.substring(previous,box.start),fontSize,key,line);
@@ -6040,11 +6036,15 @@ public class MainActivity extends Activity {
     LinearLayout titleContainer=new LinearLayout(this);titleContainer.setPadding(dp(20),dp(8),dp(20),dp(4));
     titleContainer.addView(titleInput,new LinearLayout.LayoutParams(-1,-2));
     new AlertDialog.Builder(this).setTitle("Tukar tajuk").setView(titleContainer).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,w)->{
-     if(editor!=target||!document.text.contentEquals(target.getText()))return;
+     if(editor!=target)return;
+     NoteBoxes.Document current=NoteBoxes.parse(target.getText().toString());
+     NoteBoxes.Box live=current.at(box.start);
+     if(live==null||live.kind!=NoteBoxes.Kind.HIKMAH||live.start!=box.start)return;
      String name=titleInput.getText().toString().replaceAll("[\\r\\n]"," ").trim();
      String opening=box.kind.opening(box.quote)+(name.isEmpty()||name.equals(box.kind.label)?"":" "+name);
-     target.getText().replace(box.start,box.headEnd,opening);
-     target.setSelection(Math.min(target.length(),box.start+opening.length()+1));
+     target.getText().replace(live.start,live.headEnd,opening);
+     refreshEditorBoxes(target.getText());
+     target.setSelection(Math.min(target.length(),live.start+opening.length()+1));
     }).show();
  }
  void showBoxActions(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
