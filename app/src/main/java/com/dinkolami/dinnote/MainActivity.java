@@ -256,7 +256,7 @@ public class MainActivity extends Activity {
   t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
    public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(source!=null&&prefs.contains(source))menu.add(0,9138,1,"Pilih teks panjang").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);return true;}
    public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}return false;}
-   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9138){mode.finish();selectLongReadingText(source);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
+   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){mode.finish();selectLongReadingText(source);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
    public void onDestroyActionMode(android.view.ActionMode mode){}
   });
  }
@@ -5555,13 +5555,18 @@ public class MainActivity extends Activity {
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
   NoteBoxes.Document document=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
   String text=document.text;
-  if(!document.roots.isEmpty()){
-   TextView selectAcross=text("Pilih teks rentas kotak",12);
-   selectAcross.setTextColor(0xff718078);
-   selectAcross.setGravity(Gravity.END);
-   selectAcross.setPadding(dp(8),dp(5),dp(8),dp(5));
-   selectAcross.setOnClickListener(v->selectLongReadingSource(text));
-   body.addView(selectAcross,new LinearLayout.LayoutParams(-1,-2));
+  if(!document.roots.isEmpty()&&!SIMPLE_TABLE.matcher(text).find()&&!MERMAID_FENCE.matcher(text).find()&&!text.contains("DINPHOTO:")){
+   TextView continuous=text("",fontSize);
+   continuous.setText(mixedReaderDirection(readerLabelText(text)));
+   continuous.setTextColor(0xff303c43);
+   continuous.setGravity(Gravity.TOP);
+   continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+   continuous.setTextIsSelectable(true);
+   continuous.setPadding(dp(4),dp(10),dp(4),dp(12));
+   applySharedTextMetrics(continuous);
+   collectionSelection(continuous,key);
+   body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
+   return;
   }
   int previous=0,line=0;
   for(NoteBoxes.Box box:document.roots){
