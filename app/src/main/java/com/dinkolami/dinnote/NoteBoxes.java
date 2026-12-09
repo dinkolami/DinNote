@@ -11,7 +11,7 @@ final class NoteBoxes {
     static final String PREFIX = "---KOTAK";
     static final String QUOTE = "PETIKAN";
     static final String MARKER = PREFIX + "(" + QUOTE
-            + ")?(DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA|TAMAT)---(?:[ \\t]+([^\\r\\n]+))?";
+            + ")?(DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA|TAMAT)---";
     static final Pattern LINE = Pattern.compile("(?m)^" + MARKER + "[ \\t]*(?=\\r?$)");
     private static final String DIAGRAM = "(?s:\\x60\\x60\\x60mermaid[ \\t]*\\r?\\n.*?"
             + "^\\x60\\x60\\x60[ \\t]*(?:\\r?\\n|$))";
@@ -54,7 +54,6 @@ final class NoteBoxes {
     static final class Box {
         final Kind kind;
         final boolean quote;
-        final String title;
         final int index, start, headEnd, bodyStart;
         final List<Box> children = new ArrayList<>();
         int bodyEnd, closeEnd, end, depth;
@@ -63,7 +62,6 @@ final class NoteBoxes {
         Box(Matcher opening, String text, int index) {
             this.kind = Kind.valueOf(opening.group(2));
             this.quote = opening.group(1) != null;
-            this.title = opening.group(3) == null ? kind.label : opening.group(3).trim();
             this.index = index;
             start = opening.start();
             headEnd = opening.end();
