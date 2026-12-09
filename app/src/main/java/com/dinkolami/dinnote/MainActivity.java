@@ -4608,6 +4608,9 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
+    for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
+     if(box.kind==NoteBoxes.Kind.HIKMAH&&cursor>box.start&&cursor<=box.bodyStart)return true;
+    }
     // Backspace removes a summary card as one atomic editable block.
     java.util.regex.Matcher cards=SIMPLE_TABLE.matcher(e);
     while(cards.find()){
@@ -4775,7 +4778,25 @@ public class MainActivity extends Activity {
   editor=activeBody;
   collectionSelection(activeBody,key);
   final int[] boxTouchOffset={-1};
-  editor.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){boxTouchOffset[0]=((EditText)v).getOffsetForPosition(event.getX(),event.getY());}return false;});
+  final long[] titleTapTime={0};final int[] titleTapStart={-1};final boolean[] titleTouch={false};
+  editor.setOnTouchListener((v,event)->{
+   if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN){
+    EditText target=(EditText)v;boxTouchOffset[0]=target.getOffsetForPosition(event.getX(),event.getY());
+    NoteBoxes.Document doc=NoteBoxes.parse(target.getText().toString());
+    NoteBoxes.Box box=doc.at(boxTouchOffset[0]);
+    titleTouch[0]=box!=null&&box.kind==NoteBoxes.Kind.HIKMAH&&boxTouchOffset[0]<=box.headEnd;
+    if(titleTouch[0]){
+     long now=android.os.SystemClock.uptimeMillis();
+     if(titleTapStart[0]==box.start&&now-titleTapTime[0]<=android.view.ViewConfiguration.getDoubleTapTimeout()){
+      titleTapTime[0]=0;titleTapStart[0]=-1;
+      target.post(()->{if(editor==target&&doc.text.contentEquals(target.getText()))showHikmahTitleEditor(target,doc,box);});
+     }else{titleTapTime[0]=now;titleTapStart[0]=box.start;}
+     return true;
+    }
+   }
+   if(titleTouch[0]){if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP||event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL)titleTouch[0]=false;return true;}
+   return false;
+  });
   editor.setOnLongClickListener(v->{
    int offset=boxTouchOffset[0];if(offset<0||editor!=v)return false;
    NoteBoxes.Box box=NoteBoxes.parse(editor.getText().toString()).at(offset);
@@ -6011,11 +6032,7 @@ public class MainActivity extends Activity {
   showBoxActions(target,document,box);
   return true;
  }
- void showBoxActions(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
-  String[] actions=box.kind==NoteBoxes.Kind.HIKMAH?new String[]{"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah","Tukar tajuk"}:new String[]{"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah"};
-  new AlertDialog.Builder(this).setTitle(box.title).setItems(actions,(d,choice)->{
-   if(editor!=target||!document.text.contentEquals(target.getText()))return;
-   if(choice==5){
+ void showHikmahTitleEditor(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
     EditText titleInput=new EditText(this);titleInput.setSingleLine(true);titleInput.setText(box.title);
     android.graphics.drawable.GradientDrawable titleBorder=new android.graphics.drawable.GradientDrawable();
     titleBorder.setColor(android.graphics.Color.TRANSPARENT);titleBorder.setCornerRadius(dp(8));titleBorder.setStroke(Math.max(1,dp(1)),0xffc3cad1);
@@ -6028,8 +6045,13 @@ public class MainActivity extends Activity {
      String opening=box.kind.opening(box.quote)+(name.isEmpty()||name.equals(box.kind.label)?"":" "+name);
      target.getText().replace(box.start,box.headEnd,opening);
      target.setSelection(Math.min(target.length(),box.start+opening.length()+1));
-    }).show();return;
-   }
+    }).show();
+ }
+ void showBoxActions(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
+  String[] actions=box.kind==NoteBoxes.Kind.HIKMAH?new String[]{"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah","Tukar tajuk"}:new String[]{"Tukar jenis kotak","Tulisan biasa tanpa kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah"};
+  new AlertDialog.Builder(this).setTitle(box.title).setItems(actions,(d,choice)->{
+   if(editor!=target||!document.text.contentEquals(target.getText()))return;
+   if(choice==5){showHikmahTitleEditor(target,document,box);return;}
    if(choice==1){unwrapBox(target,box);return;}
    if(choice==2){
     android.text.SpannableStringBuilder duplicate=new android.text.SpannableStringBuilder();
