@@ -5335,8 +5335,11 @@ public class MainActivity extends Activity {
    return android.text.StaticLayout.Builder.obtain(cells[i].trim(),0,cells[i].trim().length(),q,Math.max(1,w-dp(8))).setIncludePad(false).build();
   }
   int cellWidth(int i){return cells.length==2?(i==0?width()*ratio/100:width()-width()*ratio/100):cells.length==3?(i==2?width()-width()*widths[0]/100-width()*widths[1]/100:width()*widths[i]/100):width()/cells.length;} int height(android.graphics.Paint p){if(separator)return 1;int h=0;for(int i=0;i<cells.length;i++)h=Math.max(h,cellLayout(p,i,cellWidth(i)).getHeight());return h+dp(4);}
-  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-height(p);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;}return width();}
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(t instanceof android.text.Spanned&&a!=((android.text.Spanned)t).getSpanStart(this))return 0;if(fm!=null){fm.ascent=-height(p);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;}return width();}
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
+   // Android may split a replacement span into multiple bidi or styled runs.
+   // Render the complete table row only for its first logical run.
+   if(t instanceof android.text.Spanned&&a!=((android.text.Spanned)t).getSpanStart(this))return;
    int w=width(),left=w*ratio/100;android.graphics.Paint rule=new android.graphics.Paint();rule.setColor(0xffd0d7d2);
    if(!separator){int pos=0;for(int i=0;i<cells.length;i++){int cw=cellWidth(i);android.graphics.Paint fill=new android.graphics.Paint();fill.setColor(i<bg.length?bg[i]:0);c.drawRect(x+pos,y-height(p),x+pos+cw,y,fill);c.save();c.translate(x+pos+dp(4),y-height(p)+dp(2));cellLayout(p,i,cw).draw(c);c.restore();pos+=cw;}}
    c.drawLine(x,y-1,x+w,y-1,rule);
