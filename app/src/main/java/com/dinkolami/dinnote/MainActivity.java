@@ -1522,7 +1522,7 @@ public class MainActivity extends Activity {
   cleaned=lectureHeadingPattern().matcher(cleaned).replaceAll("");
   cleaned=cleaned.replaceAll("(?m)^[\\t ]*#+[^\\r\\n]*","");
   cleaned=cleaned.replaceAll("(?i)"+NoteBoxes.MARKER," ");
-  cleaned=cleaned.replaceAll("(?i)---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC)---"," ");
+  cleaned=cleaned.replaceAll("(?i)---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC)---"," ");
   cleaned=cleaned.replaceAll("(?i)</?[biu]>","");
   cleaned=formattedReadingText(cleaned).toString();
   cleaned=cleaned.replaceAll("(?<!\\S)---(?!\\S)"," ").replaceAll("\\s+"," ").trim();
@@ -2151,7 +2151,7 @@ public class MainActivity extends Activity {
   for(int start=0;start<raw.length();){
    int end=raw.indexOf('\n',start);if(end<0)end=raw.length();
    String line=raw.substring(start,end),trim=line.trim();
-   if(trim.matches("---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---")){active=true;paragraphStart=true;}
+   if(trim.matches("---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---")){active=true;paragraphStart=true;}
    else if(trim.equals("---TAMAT---")){active=false;paragraphStart=false;}
    else if(trim.equals(NoteBoxes.END))box=Math.max(0,box-1);
    else if(trim.startsWith(NoteBoxes.PREFIX)&&NoteBoxes.LINE.matcher(trim).matches())box++;
@@ -2257,10 +2257,10 @@ public class MainActivity extends Activity {
    out.setSpan(new OriginalPageSpan("❖ Muka Surat "+pages.group(1)+" ❖"),pages.start(),pages.end(),33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),pages.start(),pages.end(),33);
   }
-  java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
+  java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
   while(marks.find()){
    String k=marks.group(1);
-   String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar";
+   String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("DOA")?"الدُّعَاءُ · Do'a":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar";
    out.setSpan(new BoxMarkerSpan(k.equals("TAMAT")?"":label,0xff176b47,false),marks.start(),marks.end(),33);
   }
   // Blank lines around ornament markers are presentation spacing, not content.
@@ -2291,7 +2291,7 @@ public class MainActivity extends Activity {
   java.util.ArrayList<int[]> closingRanges=new java.util.ArrayList<>();
   while(closingLines.find())closingRanges.add(new int[]{closingLines.start(),closingLines.end()});
   applySectionIndent(out);
-  java.util.regex.Matcher frames=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
+  java.util.regex.Matcher frames=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
   int sectionStart=-1;
   while(frames.find()){
    if(sectionStart>=0&&frames.group(1).equals("TAMAT")&&frames.start()>sectionStart)applyReadingSectionFrame(out,sectionStart,frames.start());
@@ -2474,8 +2474,8 @@ public class MainActivity extends Activity {
   popup[0].show();
  }
  void showAutomaticContents(String key){
-  String[] codes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR","SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN"};
-  String[] names={"Matan","Syarahan","Dalil","Terjemahan","Khulasah","Pengajaran & Iktibar","Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran"};
+  String[] codes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR","SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN","DOA"};
+  String[] names={"Matan","Syarahan","Dalil","Terjemahan","Khulasah","Pengajaran & Iktibar","Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran","Do'a"};
   java.util.ArrayList<String> labels=new java.util.ArrayList<>(),terms=new java.util.ArrayList<>();
   java.util.HashMap<String,Integer> counts=new java.util.HashMap<>();
   for(String raw:prefs.getString(key,"").split("\\n")){
@@ -2488,7 +2488,7 @@ public class MainActivity extends Activity {
   if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Isi Kandungan").setMessage("Belum ada label bahagian dalam posting ini.").setPositiveButton("Tutup",null).show();return;}
   ScrollView list=new ScrollView(this);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(4),dp(12),dp(6));list.addView(panel);
-  int[] colors={0xff386b55,0xff42698b,0xff92732f,0xff795a90,0xff976b42,0xffa2556c,0xff386b55,0xff42698b,0xff92732f,0xff795a90,0xff386b55};
+  int[] colors={0xff386b55,0xff42698b,0xff92732f,0xff795a90,0xff976b42,0xffa2556c,0xff386b55,0xff42698b,0xff92732f,0xff795a90,0xff386b55,0xff347d75};
   final AlertDialog[] dialog=new AlertDialog[1];
   for(int j=0;j<labels.size();j++){
    final int which=j;int color=0xff386b55;
@@ -2747,7 +2747,7 @@ public class MainActivity extends Activity {
   int start=Math.min(editor.getSelectionStart(),editor.getSelectionEnd()),end=Math.max(editor.getSelectionStart(),editor.getSelectionEnd());
   if(start<0||end>editor.length())return;
   android.text.Editable value=editor.getText();
-  if(start!=end&&value.subSequence(start,end).toString().matches("(?s).*---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---.*")){Toast.makeText(this,"Pilih teks tanpa tanda bacaan sedia ada",Toast.LENGTH_SHORT).show();return;}
+  if(start!=end&&value.subSequence(start,end).toString().matches("(?s).*---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---.*")){Toast.makeText(this,"Pilih teks tanpa tanda bacaan sedia ada",Toast.LENGTH_SHORT).show();return;}
   // At a collapsed caret before existing prose, label that paragraph instead of inserting an empty section.
   if(start==end&&start<value.length()&&(start==0||value.charAt(start-1)=='\n')){
    int p=start;
@@ -2791,6 +2791,7 @@ public class MainActivity extends Activity {
    if(marker.equals("---SYARAHAN---")){type=2;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---DALIL---")){type=3;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---TERJEMAHAN---")){type=4;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
+   if(marker.equals("---DOA---")){type=16;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---KHULASAH---")){type=5;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---IKTIBAR---")){type=6;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---SYAFII---")){type=7;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
@@ -2827,8 +2828,8 @@ public class MainActivity extends Activity {
   return selectedReadingText(key,mode,true);
  }
  void showSelectedReading(String key){
-  String[] names={"Teks lengkap","Matan sahaja","Syarahan sahaja","Dalil sahaja","Kata Sahabat sahaja","Kata Tabiin sahaja","Kalam Ulama & Hikmah sahaja","Dalil & Hikmah","Terjemahan sahaja","Khulasah sahaja","Pengajaran & Iktibar sahaja","Syafi‘i sahaja","Hanafi sahaja","Maliki sahaja","Hanbali sahaja","Fiqh Muqaran sahaja"};
-  final int[] modes={0,1,2,3,12,13,14,15,4,5,6,7,8,9,10,11};
+  String[] names={"Teks lengkap","Matan sahaja","Syarahan sahaja","Dalil sahaja","Kata Sahabat sahaja","Kata Tabiin sahaja","Kalam Ulama & Hikmah sahaja","Dalil & Hikmah","Terjemahan sahaja","Khulasah sahaja","Pengajaran & Iktibar sahaja","Syafi‘i sahaja","Hanafi sahaja","Maliki sahaja","Hanbali sahaja","Fiqh Muqaran sahaja","Do'a sahaja"};
+  final int[] modes={0,1,2,3,12,13,14,15,4,5,6,7,8,9,10,11,16};
   int checked=0;for(int j=0;j<modes.length;j++)if(modes[j]==prefs.getInt("reading_filter_"+key,0))checked=j;
   android.widget.ArrayAdapter<String> compactAdapter=new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_single_choice,names){
    @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
@@ -2842,7 +2843,7 @@ public class MainActivity extends Activity {
    int i=modes[index];
    if(i>0&&selectedReadingText(key,i).isEmpty()){Toast.makeText(this,"Tiada teks bertanda untuk pilihan ini",Toast.LENGTH_LONG).show();return;}
    prefs.edit().putInt("reading_filter_"+key,i).apply();d.dismiss();read(key);
-  }).setNeutralButton("Panduan tanda",(d,w)->new AlertDialog.Builder(this).setTitle("Penandaan dalam editor").setMessage("Letakkan tanda pada baris berasingan sebelum teks: ---MATAN---, ---SYARAHAN---, ---DALIL--- atau ---TERJEMAHAN--- atau ---KHULASAH--- atau ---IKTIBAR---. Akhiri bahagian dengan ---TAMAT---. Untuk Kata Sahabat, Kata Tabiin, Kalam Ulama dan Hikmah, gunakan kotak yang sepadan dalam editor. Dalil & Hikmah menghimpunkan kotak tersebut bersama Firman, Sabda dan Dalil. Teks tanpa tanda kekal dalam mod lengkap.").setPositiveButton("OK",null).show()).setNegativeButton("Batal",null).create();
+  }).setNeutralButton("Panduan tanda",(d,w)->new AlertDialog.Builder(this).setTitle("Penandaan dalam editor").setMessage("Letakkan tanda pada baris berasingan sebelum teks: ---MATAN---, ---SYARAHAN---, ---DALIL--- atau ---TERJEMAHAN--- atau ---KHULASAH--- atau ---IKTIBAR--- atau ---DOA---. Akhiri bahagian dengan ---TAMAT---. Untuk Kata Sahabat, Kata Tabiin, Kalam Ulama dan Hikmah, gunakan kotak yang sepadan dalam editor. Dalil & Hikmah menghimpunkan kotak tersebut bersama Firman, Sabda dan Dalil. Teks tanpa tanda kekal dalam mod lengkap.").setPositiveButton("OK",null).show()).setNegativeButton("Batal",null).create();
   compactDialog.show();
   compactDialog.getListView().setDividerHeight(0);
   compactDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextSize(12);
@@ -2852,7 +2853,7 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(12));
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
   String raw=prefs.getString(key,"");
-  java.util.regex.Matcher blocks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
+  java.util.regex.Matcher blocks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
   int start=0;String kind="";LinearLayout group=panel;int count=0;
   while(blocks.find()){
    String chunk=raw.substring(start,blocks.start()).trim();
@@ -3161,7 +3162,7 @@ public class MainActivity extends Activity {
   view.setIncludeFontPadding(true);
  }
  String cleanSelectableReadingText(String raw){
-  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
+  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
  }
  void selectLongReadingText(String key){
   selectLongReadingSource(prefs.getString(key,""));
@@ -4649,8 +4650,8 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
-    java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
-    java.util.regex.Matcher emptySection=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*(?:\\n[ \\t]*)+---TAMAT---[ \\t]*(?:\\n|$)").matcher(e);
+    java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
+    java.util.regex.Matcher emptySection=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*(?:\\n[ \\t]*)+---TAMAT---[ \\t]*(?:\\n|$)").matcher(e);
     while(emptySection.find()){
      if(cursor>emptySection.start()&&cursor<=emptySection.end()){
       int pos=emptySection.start();e.delete(pos,emptySection.end());setSelection(Math.min(pos,e.length()));return true;
@@ -4886,14 +4887,14 @@ public class MainActivity extends Activity {
   checklistButton.setContentDescription("Masukkan kotak semak");
     underlineButton.setContentDescription("Garis bawah teks terpilih");
   // Compact reading-section picker shares the formatting row; no extra toolbar row.
-  final String[] tagLabels={"Matan · المتن","Syarahan · الشرح","Dalil · الدليل","Terjemahan · الترجمة","Khulasah · الخُلَاصَةُ","Pengajaran & Iktibar · الدُّرُوسُ وَالْعِبَرُ","Mazhab · المَذَاهِبُ"};
-  final String[] tagCodes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR"};
+  final String[] tagLabels={"Matan · المتن","Syarahan · الشرح","Dalil · الدليل","Terjemahan · الترجمة","Khulasah · الخُلَاصَةُ","Pengajaran & Iktibar · الدُّرُوسُ وَالْعِبَرُ","Do'a · الدُّعَاءُ","Mazhab · المَذَاهِبُ"};
+  final String[] tagCodes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR","DOA"};
   Button readingTagPicker=action("§",formatBar,()->new AlertDialog.Builder(this)
    .setTitle("Bahagian Teks")
    .setItems(tagLabels,(dialog,index)->{if(index<tagCodes.length)insertReadingTag(tagCodes[index]);else new AlertDialog.Builder(this).setTitle("Mazhab · المَذَاهِبُ").setItems(new String[]{"Syafi‘i · الشَّافِعِيُّ","Hanafi · الْحَنَفِيُّ","Maliki · الْمَالِكِيُّ","Hanbali · الْحَنْبَلِيُّ","Fiqh Muqaran · الْفِقْهُ الْمُقَارَنُ"},(d,j)->insertReadingTag(new String[]{"SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN"}[j])).show();})
    .show());
   readingTagPicker.setTextColor(0xff176b47);
-  readingTagPicker.setContentDescription("Bahagian Teks: Matan, Syarahan, Dalil, Terjemahan, Khulasah, Pengajaran & Iktibar");
+  readingTagPicker.setContentDescription("Bahagian Teks: Matan, Syarahan, Dalil, Terjemahan, Khulasah, Pengajaran & Iktibar, Do'a");
   Button goTopButton=action("⤒",formatBar,()->jumpEditorBoundary(false,editorMomentum));
   goTopButton.setContentDescription("Ke awal kandungan");goTopButton.setTextColor(0xff176b47);
   Button goBottomButton=action("⤓",formatBar,()->jumpEditorBoundary(true,editorMomentum));
@@ -5101,7 +5102,7 @@ public class MainActivity extends Activity {
  }
  class BoxMarkerSpan extends android.text.style.ReplacementSpan {
   final String title;final int ink;final boolean quote;
-  BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
+  BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    if(fm!=null){int h=dp(title.isEmpty()?5:22);fm.ascent=-h;fm.top=-h;fm.descent=dp(title.startsWith("Kalam Hikmah")?8:title.startsWith("Firman")||title.startsWith("Sabda")?4:2);fm.bottom=fm.descent;}
    android.graphics.Paint q=new android.graphics.Paint(p);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(quote?11:13));
@@ -5111,7 +5112,7 @@ public class MainActivity extends Activity {
    if(title.isEmpty())return;
    if(quote){android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(11));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);c.drawText(title,x+dp(2),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);return;}
    if(title.startsWith("Firman")||title.startsWith("Sabda")){android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(11));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);c.drawText("❖ "+title,x+dp(9),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);return;}
-   boolean section=title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran");
+   boolean section=title.contains(" · Do'a")||title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran");
    if(section&&t instanceof android.text.Spanned&&(((android.text.Spanned)t).getSpans(a,b,ReadingSectionFrame.class).length>0||((android.text.Spanned)t).getSpans(a,b,EditorSectionFrame.class).length>0)){
     android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(13));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);
     float cy=(top+bottom)/2f-(q.ascent()+q.descent())/2;
@@ -5120,7 +5121,7 @@ public class MainActivity extends Activity {
    }
    float left=x+dp(section?1:7),right=x+getSize(p,t,a,b,null)-dp(4),cy=(top+bottom)/2f;
    float capsuleTop=section?cy-dp(11):top+dp(4),capsuleBottom=section?cy+dp(11):bottom-dp(3);
-   android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setColor(ink);q.setAlpha(22);c.drawRoundRect(left,capsuleTop,right,capsuleBottom,dp(12),dp(12),q);if(title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran")){q.setStyle(android.graphics.Paint.Style.STROKE);q.setStrokeWidth(getResources().getDisplayMetrics().density*0.65f);q.setAlpha(100);c.drawRoundRect(left,capsuleTop,right,capsuleBottom,dp(12),dp(12),q);q.setStyle(android.graphics.Paint.Style.FILL);}q.setAlpha(45);c.drawCircle(x+dp(13),cy,dp(section?9:10),q);
+   android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setColor(ink);q.setAlpha(22);c.drawRoundRect(left,capsuleTop,right,capsuleBottom,dp(12),dp(12),q);if(title.contains(" · Do'a")||title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran")){q.setStyle(android.graphics.Paint.Style.STROKE);q.setStrokeWidth(getResources().getDisplayMetrics().density*0.65f);q.setAlpha(100);c.drawRoundRect(left,capsuleTop,right,capsuleBottom,dp(12),dp(12),q);q.setStyle(android.graphics.Paint.Style.FILL);}q.setAlpha(45);c.drawCircle(x+dp(13),cy,dp(section?9:10),q);
    q.setAlpha(255);q.setColor(ink);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(13));
    String mark="❖";
    q.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(mark,x+dp(13),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);
@@ -5516,14 +5517,14 @@ public class MainActivity extends Activity {
   while(div.find()){e.setSpan(new EditorDividerSpan(div.group(1)),div.start(),div.end(),33);e.setSpan(new DividerCenterSpan(),div.start(),div.end(),33);}
 
   for(BoxMarkerSpan span:e.getSpans(0,e.length(),BoxMarkerSpan.class))e.removeSpan(span);
-  java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
+  java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
   for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
   for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
   for(EditorSectionFrame f:e.getSpans(0,e.length(),EditorSectionFrame.class))e.removeSpan(f);
   int boundedSectionStart=-1;
   while(readingMarks.find()){
    String k=readingMarks.group(1);
-   String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
+   String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("DOA")?"الدُّعَاءُ · Do'a":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
    e.setSpan(new BoxMarkerSpan(label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
    if(k.equals("TAMAT")){
     if(boundedSectionStart>=0){
