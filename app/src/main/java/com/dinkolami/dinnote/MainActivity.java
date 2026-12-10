@@ -5490,15 +5490,13 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
   for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
   for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
-  int editorSectionStart=-1;
   while(readingMarks.find()){
    String k=readingMarks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
    e.setSpan(new BoxMarkerSpan(label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
-   if(editorSectionStart>=0)applyReadingSectionFrame(e,editorSectionStart,readingMarks.start());
-   editorSectionStart=k.equals("TAMAT")?-1:readingMarks.start();
+   // Keep editable sections as lightweight labels; reader retains full frames.
   }
-  if(editorSectionStart>=0)applyReadingSectionFrame(e,editorSectionStart,e.length());
+  // Never extend a missing closing marker across the editable document.
   for(BoxBodySpan span:e.getSpans(0,e.length(),BoxBodySpan.class))e.removeSpan(span);
   for(BoxInsetSpan span:e.getSpans(0,e.length(),BoxInsetSpan.class))e.removeSpan(span);
   for(QuoteSourceStyle span:e.getSpans(0,e.length(),QuoteSourceStyle.class))e.removeSpan(span);
