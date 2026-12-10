@@ -959,7 +959,7 @@ public class MainActivity extends Activity {
     recentNotes.addView(columns,new LinearLayout.LayoutParams(-1,-2));
    }
    for(int i=0;i<Math.min(3,keys.size());i++){
-    String k=keys.get(i);String t=prefs.getString("title_"+k,"").trim();
+    String k=keys.get(i);String t=plainDisplayTitle(prefs.getString("title_"+k,""));
     if(t.trim().isEmpty())t="Tanpa tajuk";
     // Light emerald list: slightly larger titles, dates consistently aligned right.
     LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);
@@ -1132,7 +1132,7 @@ public class MainActivity extends Activity {
  void showDashboardActions(String key){
   if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
   boolean pinned=prefs.getBoolean("pinned_"+key,false);
-  String label=prefs.getString("title_"+key,"").trim();
+  String label=plainDisplayTitle(prefs.getString("title_"+key,""));
   String[] options={"Edit",pinned?"Buka sematan":"Semat","Duplikasi","Alih ke Tong Sampah"};
   int[] icons={android.R.drawable.ic_menu_edit,android.R.drawable.ic_menu_agenda,android.R.drawable.ic_menu_add,android.R.drawable.ic_menu_delete};
   android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,options){
@@ -1158,7 +1158,7 @@ public class MainActivity extends Activity {
  void showAllSearchResults(String query){
   String needle=normalizeCompareText(query);if(needle.isEmpty())return;
   ArrayList<String> keys=new ArrayList<>();ArrayList<CharSequence> labels=new ArrayList<>();
-  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add(smartSearchLabel(k,title,body,query));}
+  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add(smartSearchLabel(k,plainDisplayTitle(title),body,query));}
   if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Hasil carian").setMessage("Tiada padanan").setPositiveButton("Tutup",null).show();return;}
   android.widget.ListView list=new android.widget.ListView(this);
   list.setDivider(new android.graphics.drawable.ColorDrawable(0xffe5e7e5));list.setDividerHeight(dp(1));
@@ -1340,6 +1340,10 @@ public class MainActivity extends Activity {
   TextView arrow=dashboardText(collapsed?"▸":"▾",12,true);arrow.setTextColor(0xffb29a60);arrow.setPadding(dp(4),0,dp(5),0);header.addView(arrow);
   header.setOnClickListener(v->{prefs.edit().putBoolean("home_matan_collapsed",!collapsed).apply();rows.setVisibility(collapsed?View.VISIBLE:View.GONE);arrow.setText(collapsed?"▾":"▸");home();});
  }
+ String plainDisplayTitle(String raw){
+  String value=android.text.Html.fromHtml(raw==null?"":raw,android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+  return value.replaceAll("[\\u2063\\u200B]","").trim().replaceFirst("^#+\\s*","").replaceAll("\\s+"," ").trim();
+ }
  void dashboardSection(LinearLayout parent,String heading,ArrayList<String> keys,boolean pin){
   LinearLayout target=new LinearLayout(this);target.setOrientation(LinearLayout.VERTICAL);
   target.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
@@ -1382,12 +1386,12 @@ public class MainActivity extends Activity {
    target.addView(empty);return;
   }
   for(int i=0;i<Math.min(3,keys.size());i++){
-   String key=keys.get(i),label=prefs.getString("title_"+key,"").trim();
+   String key=keys.get(i),label=plainDisplayTitle(prefs.getString("title_"+key,""));
    if(label.isEmpty()){
     String body=prefs.getString(key,"").trim();
     if(!body.isEmpty())label=body.split("\\n",2)[0].trim();
    }
-   String entryTitle=label.isEmpty()?"Tanpa tajuk":label;
+   label=plainDisplayTitle(label);String entryTitle=label.isEmpty()?"Tanpa tajuk":label;
    TextView entry=dashboardText(entryTitle,14,false);
    entry.setTextColor(0xff303b42);entry.setGravity(Gravity.CENTER_VERTICAL);
    entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -1643,7 +1647,7 @@ public class MainActivity extends Activity {
    }
   }
  }else displayKeys.addAll(visibleKeys);
- for(String k:displayKeys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");String shown=(heading.trim().isEmpty()?(cleanCardPreview(v).isEmpty()?"Tanpa tajuk":cleanCardPreview(v)):heading.trim());shown=shown.replaceAll("\\s+"," ").trim();if(shown.length()>70)shown=shown.substring(0,70)+"…";if(shown.trim().isEmpty())shown="Tanpa tajuk";if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori")+deliverySearch(k),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;String preview=cleanCardPreview(v);if(preview.isEmpty())preview="Belum ada kandungan";String cat=prefs.getString("cat_"+k,"Tanpa kategori").trim();if(cat.isEmpty())cat="Tanpa kategori";long stamp=prefs.getLong("updated_"+k,0);String date=stamp>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(stamp)):"Belum dikemas kini";String previewText=preview;
+ for(String k:displayKeys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");String shown=(heading.trim().isEmpty()?(cleanCardPreview(v).isEmpty()?"Tanpa tajuk":cleanCardPreview(v)):heading.trim());shown=plainDisplayTitle(shown);if(shown.length()>70)shown=shown.substring(0,70)+"…";if(shown.trim().isEmpty())shown="Tanpa tajuk";if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori")+deliverySearch(k),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;String preview=cleanCardPreview(v);if(preview.isEmpty())preview="Belum ada kandungan";String cat=prefs.getString("cat_"+k,"Tanpa kategori").trim();if(cat.isEmpty())cat="Tanpa kategori";long stamp=prefs.getLong("updated_"+k,0);String date=stamp>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(stamp)):"Belum dikemas kini";String previewText=preview;
  String cardTitle=(prefs.getBoolean("pinned_"+k,false)?"📌  ":"")+shown;
  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
  card.setBackground(homeInsetSurface(k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xffb7d8c2:0xffd4ddd7,10));
