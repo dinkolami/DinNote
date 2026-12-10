@@ -221,11 +221,26 @@ public class MainActivity extends Activity {
  String collectionTouchSource;
  final java.util.WeakHashMap<View,String> collectionBlocks=new java.util.WeakHashMap<>();
  final java.util.WeakHashMap<View,String> collectionBlockSources=new java.util.WeakHashMap<>();
- View blockDown,lastBlockTap;long lastBlockTime;float lastBlockX,lastBlockY;
+ View blockDown,lastBlockTap;String lastBlockRaw;long lastBlockTime;float lastBlockX,lastBlockY;
  View blockAtPoint(View v,float x,float y){
   if(v==null||v.getVisibility()!=View.VISIBLE)return null;
   android.graphics.Rect rect=new android.graphics.Rect();if(!v.getGlobalVisibleRect(rect)||!rect.contains((int)x,(int)y))return null;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=g.getChildCount()-1;i>=0;i--){View found=blockAtPoint(g.getChildAt(i),x,y);if(found!=null)return found;}}
+  if(v instanceof TextView&&!(v instanceof EditText)&&((TextView)v).getText() instanceof android.text.Spanned){
+   TextView t=(TextView)v;android.text.Spanned sp=(android.text.Spanned)t.getText();
+   int[] location=new int[2];t.getLocationOnScreen(location);
+   int offset=t.getOffsetForPosition(x-location[0],y-location[1]);
+   BoxBodySpan best=null;
+   for(BoxBodySpan span:sp.getSpans(offset,offset,BoxBodySpan.class)){
+    if(sp.getSpanStart(span)<=offset&&offset<sp.getSpanEnd(span)&&(best==null||span.depth>best.depth))best=span;
+   }
+   if(best!=null){
+    collectionBlocks.put(t,sp.subSequence(sp.getSpanStart(best),sp.getSpanEnd(best)).toString());
+    collectionBlockSources.put(t,collectionSelectable.get(t));
+    return t;
+   }
+   collectionBlocks.remove(t);collectionBlockSources.remove(t);
+  }
   return collectionBlocks.containsKey(v)?v:null;
  }
  void blockActions(View block){
@@ -4100,10 +4115,10 @@ public class MainActivity extends Activity {
 
   if(touchAction==android.view.MotionEvent.ACTION_UP&&blockDown!=null&&!tapAutoMoved&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)){
    View block=blockDown;blockDown=null;long now=event.getEventTime();
-   if(lastBlockTap==block&&now-lastBlockTime>=350&&now-lastBlockTime<=900&&Math.abs(event.getRawX()-lastBlockX)<dp(40)&&Math.abs(event.getRawY()-lastBlockY)<dp(40)){
+   if(lastBlockTap==block&&java.util.Objects.equals(lastBlockRaw,collectionBlocks.get(block))&&now-lastBlockTime>=350&&now-lastBlockTime<=900&&Math.abs(event.getRawX()-lastBlockX)<dp(40)&&Math.abs(event.getRawY()-lastBlockY)<dp(40)){
     lastBlockTap=null;android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();blockActions(block);return true;
    }
-   lastBlockTap=block;lastBlockTime=now;lastBlockX=event.getRawX();lastBlockY=event.getRawY();
+   lastBlockTap=block;lastBlockRaw=collectionBlocks.get(block);lastBlockTime=now;lastBlockX=event.getRawX();lastBlockY=event.getRawY();
   }else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){lastBlockTap=null;blockDown=null;}
   boolean selecting=collectionTouchText!=null&&(collectionTouchText.hasSelection()||event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout());
   if(!selecting&&lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
