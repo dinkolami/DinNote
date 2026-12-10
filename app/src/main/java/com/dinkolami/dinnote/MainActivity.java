@@ -5072,7 +5072,7 @@ public class MainActivity extends Activity {
   while(pos<raw.length()){
    int next=raw.indexOf('\n',pos);if(next<0)next=raw.length();
    String line=raw.substring(pos,next).trim();
-   if(line.matches("(?i)^(?:Rujukan|Sumber)\\s*:.*")){
+   if(isStandaloneReference(line)){
     value.setSpan(new QuoteSourceStyle(),start+pos,start+next,33);
     value.setSpan(new QuoteSourceAlignment(),start+pos,start+next,33);
    }else if(!line.isEmpty()){
@@ -5272,6 +5272,20 @@ public class MainActivity extends Activity {
    value.setSpan(new BoxMarkerSpan("",QUOTE_LABEL,true),orphan[0],end,33);
   }
  }
+ boolean isStandaloneReference(String line){
+  return line.trim().matches("(?i)^(?:(?:Sumber|Rujukan)\\s*:\\s*.+|(?:Surah|Riwayat)\\s+.{1,140})$");
+ }
+ void styleStandaloneReferences(android.text.Spannable value,int start,int end){
+  String raw=value.subSequence(start,end).toString();
+  for(int p=0;p<raw.length();){
+   int q=raw.indexOf('\n',p);if(q<0)q=raw.length();
+   if(isStandaloneReference(raw.substring(p,q))&&value.getSpans(start+p,start+q,QuoteSourceStyle.class).length==0){
+    value.setSpan(new QuoteSourceStyle(),start+p,start+q,33);
+    value.setSpan(new QuoteSourceAlignment(),start+p,start+q,33);
+   }
+   p=q+1;
+  }
+ }
  void applyBoxTextSpans(android.text.Spannable value,String text,int start,int end,NoteBoxes.Box box,boolean lastPart){
   if(start>=end||(!lastPart&&!box.quote&&!box.kind.sacred()))return;
   String content=text.substring(start,end);
@@ -5292,6 +5306,7 @@ public class MainActivity extends Activity {
   }else if(box.kind.sacred()){
    enlargeSacredArabic(value,start,start+source.start);
   }
+  styleStandaloneReferences(value,start,end);
   if(source.end>source.start){
    value.setSpan(new QuoteSourceStyle(),start+source.start,start+source.end,33);
    value.setSpan(new QuoteSourceAlignment(),start+source.start,start+source.end,33);
@@ -6078,6 +6093,7 @@ public class MainActivity extends Activity {
   if(content.trim().isEmpty())return;
   android.text.SpannableStringBuilder rich=readerLabelText(content,true);
   if(enlargeArabic)enlargeSacredArabic(rich,0,rich.length());
+  if(!source)styleStandaloneReferences(rich,0,rich.length());
   TextView value=text("",size);value.setText(mixedReaderDirection(rich));applySharedTextMetrics(value);value.setTextSize(size);
   value.setTextColor(source?QUOTE_LABEL:0xff303c43);
   value.setPadding(0,source?dp(5):0,0,0);value.setIncludeFontPadding(false);
