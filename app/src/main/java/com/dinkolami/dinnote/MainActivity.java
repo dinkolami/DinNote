@@ -4652,6 +4652,9 @@ public class MainActivity extends Activity {
     java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
     while(sectionMarker.find()){
      int a=sectionMarker.start(),b=sectionMarker.end();
+     if(cursor==b+1&&cursor<e.length()&&e.charAt(cursor)=='\n'&&e.charAt(b)=='\n'){
+      e.delete(cursor,cursor+1);setSelection(cursor);return true;
+     }
      if(cursor>a&&cursor<=b+1){setSelection(a);return true;}
      if(cursor==a&&a>0){setSelection(a-1);return true;}
     }
@@ -5045,7 +5048,7 @@ public class MainActivity extends Activity {
  void applyReadingSectionFrame(android.text.Spannable out,int start,int end){
   while(end>start&&Character.isWhitespace(out.charAt(end-1)))end--;
   if(end<=start)return;
-  out.setSpan(new ReadingSectionFrame(out instanceof android.text.Editable),start,end,33);
+  out.setSpan(new ReadingSectionFrame(false),start,end,33);
   out.setSpan(new ReadingSectionInset(),start,end,33);
   for(SectionIndentSpan indent:out.getSpans(start,end,SectionIndentSpan.class))out.removeSpan(indent);
  }
@@ -5058,8 +5061,8 @@ public class MainActivity extends Activity {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
-   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);}
-   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(8);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(6);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(12);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
@@ -5076,7 +5079,7 @@ public class MainActivity extends Activity {
    path.lineTo(r,tail?bottom-rad:bottom);
    if(tail){path.quadTo(r,bottom,r-rad,bottom);path.lineTo(l+rad,bottom);path.quadTo(l,bottom,l,bottom-rad);}else path.moveTo(l,bottom);
    path.lineTo(l,head?top+rad:top);c.drawPath(path,pen);
-   if(head&&!tail)c.drawLine(l+dp(6),bottom-1,r-dp(6),bottom-1,pen);
+   if(head&&!tail)c.drawLine(l+dp(6),bottom-dp(6),r-dp(6),bottom-dp(6),pen);
   }
  }
  class BoxMarkerSpan extends android.text.style.ReplacementSpan {
