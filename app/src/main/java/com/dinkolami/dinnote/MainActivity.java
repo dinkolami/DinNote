@@ -2280,6 +2280,13 @@ public class MainActivity extends Activity {
   java.util.ArrayList<int[]> closingRanges=new java.util.ArrayList<>();
   while(closingLines.find())closingRanges.add(new int[]{closingLines.start(),closingLines.end()});
   applySectionIndent(out);
+  java.util.regex.Matcher frames=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
+  int sectionStart=-1;
+  while(frames.find()){
+   if(sectionStart>=0&&frames.start()>sectionStart)out.setSpan(new ReadingSectionFrame(),sectionStart,frames.start(),33);
+   sectionStart=frames.group(1).equals("TAMAT")?-1:frames.start();
+  }
+  if(sectionStart>=0&&sectionStart<out.length())out.setSpan(new ReadingSectionFrame(),sectionStart,out.length(),33);
   for(int i=closingRanges.size()-1;i>=0;i--){int[] range=closingRanges.get(i);out.delete(range[0],range[1]);}
   applyBoxSpans(out);
   // Display-only capsules for standalone bold hash headings; keep saved text intact.
@@ -5013,6 +5020,24 @@ public class MainActivity extends Activity {
    frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));
    frame.draw(c);
    q.setStyle(android.graphics.Paint.Style.FILL);q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(title,(x+right)/2,y,q);
+  }
+ }
+ class ReadingSectionFrame implements android.text.style.LineBackgroundSpan {
+  final android.graphics.Paint pen=new android.graphics.Paint(3);
+  @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
+   if(!(t instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+   if(a<0||end<=a||start>=b)return;
+   boolean head=start<=a,tail=end>=b;
+   float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
+   pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
+   android.graphics.Path path=new android.graphics.Path();
+   path.moveTo(l,head?top+rad:top);
+   if(head){path.quadTo(l,top,l+rad,top);path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);}else path.moveTo(r,top);
+   path.lineTo(r,tail?bottom-rad:bottom);
+   if(tail){path.quadTo(r,bottom,r-rad,bottom);path.lineTo(l+rad,bottom);path.quadTo(l,bottom,l,bottom-rad);}else path.moveTo(l,bottom);
+   path.lineTo(l,head?top+rad:top);c.drawPath(path,pen);
+   if(head&&!tail)c.drawLine(l+dp(6),bottom-1,r-dp(6),bottom-1,pen);
   }
  }
  class BoxMarkerSpan extends android.text.style.ReplacementSpan {
