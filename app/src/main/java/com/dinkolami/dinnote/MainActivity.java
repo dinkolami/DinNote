@@ -5120,7 +5120,6 @@ public class MainActivity extends Activity {
  class BoxMarkerSpan extends android.text.style.ReplacementSpan {
   final String title;final int ink;final boolean quote;
   BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
-  String displayTitle(){int i=title.indexOf(" · ");return i<0?title:title.substring(i+3).replace("Do'a","Doa");}
   String displayTitle(){int split=title.indexOf(" · ");String label=split<0?title:title.substring(split+3);return label.equals("Do'a")?"Doa":label;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    if(fm!=null){int h=dp(title.isEmpty()?5:22);fm.ascent=-h;fm.top=-h;fm.descent=dp(4);fm.bottom=fm.descent;}
