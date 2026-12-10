@@ -239,6 +239,17 @@ public class MainActivity extends Activity {
     collectionBlockSources.put(t,collectionSelectable.get(t));
     return t;
    }
+   ReadingSectionFrame section=null;
+   for(ReadingSectionFrame frame:sp.getSpans(offset,offset,ReadingSectionFrame.class)){
+    if(sp.getSpanStart(frame)<=offset&&offset<=sp.getSpanEnd(frame)&&(section==null||sp.getSpanEnd(frame)-sp.getSpanStart(frame)<sp.getSpanEnd(section)-sp.getSpanStart(section)))section=frame;
+   }
+   if(section!=null){
+    String raw=sp.subSequence(sp.getSpanStart(section),sp.getSpanEnd(section)).toString().trim();
+    if(!raw.endsWith("---TAMAT---"))raw+="\n---TAMAT---";
+    collectionBlocks.put(t,raw);
+    collectionBlockSources.put(t,collectionSelectable.get(t));
+    return t;
+   }
    collectionBlocks.remove(t);collectionBlockSources.remove(t);
   }
   return collectionBlocks.containsKey(v)?v:null;
