@@ -5326,13 +5326,24 @@ public class MainActivity extends Activity {
   m.region(start,end);
   while(m.find())value.setSpan(new SacredArabicSizeSpan(),m.start(),m.end(),33);
  }
+ // Table cell direction is independent of the surrounding paragraph.
+ int tableCellDirection(String value){
+  boolean rtl=false,ltr=false,digit=false;
+  for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);byte d=Character.getDirectionality(cp);
+   if(d==Character.DIRECTIONALITY_RIGHT_TO_LEFT||d==Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC)rtl=true;
+   else if(d==Character.DIRECTIONALITY_LEFT_TO_RIGHT)ltr=true;
+   if(Character.isDigit(cp))digit=true;
+  }
+  return ltr?0:rtl?1:digit?2:0;
+ }
  class EditorTableRowSpan extends android.text.style.ReplacementSpan {
   final String[] cells;final boolean header,separator;final int ratio;final int[] bg;final int[] widths;
   EditorTableRowSpan(String line,boolean h,boolean sep,int r,int[] colors,int[] w){cells=simpleTableCells(line);header=h;separator=sep;ratio=r;bg=colors;widths=w;}
   int width(){return Math.max(dp(80),editor==null?dp(240):editor.getWidth()-editor.getTotalPaddingLeft()-editor.getTotalPaddingRight());}
   android.text.StaticLayout cellLayout(android.graphics.Paint p,int i,int w){
    android.text.TextPaint q=new android.text.TextPaint(p);q.setColor(0xff24292f);q.setTypeface(header?android.graphics.Typeface.DEFAULT_BOLD:android.graphics.Typeface.DEFAULT);
-   return android.text.StaticLayout.Builder.obtain(cells[i].trim(),0,cells[i].trim().length(),q,Math.max(1,w-dp(8))).setIncludePad(false).build();
+   String value=cells[i].trim();int dir=tableCellDirection(value);
+   return android.text.StaticLayout.Builder.obtain(value,0,value.length(),q,Math.max(1,w-dp(8))).setTextDirection(dir==1?android.text.TextDirectionHeuristics.RTL:android.text.TextDirectionHeuristics.LTR).setAlignment(dir==2?android.text.Layout.Alignment.ALIGN_CENTER:android.text.Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build();
   }
   int cellWidth(int i){return cells.length==2?(i==0?width()*ratio/100:width()-width()*ratio/100):cells.length==3?(i==2?width()-width()*widths[0]/100-width()*widths[1]/100:width()*widths[i]/100):width()/cells.length;} int height(android.graphics.Paint p){if(separator)return 1;int h=0;for(int i=0;i<cells.length;i++)h=Math.max(h,cellLayout(p,i,cellWidth(i)).getHeight());return h+dp(4);}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(t instanceof android.text.Spanned&&a!=((android.text.Spanned)t).getSpanStart(this))return 0;if(fm!=null){fm.ascent=-height(p);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;}return width();}
@@ -5689,7 +5700,7 @@ public class MainActivity extends Activity {
    if(i>0){View rule=new View(this);rule.setBackgroundColor(0xffd0d7d2);table.addView(rule,new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f))));}
    LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setGravity(Gravity.TOP);
    String[] cells=simpleTableCells(lines[i]);
-   for(int j=0;j<cells.length;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);cell.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,cells.length==3?tableWidths(key,raw,3)[j]:cells.length==2?(j==0?ratio:100-ratio):1));}
+   for(int j=0;j<cells.length;j++){TextView cell=text("",Math.max(10,size-2));cell.setText(formattedReadingText(cells[j].trim()));cell.setTextColor(0xff24292f);cell.setBackgroundColor(TABLE_BG[tableBgIndex(key,raw,j)]);int dir=tableCellDirection(cells[j].trim());cell.setTextDirection(dir==1?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);cell.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);cell.setGravity(Gravity.TOP|(dir==2?Gravity.CENTER_HORIZONTAL:dir==1?Gravity.RIGHT:Gravity.LEFT));cell.setPadding(dp(4),dp(5),dp(4),dp(5));if(i==0)cell.setTypeface(cell.getTypeface(),android.graphics.Typeface.BOLD);row.addView(cell,new LinearLayout.LayoutParams(0,-1,cells.length==3?tableWidths(key,raw,3)[j]:cells.length==2?(j==0?ratio:100-ratio):1));}
    table.addView(row,new LinearLayout.LayoutParams(-1,-2));
   }
   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
