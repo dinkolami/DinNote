@@ -2294,10 +2294,10 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher frames=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
   int sectionStart=-1;
   while(frames.find()){
-   if(sectionStart>=0&&frames.start()>sectionStart)applyReadingSectionFrame(out,sectionStart,frames.start());
+   if(sectionStart>=0&&frames.group(1).equals("TAMAT")&&frames.start()>sectionStart)applyReadingSectionFrame(out,sectionStart,frames.start());
    sectionStart=frames.group(1).equals("TAMAT")?-1:frames.start();
   }
-  if(sectionStart>=0&&sectionStart<out.length())applyReadingSectionFrame(out,sectionStart,out.length());
+  // Unclosed sections must never frame the remainder of a note.
   for(int i=closingRanges.size()-1;i>=0;i--){int[] range=closingRanges.get(i);out.delete(range[0],range[1]);}
   applyBoxSpans(out);
   // Display-only capsules for standalone bold hash headings; keep saved text intact.
@@ -2764,6 +2764,7 @@ public class MainActivity extends Activity {
     if(stop==value.length())section.append("\n");
     value.replace(start,stop,section);
     editor.setSelection(Math.min(value.length(),start+prefix.length()));
+    refreshEditorBoxes(value);
     return;
    }
   }
@@ -2773,6 +2774,7 @@ public class MainActivity extends Activity {
   block.append(value.subSequence(start,end));block.append(closing);
   value.replace(start,end,block);
   editor.setSelection(Math.min(value.length(),start+opening.length()+(end-start)));
+    refreshEditorBoxes(value);
  }
  String selectedReadingText(String key,int mode){return selectedReadingText(key,mode,false);}
  boolean matchesReadingMode(int mode,int type){return mode==0||mode==type||(mode==15&&(type==3||type==12||type==13||type==14));}
@@ -4647,6 +4649,13 @@ public class MainActivity extends Activity {
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
+    java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
+    while(sectionMarker.find()){
+     int a=sectionMarker.start(),b=sectionMarker.end();
+     if(cursor>a&&cursor<=b+1){setSelection(a);return true;}
+     if(cursor==a&&a>0){setSelection(a-1);return true;}
+    }
+
     // Backspace removes a summary card as one atomic editable block.
     java.util.regex.Matcher cards=SIMPLE_TABLE.matcher(e);
     while(cards.find()){
