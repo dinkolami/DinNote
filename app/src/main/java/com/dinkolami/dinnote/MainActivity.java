@@ -5121,6 +5121,7 @@ public class MainActivity extends Activity {
   final String title;final int ink;final boolean quote;
   BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
   String displayTitle(){int i=title.indexOf(" · ");return i<0?title:title.substring(i+3).replace("Do'a","Doa");}
+  String displayTitle(){int split=title.indexOf(" · ");String label=split<0?title:title.substring(split+3);return label.equals("Do'a")?"Doa":label;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    if(fm!=null){int h=dp(title.isEmpty()?5:22);fm.ascent=-h;fm.top=-h;fm.descent=dp(4);fm.bottom=fm.descent;}
    android.graphics.Paint q=new android.graphics.Paint(p);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(13));
@@ -5128,22 +5129,9 @@ public class MainActivity extends Activity {
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    if(title.isEmpty())return;
-   if(!title.contains(" · ")){android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(13));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);c.drawText("❖ "+title,x+dp(3),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);return;}
-   boolean section=title.contains(" · Do'a")||title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran");
-   if(section&&t instanceof android.text.Spanned&&(((android.text.Spanned)t).getSpans(a,b,ReadingSectionFrame.class).length>0||((android.text.Spanned)t).getSpans(a,b,EditorSectionFrame.class).length>0)){
-    android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(13));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);
-    float cy=(top+bottom)/2f-(q.ascent()+q.descent())/2;
-    c.drawText("❖",x+dp(3),cy,q);
-    c.drawText(displayTitle(),x+dp(20),cy,q);return;
-   }
-   float left=x+dp(section?1:7),right=x+getSize(p,t,a,b,null)-dp(4),cy=(top+bottom)/2f;
-   float capsuleTop=section?cy-dp(11):top+dp(4),capsuleBottom=section?cy+dp(11):bottom-dp(3);
-   android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setColor(ink);q.setAlpha(22);c.drawRoundRect(left,capsuleTop,right,capsuleBottom,dp(12),dp(12),q);if(title.contains(" · Do'a")||title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran")){q.setStyle(android.graphics.Paint.Style.STROKE);q.setStrokeWidth(getResources().getDisplayMetrics().density*0.65f);q.setAlpha(100);c.drawRoundRect(left,capsuleTop,right,capsuleBottom,dp(12),dp(12),q);q.setStyle(android.graphics.Paint.Style.FILL);}q.setAlpha(45);c.drawCircle(x+dp(13),cy,dp(section?9:10),q);
-   q.setAlpha(255);q.setColor(ink);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(13));
-   String mark="❖";
-   q.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(mark,x+dp(13),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);
-   if(title.startsWith("Firman")||title.startsWith("Sabda")){boolean book=title.startsWith("Firman");float size=dp(book?24:19);c.save();c.translate(x+dp(13)-size/2f,(top+bottom-size)/2f);c.scale(size/32f,size/32f);drawSacredBoxIcon(c,book,ink);c.restore();}
-   q.setTextAlign(android.graphics.Paint.Align.LEFT);c.drawText(displayTitle(),x+dp(28),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);
+   android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(13));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);
+   float cy=(top+bottom)/2f-(q.ascent()+q.descent())/2;
+   c.drawText("❖",x+dp(3),cy,q);c.drawText(displayTitle(),x+dp(20),cy,q);
   }
  }
  class BoxBodySpan implements android.text.style.LineBackgroundSpan {
