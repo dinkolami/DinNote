@@ -5025,7 +5025,7 @@ public class MainActivity extends Activity {
  void applyReadingSectionFrame(android.text.Spannable out,int start,int end){
   while(end>start&&Character.isWhitespace(out.charAt(end-1)))end--;
   if(end<=start)return;
-  out.setSpan(new ReadingSectionFrame(),start,end,33);
+  out.setSpan(new ReadingSectionFrame(out instanceof android.text.Editable),start,end,33);
   out.setSpan(new ReadingSectionInset(),start,end,33);
   for(SectionIndentSpan indent:out.getSpans(start,end,SectionIndentSpan.class))out.removeSpan(indent);
  }
@@ -5033,8 +5033,10 @@ public class MainActivity extends Activity {
   ReadingSectionInset(){super(dp(12));}
  }
  class ReadingSectionFrame implements android.text.style.LineBackgroundSpan, android.text.style.LineHeightSpan {
+  final boolean editing;
+  ReadingSectionFrame(boolean editing){this.editing=editing;}
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
-   if(!(t instanceof android.text.Spanned))return;
+   if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
    if(start<=sp.getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);}
    if(end>=sp.getSpanEnd(this)){fm.descent+=dp(8);fm.bottom=Math.max(fm.bottom,fm.descent);}
