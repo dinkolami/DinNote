@@ -5058,7 +5058,33 @@ public class MainActivity extends Activity {
   if(end<=start)return;
   out.setSpan(new ReadingSectionFrame(false),start,end,33);
   out.setSpan(new ReadingSectionInset(),start,end,33);
+  applySectionContentStyle(out,start,end);
   for(SectionIndentSpan indent:out.getSpans(start,end,SectionIndentSpan.class))out.removeSpan(indent);
+ }
+ void applySectionContentStyle(android.text.Spannable value,int start,int end){
+  String raw=value.subSequence(start,end).toString();
+  int head=raw.indexOf('\n');
+  if(head<0)return;
+  String marker=raw.substring(0,head).trim();
+  boolean split=marker.matches("---(?:MATAN|DALIL|DOA|SYARAHAN|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---");
+  if(!split)return;
+  int pos=head+1;boolean arabicSeen=false,divided=false;
+  while(pos<raw.length()){
+   int next=raw.indexOf('\n',pos);if(next<0)next=raw.length();
+   String line=raw.substring(pos,next).trim();
+   if(line.matches("(?i)^(?:Rujukan|Sumber)\\s*:.*")){
+    value.setSpan(new QuoteSourceStyle(),start+pos,start+next,33);
+    value.setSpan(new QuoteSourceAlignment(),start+pos,start+next,33);
+   }else if(!line.isEmpty()){
+    int ar=0,latin=0;
+    for(int j=0;j<line.length();j++){char ch=line.charAt(j);if(Character.isLetter(ch)){if(Character.UnicodeScript.of(ch)==Character.UnicodeScript.ARABIC)ar++;else latin++;}}
+    if(ar>latin&&ar>0)arabicSeen=true;
+    else if(arabicSeen&&!divided&&latin>ar){
+     value.setSpan(new QuoteDividerSpan(0,false),start+pos,start+next,33);divided=true;
+    }
+   }
+   pos=next+1;
+  }
  }
  class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
   ReadingSectionInset(){super(dp(12));}
