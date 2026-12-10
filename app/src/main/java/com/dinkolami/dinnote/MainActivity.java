@@ -4650,6 +4650,12 @@ public class MainActivity extends Activity {
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
     Editable e=getText();int cursor=getSelectionStart();
     java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
+    java.util.regex.Matcher emptySection=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*(?:\\n[ \\t]*)+---TAMAT---[ \\t]*(?:\\n|$)").matcher(e);
+    while(emptySection.find()){
+     if(cursor>emptySection.start()&&cursor<=emptySection.end()){
+      int pos=emptySection.start();e.delete(pos,emptySection.end());setSelection(Math.min(pos,e.length()));return true;
+     }
+    }
     while(sectionMarker.find()){
      int a=sectionMarker.start(),b=sectionMarker.end();
      if(cursor==b+1&&cursor<e.length()&&e.charAt(cursor)=='\n'&&e.charAt(b)=='\n'){
@@ -4657,6 +4663,7 @@ public class MainActivity extends Activity {
      }
      if(cursor>a&&cursor<=b+1){setSelection(a);return true;}
      if(cursor==a&&a>0){setSelection(a-1);return true;}
+     if(cursor==b&&b>a){setSelection(a);return true;}
     }
 
     // Backspace removes a summary card as one atomic editable block.
@@ -5502,11 +5509,19 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
   for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
   for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
+  int boundedSectionStart=-1;
   while(readingMarks.find()){
    String k=readingMarks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
    e.setSpan(new BoxMarkerSpan(label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
-   // Keep editable sections as lightweight labels; reader retains full frames.
+   if(k.equals("TAMAT")){
+    if(boundedSectionStart>=0){
+     int finish=readingMarks.start();
+     while(finish>boundedSectionStart&&Character.isWhitespace(e.charAt(finish-1)))finish--;
+     if(finish>boundedSectionStart)e.setSpan(new ReadingSectionFrame(true),boundedSectionStart,finish,33);
+    }
+    boundedSectionStart=-1;
+   }else boundedSectionStart=readingMarks.start();
   }
   // Never extend a missing closing marker across the editable document.
   for(BoxBodySpan span:e.getSpans(0,e.length(),BoxBodySpan.class))e.removeSpan(span);
