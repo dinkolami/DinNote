@@ -5022,21 +5022,30 @@ public class MainActivity extends Activity {
    q.setStyle(android.graphics.Paint.Style.FILL);q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(title,(x+right)/2,y,q);
   }
  }
- void applyReadingSectionFrame(android.text.SpannableStringBuilder out,int start,int end){
+ void applyReadingSectionFrame(android.text.Spannable out,int start,int end){
   while(end>start&&Character.isWhitespace(out.charAt(end-1)))end--;
   if(end<=start)return;
   out.setSpan(new ReadingSectionFrame(),start,end,33);
-  out.setSpan(new android.text.style.LeadingMarginSpan.Standard(dp(10)),start,end,33);
+  out.setSpan(new ReadingSectionInset(),start,end,33);
   for(SectionIndentSpan indent:out.getSpans(start,end,SectionIndentSpan.class))out.removeSpan(indent);
  }
- class ReadingSectionFrame implements android.text.style.LineBackgroundSpan {
+ class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
+  ReadingSectionInset(){super(dp(12));}
+ }
+ class ReadingSectionFrame implements android.text.style.LineBackgroundSpan, android.text.style.LineHeightSpan {
+  @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(!(t instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)t;
+   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);}
+   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(8);fm.bottom=Math.max(fm.bottom,fm.descent);}
+  }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
    if(!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
-   if(head)top+=dp(2);if(tail)bottom-=dp(2);if(bottom<=top)return;
+   if(head)top+=dp(5);if(tail)bottom-=dp(2);if(bottom<=top)return;
    float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
@@ -5063,7 +5072,9 @@ public class MainActivity extends Activity {
    boolean section=title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran");
    if(section&&t instanceof android.text.Spanned&&((android.text.Spanned)t).getSpans(a,b,ReadingSectionFrame.class).length>0){
     android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(13));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);
-    c.drawText("❖ "+title,x+dp(3),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);return;
+    float cy=(top+bottom)/2f-(q.ascent()+q.descent())/2;
+    c.drawText("❖",x+dp(3),cy,q);
+    c.drawText(title,x+dp(20),cy,q);return;
    }
    float left=x+dp(section?1:7),right=x+getSize(p,t,a,b,null)-dp(4),cy=(top+bottom)/2f;
    float capsuleTop=section?cy-dp(11):top+dp(4),capsuleBottom=section?cy+dp(11):bottom-dp(3);
@@ -5464,11 +5475,17 @@ public class MainActivity extends Activity {
 
   for(BoxMarkerSpan span:e.getSpans(0,e.length(),BoxMarkerSpan.class))e.removeSpan(span);
   java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
+  for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
+  for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
+  int editorSectionStart=-1;
   while(readingMarks.find()){
    String k=readingMarks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
    e.setSpan(new BoxMarkerSpan(label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
+   if(editorSectionStart>=0)applyReadingSectionFrame(e,editorSectionStart,readingMarks.start());
+   editorSectionStart=k.equals("TAMAT")?-1:readingMarks.start();
   }
+  if(editorSectionStart>=0)applyReadingSectionFrame(e,editorSectionStart,e.length());
   for(BoxBodySpan span:e.getSpans(0,e.length(),BoxBodySpan.class))e.removeSpan(span);
   for(BoxInsetSpan span:e.getSpans(0,e.length(),BoxInsetSpan.class))e.removeSpan(span);
   for(QuoteSourceStyle span:e.getSpans(0,e.length(),QuoteSourceStyle.class))e.removeSpan(span);
