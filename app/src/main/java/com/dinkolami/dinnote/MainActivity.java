@@ -5062,6 +5062,12 @@ public class MainActivity extends Activity {
  class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
   ReadingSectionInset(){super(dp(12));}
  }
+ class EditorSectionFrame implements android.text.style.LineBackgroundSpan {
+  final ReadingSectionFrame painter=new ReadingSectionFrame(true);
+  @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
+   painter.drawFrame(this,c,p,left,right,top,baseline,bottom,t,start,end,line);
+  }
+ }
  class ReadingSectionFrame implements android.text.style.LineBackgroundSpan, android.text.style.LineHeightSpan {
   final boolean editing;
   ReadingSectionFrame(boolean editing){this.editing=editing;}
@@ -5074,7 +5080,11 @@ public class MainActivity extends Activity {
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
    if(!(t instanceof android.text.Spanned))return;
-   android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+   drawFrame(this,c,p,left,right,top,baseline,bottom,t,start,end,line);
+  }
+  void drawFrame(Object owner,android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
+   if(!(t instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(owner),b=sp.getSpanEnd(owner);
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
    if(head)top+=dp(5);if(tail)bottom-=dp(2);if(bottom<=top)return;
@@ -5102,7 +5112,7 @@ public class MainActivity extends Activity {
    if(quote){android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(11));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);c.drawText(title,x+dp(2),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);return;}
    if(title.startsWith("Firman")||title.startsWith("Sabda")){android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(11));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);c.drawText("❖ "+title,x+dp(9),(top+bottom)/2f-(q.ascent()+q.descent())/2,q);return;}
    boolean section=title.contains(" · Matan")||title.contains(" · Syarahan")||title.contains(" · Dalil")||title.contains(" · Terjemahan")||title.contains(" · Khulasah")||title.contains(" · Pengajaran & Iktibar")||title.contains(" · Syafi‘i")||title.contains(" · Hanafi")||title.contains(" · Maliki")||title.contains(" · Hanbali")||title.contains(" · Fiqh Muqaran");
-   if(section&&t instanceof android.text.Spanned&&((android.text.Spanned)t).getSpans(a,b,ReadingSectionFrame.class).length>0){
+   if(section&&t instanceof android.text.Spanned&&(((android.text.Spanned)t).getSpans(a,b,ReadingSectionFrame.class).length>0||((android.text.Spanned)t).getSpans(a,b,EditorSectionFrame.class).length>0)){
     android.graphics.Paint q=new android.graphics.Paint(p);q.setColor(ink);q.setTextSize(dp(13));q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextAlign(android.graphics.Paint.Align.LEFT);
     float cy=(top+bottom)/2f-(q.ascent()+q.descent())/2;
     c.drawText("❖",x+dp(3),cy,q);
@@ -5509,6 +5519,7 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
   for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
   for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
+  for(EditorSectionFrame f:e.getSpans(0,e.length(),EditorSectionFrame.class))e.removeSpan(f);
   int boundedSectionStart=-1;
   while(readingMarks.find()){
    String k=readingMarks.group(1);
@@ -5518,7 +5529,10 @@ public class MainActivity extends Activity {
     if(boundedSectionStart>=0){
      int finish=readingMarks.start();
      while(finish>boundedSectionStart&&Character.isWhitespace(e.charAt(finish-1)))finish--;
-     if(finish>boundedSectionStart)e.setSpan(new ReadingSectionFrame(true),boundedSectionStart,finish,33);
+     if(finish>boundedSectionStart){
+      e.setSpan(new EditorSectionFrame(),boundedSectionStart,finish,33);
+      e.setSpan(new ReadingSectionInset(),boundedSectionStart,finish,33);
+     }
     }
     boundedSectionStart=-1;
    }else boundedSectionStart=readingMarks.start();
