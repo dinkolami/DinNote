@@ -4780,7 +4780,7 @@ public class MainActivity extends Activity {
       int y=(int)(event.getY()-getTotalPaddingTop()+getScrollY());
       for(BoxMarkerSpan marker:value.getSpans(0,value.length(),BoxMarkerSpan.class)){
        int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
-       if(a<0||b<a||!NoteBoxes.END.contentEquals(value.subSequence(a,b)))continue;
+       if(a<0||b<a||!(NoteBoxes.END.contentEquals(value.subSequence(a,b))||value.subSequence(a,b).toString().trim().equals("---TAMAT---")))continue;
        int line=layout.getLineForOffset(a);
        if(y>=layout.getLineTop(line)&&y<layout.getLineBottom(line)){
         int outside=b;
@@ -4824,10 +4824,14 @@ public class MainActivity extends Activity {
       }
       for(BoxMarkerSpan marker:value.getSpans(start,start,BoxMarkerSpan.class)){
        int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
-       if(a>=0&&b>=a&&start>=a&&start<=b&&NoteBoxes.END.contentEquals(value.subSequence(a,b))){
+       if(a>=0&&b>=a&&start>=a&&start<=b&&(NoteBoxes.END.contentEquals(value.subSequence(a,b))||value.subSequence(a,b).toString().trim().equals("---TAMAT---"))){
         int outside=b;
         if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
         if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
+        if(outside==value.length()&&b==outside){
+         final int boundary=b;
+         post(()->{if(editor==this&&getText()==value&&value.length()==boundary&&getSelectionStart()==getSelectionEnd()&&getSelectionStart()==boundary){value.append('\n');setSelection(value.length());}});
+        }
         if(outside!=start){setSelection(outside);return;}
        }
       }
@@ -5711,6 +5715,9 @@ public class MainActivity extends Activity {
     start=tables.end();
     if(start<text.length()&&text.charAt(start)=='\r')start++;
     if(start<text.length()&&text.charAt(start)=='\n')start++;
+    // Consume one additional structural blank line after a table.
+    if(start<text.length()&&text.charAt(start)=='\r'&&start+1<text.length()&&text.charAt(start+1)=='\n')start+=2;
+    else if(start<text.length()&&text.charAt(start)=='\n')start++;
    }
    addContinuousBoxReading(body,text.substring(start),fontSize,key,start>0,false);
    return;
