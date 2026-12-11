@@ -2199,7 +2199,7 @@ public class MainActivity extends Activity {
    boolean latin=false;
    for(int i=start;i<end&&i<text.length();i++){
     char c=text.charAt(i);
-    if((c>=0x0600&&c<=0x08ff)||c=='-')return;
+    if(c>=0x0600&&c<=0x08ff)return;
     if((c>='A'&&c<='Z')||(c>='a'&&c<='z'))latin=true;
    }
    if(!latin)return;
@@ -5206,7 +5206,7 @@ public class MainActivity extends Activity {
   for(int end:ends){
    if(end<0||end>=value.length()||Character.isWhitespace(value.charAt(end))||value.charAt(end)=='-')continue;
    int next=end;while(next<value.length()&&value.charAt(next)!='\n')next++;
-   if(next>end)value.setSpan(new BoxExitGapSpan(),end,next,33);
+   if(next>end)value.setSpan(new BoxExitGapSpan(),end,end+1,33);
   }
  }
  class BoxInsetSpan extends android.text.style.LeadingMarginSpan.Standard {
