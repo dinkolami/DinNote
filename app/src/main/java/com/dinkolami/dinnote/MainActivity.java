@@ -5120,7 +5120,7 @@ public class MainActivity extends Activity {
    if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
    if(start<=sp.getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
-   if(end>=b){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
