@@ -5602,7 +5602,9 @@ public class MainActivity extends Activity {
   for(OriginalPageSpan span:e.getSpans(0,e.length(),OriginalPageSpan.class))e.removeSpan(span);
   java.util.regex.Matcher pageMarks=java.util.regex.Pattern.compile("(?m)^---MSASAL:([0-9]{1,7})---[ \\t]*$").matcher(e.toString());
   while(pageMarks.find())e.setSpan(new OriginalPageSpan("❖ Muka Surat "+pageMarks.group(1)+" ❖"),pageMarks.start(),pageMarks.end(),33);
-  applySectionIndent(e);
+  // Match the unindented reader section paragraphs without changing stored text.
+  for(SectionIndentSpan span:e.getSpans(0,e.length(),SectionIndentSpan.class))e.removeSpan(span);
+  for(SectionGapSpan span:e.getSpans(0,e.length(),SectionGapSpan.class))e.removeSpan(span);
   refreshEditorNumberIndent(e);
   refreshEditorTables(e);
   for(DividerCenterSpan span:e.getSpans(0,e.length(),DividerCenterSpan.class))e.removeSpan(span);
