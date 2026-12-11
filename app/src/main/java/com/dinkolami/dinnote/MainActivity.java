@@ -2156,7 +2156,7 @@ public class MainActivity extends Activity {
    else if(trim.equals(NoteBoxes.END))box=Math.max(0,box-1);
    else if(trim.startsWith(NoteBoxes.PREFIX)&&NoteBoxes.LINE.matcher(trim).matches())box++;
    else if(trim.isEmpty()){paragraphStart=true;}
-   else if(active&&paragraphStart&&box==0&&!trim.isEmpty()&&!Character.isWhitespace(line.charAt(0))&&!Character.isSpaceChar(line.charAt(0))&&!trim.startsWith("---")&&!trim.matches("^(?:\\p{Nd}+[.)]|[-•●◦▪☐☑✓*#]|@#).*")){
+   else if(active&&paragraphStart&&box==0&&!arabicReadingParagraph(line)&&!trim.isEmpty()&&!Character.isWhitespace(line.charAt(0))&&!Character.isSpaceChar(line.charAt(0))&&!trim.startsWith("---")&&!trim.matches("^(?:\\p{Nd}+[.)]|[-•●◦▪☐☑✓*#]|@#).*")){
     value.setSpan(new SectionIndentSpan(),start,end<raw.length()?end+1:end,android.text.Spanned.SPAN_PARAGRAPH);
    }
    if(!trim.isEmpty()&&!trim.startsWith("---"))paragraphStart=false;
