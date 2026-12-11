@@ -5151,7 +5151,7 @@ public class MainActivity extends Activity {
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
    if(head)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=dp(marker.exitGap);}}}if(bottom<=top)return;
-   float l=left+dp(1),r=right+dp(4),rad=Math.min(dp(5),(bottom-top)/2f);
+   float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
    path.moveTo(l,head?top+rad:top);
@@ -5198,7 +5198,7 @@ public class MainActivity extends Activity {
    boolean head=start<=actualFirst,tail=end>=actualLast;
    if(head)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=Math.min(dp(marker.exitGap),Math.max(0,bottom-top-dp(2)));}}}if(bottom<=top)return;
    float inset=Math.min(dp(1+depth*9),Math.max(0,(right-left-dp(8))/2f));
-   float l=left+inset,r=right-inset+dp(5);
+   float l=left+inset,r=right-inset;
    android.graphics.Paint q=reusablePaint;q.reset();q.setAntiAlias(true);
    q.setColor(0xffd0d7d2);q.setStyle(android.graphics.Paint.Style.STROKE);q.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    float rad=Math.min(dp(5),(bottom-top)/2f);
