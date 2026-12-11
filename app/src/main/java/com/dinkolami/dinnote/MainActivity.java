@@ -5214,9 +5214,15 @@ public class MainActivity extends Activity {
    fm.ascent=-dp(5);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
  }
+ class BoxFollowingTextGap implements android.text.style.LineHeightSpan {
+  @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(!(t instanceof android.text.Spanned))return;
+   int a=((android.text.Spanned)t).getSpanStart(this);
+   if(a>=start&&a<end){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);}
+  }
+ }
  void applyReaderBoxExitGaps(android.text.SpannableStringBuilder value){
   java.util.TreeSet<Integer> ends=new java.util.TreeSet<>();
-  for(NoteBoxes.Box box:NoteBoxes.parse(value.toString()).boxes)if(box.closed)ends.add(box.end);
   for(ReadingSectionFrame frame:value.getSpans(0,value.length(),ReadingSectionFrame.class)){
    int end=value.getSpanEnd(frame);
    if(end>=0&&end<value.length()&&value.charAt(end)=='\n')end++;
@@ -5288,6 +5294,9 @@ public class MainActivity extends Activity {
   NoteBoxes.Document document=NoteBoxes.parse(value.toString());
   for(NoteBoxes.Box box:document.boxes){
    int tail=box.closed?box.closeEnd:box.bodyEnd;
+   if(box.closed&&box.end>0&&box.end<value.length()&&value.charAt(box.end-1)=='\n'&&!Character.isWhitespace(value.charAt(box.end))&&value.charAt(box.end)!='-'){
+    value.setSpan(new BoxFollowingTextGap(),box.end,box.end+1,33);
+   }
    boolean plainFrame=box.quote||box.kind==NoteBoxes.Kind.HIKMAH;
    int ink=legacyBoxInk(box.kind);
    String label=boxLabel(box);
@@ -5599,6 +5608,7 @@ public class MainActivity extends Activity {
   while(div.find()){e.setSpan(new EditorDividerSpan(div.group(1)),div.start(),div.end(),33);e.setSpan(new DividerCenterSpan(),div.start(),div.end(),33);}
 
   for(BoxMarkerSpan span:e.getSpans(0,e.length(),BoxMarkerSpan.class))e.removeSpan(span);
+  for(BoxFollowingTextGap span:e.getSpans(0,e.length(),BoxFollowingTextGap.class))e.removeSpan(span);
   java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
   for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
   for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
