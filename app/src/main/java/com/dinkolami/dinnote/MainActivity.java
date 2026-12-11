@@ -4705,7 +4705,11 @@ public class MainActivity extends Activity {
       int inside=box.bodyEnd;
       if(inside>box.bodyStart&&e.charAt(inside-1)=='\n')inside--;
       if(inside>box.bodyStart&&e.charAt(inside-1)=='\r')inside--;
-      setSelection(inside);return true;
+      // Unwrap only this box, retaining its body and nested boxes.
+      CharSequence body=new android.text.SpannableString(e.subSequence(box.bodyStart,box.bodyEnd));
+      int target=box.start+inside-box.bodyStart;
+      e.replace(box.start,box.end,body);
+      setSelection(Math.max(box.start,Math.min(target,e.length())));return true;
      }
     }
     java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(e);
