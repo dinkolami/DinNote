@@ -5192,10 +5192,10 @@ public class MainActivity extends Activity {
  }
  class BoxExitGapSpan implements android.text.style.LineHeightSpan {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
-   if(t instanceof android.text.Spanned&&start<=((android.text.Spanned)t).getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);}
+   fm.ascent=-dp(5);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
  }
- void applyReaderBoxExitGaps(android.text.Spannable value){
+ void applyReaderBoxExitGaps(android.text.SpannableStringBuilder value){
   java.util.TreeSet<Integer> ends=new java.util.TreeSet<>();
   for(NoteBoxes.Box box:NoteBoxes.parse(value.toString()).boxes)if(box.closed)ends.add(box.end);
   for(ReadingSectionFrame frame:value.getSpans(0,value.length(),ReadingSectionFrame.class)){
@@ -5203,10 +5203,10 @@ public class MainActivity extends Activity {
    if(end>=0&&end<value.length()&&value.charAt(end)=='\n')end++;
    ends.add(end);
   }
-  for(int end:ends){
-   if(end<0||end>=value.length()||Character.isWhitespace(value.charAt(end))||value.charAt(end)=='-')continue;
-   int next=end;while(next<value.length()&&value.charAt(next)!='\n')next++;
-   if(next>end)value.setSpan(new BoxExitGapSpan(),end,end+1,33);
+  for(int end:ends.descendingSet()){
+   if(end<=0||end>=value.length()||value.charAt(end-1)!='\n'||Character.isWhitespace(value.charAt(end))||value.charAt(end)=='-')continue;
+   value.insert(end,"\n");
+   value.setSpan(new BoxExitGapSpan(),end,end+1,33);
   }
  }
  class BoxInsetSpan extends android.text.style.LeadingMarginSpan.Standard {
