@@ -3160,6 +3160,7 @@ public class MainActivity extends Activity {
   view.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),
    prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
   view.setIncludeFontPadding(true);
+  if(android.os.Build.VERSION.SDK_INT>=28)view.setFallbackLineSpacing(false);
  }
  String cleanSelectableReadingText(String raw){
   return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
@@ -4868,7 +4869,7 @@ public class MainActivity extends Activity {
   });
   editor.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
   // Preserve the system caret drawable; custom GradientDrawable cursors were invisible on device.
-  editor.setPadding(dp(16),dp(10),dp(16),dp(12));editor.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
+  editor.setPadding(dp(16),dp(10),dp(26),dp(12));editor.setClipToPadding(false);editor.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(1),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
   formatBar.setTag("editor_format_toolbar");
   formatBar.setGravity(Gravity.CENTER_VERTICAL);
   formatBar.setPadding(dp(5),dp(2),dp(5),dp(2));
@@ -5103,7 +5104,7 @@ public class MainActivity extends Activity {
   }
  }
  class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
-  ReadingSectionInset(){super(dp(16));}
+  ReadingSectionInset(){super(dp(12));}
  }
  class EditorSectionFrame implements android.text.style.LineBackgroundSpan {
   final ReadingSectionFrame painter=new ReadingSectionFrame(true);
@@ -5131,7 +5132,7 @@ public class MainActivity extends Activity {
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
    if(head)top+=dp(2);if(tail)bottom-=dp(2);if(bottom<=top)return;
-   float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
+   float l=left+dp(1),r=right+dp(9),rad=Math.min(dp(5),(bottom-top)/2f);
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
    path.moveTo(l,head?top+rad:top);
@@ -5176,7 +5177,7 @@ public class MainActivity extends Activity {
    boolean head=start<=actualFirst,tail=end>=actualLast;
    if(head)top+=dp(2);if(tail)bottom-=dp(2);if(bottom<=top)return;
    float inset=Math.min(dp(1+depth*9),Math.max(0,(right-left-dp(8))/2f));
-   float l=left+inset,r=right-inset;
+   float l=left+inset,r=right-inset+dp(10);
    android.graphics.Paint q=reusablePaint;q.reset();q.setAntiAlias(true);
    q.setColor(0xffd0d7d2);q.setStyle(android.graphics.Paint.Style.STROKE);q.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    float rad=Math.min(dp(5),(bottom-top)/2f);
@@ -5222,14 +5223,14 @@ public class MainActivity extends Activity {
   final int depth;final boolean explicit;
   QuoteDividerSpan(int depth,boolean explicit){this.depth=depth;this.explicit=explicit;}
   @Override public void chooseHeight(CharSequence t,int start,int end,int spanstartv,int v,android.graphics.Paint.FontMetricsInt fm){
-   if(!explicit&&t instanceof Spanned&&start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);}
+   if(!explicit&&t instanceof Spanned&&start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);}
   }
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
    if(!explicit&&t instanceof Spanned&&start>((Spanned)t).getSpanStart(this))return;
    float inset=dp(10+depth*9);
    if(right-left<=2*inset)return;
    android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(QUOTE_BORDER);rule.setStrokeWidth(1);
-   float y=explicit?(top+bottom)/2f:top+dp(3);
+   float y=explicit?(top+bottom)/2f:top+dp(1);
    c.drawLine(left+inset,y,right-inset,y,rule);
   }
  }
@@ -5758,7 +5759,7 @@ public class MainActivity extends Activity {
    continuous.setGravity(Gravity.TOP);
    continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
    continuous.setTextIsSelectable(true);
-   continuous.setPadding(dp(4),dp(afterTable?0:10),dp(4),dp(beforeTable?0:12));
+   continuous.setPadding(dp(4),dp(afterTable?0:10),dp(14),dp(beforeTable?0:12));continuous.setClipToPadding(false);
    applySharedTextMetrics(continuous);
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
