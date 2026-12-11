@@ -4679,6 +4679,20 @@ public class MainActivity extends Activity {
       int inside=a;
       if(inside>0&&e.charAt(inside-1)=='\n')inside--;
       if(inside>0&&e.charAt(inside-1)=='\r')inside--;
+      // Remove the enclosing section markers, not its contents.
+      java.util.regex.Matcher opening=java.util.regex.Pattern.compile("(?m)^---(?:MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
+      int head=-1,body=-1;
+      while(opening.find()&&opening.start()<a){
+       if(opening.group().trim().equals("---TAMAT---")){head=-1;body=-1;}
+       else {head=opening.start();body=opening.end();if(body<a&&e.charAt(body)=='\n')body++;}
+      }
+      if(head>=0&&body<=inside){
+       int tail=b;if(tail<e.length()&&e.charAt(tail)=='\n')tail++;
+       CharSequence content=new android.text.SpannableString(e.subSequence(body,a));
+       int target=head+inside-body;
+       e.replace(head,tail,content);
+       setSelection(Math.max(head,Math.min(target,e.length())));return true;
+      }
       setSelection(inside);return true;
      }
      if(cursor>a&&cursor<=b+1){setSelection(a);return true;}
