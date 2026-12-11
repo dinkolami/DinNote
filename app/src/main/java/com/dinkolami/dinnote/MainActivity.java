@@ -5196,7 +5196,7 @@ public class MainActivity extends Activity {
    int actualFirst=first,actualLast=last;
    if(t instanceof android.text.Spanned){android.text.Spanned sp=(android.text.Spanned)t;actualFirst=sp.getSpanStart(this);actualLast=sp.getSpanEnd(this);}
    boolean head=start<=actualFirst,tail=end>=actualLast;
-   if(head)top+=dp(2);if(tail)bottom-=dp(2);if(bottom<=top)return;
+   if(head)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=Math.min(dp(marker.exitGap),Math.max(0,bottom-top-dp(2)));}}}if(bottom<=top)return;
    float inset=Math.min(dp(1+depth*9),Math.max(0,(right-left-dp(8))/2f));
    float l=left+inset,r=right-inset;
    android.graphics.Paint q=reusablePaint;q.reset();q.setAntiAlias(true);
