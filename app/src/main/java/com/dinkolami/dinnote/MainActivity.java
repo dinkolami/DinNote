@@ -5706,13 +5706,13 @@ public class MainActivity extends Activity {
    java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(text);
    int start=0;
    while(tables.find()){
-    addContinuousBoxReading(body,text.substring(start,tables.start()),fontSize,key);
+    addContinuousBoxReading(body,text.substring(start,tables.start()).replaceFirst("\\r?\\n$",""),fontSize,key,start>0,true);
     addSimpleTable(body,tables.group(),fontSize,key);
     start=tables.end();
     if(start<text.length()&&text.charAt(start)=='\r')start++;
     if(start<text.length()&&text.charAt(start)=='\n')start++;
    }
-   addContinuousBoxReading(body,text.substring(start),fontSize,key);
+   addContinuousBoxReading(body,text.substring(start),fontSize,key,start>0,false);
    return;
   }
   int previous=0,line=0;
@@ -5725,6 +5725,9 @@ public class MainActivity extends Activity {
   addBoxDocumentText(body,text.substring(previous),fontSize,key,line);
  }
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key){
+  addContinuousBoxReading(body,text,fontSize,key,false,false);
+ }
+ void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key,boolean afterTable,boolean beforeTable){
    if(text.trim().isEmpty())return;
    TextView continuous=text("",fontSize);
    continuous.setText(mixedReaderDirection(readerLabelText(text)));
@@ -5732,7 +5735,7 @@ public class MainActivity extends Activity {
    continuous.setGravity(Gravity.TOP);
    continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
    continuous.setTextIsSelectable(true);
-   continuous.setPadding(dp(4),dp(10),dp(4),dp(12));
+   continuous.setPadding(dp(4),dp(afterTable?0:10),dp(4),dp(beforeTable?0:12));
    applySharedTextMetrics(continuous);
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
@@ -5824,7 +5827,7 @@ public class MainActivity extends Activity {
   View.OnClickListener open=new View.OnClickListener(){long last=0;public void onClick(View v){long now=android.os.SystemClock.uptimeMillis();if(last!=0&&now-last<350){last=0;editSimpleTable(key,raw);}else last=now;}};
   table.setOnClickListener(open);
   for(int i=0;i<table.getChildCount();i++){View child=table.getChildAt(i);child.setOnClickListener(open);if(child instanceof LinearLayout){LinearLayout row=(LinearLayout)child;for(int j=0;j<row.getChildCount();j++)row.getChildAt(j).setOnClickListener(open);}}
-  LinearLayout.LayoutParams tableParams=new LinearLayout.LayoutParams(-1,-2);tableParams.setMargins(0,dp(6),0,dp(2));body.addView(table,tableParams);
+  LinearLayout.LayoutParams tableParams=new LinearLayout.LayoutParams(-1,-2);tableParams.setMargins(0,dp(4),0,dp(4));body.addView(table,tableParams);
  }
  void editSimpleTable(String key,String raw){
   editSimpleTable(key,raw,null);
