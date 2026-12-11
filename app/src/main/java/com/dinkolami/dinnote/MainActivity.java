@@ -5090,7 +5090,7 @@ public class MainActivity extends Activity {
   }
  }
  class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
-  ReadingSectionInset(){super(dp(12));}
+  ReadingSectionInset(){super(dp(16));}
  }
  class EditorSectionFrame implements android.text.style.LineBackgroundSpan {
   final ReadingSectionFrame painter=new ReadingSectionFrame(true);
@@ -5104,8 +5104,8 @@ public class MainActivity extends Activity {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
-   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(8);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(6);fm.bottom=Math.max(fm.bottom,fm.descent);}
-   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(12);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
@@ -5117,7 +5117,7 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(owner),b=sp.getSpanEnd(owner);
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
-   if(head)top+=dp(5);if(tail)bottom-=dp(2);if(bottom<=top)return;
+   if(head)top+=dp(2);if(tail)bottom-=dp(2);if(bottom<=top)return;
    float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
@@ -5126,7 +5126,7 @@ public class MainActivity extends Activity {
    path.lineTo(r,tail?bottom-rad:bottom);
    if(tail){path.quadTo(r,bottom,r-rad,bottom);path.lineTo(l+rad,bottom);path.quadTo(l,bottom,l,bottom-rad);}else path.moveTo(l,bottom);
    path.lineTo(l,head?top+rad:top);c.drawPath(path,pen);
-   if(head&&!tail)c.drawLine(l+dp(6),bottom-dp(6),r-dp(6),bottom-dp(6),pen);
+   if(head&&!tail)c.drawLine(l+dp(6),bottom-dp(3),r-dp(6),bottom-dp(3),pen);
   }
  }
  class BoxMarkerSpan extends android.text.style.ReplacementSpan {
@@ -5170,7 +5170,7 @@ public class MainActivity extends Activity {
   }
  }
  class BoxInsetSpan extends android.text.style.LeadingMarginSpan.Standard {
-  BoxInsetSpan(){super(dp(12));}
+  BoxInsetSpan(){super(dp(16));}
  }
  static final int QUOTE_BORDER=0xffbcbcbc;
  static final int QUOTE_LABEL=0xff626262;
