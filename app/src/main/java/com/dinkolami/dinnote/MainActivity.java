@@ -5092,6 +5092,7 @@ public class MainActivity extends Activity {
    if(isStandaloneReference(line)){
     value.setSpan(new QuoteSourceStyle(),start+pos,start+next,33);
     value.setSpan(new QuoteSourceAlignment(),start+pos,start+next,33);
+    if(start+next>start+pos&&value.getSpans(start+next-1,start+next,QuoteSourceInset.class).length==0)value.setSpan(new QuoteSourceInset(),start+next-1,start+next,33);
    }else if(!line.isEmpty()){
     int ar=0,latin=0;
     for(int j=0;j<line.length();j++){char ch=line.charAt(j);if(Character.isLetter(ch)){if(Character.UnicodeScript.of(ch)==Character.UnicodeScript.ARABIC)ar++;else latin++;}}
@@ -5235,8 +5236,18 @@ public class MainActivity extends Activity {
    paint.setTextSize(paint.getTextSize()*0.78f);
   }
  }
- class QuoteSourceAlignment extends android.text.style.AlignmentSpan.Standard {
+ class QuoteSourceAlignment extends android.text.style.AlignmentSpan.Standard implements android.text.style.LineHeightSpan {
   QuoteSourceAlignment(){super(android.text.Layout.Alignment.ALIGN_OPPOSITE);}
+  @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(!(t instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)t;
+   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(6);fm.top=Math.min(fm.top,fm.ascent);}
+   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+  }
+ }
+ class QuoteSourceInset extends android.text.style.ReplacementSpan {
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){return (int)Math.ceil(p.measureText(t,a,b))+dp(12);}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){c.drawText(t,a,b,x,y,p);}
  }
  class QuoteDividerSpan implements android.text.style.LineBackgroundSpan,android.text.style.LineHeightSpan {
   final int depth;final boolean explicit;
@@ -5288,6 +5299,7 @@ public class MainActivity extends Activity {
    if(isStandaloneReference(raw.substring(p,q))&&value.getSpans(start+p,start+q,QuoteSourceStyle.class).length==0){
     value.setSpan(new QuoteSourceStyle(),start+p,start+q,33);
     value.setSpan(new QuoteSourceAlignment(),start+p,start+q,33);
+    if(start+q>start+p&&value.getSpans(start+q-1,start+q,QuoteSourceInset.class).length==0)value.setSpan(new QuoteSourceInset(),start+q-1,start+q,33);
    }
    p=q+1;
   }
@@ -5316,6 +5328,7 @@ public class MainActivity extends Activity {
   if(source.end>source.start){
    value.setSpan(new QuoteSourceStyle(),start+source.start,start+source.end,33);
    value.setSpan(new QuoteSourceAlignment(),start+source.start,start+source.end,33);
+    if(start+source.end>start+source.start&&value.getSpans(start+source.end-1,start+source.end,QuoteSourceInset.class).length==0)value.setSpan(new QuoteSourceInset(),start+source.end-1,start+source.end,33);
   }
  }
  View islamicOrnamentView(final String kind){
