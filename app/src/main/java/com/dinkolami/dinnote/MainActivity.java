@@ -5120,7 +5120,7 @@ public class MainActivity extends Activity {
    if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
    if(start<=sp.getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
-   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(end>=b){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
@@ -5241,7 +5241,9 @@ public class MainActivity extends Activity {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
-   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(6);fm.top=Math.min(fm.top,fm.ascent);}
+   int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+   if(a<0||b<=a||end<=a||start>=b)return;
+   if(start<=a){fm.ascent-=dp(6);fm.top=Math.min(fm.top,fm.ascent);}
    if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
  }
@@ -5326,8 +5328,10 @@ public class MainActivity extends Activity {
   }
   styleStandaloneReferences(value,start,end);
   if(source.end>source.start){
-   value.setSpan(new QuoteSourceStyle(),start+source.start,start+source.end,33);
-   value.setSpan(new QuoteSourceAlignment(),start+source.start,start+source.end,33);
+   if(value.getSpans(start+source.start,start+source.end,QuoteSourceStyle.class).length==0){
+    value.setSpan(new QuoteSourceStyle(),start+source.start,start+source.end,33);
+    value.setSpan(new QuoteSourceAlignment(),start+source.start,start+source.end,33);
+   }
     if(start+source.end>start+source.start&&value.getSpans(start+source.end-1,start+source.end,QuoteSourceInset.class).length==0)value.setSpan(new QuoteSourceInset(),start+source.end-1,start+source.end,33);
   }
  }
@@ -5603,6 +5607,7 @@ public class MainActivity extends Activity {
   for(BoxInsetSpan span:e.getSpans(0,e.length(),BoxInsetSpan.class))e.removeSpan(span);
   for(QuoteSourceStyle span:e.getSpans(0,e.length(),QuoteSourceStyle.class))e.removeSpan(span);
   for(QuoteSourceAlignment span:e.getSpans(0,e.length(),QuoteSourceAlignment.class))e.removeSpan(span);
+  for(QuoteSourceInset span:e.getSpans(0,e.length(),QuoteSourceInset.class))e.removeSpan(span);
   for(QuoteDividerSpan span:e.getSpans(0,e.length(),QuoteDividerSpan.class))e.removeSpan(span);
   applyBoxSpans(e);
  }
