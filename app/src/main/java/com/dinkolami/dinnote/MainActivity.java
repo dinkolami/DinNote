@@ -1941,8 +1941,8 @@ public class MainActivity extends Activity {
     int usableHeight=Math.max(dp(40),pageRow.getHeight()-dp(20)-dp(96)); // Reserve an extra full text line and font-descent safety margin.
     // Use identical line spacing in the measuring layout and visible pages.
     final boolean arabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(source).find();
-    final int extraLine=prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3);
-    final float lineMultiplier=prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f;
+    final int extraLine=readerLineExtra();
+    final float lineMultiplier=readerLineMultiplier();
     TextView probe=text("",fontSize);
     
     probe.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
@@ -2311,7 +2311,7 @@ public class MainActivity extends Activity {
    out.setSpan(new PagedLectureHeadingSpan(out.subSequence(first,last).toString()),a,b,33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),a,b,33);
   }
-  if(out.length()>0&&!prefs.getBoolean("reader_wide_spacing",false))out.setSpan(new CompactLatinReadingSpan(keepLastLineDescent),0,out.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  if(out.length()>0&&readerSpacingMode()==0)out.setSpan(new CompactLatinReadingSpan(keepLastLineDescent),0,out.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   applyArabicReadingGaps(out);
   return out;
  }
@@ -2436,15 +2436,18 @@ public class MainActivity extends Activity {
    }else e.setSpan(kind==4?new android.text.style.UnderlineSpan():new android.text.style.StyleSpan(kind),a,b,33);
   }save();
  }
+ int readerSpacingMode(){return Math.max(0,Math.min(2,prefs.getInt("reader_spacing_mode",1)));}
+ int readerLineExtra(){return dp(3+readerSpacingMode());}
+ float readerLineMultiplier(){int mode=readerSpacingMode();return mode==2?1.15f:mode==1?1.075f:1.0f;}
  void showReaderSettings(String key){
   ScrollView scroll=new ScrollView(this);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(dp(16),dp(6),dp(16),dp(12));scroll.addView(panel);
   final AlertDialog[] popup=new AlertDialog[1];
   String[] headings={"SAIZ TULISAN","JARAK BARIS","TULISAN ARAB"};
-  String[][] options={{"14 sp","16 sp","18 sp","22 sp"},{"Biasa","Luas"},{"Font asal","Amiri"}};
+  String[][] options={{"14 sp","16 sp","18 sp","22 sp"},{"Biasa","Sederhana","Luas"},{"Font asal","Amiri"}};
   int font=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
-  int[] selected={font,prefs.getBoolean("reader_wide_spacing",false)?1:0,prefs.getBoolean("reader_arabic_clear_font",false)?1:0};
+  int[] selected={font,readerSpacingMode(),prefs.getBoolean("reader_arabic_clear_font",false)?1:0};
   for(int group=0;group<3;group++){
    final int g=group;
    TextView heading=text(headings[group],12);heading.setTypeface(null,android.graphics.Typeface.BOLD);
@@ -2464,7 +2467,7 @@ public class MainActivity extends Activity {
     chip.setContentDescription(options[group][index]+(active?", dipilih":""));
     chip.setOnClickListener(v->{
      if(g==0)prefs.edit().putInt("reader_font_level",choice).apply();
-     else if(g==1)prefs.edit().putBoolean("reader_wide_spacing",choice==1).apply();
+     else if(g==1)prefs.edit().putInt("reader_spacing_mode",choice).putBoolean("reader_wide_spacing",choice==2).apply();
      else prefs.edit().putBoolean("reader_arabic_clear_font",choice==1).apply();
      popup[0].dismiss();read(key);
     });
@@ -3158,8 +3161,8 @@ public class MainActivity extends Activity {
   view.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);
   view.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
   view.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
-  view.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3),
-   prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
+  view.setLineSpacing(readerLineExtra(),
+   readerLineMultiplier());
   view.setIncludeFontPadding(true);
  }
  String cleanSelectableReadingText(String raw){
@@ -3647,7 +3650,7 @@ public class MainActivity extends Activity {
   int[] readingSizes=new int[]{14,16,18,22}; // Match editor for both Nota and Maktabah.
   TextView content=text("",readingSizes[fontLevel]);content.setText(mixedReaderDirection(readerLabelText(fullReadingText)));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
   content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);collectionSelection(content,key);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
-  content.setPadding(readingSide,dp(10),readingSide,dp(12));if(prefs.getBoolean("reader_wide_spacing",false))content.setLineSpacing(dp(5),1.15f);else content.setLineSpacing(dp(3),1.0f);content.setIncludeFontPadding(true);applySharedTextMetrics(content);
+  content.setPadding(readingSide,dp(10),readingSide,dp(12));content.setLineSpacing(readerLineExtra(),readerLineMultiplier());content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
   boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find();
@@ -3802,7 +3805,7 @@ public class MainActivity extends Activity {
     TextView page=text("",readingSizes[fontLevel]);page.setText(halves[i]);applySharedTextMetrics(page);page.setTextColor(0xff303c43);
     page.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);page.setTextIsSelectable(true);collectionSelection(page,key);
     page.setGravity(Gravity.TOP);page.setPadding(dp(10),dp(8),dp(10),dp(8));
-    page.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
+    page.setLineSpacing(readerLineExtra(),readerLineMultiplier());
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
     if(i==1)lp.leftMargin=dp(4);
     columns.addView(page,lp);
@@ -3902,7 +3905,7 @@ public class MainActivity extends Activity {
      valueView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);valueView.setTextIsSelectable(true);collectionSelection(valueView,key);
      valueView.setGravity((arabicHeading?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);
      valueView.setPadding(dp(1),0,dp(1),0);
-     valueView.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);
+     valueView.setLineSpacing(readerLineExtra(),readerLineMultiplier());
      itemRow.addView(valueView,new LinearLayout.LayoutParams(0,-2,1));
      if(arabicHeading)itemRow.addView(medallion,medalParams);
      if(marker.equals("•")){ final TextView bulletText=valueView; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(layout.getLineCount()-1))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f-(arabicHeading?dp(8):0));}); }
@@ -3986,8 +3989,8 @@ public class MainActivity extends Activity {
      if(line.trim().isEmpty()){View paragraphGap=new View(this);readingRows.addView(paragraphGap,new LinearLayout.LayoutParams(-1,dp(8)));continue;}
      TextView paragraph=text("",readingSizes[fontLevel]);paragraph.setText(mixedReaderDirection(readerLabelText(line)));applySharedTextMetrics(paragraph);
      paragraph.setTextColor(0xff303c43);paragraph.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-     paragraph.setTextIsSelectable(!cleanReading);if(!cleanReading)collectionSelection(paragraph,key);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setIncludeFontPadding(false);paragraph.setPadding(dp(4),0,dp(4),prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3));
-     paragraph.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);readingRows.addView(paragraph);
+     paragraph.setTextIsSelectable(!cleanReading);if(!cleanReading)collectionSelection(paragraph,key);if(cleanReading)paragraph.setOnClickListener(v->markLectureParagraph(paragraph));paragraph.setIncludeFontPadding(false);paragraph.setPadding(dp(4),0,dp(4),readerLineExtra());
+     paragraph.setLineSpacing(readerLineExtra(),readerLineMultiplier());readingRows.addView(paragraph);
     }
    }
   }
@@ -4887,7 +4890,7 @@ public class MainActivity extends Activity {
   });
   editor.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);editor.setGravity(Gravity.TOP|Gravity.START);editor.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);editor.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);editor.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);editor.setTextSize(new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]);editor.setTextColor(0xff30343b);editor.setCursorVisible(true);
   // Preserve the system caret drawable; custom GradientDrawable cursors were invisible on device.
-  editor.setPadding(dp(16),dp(10),dp(16),dp(12));editor.setLineSpacing(prefs.getBoolean("reader_wide_spacing",false)?dp(5):dp(3),prefs.getBoolean("reader_wide_spacing",false)?1.15f:1.0f);editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
+  editor.setPadding(dp(16),dp(10),dp(16),dp(12));editor.setLineSpacing(readerLineExtra(),readerLineMultiplier());editor.setIncludeFontPadding(true);applySharedTextMetrics(editor);editor.setHint(maktabah?"Tulis kandungan kitab di sini…":"Tulis nota di sini…");editor.setContentDescription(maktabah?"Kandungan kitab":"Kandungan nota");editor.setBackground(editorPaperBackground(editor.hasFocus()));editor.setOnFocusChangeListener((v,focused)->v.setBackground(editorPaperBackground(focused)));editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);LinearLayout formatBar=new LinearLayout(this);
   formatBar.setTag("editor_format_toolbar");
   formatBar.setGravity(Gravity.CENTER_VERTICAL);
   formatBar.setPadding(dp(5),dp(2),dp(5),dp(2));
@@ -8849,7 +8852,7 @@ public class MainActivity extends Activity {
        (!(value instanceof Number)||((Number)value).doubleValue()%1!=0||
         ((Number)value).doubleValue()<0||((Number)value).doubleValue()>3))
      throw new java.io.IOException("Saiz font dalam sandaran tidak sah; data sedia ada tidak diubah");
-    if((key.equals("reader_two_columns")||key.equals("reader_wide_spacing")||
+    if((key.equals("reader_two_columns")||key.equals("reader_wide_spacing")||key.equals("reader_spacing_mode")||
         key.equals("reader_clean_mode")||key.equals("reader_swipe_mode"))&&!(value instanceof Boolean))
      throw new java.io.IOException("Tetapan bacaan dalam sandaran tidak sah; data sedia ada tidak diubah");
     // Validate types of known settings to prevent runtime ClassCastException after restore.
