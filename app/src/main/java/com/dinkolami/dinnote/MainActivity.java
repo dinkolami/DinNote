@@ -4700,8 +4700,11 @@ public class MainActivity extends Activity {
      }
     }
     for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
-     if(box.closed&&(cursor==box.closeEnd||cursor==box.end||(cursor==box.end+1&&cursor<=e.length()&&e.charAt(cursor-1)=='\n'))){
-      unwrapBox(this,box);return true;
+     if(box.closed&&cursor>=box.bodyEnd&&cursor<=box.end){
+      int inside=box.bodyEnd;
+      if(inside>box.bodyStart&&e.charAt(inside-1)=='\n')inside--;
+      if(inside>box.bodyStart&&e.charAt(inside-1)=='\r')inside--;
+      setSelection(inside);return true;
      }
     }
     java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(e);
@@ -5139,12 +5142,19 @@ public class MainActivity extends Activity {
    if(head&&!tail)c.drawLine(l+dp(6),bottom-dp(3),r-dp(6),bottom-dp(3),pen);
   }
  }
- class BoxMarkerSpan extends android.text.style.ReplacementSpan {
+ class BoxMarkerSpan extends android.text.style.ReplacementSpan implements android.text.style.LineHeightSpan {
+  @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(!title.isEmpty()||!(t instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)t;
+   int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+   if(start!=a||end>b+2)return;
+   fm.ascent=-dp(4);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
+  }
   final String title;final int ink;final boolean quote;
   BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
   String displayTitle(){int split=title.indexOf(" · ");String label=split<0?title:title.substring(split+3);return label.equals("Do'a")?"Doa":label;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   if(fm!=null){int h=dp(title.isEmpty()?5:20);fm.ascent=-h;fm.top=-h;fm.descent=dp(4);fm.bottom=fm.descent;}
+   if(fm!=null){int h=dp(title.isEmpty()?4:20);fm.ascent=-h;fm.top=-h;fm.descent=title.isEmpty()?0:dp(4);fm.bottom=fm.descent;}
    android.graphics.Paint q=new android.graphics.Paint(p);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(13));
    return title.isEmpty()?1:Math.round(q.measureText(displayTitle()))+dp(38);
   }
