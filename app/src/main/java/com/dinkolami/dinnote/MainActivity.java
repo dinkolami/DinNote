@@ -4674,6 +4674,12 @@ public class MainActivity extends Activity {
      if(cursor==b+1&&cursor<e.length()&&e.charAt(cursor)=='\n'&&e.charAt(b)=='\n'){
       e.delete(cursor,cursor+1);setSelection(cursor);return true;
      }
+     if(e.subSequence(a,b).toString().trim().equals("---TAMAT---")&&cursor>=a&&cursor<=b+1){
+      int inside=a;
+      if(inside>0&&e.charAt(inside-1)=='\n')inside--;
+      if(inside>0&&e.charAt(inside-1)=='\r')inside--;
+      setSelection(inside);return true;
+     }
      if(cursor>a&&cursor<=b+1){setSelection(a);return true;}
      if(cursor==a&&a>0){setSelection(a-1);return true;}
      if(cursor==b&&b>a){setSelection(a);return true;}
