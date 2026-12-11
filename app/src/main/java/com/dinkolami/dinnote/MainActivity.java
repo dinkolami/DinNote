@@ -5150,7 +5150,7 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(owner),b=sp.getSpanEnd(owner);
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
-   if(head)top+=dp(2);if(tail)bottom-=dp(2);if(bottom<=top)return;
+   if(head)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=dp(marker.exitGap);}}}if(bottom<=top)return;
    float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
@@ -5168,13 +5168,15 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;
    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
    if(start!=a||end>b+2)return;
-   fm.ascent=-dp(4);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
+   fm.ascent=-dp(4+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
+  final int exitGap;
   final String title;final int ink;final boolean quote;
-  BoxMarkerSpan(String t,int i,boolean plainLabel){title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
+  BoxMarkerSpan(String t,int i,boolean plainLabel){this(t,i,plainLabel,0);}
+  BoxMarkerSpan(String t,int i,boolean plainLabel,int gap){exitGap=gap;title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
   String displayTitle(){int split=title.indexOf(" · ");String label=split<0?title:title.substring(split+3);return label.equals("Do'a")?"Doa":label;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   if(fm!=null){int h=dp(title.isEmpty()?4:20);fm.ascent=-h;fm.top=-h;fm.descent=title.isEmpty()?0:dp(4);fm.bottom=fm.descent;}
+   if(fm!=null){int h=dp(title.isEmpty()?4+exitGap:20);fm.ascent=-h;fm.top=-h;fm.descent=title.isEmpty()?0:dp(4);fm.bottom=fm.descent;}
    android.graphics.Paint q=new android.graphics.Paint(p);q.setTypeface(android.graphics.Typeface.DEFAULT);q.setTextSize(dp(13));
    return title.isEmpty()?1:Math.round(q.measureText(displayTitle()))+dp(38);
   }
@@ -5223,7 +5225,6 @@ public class MainActivity extends Activity {
  }
  void applyReaderBoxExitGaps(android.text.SpannableStringBuilder value){
   java.util.TreeSet<Integer> ends=new java.util.TreeSet<>();
-  for(NoteBoxes.Box box:NoteBoxes.parse(value.toString()).boxes)if(box.closed)ends.add(box.end);
   for(ReadingSectionFrame frame:value.getSpans(0,value.length(),ReadingSectionFrame.class)){
    int end=value.getSpanEnd(frame);
    if(end>=0&&end<value.length()&&value.charAt(end)=='\n')end++;
@@ -5300,7 +5301,10 @@ public class MainActivity extends Activity {
    int ink=legacyBoxInk(box.kind);
    String label=boxLabel(box);
    value.setSpan(new BoxMarkerSpan(label,ink,plainFrame),box.start,box.headEnd,33);
-   if(box.closed)value.setSpan(new BoxMarkerSpan("",ink,plainFrame),box.bodyEnd,box.closeEnd,33);
+   if(box.closed){
+    boolean gap=box.end<value.length()&&!Character.isWhitespace(value.charAt(box.end))&&value.charAt(box.end)!='-';
+    value.setSpan(new BoxMarkerSpan("",ink,plainFrame,gap?5:0),box.bodyEnd,box.closeEnd,33);
+   }
    if(tail>box.start)value.setSpan(new BoxBodySpan(box,legacyBoxBackground(box.kind),ink,tail),box.start,tail,33);
    int insetStart=box.start;
    if(insetStart<box.bodyEnd)value.setSpan(new BoxInsetSpan(),insetStart,box.bodyEnd,33);
