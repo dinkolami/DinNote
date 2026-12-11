@@ -2457,7 +2457,8 @@ public class MainActivity extends Activity {
    row.setBackground(rounded(0xfff7faf8,0xffdce5df,12));panel.addView(row,new LinearLayout.LayoutParams(-1,dp(48)));
    for(int index=0;index<options[group].length;index++){
     final int choice=index;boolean active=selected[group]==index;
-    TextView chip=text(options[group][index],group==0?12:13);
+    TextView chip=text(options[group][index],group==0?12:(group==1&&index==1?11:13));
+    if(group==1&&index==1)chip.setPadding(0,0,0,0);
     chip.setGravity(Gravity.CENTER);chip.setSingleLine(true);
     chip.setTextColor(active?0xff566a70:0xff56665d);
     if(active)chip.setTypeface(null,android.graphics.Typeface.BOLD);
