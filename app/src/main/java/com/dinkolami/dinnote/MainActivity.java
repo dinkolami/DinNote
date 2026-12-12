@@ -2310,11 +2310,13 @@ public class MainActivity extends Activity {
    if(first>=last||(richMask(out,first,last)&android.graphics.Typeface.BOLD)==0)continue;
    // A capsule must occupy one uniform metric run, including the hash marker.
    // Otherwise Android may draw the same ReplacementSpan once per bold/plain run.
-   for(android.text.style.StyleSpan style:out.getSpans(a,b,android.text.style.StyleSpan.class)){
+   for(android.text.style.MetricAffectingSpan style:out.getSpans(a,b,android.text.style.MetricAffectingSpan.class)){
     int sa=out.getSpanStart(style),sb=out.getSpanEnd(style),flags=out.getSpanFlags(style);
+    if(sa>=b||sb<=a)continue;
     out.removeSpan(style);
-    if(sa<a)out.setSpan(new android.text.style.StyleSpan(style.getStyle()),sa,a,flags);
-    if(sb>b)out.setSpan(new android.text.style.StyleSpan(style.getStyle()),b,sb,flags);
+    // Preserve formatting outside the capsule; its own paint handles the entire title.
+    if(sa<a)out.setSpan(android.text.style.CharacterStyle.wrap(style),sa,a,flags);
+    if(sb>b)out.setSpan(android.text.style.CharacterStyle.wrap(style),b,sb,flags);
    }
    out.setSpan(new PagedLectureHeadingSpan(out.subSequence(first,last).toString()),a,b,33);
    out.setSpan(new HeadingDividerSpan(),a,b,33);
