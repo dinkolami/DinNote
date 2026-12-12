@@ -3326,7 +3326,7 @@ public class MainActivity extends Activity {
     String content=source.substring(ends.get(i),i+1<starts.size()?starts.get(i+1):source.length()).trim();
     if(content.isEmpty())continue;
     if(combined.length()>0)combined.append("\n\n");
-    combined.append("#").append(names.get(i).trim()).append("\n").append(content);
+    combined.append("#<b>").append(names.get(i).trim()).append("</b>\n").append(content);
    }
    renderBoxReading(body,combined.toString(),size,key);
    return;
