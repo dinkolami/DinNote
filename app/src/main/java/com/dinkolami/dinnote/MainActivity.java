@@ -2318,7 +2318,6 @@ public class MainActivity extends Activity {
    }
    out.setSpan(new PagedLectureHeadingSpan(out.subSequence(first,last).toString()),a,b,33);
    out.setSpan(new HeadingDividerSpan(),a,b,33);
-   out.setSpan(new HeadingDividerSpan(),a,b,33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),a,b,33);
   }
   if(out.length()>0&&readerSpacingMode()==0)out.setSpan(new CompactLatinReadingSpan(keepLastLineDescent),0,out.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -5066,15 +5065,6 @@ public class MainActivity extends Activity {
    rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
    android.graphics.Paint heading=new android.graphics.Paint(paint);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
    float center=baseline+(heading.ascent()+heading.descent())/2f;
-   canvas.drawLine(left,center,right,center,rule);
-  }
- }
- class HeadingDividerSpan implements android.text.style.LineBackgroundSpan {
-  @Override public void drawBackground(android.graphics.Canvas canvas,android.graphics.Paint paint,int left,int right,int top,int baseline,int bottom,CharSequence text,int start,int end,int lineNumber){
-   android.graphics.Paint rule=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-   rule.setColor(0xff9bbda9);rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
-   android.graphics.Paint label=new android.graphics.Paint(paint);label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);label.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
-   float center=baseline+(label.ascent()+label.descent())/2f;
    canvas.drawLine(left,center,right,center,rule);
   }
  }
