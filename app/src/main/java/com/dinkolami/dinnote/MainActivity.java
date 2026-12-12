@@ -7645,11 +7645,12 @@ public class MainActivity extends Activity {
    final int position=n;
    org.json.JSONObject item=entries.optJSONObject(n);if(item==null)continue;
    LinearLayout block=new LinearLayout(this);block.setOrientation(1);block.setPadding(dp(n==editing?2:8),dp(12),dp(n==editing?2:8),dp(12));body.addView(block);blocks.add(block);positions.add(n);
-   if(continuous&&editing<0){block.setBackground(rounded(0xfffdfefe,0xffdce5df,10));LinearLayout.LayoutParams cardParams=(LinearLayout.LayoutParams)block.getLayoutParams();cardParams.bottomMargin=dp(8);block.setLayoutParams(cardParams);}
+   if(continuous&&editing<0){block.setPadding(dp(8),dp(3),dp(8),dp(6));block.setBackground(rounded(0xfffcfdfa,0xffdce5dc,10));LinearLayout.LayoutParams cardParams=(LinearLayout.LayoutParams)block.getLayoutParams();cardParams.bottomMargin=dp(8);block.setLayoutParams(cardParams);}
    if(n==index)target=block;
    if(n==editing){inlineMatanEditor(key,n,block,fixedToolbar);continue;}
    LinearLayout header=reading?new LinearLayout(this):bottomActions;header.setGravity(Gravity.CENTER_VERTICAL);
-   if(reading){TextView title=text((continuous?String.format(java.util.Locale.ROOT,"%02d",n+1):(n+1)+".")+" "+item.optString("title"),continuous?20:14);title.setTextColor(0xff222222);title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);block.addView(title,0,new LinearLayout.LayoutParams(-1,-2));}
+   if(reading&&!continuous){TextView title=text((n+1)+". "+item.optString("title"),14);title.setTextColor(0xff222222);title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);block.addView(title,0,new LinearLayout.LayoutParams(-1,-2));}
+   if(continuous&&editing<0){boolean green=n%2==0;LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);block.addView(tools);TextView serial=text(String.format(java.util.Locale.US,"%02d",n+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(green?0xff47745d:0xff92743b);serial.setPadding(0,0,dp(6),0);tools.addView(serial,new LinearLayout.LayoutParams(-2,-2));TextView label=text(item.optString("title"),12);label.setTextColor(0xff748078);tools.addView(label,new LinearLayout.LayoutParams(0,-2,1));TextView mastery=text("",18);mastery.setGravity(Gravity.CENTER);mastery.setIncludeFontPadding(false);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{try{int next=(item.optInt("mastery",0)+1)%3;item.put("mastery",next);prefs.edit().putString(key,entries.toString()).apply();updateMyNoteMastery(mastery,next);}catch(org.json.JSONException ignored){}});View more=action("⋮",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Edit matan","Edit syarah Melayu","Edit syarah Arab","Edit nota","Susun / padam matan"},(d,w)->{if(w==4)manageDutPages(key,position);else{prefs.edit().putInt("matan_edit_field_"+key,w).apply();editMatanEntry(key,position);}}).show());more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);View accent=new View(this);accent.setBackgroundColor(green?0xfffd8c73:0xff00b0ff);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));block.addView(accent,ap);}
    LinearLayout content=new LinearLayout(this);content.setOrientation(1);block.addView(content);
    LinearLayout original=new LinearLayout(this);original.setOrientation(1);content.addView(original);
    TextView arabic=matanReadingText(item.optString("arabic"),true);original.addView(arabic);
@@ -7665,7 +7666,8 @@ public class MainActivity extends Activity {
     LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);block.addView(tools);
     TextView toggle=text("Huraian  ⌄",14);toggle.setTextColor(0xff216e4e);toggle.setPadding(dp(8),dp(10),dp(8),dp(10));tools.addView(toggle,new LinearLayout.LayoutParams(0,-2,1));
     toggle.setOnClickListener(v->{boolean open=panels[1].getVisibility()!=View.VISIBLE;for(int j=1;j<4;j++)panels[j].setVisibility(open?View.VISIBLE:View.GONE);toggle.setText(open?"Huraian  ⌃":"Huraian  ⌄");});
-    matanAction("⋮","Pilihan matan",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Edit matan","Edit syarah Melayu","Edit syarah Arab","Edit nota","Susun / padam matan"},(d,w)->{if(w==4)manageDutPages(key,position);else{prefs.edit().putInt("matan_edit_field_"+key,w).apply();editMatanEntry(key,position);}}).show());
+    for(TextView field:new TextView[]{arabic,translation}){field.setTextColor(0xff303c43);field.setPadding(dp(4),dp(4),dp(4),0);applySharedTextMetrics(field);}
+    toggle.setPadding(dp(4),dp(4),dp(4),dp(4));
     continue;
    }
    final int[] active={reading?0:Math.max(0,Math.min(3,prefs.getInt("matan_active_section_"+key,0)))};TextView[] buttons=new TextView[4];
@@ -7710,6 +7712,7 @@ public class MainActivity extends Activity {
    });
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,matanScrollTop(jump,body)));
+  if(continuous&&editing<0){page.setPadding(dp(12),0,dp(12),dp(12));indexTitle.setVisibility(View.GONE);page.setBackgroundColor(android.graphics.Color.TRANSPARENT);mountTafsirPage(bookTitle,page,()->leaveMatanIndex());return;}
   tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else leaveMatanIndex();};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(dutPageFrame(page,editing<0&&prefs.getBoolean("dut_note_bg",false)),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
  int matanScrollTop(View child,View ancestor){int top=0;View current=child;while(current!=ancestor){top+=current.getTop();if(!(current.getParent() instanceof View))break;current=(View)current.getParent();}return top;}
