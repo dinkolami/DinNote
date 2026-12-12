@@ -378,17 +378,17 @@ public class MainActivity extends Activity {
  void showMyNoteActionGrid(java.util.function.IntConsumer callback){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(16),dp(16),dp(16));
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
-  String[] labels={"Salin ke MyNote","Buka sumber","Naik","Turun","Edit kutipan","Padam perenggan"};
+  String[] labels={"Salin ke MyNote","Buka sumber","Naik","Turun","Edit","Padam"};
   String[] icons={"▢","↗","↑","↓","✎","×"};
   int[] choices={0,3,1,2,5,4};
   for(int row=0;row<3;row++){
-   LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);
+   LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);line.setBaselineAligned(false);
    LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);if(row>0)rp.topMargin=dp(8);panel.addView(line,rp);
    for(int col=0;col<2;col++){
     int i=row*2+col;boolean danger=i==5;final int choice=choices[i];
     TextView tile=blockActionTile(icons[i],labels[i],danger?0xfffbefed:0xffedf4ef,danger?0xffd8b6b0:0xffaec8b9,danger?0xffb34b40:0xff216e4e);
     tile.setTextSize(13);tile.setPadding(dp(4),0,dp(4),0);
-    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(82),1);if(col==0)lp.rightMargin=dp(4);else lp.leftMargin=dp(4);line.addView(tile,lp);
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(60),1);if(col==0)lp.rightMargin=dp(4);else lp.leftMargin=dp(4);line.addView(tile,lp);
     tile.setOnClickListener(v->{dialog.dismiss();callback.accept(choice);});
    }
   }
