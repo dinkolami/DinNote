@@ -1828,6 +1828,7 @@ public class MainActivity extends Activity {
    while(headings.find()){
     int start=headings.start(),end=headings.end();
     source.setSpan(new PagedLectureHeadingSpan(headings.group(1).trim()),start,end,33);
+    source.setSpan(new HeadingDividerSpan(),start,end,33);
     source.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),start,end,33);
    }
   }
@@ -2316,6 +2317,7 @@ public class MainActivity extends Activity {
     if(sb>b)out.setSpan(new android.text.style.StyleSpan(style.getStyle()),b,sb,flags);
    }
    out.setSpan(new PagedLectureHeadingSpan(out.subSequence(first,last).toString()),a,b,33);
+   out.setSpan(new HeadingDividerSpan(),a,b,33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),a,b,33);
   }
   if(out.length()>0&&readerSpacingMode()==0)out.setSpan(new CompactLatinReadingSpan(keepLastLineDescent),0,out.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -5055,6 +5057,16 @@ public class MainActivity extends Activity {
        trace.moveTo(8,11);trace.lineTo(24,11);trace.moveTo(8,15);trace.lineTo(24,15);trace.moveTo(8,19);trace.lineTo(19,19);
       }
       canvas.drawPath(trace,p);
+ }
+ class HeadingDividerSpan implements android.text.style.LineBackgroundSpan {
+  @Override public void drawBackground(android.graphics.Canvas canvas,android.graphics.Paint paint,int left,int right,int top,int baseline,int bottom,CharSequence text,int start,int end,int lineNumber){
+   android.graphics.Paint rule=new android.graphics.Paint(paint);
+   rule.setAntiAlias(true);rule.setColor(0xff9bbda9);rule.setStyle(android.graphics.Paint.Style.STROKE);
+   rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
+   android.graphics.Paint heading=new android.graphics.Paint(paint);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
+   float center=baseline+(heading.ascent()+heading.descent())/2f;
+   canvas.drawLine(left,center,right,center,rule);
+  }
  }
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
   final String title;
