@@ -256,7 +256,19 @@ public class MainActivity extends Activity {
  }
  void blockActions(View block){
   String raw=collectionBlocks.get(block),source=collectionBlockSources.get(block);if(raw==null)return;
-  new AlertDialog.Builder(this).setItems(new String[]{"Salin","MyNote"},(d,w)->{if(w==1)collectionAddFormatted(source,raw,true);else{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));}}).setNegativeButton("Batal",null).show();
+  LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setPadding(dp(16),dp(18),dp(16),dp(4));
+  TextView copy=blockActionTile("▢","Salin",0xffeaf3ed,0xff9bbda9,0xff216e4e);
+  TextView note=blockActionTile("☆","MyNote",0xfffaf3e2,0xffc5ae76,0xff806322);
+  LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(82),1);left.setMargins(0,0,dp(5),0);
+  LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(82),1);right.setMargins(dp(5),0,0,0);
+  actions.addView(copy,left);actions.addView(note,right);
+  AlertDialog dialog=new AlertDialog.Builder(this).setView(actions).setNegativeButton("Batal",null).create();
+  copy.setOnClickListener(v->{dialog.dismiss();android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));});
+  note.setOnClickListener(v->{dialog.dismiss();collectionAddFormatted(source,raw,true);});
+  dialog.show();
+ }
+ TextView blockActionTile(String icon,String label,int fill,int border,int ink){
+  TextView tile=text(icon+"\n"+label,16);tile.setGravity(Gravity.CENTER);tile.setTextColor(ink);tile.setTypeface(null,android.graphics.Typeface.BOLD);tile.setBackground(rounded(fill,border,12));tile.setContentDescription(label);return tile;
  }
  String collectionBlockAt(View v){while(v!=null){String raw=collectionBlocks.get(v);if(raw!=null)return raw;android.view.ViewParent parent=v.getParent();v=parent instanceof View?(View)parent:null;}return null;}
  void collectionChoose(TextView t,String source,String value){
