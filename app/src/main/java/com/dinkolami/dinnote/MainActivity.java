@@ -7684,7 +7684,7 @@ public class MainActivity extends Activity {
    android.widget.SeekBar slider=new android.widget.SeekBar(this);slider.setMax(reading?1000:Math.max(0,count-1));slider.setProgress(reading?0:index);slider.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff1684bd));slider.setThumbTintList(android.content.res.ColorStateList.valueOf(0xff1684bd));slider.setContentDescription("Kedudukan bacaan");navigation.addView(slider,new LinearLayout.LayoutParams(0,dp(40),1));
    final boolean[] dragging={false};
    slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(android.widget.SeekBar b){dragging[0]=true;}public void onProgressChanged(android.widget.SeekBar b,int progress,boolean user){if(user&&reading)scroll.scrollTo(0,Math.round(Math.max(0,body.getHeight()-scroll.getHeight())*progress/1000f));}public void onStopTrackingTouch(android.widget.SeekBar b){dragging[0]=false;if(!reading&&count>0&&b.getProgress()!=index)showMatanBook(key,b.getProgress());}});
-   if(reading)scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{int range=Math.max(0,body.getHeight()-scroll.getHeight());if(!dragging[0])slider.setProgress(range==0?0:Math.round(1000f*y/range));int pos=0;for(int k=0;k<blocks.size();k++){if(blocks.get(k).getTop()>y+dp(12))break;pos=positions.get(k);}int previous=visibleIndex[0];visibleIndex[0]=pos;org.json.JSONObject item=entries.optJSONObject(pos);if(previous!=pos)recordMatanRead(key,pos,item,0);String title=item==null?"":item.optString("title");indexTitle.setText(bookTitle+" — "+(pos+1)+". "+(title.isEmpty()?dutLabels(key)[7]:title));});
+   if(reading)scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{int range=Math.max(0,body.getHeight()-scroll.getHeight());if(!dragging[0])slider.setProgress(range==0?0:Math.round(1000f*y/range));int pos=0;for(int k=0;k<blocks.size();k++){if(matanScrollTop(blocks.get(k),body)>y+dp(12))break;pos=positions.get(k);}int previous=visibleIndex[0];visibleIndex[0]=pos;org.json.JSONObject item=entries.optJSONObject(pos);if(previous!=pos)recordMatanRead(key,pos,item,0);String title=item==null?"":item.optString("title");indexTitle.setText(bookTitle+" — "+(pos+1)+". "+(title.isEmpty()?dutLabels(key)[7]:title));});
    TextView zoom=matanAction("matan-size","Saiz bacaan: sekali besar, dua kali kecil",navigation,()->{});
    final android.os.Handler zoomHandler=new android.os.Handler(android.os.Looper.getMainLooper());
    final Runnable enlarge=()->changeDutReadingSize(body,1);
@@ -7695,9 +7695,24 @@ public class MainActivity extends Activity {
    matanAction("☰",dutLabels(key)[6],navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
    matanAction("+","Tambah "+dutLabels(key)[7],navigation,()->dutAddPage(key,visibleIndex[0],count));
   }
-  final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,jump.getTop()));
+  if(continuous&&editing<0){
+   final int[] columns={1};
+   body.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+    int desired=(r-l)>=dp(440)?2:1;if(desired==columns[0])return;
+    final int anchor=visibleIndex[0];columns[0]=desired;
+    body.post(()->{if(!body.isAttachedToWindow())return;
+     for(View card:blocks){android.view.ViewGroup parent=(android.view.ViewGroup)card.getParent();if(parent!=null)parent.removeView(card);}
+     for(int k=body.getChildCount()-1;k>=0;k--)if("matan_scroll_row".equals(body.getChildAt(k).getTag()))body.removeViewAt(k);
+     LinearLayout row=null;
+     for(int k=0;k<blocks.size();k++){View card=blocks.get(k);if(desired==1){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);body.addView(card,k,lp);}else{if(k%2==0){row=new LinearLayout(this);row.setTag("matan_scroll_row");row.setGravity(Gravity.TOP);body.addView(row,k/2,new LinearLayout.LayoutParams(-1,-2));}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),dp(8));row.addView(card,lp);if(k==blocks.size()-1&&k%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));}}
+     scroll.post(()->{int at=positions.indexOf(anchor);if(at>=0)scroll.scrollTo(0,matanScrollTop(blocks.get(at),body));});
+    });
+   });
+  }
+  final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,matanScrollTop(jump,body)));
   tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else leaveMatanIndex();};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(dutPageFrame(page,editing<0&&prefs.getBoolean("dut_note_bg",false)),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
+ int matanScrollTop(View child,View ancestor){int top=0;View current=child;while(current!=ancestor){top+=current.getTop();if(!(current.getParent() instanceof View))break;current=(View)current.getParent();}return top;}
  LinearLayout dutPageFrame(LinearLayout page){return dutPageFrame(page,false);}
  LinearLayout dutPageFrame(LinearLayout page,boolean noteBg){
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(6),dp(6),dp(6),dp(6));outer.setBackgroundColor(0xffffffff);
