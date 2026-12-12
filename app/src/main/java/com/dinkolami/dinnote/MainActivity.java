@@ -3680,7 +3680,7 @@ public class MainActivity extends Activity {
   TextView title=text(heading,20);title.setMaxLines(Integer.MAX_VALUE);
   // Preserve complete long titles, including multi-line Arabic, without clipping.
   title.setEllipsize(null);title.setLineSpacing(dp(2),1.05f);
-  // Minimal GitHub-inspired heading: no surrounding box, just a slim emerald rule.
+  // Minimal heading with inset divider and three centered diamonds.
   title.setBackgroundColor(Color.TRANSPARENT);
   title.setTextColor(0xff344054);title.setTypeface(null,android.graphics.Typeface.BOLD);
   title.setPadding(dp(12),dp(5),dp(8),dp(5));
@@ -3692,19 +3692,31 @@ public class MainActivity extends Activity {
     final android.graphics.Paint titleRulePaint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     @Override protected void dispatchDraw(android.graphics.Canvas canvas){
      super.dispatchDraw(canvas);
-     View rule=getChildAt(0);if(rule==null)return;
-     titleRulePaint.setColor(0xffb8c2be);titleRulePaint.setStrokeWidth(dp(1));
-     float y=rule.getBottom()-dp(1)*0.5f;
-     canvas.drawLine(rule.getLeft()+rule.getWidth()/2f,y,getWidth()-getPaddingRight(),y,titleRulePaint);
+     float density=getResources().getDisplayMetrics().density;
+     float left=getPaddingLeft(),right=getWidth()-getPaddingRight(),center=(left+right)/2f;
+     float y=getHeight()-6*density;
+     float gap=21*density;
+     if(right-left<2*gap)return;
+     titleRulePaint.setStrokeWidth(density);
+     titleRulePaint.setColor(0xffafc1b6);
+     canvas.drawLine(left,y,center-gap,y,titleRulePaint);
+     canvas.drawLine(center+gap,y,right,y,titleRulePaint);
+     titleRulePaint.setColor(0xffffffff);
+     canvas.drawLine(left,y+density,center-gap,y+density,titleRulePaint);
+     canvas.drawLine(center+gap,y+density,right,y+density,titleRulePaint);
+     for(int i=-1;i<=1;i++){
+      float x=center+i*12*density, size=(i==0?5f:2.5f)*density;
+      android.graphics.Path diamond=new android.graphics.Path();
+      diamond.moveTo(x,y-size);diamond.lineTo(x+size,y);diamond.lineTo(x,y+size);diamond.lineTo(x-size,y);diamond.close();
+      titleRulePaint.setColor(i==0?0xff216e4e:0xfffd8c73);
+      canvas.drawPath(diamond,titleRulePaint);
+     }
     }
    };titleRow.setOrientation(LinearLayout.HORIZONTAL);
    titleRow.setGravity(Gravity.CENTER_VERTICAL);
-   titleRow.setPadding(dp(12),dp(3),dp(8),dp(5));
-   View emeraldRule=new View(this);emeraldRule.setBackground(rounded(0xff216e4e,0xff216e4e,2));
-   LinearLayout.LayoutParams ruleParams=new LinearLayout.LayoutParams(dp(3),-1);
-   titleRow.addView(emeraldRule,ruleParams);
+   titleRow.setPadding(dp(12),dp(3),dp(8),dp(12));
    titleRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-   if(isLectureTemplate(fullReadingText)&&!fullReadingText.contains(" || ")){deferredLectureTitle=titleRow;titleRow.setPadding(dp(12),0,dp(8),dp(2));title.setPadding(dp(12),dp(2),dp(8),dp(2));}else body.addView(titleRow);
+   if(isLectureTemplate(fullReadingText)&&!fullReadingText.contains(" || ")){deferredLectureTitle=titleRow;titleRow.setPadding(dp(12),0,dp(8),dp(12));title.setPadding(dp(12),dp(2),dp(8),dp(2));}else body.addView(titleRow);
   }
   String firstReadingLine=fullReadingText.split("\\R",2)[0].trim();
   if(!cleanReading&&firstReadingLine.matches("(?i)^(bab|الفصل|باب)\\b.*")&&firstReadingLine.length()<110){
