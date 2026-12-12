@@ -3493,18 +3493,6 @@ public class MainActivity extends Activity {
    }else getWindow().getDecorView().setSystemUiVisibility(5894);
   }else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(!cleanReading){
-  final Button[] pinControl={null};
-  pinControl[0]=action("📌",bar,()->{
-   boolean pinned=prefs.getBoolean("pinned_"+key,false);
-   prefs.edit().putBoolean("pinned_"+key,!pinned).putLong("pinned_at_"+key,!pinned?System.currentTimeMillis():0L).apply();
-   pinControl[0].setAlpha(!pinned?1f:0.55f);
-   pinControl[0].setContentDescription(!pinned?"Buka sematan":"Semat");
-   Toast.makeText(this,pinned?"Sematan dibuang":"Disemat",Toast.LENGTH_SHORT).show();
-  });
-  pinControl[0].setAlpha(prefs.getBoolean("pinned_"+key,false)?1f:0.55f);
-  pinControl[0].setContentDescription(prefs.getBoolean("pinned_"+key,false)?"Buka sematan":"Semat");
-  pinControl[0].setMinWidth(dp(30));pinControl[0].setMinimumWidth(dp(30));pinControl[0].setPadding(dp(3),0,dp(3),0);
-  pinControl[0].setBackground(rounded(0xfffffefd,0xffd4ddd7,7));
   if(availableReaderWidthDp<500||!prefs.getBoolean("reader_swipe_mode",false)){
    Button readerTop=action("⤒",bar,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);});readerTop.setContentDescription("Go Top — awal bacaan");readerTop.setMinWidth(dp(30));readerTop.setMinimumWidth(dp(30));readerTop.setPadding(dp(3),0,dp(3),0);
    Button readerBottom=action("⤓",bar,()->{if(readerScroll!=null&&readerScroll.getChildCount()>0)readerScroll.smoothScrollTo(0,readerScroll.getChildAt(0).getHeight());});readerBottom.setContentDescription("Go Bottom — akhir bacaan");readerBottom.setMinWidth(dp(30));readerBottom.setMinimumWidth(dp(30));readerBottom.setPadding(dp(3),0,dp(3),0);
