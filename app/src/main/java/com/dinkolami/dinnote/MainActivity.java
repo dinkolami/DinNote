@@ -2307,6 +2307,14 @@ public class MainActivity extends Activity {
    while(first<b&&Character.isWhitespace(out.charAt(first)))first++;
    int last=b;while(last>first&&Character.isWhitespace(out.charAt(last-1)))last--;
    if(first>=last||(richMask(out,first,last)&android.graphics.Typeface.BOLD)==0)continue;
+   // A capsule must occupy one uniform metric run, including the hash marker.
+   // Otherwise Android may draw the same ReplacementSpan once per bold/plain run.
+   for(android.text.style.StyleSpan style:out.getSpans(a,b,android.text.style.StyleSpan.class)){
+    int sa=out.getSpanStart(style),sb=out.getSpanEnd(style),flags=out.getSpanFlags(style);
+    out.removeSpan(style);
+    if(sa<a)out.setSpan(new android.text.style.StyleSpan(style.getStyle()),sa,a,flags);
+    if(sb>b)out.setSpan(new android.text.style.StyleSpan(style.getStyle()),b,sb,flags);
+   }
    out.setSpan(new PagedLectureHeadingSpan(out.subSequence(first,last).toString()),a,b,33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),a,b,33);
   }
