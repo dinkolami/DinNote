@@ -5272,7 +5272,14 @@ public class MainActivity extends Activity {
   final int depth;final boolean explicit;
   QuoteDividerSpan(int depth,boolean explicit){this.depth=depth;this.explicit=explicit;}
   @Override public void chooseHeight(CharSequence t,int start,int end,int spanstartv,int v,android.graphics.Paint.FontMetricsInt fm){
-   if(!explicit&&t instanceof Spanned&&start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);}
+   if(!explicit&&t instanceof Spanned){
+    // Keep Malay translation at normal sans-serif metrics even when a salawat glyph uses Arabic fallback.
+    android.graphics.Paint prose=new android.graphics.Paint();prose.setTypeface(android.graphics.Typeface.create("sans-serif",0));prose.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))],getResources().getDisplayMetrics()));
+    android.graphics.Paint.FontMetricsInt normal=prose.getFontMetricsInt();
+    String line=t.subSequence(start,Math.min(end,t.length())).toString();
+    if(line.matches("(?s).*[A-Za-z].*")){fm.ascent=Math.max(fm.ascent,normal.ascent);fm.descent=Math.min(fm.descent,normal.descent);fm.top=fm.ascent;fm.bottom=fm.descent;}
+    if(start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);}
+   }
   }
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
    if(!explicit&&t instanceof Spanned&&start>((Spanned)t).getSpanStart(this))return;
@@ -6151,6 +6158,7 @@ public class MainActivity extends Activity {
   TextView value=text("",size);value.setText(mixedReaderDirection(rich));applySharedTextMetrics(value);value.setTextSize(size);
   value.setTextColor(source?QUOTE_LABEL:0xff303c43);
   value.setPadding(0,source?dp(5):0,0,0);value.setIncludeFontPadding(false);
+  if(!enlargeArabic&&!source&&android.os.Build.VERSION.SDK_INT>=28)value.setFallbackLineSpacing(false);
   value.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);value.setTextIsSelectable(true);collectionSelection(value,collectionSource);
   value.setGravity(source?Gravity.RIGHT:Gravity.START);
   value.setTextAlignment(source?View.TEXT_ALIGNMENT_VIEW_END:View.TEXT_ALIGNMENT_TEXT_START);
