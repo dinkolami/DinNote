@@ -5146,7 +5146,10 @@ public class MainActivity extends Activity {
    rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
    android.graphics.Paint heading=new android.graphics.Paint(paint);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
    float center=baseline+(heading.ascent()+heading.descent())/2f;
-   canvas.drawLine(left,center,right,center,rule);
+   float halfStep=getResources().getDisplayMetrics().density*0.5f;
+   canvas.drawLine(left,center-halfStep,right,center-halfStep,rule);
+   rule.setColor(0xCCFFFFFF);
+   canvas.drawLine(left,center+halfStep,right,center+halfStep,rule);
   }
  }
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
