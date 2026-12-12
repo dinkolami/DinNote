@@ -940,7 +940,7 @@ public class MainActivity extends Activity {
   TextView latestCount=dashboardText(Math.min(3,keys.size())+" Topik",10,true);
   latestCount.setTextColor(0xff416653);latestCount.setGravity(Gravity.CENTER);
   latestCount.setPadding(dp(5),dp(3),dp(5),dp(3));
-  latestCount.setBackground(homeGlossy(0,20));
+  latestCount.setBackground(homeFlatBadge());
   LinearLayout.LayoutParams latestCountParams=new LinearLayout.LayoutParams(-2,-2);
   latestCountParams.rightMargin=dp(5);
   latestHeader.addView(latestCount,latestCountParams);
@@ -994,7 +994,7 @@ public class MainActivity extends Activity {
     if(when>0L){
      TextView date=dashboardText(new java.text.SimpleDateFormat("dd MMM",new java.util.Locale("ms","MY")).format(new java.util.Date(when)),9,false);
      date.setTextColor(0xff416653);date.setGravity(Gravity.CENTER);date.setSingleLine(true);date.setTextDirection(View.TEXT_DIRECTION_LTR);
-     android.graphics.drawable.GradientDrawable dateFrame=homeGlossy(new int[]{0,1,3}[i%3],20);dateFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);date.setBackground(dateFrame);date.setTextColor(0xff174d37);date.setIncludeFontPadding(false);date.setMaxLines(1);date.setEllipsize(android.text.TextUtils.TruncateAt.END);
+     date.setBackground(homeFlatBadge());date.setTextColor(0xff174d37);date.setIncludeFontPadding(false);date.setMaxLines(1);date.setEllipsize(android.text.TextUtils.TruncateAt.END);
      date.setPadding(dp(4),dp(1),dp(4),dp(1));
      LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-2,-2);
      dateParams.leftMargin=dp(4);row.addView(date,dateParams);date.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);date.setContentDescription("Dimasukkan pada "+new java.text.SimpleDateFormat("dd MMMM",new java.util.Locale("ms","MY")).format(new java.util.Date(when)));
@@ -1345,7 +1345,7 @@ public class MainActivity extends Activity {
    row.setOnLongClickListener(v->{showDashboardActions(key);return true;});
   }
   if(count==0){TextView empty=dashboardText("Belum ada topik dibaca",13,false);empty.setTextColor(0xff68756c);empty.setPadding(dp(10),dp(6),dp(10),dp(8));rows.addView(empty);}
-  TextView total=dashboardText(count+" Topik",10,true);total.setTextColor(0xff416653);total.setPadding(dp(5),dp(3),dp(5),dp(3));total.setBackground(homeGlossy(0,20));header.addView(total);
+  TextView total=dashboardText(count+" Topik",10,true);total.setTextColor(0xff416653);total.setPadding(dp(5),dp(3),dp(5),dp(3));total.setBackground(homeFlatBadge());header.addView(total);
   TextView arrow=dashboardText(collapsed?"▸":"▾",12,true);arrow.setTextColor(0xffb29a60);arrow.setPadding(dp(4),0,dp(5),0);header.addView(arrow);
   header.setOnClickListener(v->{prefs.edit().putBoolean("home_matan_collapsed",!collapsed).apply();rows.setVisibility(collapsed?View.VISIBLE:View.GONE);arrow.setText(collapsed?"▾":"▸");home();});
  }
@@ -1376,7 +1376,7 @@ public class MainActivity extends Activity {
   headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   TextView topicCount=dashboardText(Math.min(3,keys.size())+" Topik",10,true);
   topicCount.setTextColor(0xff416653);topicCount.setGravity(Gravity.CENTER);topicCount.setPadding(dp(5),dp(3),dp(5),dp(3));
-  topicCount.setBackground(homeGlossy(0,20));
+  topicCount.setBackground(homeFlatBadge());
   headingRow.addView(topicCount,new LinearLayout.LayoutParams(-2,-2));
   TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);
   headingRow.setOnClickListener(v->title.performClick());topicCount.setOnClickListener(v->title.performClick());
@@ -1425,7 +1425,7 @@ public class MainActivity extends Activity {
     String date=cal.get(java.util.Calendar.DAY_OF_MONTH)+" "+months[cal.get(java.util.Calendar.MONTH)];
     if(!pin)date+=" · "+new java.text.SimpleDateFormat("HHmm",java.util.Locale.ROOT).format(new java.util.Date(stamp));
     TextView time=dashboardText(date,9,false);time.setTextColor(0xff68756c);time.setSingleLine(true);time.setTextDirection(View.TEXT_DIRECTION_LTR);time.setIncludeFontPadding(false);time.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);time.setPadding(dp(5),0,0,0);
-    android.graphics.drawable.GradientDrawable timeFrame=homeGlossy(new int[]{0,1,3}[i%3],20);timeFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc5ae76);time.setBackground(timeFrame);
+    time.setBackground(homeFlatBadge());
     time.setTextColor(0xff174d37);time.setTypeface(android.graphics.Typeface.DEFAULT);time.setGravity(Gravity.CENTER);time.setPadding(dp(4),dp(1),dp(4),dp(1));
     LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-2,-2);dateParams.leftMargin=dp(4);
     line.addView(time,dateParams);
@@ -1461,6 +1461,7 @@ public class MainActivity extends Activity {
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
+ android.graphics.drawable.GradientDrawable homeFlatBadge(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(0xffe5f0e5);d.setCornerRadius(dp(4));return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
   GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffffefa,0xfff3faf2,0xffdcefd9},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc99a20);return d;
  }
