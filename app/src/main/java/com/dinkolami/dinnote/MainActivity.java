@@ -904,16 +904,14 @@ public class MainActivity extends Activity {
   // Match the neutral "Terakhir dikemaskini" section rather than the darker pinned style.
   LinearLayout latestHeader=new LinearLayout(this);
   latestHeader.setGravity(Gravity.CENTER_VERTICAL);
-  android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable(
-   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-   new int[]{0xfffafffb,0xffddece2});
+  android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable();latestFill.setColor(0xffeff5f0);
   latestFill.setCornerRadius(dp(8));
   latestHeader.setBackground(latestFill);
   View latestAccent=new View(this);latestAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams latestAccentParams=new LinearLayout.LayoutParams(dp(1),dp(15));
   latestAccentParams.leftMargin=dp(5);latestHeader.addView(latestAccent,latestAccentParams);
   boolean latestCollapsed=prefs.getBoolean("home_latest_collapsed",false);
-  TextView latestHeading=dashboardText("Terkini Dimasukkan",15,true);applyAllura(latestHeading,19);
+  TextView latestHeading=dashboardText("Terkini Dimasukkan",15,false);latestHeading.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   latestHeading.setTextColor(0xff365c48);
   latestHeading.setIncludeFontPadding(false);
   latestHeading.setPadding(dp(8),dp(6),dp(8),dp(homeWindowWidthDp()<440?6:8));
@@ -1020,7 +1018,7 @@ public class MainActivity extends Activity {
    }
   }
   dashboardMatanHistory(page);
-  TextView add=dashboardText("＋  Nota baharu",15,true);add.setGravity(Gravity.CENTER);
+  TextView add=dashboardText("＋  Nota baharu",15,false);add.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));add.setGravity(Gravity.CENTER);
   add.setBackground(homeGlossy(0,12));add.setTextColor(0xff174d37);
   add.setPadding(dp(12),dp(8),dp(12),dp(8));
   // Fixed home footer: keep the primary action visible above Android navigation,
@@ -1121,7 +1119,7 @@ public class MainActivity extends Activity {
    final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    @Override protected void onDraw(android.graphics.Canvas canvas){
     super.onDraw(canvas);canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f);canvas.scale(dp(22)/24f,dp(22)/24f);
-    ink.setColor(0xff47745d);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.7f);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    ink.setColor(0xff47745d);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.3f);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
     android.graphics.Path path=new android.graphics.Path();path.moveTo(0,-9);path.lineTo(10,-4);path.lineTo(0,1);path.lineTo(-10,-4);path.close();canvas.drawPath(path,ink);
     for(int y=0;y<=5;y+=5){path.reset();path.moveTo(-10,y);path.lineTo(0,y+5);path.lineTo(10,y);canvas.drawPath(path,ink);}canvas.restore();
    }
@@ -1129,7 +1127,7 @@ public class MainActivity extends Activity {
   myNoteIcon.setBackground(homeGlossy(0,12));myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
   LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(3);myNoteParams.rightMargin=dp(3);actions.addView(myNoteIcon,myNoteParams);
   add.setPadding(dp(2),0,dp(2),0);add.setSingleLine(true);add.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-  TextView addBook=dashboardText("＋  Kitab baharu",15,true);
+  TextView addBook=dashboardText("＋  Kitab baharu",15,false);addBook.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   addBook.setGravity(Gravity.CENTER);addBook.setTextColor(0xff365c48);
   addBook.setBackground(homeGlossy(0,12));
@@ -1329,10 +1327,10 @@ public class MainActivity extends Activity {
  void dashboardMatanHistory(LinearLayout parent){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);card.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffafffb,0xffddece2});bg.setCornerRadius(dp(8));header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
-  TextView title=dashboardText("Maktabah Terakhir Dibaca",15,true);applyAllura(title,19);title.setTextColor(0xff365c48);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(6),0,dp(6));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(0xff365c48);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(6),0,dp(6));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   boolean collapsed=prefs.getBoolean("home_matan_collapsed",false);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);rows.setVisibility(collapsed?View.GONE:View.VISIBLE);
   org.json.JSONArray history=matanHistory();int count=0;
@@ -1365,11 +1363,11 @@ public class MainActivity extends Activity {
   // Keep folded rows compact; unfolded columns retain comfortable touch targets.
   boolean folded=homeWindowWidthDp()<440;
   boolean collapsed=prefs.getBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",false);
-  TextView title=dashboardText(heading,15,true);applyAllura(title,19);
+  TextView title=dashboardText(heading,15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   title.setTextColor(0xff365c48);
   title.setElevation(0);title.setPadding(dp(8),dp(folded?6:8),0,dp(folded?6:8));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
   LinearLayout headingRow=new LinearLayout(this);headingRow.setGravity(Gravity.CENTER_VERTICAL);
-  android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffafffb,0xffddece2});
+  android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();headingFill.setColor(0xffeff5f0);
   headingFill.setCornerRadius(dp(8));headingRow.setBackground(headingFill);headingRow.setPadding(0,0,dp(5),0);
   View goldAccent=new View(this);goldAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(dp(1),dp(15));accentParams.leftMargin=dp(5);headingRow.addView(goldAccent,accentParams);
