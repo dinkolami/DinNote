@@ -3772,7 +3772,7 @@ public class MainActivity extends Activity {
    renderBoxReading(body,fullReadingText,readingSizes[fontLevel],key);
   }
   else if(bilingualReading){}
-  else if(!twoColumnReading&&!hasLists)body.addView(content,new LinearLayout.LayoutParams(-1,-2));
+  else if(!twoColumnReading&&(!hasLists||(!cleanReading&&isTafsirVerseKey(key)&&!isLectureTemplate(fullReadingText))))body.addView(content,new LinearLayout.LayoutParams(-1,-2));
   else if(twoColumnReading){
    // Split at a word boundary for balanced side-by-side reading on unfolded devices.
    int middle=fullReadingText.length()/2;
