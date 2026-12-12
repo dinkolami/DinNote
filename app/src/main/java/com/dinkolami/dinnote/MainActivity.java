@@ -1461,7 +1461,7 @@ public class MainActivity extends Activity {
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
- android.graphics.drawable.GradientDrawable homeFlatBadge(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(0xffe5f0e5);d.setCornerRadius(dp(4));return d;}
+ android.graphics.drawable.GradientDrawable homeFlatBadge(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(0xffe5f0e5);d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffb9d1bd);return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
   GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffffefa,0xfff3faf2,0xffdcefd9},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc99a20);return d;
  }
