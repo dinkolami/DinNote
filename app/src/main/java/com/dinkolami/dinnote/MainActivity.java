@@ -5153,6 +5153,11 @@ public class MainActivity extends Activity {
  }
  class HeadingDividerSpan implements android.text.style.LineBackgroundSpan {
   @Override public void drawBackground(android.graphics.Canvas canvas,android.graphics.Paint paint,int left,int right,int top,int baseline,int bottom,CharSequence text,int start,int end,int lineNumber){
+   if(text instanceof android.text.Spanned){
+    android.text.Spanned sp=(android.text.Spanned)text;
+    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+    if(a<0||start>=b||end<=a)return;
+   }
    android.graphics.Paint rule=new android.graphics.Paint(paint);
    rule.setAntiAlias(true);rule.setColor(0xff9bbda9);rule.setStyle(android.graphics.Paint.Style.STROKE);
    rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
@@ -5456,7 +5461,14 @@ public class MainActivity extends Activity {
      value.setSpan(new QuoteDividerSpan(box.depth,true),from,to,33);
     }
    }else if(parts.translationStart<parts.translationEnd){
-    value.setSpan(new QuoteDividerSpan(box.depth,false),start+parts.translationStart,start+parts.translationEnd,33);
+    int translation=start+parts.translationStart;
+    int lineEnd=text.indexOf('\n',translation);
+    if(lineEnd<0||lineEnd>start+parts.translationEnd)lineEnd=start+parts.translationEnd;
+    String firstLine=text.substring(translation,lineEnd).trim();
+    // A hash heading already owns its divider in the reader. Do not attach
+    // a second automatic quote divider to the editable translation paragraph.
+    if(!firstLine.startsWith("#")&&!firstLine.startsWith("\u2063"))
+     value.setSpan(new QuoteDividerSpan(box.depth,false),translation,start+parts.translationEnd,33);
    }
   }else if(box.kind.sacred()){
    enlargeSacredArabic(value,start,start+source.start);
