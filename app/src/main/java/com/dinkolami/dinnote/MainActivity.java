@@ -785,7 +785,7 @@ public class MainActivity extends Activity {
   scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.setSmoothScrollingEnabled(true);
   dashboardHost.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);
-  page.setPadding(dp(splitHome?2:10),dp(2),dp(10),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");
+  page.setPadding(dp(splitHome?2:10),0,dp(10),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");
   android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
   // Use the actual measured dashboard height. Avoid scaleY, synthetic spacer
   // and fixed-height wrapper: all three created a scrollable empty tail.
@@ -879,7 +879,7 @@ public class MainActivity extends Activity {
   applyTouchFeedback(searchIcon);
   // Compact GitHub-style shortcuts, without changing the approved header.
   LinearLayout shortcuts=new LinearLayout(this);shortcuts.setOrientation(1);
-  shortcuts.setPadding(0,0,0,dp(1));page.addView(shortcuts);
+  shortcuts.setPadding(0,0,0,0);page.addView(shortcuts);
   if(false){
    LinearLayout sectionColumns=new LinearLayout(this);
    sectionColumns.setOrientation(LinearLayout.HORIZONTAL);
@@ -923,7 +923,7 @@ public class MainActivity extends Activity {
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setClipToPadding(false);
   card.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
   card.setPadding(dp(3),0,dp(3),0);
-  page.addView(card,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout.LayoutParams latestCardParams=new LinearLayout.LayoutParams(-1,-2);latestCardParams.topMargin=dp(2);page.addView(card,latestCardParams);
   card.addView(latestHeader,latestHeadingParams);
   latestHeader.setContentDescription("Terkini Dimasukkan, ketik untuk buka atau lipat");
   latestHeader.setFocusable(true);applyTouchFeedback(latestHeader);
@@ -1358,7 +1358,7 @@ public class MainActivity extends Activity {
   target.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
   target.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams outerParams=new LinearLayout.LayoutParams(-1,-2);
-  outerParams.topMargin=dp(2);outerParams.bottomMargin=dp(1);
+  outerParams.topMargin=dp(2);outerParams.bottomMargin=0;
   parent.addView(target,outerParams);
   // Keep folded rows compact; unfolded columns retain comfortable touch targets.
   boolean folded=homeWindowWidthDp()<440;
