@@ -5822,7 +5822,11 @@ public class MainActivity extends Activity {
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key,boolean afterTable,boolean beforeTable){
    if(text.trim().isEmpty())return;
    TextView continuous=text("",fontSize);
-   continuous.setText(mixedReaderDirection(readerLabelText(text)));
+   android.text.SpannableStringBuilder rendered=readerLabelText(text);
+   // Section closing markers are removed by readerLabelText, leaving a final empty layout line.
+   // Trim that display-only line for MyNote, after spans have been constructed.
+   if(key!=null&&key.startsWith("mynote_local_")){while(rendered.length()>0&&(rendered.charAt(rendered.length()-1)=='\n'||rendered.charAt(rendered.length()-1)=='\r'))rendered.delete(rendered.length()-1,rendered.length());}
+   continuous.setText(mixedReaderDirection(rendered));
    continuous.setTextColor(0xff303c43);
    continuous.setGravity(Gravity.TOP);
    continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
