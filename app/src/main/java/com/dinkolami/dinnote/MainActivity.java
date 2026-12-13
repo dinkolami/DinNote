@@ -271,6 +271,7 @@ public class MainActivity extends Activity {
  View blockAtPoint(View v,float x,float y){
   if(v==null||v.getVisibility()!=View.VISIBLE)return null;
   android.graphics.Rect rect=new android.graphics.Rect();if(!v.getGlobalVisibleRect(rect)||!rect.contains((int)x,(int)y))return null;
+  if("dinnote_vocabulary_row".equals(v.getTag())&&collectionBlocks.containsKey(v))return v;
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=g.getChildCount()-1;i>=0;i--){View found=blockAtPoint(g.getChildAt(i),x,y);if(found!=null)return found;}}
   if(v instanceof TextView&&!(v instanceof EditText)&&((TextView)v).getText() instanceof android.text.Spanned){
    TextView t=(TextView)v;android.text.Spanned sp=(android.text.Spanned)t.getText();
