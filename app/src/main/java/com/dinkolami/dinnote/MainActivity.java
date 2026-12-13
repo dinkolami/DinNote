@@ -5265,7 +5265,7 @@ public class MainActivity extends Activity {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
-   if(start<=sp.getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(start<=sp.getSpanStart(this)&&!t.subSequence(start,Math.min(t.length(),start+14)).toString().startsWith("---BERKOTAK---")){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
    if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
@@ -5280,16 +5280,16 @@ public class MainActivity extends Activity {
    boolean head=start<=a,tail=end>=b;
    boolean custom=sp.subSequence(a,Math.min(b,a+14)).toString().startsWith("---BERKOTAK---");
    if(custom&&head)return;
-   if(custom&&start>a){int firstBreak=t.toString().indexOf('\n',a);if(start==firstBreak+1){head=true;top=(top+bottom)/2;}}
-   if(head)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=dp(marker.exitGap);}}}if(bottom<=top)return;
+   if(custom&&start>a){int firstBreak=t.toString().indexOf('\n',a);if(start==firstBreak+1){head=true;android.graphics.Paint hp=new android.graphics.Paint(p);hp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);hp.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);top=Math.round(baseline+(hp.ascent()+hp.descent())/2f);}}
+   if(head&&!custom)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=dp(marker.exitGap);}}}if(bottom<=top)return;
    float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
    path.moveTo(l,head?top+rad:top);
-   if(head){path.quadTo(l,top,l+rad,top);path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);}else path.moveTo(r,top);
+   if(head&&!custom){path.quadTo(l,top,l+rad,top);path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);}else path.moveTo(r,top);
    path.lineTo(r,tail?bottom-rad:bottom);
    if(tail){path.quadTo(r,bottom,r-rad,bottom);path.lineTo(l+rad,bottom);path.quadTo(l,bottom,l,bottom-rad);}else path.moveTo(l,bottom);
-   path.lineTo(l,head?top+rad:top);c.drawPath(path,pen);
+   path.lineTo(l,head&&!custom?top+rad:top);c.drawPath(path,pen);
    if(head&&!tail&&!custom)c.drawLine(l+dp(6),bottom-dp(3),r-dp(6),bottom-dp(3),pen);
   }
  }
@@ -5299,7 +5299,7 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;
    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
    if(start!=a||end>b+2)return;
-   fm.ascent=-dp(4+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
+   fm.ascent=t.subSequence(a,b).toString().equals("---BERKOTAK---")?0:-dp(4+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
   final int exitGap;
   final String title;final int ink;final boolean quote;
@@ -5782,7 +5782,7 @@ public class MainActivity extends Activity {
   while(readingMarks.find()){
    String k=readingMarks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("DOA")?"الدُّعَاءُ · Do'a":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
-   e.setSpan(new BoxMarkerSpan(label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
+   e.setSpan(new BoxMarkerSpan(k.equals("BERKOTAK")?"":label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
    if(k.equals("TAMAT")){
     if(boundedSectionStart>=0){
      int finish=readingMarks.start();
