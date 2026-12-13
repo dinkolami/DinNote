@@ -1840,8 +1840,7 @@ public class MainActivity extends Activity {
  }
  android.graphics.drawable.GradientDrawable editorPaperBackground(boolean focused){
   int border=focused?0xff168254:0xffb8d5c2;
-  if(!prefs.getBoolean("editor_background",true))return rounded(0xffffffff,border,12);
-  android.graphics.drawable.GradientDrawable shade=pageShade();shade.setCornerRadius(dp(12));shade.setStroke(dp(1),border);return shade;
+  return rounded(android.graphics.Color.TRANSPARENT,border,12);
  }
  void cleanBase(){
   readerDetector=null;lectureScale=null;lectureHighlighted=null;root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());
@@ -4817,7 +4816,7 @@ public class MainActivity extends Activity {
       setSelection(inside);return true;
      }
      if(cursor>a&&cursor<=b+1){setSelection(a);return true;}
-     if(cursor==a&&a>0){setSelection(a-1);return true;}
+     if(cursor==a&&a>0){int previous=a-1;if(e.charAt(previous)=='\n'&&e.subSequence(0,previous).toString().trim().isEmpty()){e.delete(previous,a);setSelection(previous);return true;}setSelection(previous);return true;}
      if(cursor==b&&b>a){setSelection(a);return true;}
     }
 
