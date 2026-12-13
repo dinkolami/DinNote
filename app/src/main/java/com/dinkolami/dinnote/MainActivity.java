@@ -6009,8 +6009,8 @@ public class MainActivity extends Activity {
   String meaning=section.substring(previous).trim();if(meaning.isEmpty())return false;
   pairs.add(new String[]{number,word,meaning});
   for(String[] pair:pairs)if(!pair[2].matches("(?s).*[A-Za-z].*")||pair[2].contains("DINPHOTO:")||pair[2].contains("\u2063"))return false;
-  addContinuousBoxReading(body,raw.substring(0,start),size,key,afterTable,true);
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),dp(4),dp(4),dp(8));body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+  addContinuousBoxReading(body,raw.substring(0,start).replaceFirst("\\s+$",""),size,key,afterTable,true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),0,dp(4),dp(8));body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
   String caption=raw.substring(start,heading.end()).toLowerCase(java.util.Locale.ROOT);
   java.util.regex.Matcher initials=java.util.regex.Pattern.compile("[a-z]+").matcher(caption);
   StringBuffer titleCase=new StringBuffer();while(initials.find()){String w=initials.group();initials.appendReplacement(titleCase,w.substring(0,1).toUpperCase(java.util.Locale.ROOT)+w.substring(1));}initials.appendTail(titleCase);
@@ -6026,7 +6026,7 @@ public class MainActivity extends Activity {
     int offset=0;while(offset<explanationText.length()){int stop=explanationText.toString().indexOf('\n',offset);if(stop<0)stop=explanationText.length();int spanEnd=Math.min(stop+1,explanationText.length());if(stop>offset){boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(explanationText,offset,stop-offset);explanationText.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_NORMAL),offset,spanEnd,33);}offset=spanEnd;}explanation.setText(explanationText);explanation.setTextColor(0xff303c43);explanation.setGravity(Gravity.TOP);explanation.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);explanation.setTextIsSelectable(true);applySharedTextMetrics(explanation);collectionSelection(explanation,key);
     View rule=new View(this);rule.setBackgroundColor(0xffd5e1d8);
     if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
-    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,3));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,2));}
+    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,3));}
    }
   };toggle.setOnClickListener(v->{prefs.edit().putBoolean(preference,!prefs.getBoolean(preference,defaultCards)).apply();draw.run();});draw.run();
   if(end<raw.length())addContinuousBoxReading(body,raw.substring(end),size,key,true,beforeTable);
