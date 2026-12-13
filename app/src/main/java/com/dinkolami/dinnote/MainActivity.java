@@ -1777,10 +1777,27 @@ public class MainActivity extends Activity {
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   lastOpenedCard=k;read(k);
  });}
- if(pageCount>1){LinearLayout pages=new LinearLayout(this);pages.setGravity(Gravity.CENTER);pages.setPadding(dp(8),dp(8),dp(8),dp(12));Button prev=new Button(this);prev.setText("‹");prev.setEnabled(postingPage>0);pages.addView(prev,new LinearLayout.LayoutParams(dp(48),-2));TextView indicator=text((postingPage+1)+" / "+pageCount,14);indicator.setGravity(Gravity.CENTER);pages.addView(indicator,new LinearLayout.LayoutParams(0,-2,1));Button next=new Button(this);next.setText("›");next.setEnabled(postingPage+1<pageCount);pages.addView(next,new LinearLayout.LayoutParams(dp(48),-2));items.addView(pages);prev.setOnClickListener(v->{postingPage--;listPage(pageFilter,true);});next.setOnClickListener(v->{postingPage++;listPage(pageFilter,true);});}
+ if(pageCount>1){
+  LinearLayout pagination=new LinearLayout(this);pagination.setOrientation(LinearLayout.VERTICAL);pagination.setGravity(Gravity.CENTER);pagination.setPadding(dp(8),dp(12),dp(8),dp(16));
+  LinearLayout pages=new LinearLayout(this);pages.setGravity(Gravity.CENTER);
+  TextView prev=paginationChip("‹",false,true,postingPage>0);prev.setContentDescription("Halaman sebelumnya");pages.addView(prev,paginationParams());prev.setOnClickListener(v->{if(postingPage>0){postingPage--;listPage(pageFilter,true);}});prev.setEnabled(postingPage>0);
+  for(int i=0;i<pageCount;i++){
+   final int target=i;
+   if(pageCount>5&&i!=0&&i!=pageCount-1&&Math.abs(i-postingPage)>1){if(i==1||i==postingPage+2){TextView dots=paginationChip("…",false,false,false);pages.addView(dots,paginationParams());}continue;}
+   TextView number=paginationChip(String.valueOf(i+1),i==postingPage,false,true);number.setContentDescription("Halaman "+(i+1));number.setSelected(i==postingPage);pages.addView(number,paginationParams());number.setOnClickListener(v->{if(postingPage!=target){postingPage=target;listPage(pageFilter,true);}});
+  }
+  TextView next=paginationChip("›",false,true,postingPage+1<pageCount);next.setContentDescription("Halaman seterusnya");pages.addView(next,paginationParams());next.setOnClickListener(v->{if(postingPage+1<pageCount){postingPage++;listPage(pageFilter,true);}});next.setEnabled(postingPage+1<pageCount);
+  pagination.addView(pages);
+  TextView indicator=text("Halaman "+(postingPage+1)+" daripada "+pageCount,11);indicator.setTextColor(0xff66756c);indicator.setGravity(Gravity.CENTER);indicator.setPadding(0,dp(6),0,0);pagination.addView(indicator);items.addView(pagination);
+ }
  if(pageNavigation&&listScroll!=null)listScroll.post(()->{if(listScroll!=null)listScroll.scrollTo(0,0);});
  }
 
+ LinearLayout.LayoutParams paginationParams(){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(36));lp.setMargins(dp(3),0,dp(3),0);return lp;}
+ TextView paginationChip(String label,boolean active,boolean arrow,boolean enabled){
+  TextView chip=text(label,arrow?22:14);chip.setGravity(Gravity.CENTER);chip.setPadding(0,0,0,0);chip.setTextColor(active?0xffffffff:enabled?0xff216e4e:0xffb7bdb5);
+  android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(9));bg.setColor(active?0xff216e4e:0x00000000);if(arrow)bg.setStroke(dp(1),enabled?0xffb9cfc3:0xffdedfd6);chip.setBackground(bg);return chip;
+ }
  android.view.ScaleGestureDetector lectureScale;
  View lectureHighlighted;
  int readerBuiltWidthPx=0;
