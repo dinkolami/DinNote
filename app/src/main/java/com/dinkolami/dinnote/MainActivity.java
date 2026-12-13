@@ -6478,11 +6478,36 @@ public class MainActivity extends Activity {
   boolean containsArabic=value.codePoints().anyMatch(cp->cp>=0x0600&&cp<=0x06ff);
   paragraphParams.setMargins(0,dp(containsArabic?3:2),0,dp(containsArabic?3:2));body.addView(t,paragraphParams);
  }
+ int[] readingSectionAt(EditText target,int cursor){
+  String raw=target.getText().toString();
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
+  int start=-1,body=-1;
+  while(m.find()){
+   if(m.group(1).equals("TAMAT")){
+    if(start>=0&&cursor>=start&&cursor<=m.end())return new int[]{start,body,m.start(),m.end()};
+    start=-1;
+   }else{start=m.start();body=m.end();if(body<raw.length()&&raw.charAt(body)=='\n')body++;}
+  }
+  return null;
+ }
+ void removeReadingSection(EditText target,int[] range){
+  android.text.Editable e=target.getText();
+  int end=range[3];if(end<e.length()&&e.charAt(end)=='\n')end++;
+  e.delete(range[2],end);
+  e.delete(range[0],range[1]);
+  target.setSelection(Math.min(e.length(),range[0]));
+  refreshEditorBoxes(e);target.requestLayout();target.invalidate();save();
+ }
  boolean manageCurrentBox(){return manageCurrentBox(false);}
  boolean manageCurrentBox(boolean choose){
   if(editor==null)return false;
   final EditText target=editor;
   NoteBoxes.Document document=NoteBoxes.parse(target.getText().toString());
+  int[] section=readingSectionAt(target,target.getSelectionStart());
+  if(section!=null&&document.at(target.getSelectionStart())==null){
+   new AlertDialog.Builder(this).setTitle("Pengurusan kotak").setItems(new String[]{"Buang Kotak"},(d,i)->{if(editor==target&&document.text.contentEquals(target.getText()))removeReadingSection(target,section);}).show();
+   return true;
+  }
   if(document.boxes.isEmpty())return false;
   if(choose){
    String[] labels=new String[document.boxes.size()];
@@ -6552,6 +6577,8 @@ public class MainActivity extends Activity {
   labels.add(NoteBoxes.Kind.HIKMAH.label);
   java.util.Collections.addAll(labels,names);
   labels.add("Mazhab");labels.add("Berkotak");
+  final int[] section=readingSectionAt(target,from);
+  if(section!=null||document.at(from)!=null)labels.add("Buang Kotak");
   new AlertDialog.Builder(this).setTitle("Format Kotak").setItems(labels.toArray(new String[0]),(d,i)->{
    if(editor!=target||!document.text.contentEquals(target.getText()))return;
    int base=QUOTE_KINDS.length+1;
@@ -6559,7 +6586,9 @@ public class MainActivity extends Activity {
    else if(i==QUOTE_KINDS.length)insertBox(target,document,from,to,NoteBoxes.Kind.HIKMAH,false);
    else if(i<base+tags.length)insertReadingTag(tags[i-base]);
    else if(i==base+tags.length)new AlertDialog.Builder(this).setTitle("Mazhab").setItems(new String[]{"Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran"},(dd,j)->insertReadingTag(new String[]{"SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN"}[j])).show();
-   else insertReadingTag("BERKOTAK");
+   else if(i==base+tags.length+1)insertReadingTag("BERKOTAK");
+   else if(section!=null&&document.at(from)==null)removeReadingSection(target,section);
+   else {NoteBoxes.Box box=document.at(from);if(box!=null)unwrapBox(target,box);}
   }).setNegativeButton("Batal",null).show();
  }
  void insertBox(EditText target,NoteBoxes.Document document,int from,int to,NoteBoxes.Kind kind,boolean quote){
