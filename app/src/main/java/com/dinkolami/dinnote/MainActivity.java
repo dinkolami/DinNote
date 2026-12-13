@@ -550,9 +550,18 @@ public class MainActivity extends Activity {
      final String report;
      try{report=DataHealthCheck.inspect(prefs.getAll());}
      catch(Exception e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Pemeriksaan tidak selesai").setMessage("Data tidak dapat diperiksa. Tiada perubahan dibuat.").setPositiveButton("Tutup",null).show();});return;}
-     runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setMessage(report).setPositiveButton("Tutup",null).show();});
+     runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())showHealthReport(report);});
     }).start();
    }).show();
+ }
+ void showHealthReport(String report){
+  ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(18),dp(8),dp(18),dp(12));scroll.addView(panel);
+  String[] lines=report.split("\\n");for(int i=0;i<lines.length;i++){String line=lines[i];if(line.trim().isEmpty())continue;TextView row=text(line,i<4?17:14);row.setPadding(dp(10),dp(8),dp(10),dp(8));if(i<4){row.setTextColor(i==3?0xff9a671b:0xff216e4e);row.setBackgroundColor(0xffedf4ef);}panel.addView(row);}
+  java.util.ArrayList<String> affected=new java.util.ArrayList<>();
+  for(String id:collectionIds()){org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source");if((source.startsWith("n_")||source.startsWith("m_"))&&(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false))){affected.add(id);break;}}}
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setView(scroll).setPositiveButton("Tutup",null).create();
+  for(String id:affected){TextView link=text("↗  Buka MyNote: "+prefs.getString("smart_collection_name_"+id,"MyNote"),15);link.setTextColor(0xff216e4e);link.setPadding(dp(10),dp(12),dp(10),dp(12));panel.addView(link);link.setOnClickListener(v->{dialog.dismiss();showCollection(id);});}
+  dialog.show();
  }
  void showSettings(){
   new AlertDialog.Builder(this).setTitle("Tetapan DinNote")

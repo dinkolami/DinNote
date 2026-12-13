@@ -20,7 +20,7 @@ final class DataHealthCheck {
    if(collection)groups++;
    String title=String.valueOf(data.containsKey("title_"+key)?data.get("title_"+key):key);
    if(collection)title=String.valueOf(data.get("smart_collection_name_"+key.substring("smart_collection_".length())));
-   if(post&&!(value instanceof String)){issues++;add(details,title,"Jenis kandungan tidak sah");continue;}
+   if(post&&!(value instanceof String)){issues++;add(details,title,"Ralat: jenis kandungan tidak sah");continue;}
    if(post&&!matan&&((String)value).trim().isEmpty()){issues++;add(details,title,"Kandungan kosong (mungkin draf)");}
    if(matan||collection){
     try{
@@ -31,10 +31,10 @@ final class DataHealthCheck {
       if(item==null){issues++;add(details,title,"Rekod "+(i+1)+" bukan objek JSON");continue;}
       if(collection){
        String source=item.optString("source","");
-       if((source.startsWith("n_")||source.startsWith("m_"))&&(!data.containsKey(source)||Boolean.TRUE.equals(data.get("deleted_"+source)))){issues++;add(details,title,"Petikan "+(i+1)+": sumber tidak tersedia");}
+       if((source.startsWith("n_")||source.startsWith("m_"))&&(!data.containsKey(source)||Boolean.TRUE.equals(data.get("deleted_"+source)))){issues++;add(details,title,"Petikan "+(i+1)+": amaran pautan sumber tidak tersedia (petikan dikekalkan)");}
       }
      }
-    }catch(Exception e){issues++;add(details,title,"Struktur JSON tidak sah");}
+    }catch(Exception e){issues++;add(details,title,"Ralat: struktur JSON tidak sah");}
    }
   }
   return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini tidak mengesahkan fail backup, format kotak atau keseluruhan struktur board. Tiada data diubah.";
