@@ -1840,7 +1840,8 @@ public class MainActivity extends Activity {
  }
  android.graphics.drawable.GradientDrawable editorPaperBackground(boolean focused){
   int border=focused?0xff168254:0xffb8d5c2;
-  return rounded(android.graphics.Color.TRANSPARENT,border,12);
+  android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
+  frame.setColor(android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(12));frame.setStroke(dp(1),border);return frame;
  }
  void cleanBase(){
   readerDetector=null;lectureScale=null;lectureHighlighted=null;root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());
@@ -4781,8 +4782,14 @@ public class MainActivity extends Activity {
     postDelayed(refreshDecorations,90);
    }
    private boolean deleteStructuredDivider(){
-    if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<1)return false;
+    if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<0)return false;
     Editable e=getText();int cursor=getSelectionStart();
+    // A caret on the first blank line can remove that line without touching a hidden box marker.
+    if(cursor==0){
+     int end=0;while(end<e.length()&&(e.charAt(end)==' '||e.charAt(end)=='\t'||e.charAt(end)=='\r'))end++;
+     if(end<e.length()&&e.charAt(end)=='\n'){e.delete(0,end+1);setSelection(0);return true;}
+     return false;
+    }
     java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
     java.util.regex.Matcher emptySection=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*(?:\\n[ \\t]*)+---TAMAT---[ \\t]*(?:\\n|$)").matcher(e);
     while(emptySection.find()){
