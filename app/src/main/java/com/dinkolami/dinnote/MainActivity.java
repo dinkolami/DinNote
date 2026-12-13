@@ -5390,7 +5390,7 @@ public class MainActivity extends Activity {
     android.graphics.Paint.FontMetricsInt normal=prose.getFontMetricsInt();
     String line=t.subSequence(start,Math.min(end,t.length())).toString();
     if(line.matches("(?s).*[A-Za-z].*")){fm.ascent=Math.max(fm.ascent,normal.ascent);fm.descent=Math.min(fm.descent,normal.descent);fm.top=fm.ascent;fm.bottom=fm.descent;}
-    if(start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);}
+    if(start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(t instanceof android.text.Editable?2:30);fm.top=Math.min(fm.top,fm.ascent);}
    }
   }
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
@@ -5399,8 +5399,23 @@ public class MainActivity extends Activity {
    if(right-left<=2*inset)return;
    android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(QUOTE_BORDER);rule.setStrokeWidth(1);
    float y=explicit?(top+bottom)/2f:top+dp(1);
-   c.drawLine(left+inset,y,right-inset,y,rule);
+   if(!explicit&&!(t instanceof android.text.Editable)){
+    drawAutomaticTranslation(c,p,left+inset,right-inset,top+dp(14));
+   }else c.drawLine(left+inset,y,right-inset,y,rule);
   }
+ }
+ void drawAutomaticTranslation(android.graphics.Canvas c,android.graphics.Paint p,float left,float right,float center){
+  PagedLectureHeadingSpan heading=new PagedLectureHeadingSpan("Terjemahan");
+  android.graphics.Paint q=heading.headingPaint(p);
+  float width=heading.getSize(p,"Terjemahan",0,10,null);
+  float x=(left+right-width)/2f;
+  android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(0xff9bbda9);rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
+  c.drawLine(left,center,right,center,rule);rule.setColor(0xccffffff);c.drawLine(left,center+1,right,center+1,rule);
+  int baseline=Math.round(center-(q.ascent()+q.descent())/2f);
+  heading.draw(c,"Terjemahan",0,10,x,0,baseline,0,p);
+ }
+ View automaticTranslationView(){
+  return new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);@Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);drawAutomaticTranslation(c,p,0,getWidth(),getHeight()/2f);}};
  }
  void applyBoxSpans(android.text.Spannable value){
   NoteBoxes.Document document=NoteBoxes.parse(value.toString());
@@ -6260,8 +6275,9 @@ public class MainActivity extends Activity {
    addNoteBoxTextView(panel,arabic,fontSize,true,false);
    String translationPlain=formattedReadingText(translation).toString().trim();
    if(!arabic.isEmpty()&&!translation.isEmpty()&&(parts.explicitDivider||(!translationPlain.startsWith("#")&&!translationPlain.startsWith("\u2063")))){
-    View rule=new View(this);rule.setBackgroundColor(QUOTE_BORDER);
-    LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)));
+    View rule=parts.explicitDivider?new View(this):automaticTranslationView();
+    if(parts.explicitDivider)rule.setBackgroundColor(QUOTE_BORDER);
+    LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,parts.explicitDivider?Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)):dp(30));
     divider.setMargins(0,dp(5),0,dp(5));panel.addView(rule,divider);
    }
    addNoteBoxTextView(panel,translation,fontSize,false,false);
