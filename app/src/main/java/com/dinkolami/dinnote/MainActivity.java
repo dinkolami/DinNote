@@ -3708,8 +3708,8 @@ public class MainActivity extends Activity {
   // Minimal heading with inset divider and three centered diamonds.
   title.setBackgroundColor(Color.TRANSPARENT);
   title.setTextColor(0xff344054);title.setTypeface(null,android.graphics.Typeface.BOLD);
-  title.setPadding(dp(12),dp(5),dp(8),dp(5));
-  title.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);title.setTextIsSelectable(true);
+  title.setPadding(dp(10),dp(5),dp(10),dp(5));
+  title.setGravity(Gravity.CENTER);title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);title.setTextIsSelectable(true);
   title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setIncludeFontPadding(true);
   LinearLayout deferredLectureTitle=null;
   if(!cleanReading&&!heading.isEmpty()){
