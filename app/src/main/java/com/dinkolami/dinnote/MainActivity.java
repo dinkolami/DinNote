@@ -3165,6 +3165,10 @@ public class MainActivity extends Activity {
    labels[last+1]=labels[last];icons[last+1]=icons[last];descriptions[last+1]=descriptions[last];
    labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)))];
   }
+  final int vocabularyIndex=labels.length-1;
+  labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
+  labels[vocabularyIndex+1]=labels[vocabularyIndex];icons[vocabularyIndex+1]=icons[vocabularyIndex];descriptions[vocabularyIndex+1]=descriptions[vocabularyIndex];
+  labels[vocabularyIndex]="Syarah Kalimah";icons[vocabularyIndex]="▥";descriptions[vocabularyIndex]="Dua kolum atau kad";
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(dp(12),dp(8),dp(12),dp(10));scroll.addView(panel);
@@ -3195,7 +3199,8 @@ public class MainActivity extends Activity {
    applyTouchFeedback(row);
    row.setOnClickListener(v->{
     dialog[0].dismiss();
-    if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
+    if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Syarah Kalimah").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
     else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
     else if(option==bgColorIndex){int current=Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==hafazanIndex)showHafazan(key);
@@ -3232,7 +3237,7 @@ public class MainActivity extends Activity {
   for(int g=0;g<groupNames.length;g++)groups.add(new java.util.ArrayList<Integer>());
   for(int j=2;j<labels.length-1;j++){
    String name=labels[j];int group=0;
-   if(j==backgroundIndex||j==bgColorIndex||name.contains("kolum")||name.startsWith("Arab–Melayu"))group=3;
+   if(j==vocabularyIndex||j==backgroundIndex||j==bgColorIndex||name.contains("kolum")||name.startsWith("Arab–Melayu"))group=3;
    else if(j==3||j==contentsIndex||name.equals("Indeks Kitab"))group=1;
    else if(j==hafazanIndex||name.startsWith("Nota Tepi")||name.startsWith("Catatan Kaki")||name.startsWith("Penanda"))group=2;
    else if(j==2||j==4)group=4;
@@ -5427,8 +5432,8 @@ public class MainActivity extends Activity {
   android.graphics.Paint q=heading.headingPaint(p);
   float width=heading.getSize(p,"Terjemahan",0,10,null);
   float x=(left+right-width)/2f;
-  android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(0xff9bbda9);rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
-  c.drawLine(left,center,right,center,rule);rule.setColor(0xccffffff);c.drawLine(left,center+1,right,center+1,rule);
+  android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(0xffafc1b6);float density=getResources().getDisplayMetrics().density;rule.setStrokeWidth(density);
+  c.drawLine(left,center,right,center,rule);rule.setColor(0xffffffff);c.drawLine(left,center+density,right,center+density,rule);
   int baseline=Math.round(center-(q.ascent()+q.descent())/2f);
   heading.draw(c,"Terjemahan",0,10,x,0,baseline,0,p);
  }
@@ -6016,10 +6021,10 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher initials=java.util.regex.Pattern.compile("[a-z]+").matcher(caption);
   StringBuffer titleCase=new StringBuffer();while(initials.find()){String w=initials.group();initials.appendReplacement(titleCase,w.substring(0,1).toUpperCase(java.util.Locale.ROOT)+w.substring(1));}initials.appendTail(titleCase);
   addContinuousBoxReading(panel,titleCase.toString(),size,key,true,true);
-  TextView toggle=text("",11);toggle.setTextColor(0xff216e4e);toggle.setGravity(Gravity.CENTER);toggle.setPadding(dp(8),dp(4),dp(8),dp(4));toggle.setBackground(rounded(0xffeaf3ed,0xffc4d8ca,9));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.gravity=Gravity.CENTER_HORIZONTAL;tp.bottomMargin=dp(6);panel.addView(toggle,tp);
+
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows,new LinearLayout.LayoutParams(-1,-2));
   boolean hasArabicExplanation=false;for(String[] pair:pairs)if(pair[2].matches("(?s).*\\p{InArabic}.*"))hasArabicExplanation=true;final boolean defaultCards=hasArabicExplanation;
-  String preference="vocabulary_card_layout";Runnable draw=()->{boolean cards=prefs.getBoolean(preference,defaultCards);toggle.setText(cards?"Kad  ·  Tukar ke dua kolum":"Dua kolum  ·  Tukar ke kad");rows.removeAllViews();
+  String preference="vocabulary_card_layout";Runnable draw=()->{boolean cards=prefs.getBoolean(preference,defaultCards);rows.removeAllViews();
    for(String[] pair:pairs){
     LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(4),dp(9),dp(4));row.setBackground(rounded(0x00000000,0xffb9d0c1,9));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
     row.setTag("dinnote_vocabulary_row");collectionBlocks.put(row,pair[0]+". "+pair[1]+"\n"+pair[2]);collectionBlockSources.put(row,key);
@@ -6030,7 +6035,7 @@ public class MainActivity extends Activity {
     if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
     else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,3));}
    }
-  };toggle.setOnClickListener(v->{prefs.edit().putBoolean(preference,!prefs.getBoolean(preference,defaultCards)).apply();draw.run();});draw.run();
+  };draw.run();
   if(end<raw.length())addContinuousBoxReading(body,raw.substring(end),size,key,true,beforeTable);
   return true;
  }
