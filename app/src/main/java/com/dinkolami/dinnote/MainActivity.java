@@ -3471,7 +3471,7 @@ public class MainActivity extends Activity {
    final String name=names.get(i);
    LinearLayout group=new LinearLayout(this);group.setOrientation(1);
    if(grouped){groupBody.addView(group,new LinearLayout.LayoutParams(-1,-2));}else if(mode!=2){group.setBackground(rounded(0xfffffefd,0xffdce5df,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(sectionGroup>=0?2:3),0,dp(sectionGroup>=0?2:3));body.addView(group,lp);}else body.addView(group);
-   TextView h=text("",Math.max(18,size));h.setText(formattedReadingText(name));h.setTextColor(0xff216e4e);h.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));h.setPadding(dp(12),dp(12),dp(12),dp(12));h.setMinHeight(dp(52));if(sectionGroup>=0){h.setTextColor(0xff303633);h.setTypeface(android.graphics.Typeface.DEFAULT);h.setTextSize(Math.max(14,size-1));h.setPadding(dp(10),dp(4),dp(10),dp(4));h.setMinHeight(dp(34));}LinearLayout headerRow=new LinearLayout(this);headerRow.setGravity(Gravity.CENTER_VERTICAL);group.addView(headerRow);TextView arrow=text(mode==1?"▾":(grouped?"›":"▾"),sectionGroup>=0?14:18);arrow.setTextColor(0xff216e4e);arrow.setPadding(dp(8),0,dp(12),0);final int moveIndex=i;if(grouped)headerRow.addView(arrow);headerRow.addView(h,new LinearLayout.LayoutParams(0,-2,1));
+   TextView h=text("",Math.max(18,size));h.setText(formattedReadingText(name));h.setTextColor(0xff216e4e);h.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));h.setPadding(dp(12),dp(6),dp(12),dp(4));h.setMinHeight(dp(36));if(sectionGroup>=0){h.setTextColor(0xff303633);h.setTypeface(android.graphics.Typeface.DEFAULT);h.setTextSize(Math.max(14,size-1));h.setPadding(dp(10),dp(4),dp(10),dp(4));h.setMinHeight(dp(34));}LinearLayout headerRow=new LinearLayout(this);headerRow.setGravity(Gravity.CENTER_VERTICAL);group.addView(headerRow);TextView arrow=text(mode==1?"▾":(grouped?"›":"▾"),sectionGroup>=0?14:18);arrow.setTextColor(0xff216e4e);arrow.setPadding(dp(8),0,dp(12),0);final int moveIndex=i;if(grouped)headerRow.addView(arrow);headerRow.addView(h,new LinearLayout.LayoutParams(0,-2,1));
    for(int direction:new int[]{-1,1}){
     final int delta=direction;TextView move=text(delta<0?"↑":"↓",sectionGroup>=0?14:17);move.setGravity(Gravity.CENTER);move.setTextColor(0xff216e4e);headerRow.addView(move,new LinearLayout.LayoutParams(dp(sectionGroup>=0?26:30),dp(sectionGroup>=0?36:44)));if(grouped){management.add(move);move.setVisibility(View.GONE);}move.setEnabled(moveIndex+delta>=0&&moveIndex+delta<names.size());move.setAlpha(move.isEnabled()?1f:0.3f);move.setContentDescription(delta<0?"Pindah ke atas":"Pindah ke bawah");move.setOnClickListener(v->{if(finishActive[0]!=null)finishActive[0].run();moveLectureSection(key,moveIndex,delta);});
    }
@@ -5219,7 +5219,7 @@ public class MainActivity extends Activity {
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    android.graphics.Paint q=headingPaint(p);
-   if(fm!=null){fm.ascent=(int)Math.floor(q.ascent())-dp(4);fm.descent=(int)Math.ceil(q.descent())+dp(4);fm.top=fm.ascent;fm.bottom=fm.descent;}
+   if(fm!=null){fm.ascent=(int)Math.floor(q.ascent())-dp(2);fm.descent=(int)Math.ceil(q.descent())+dp(2);fm.top=fm.ascent;fm.bottom=fm.descent;}
    return (int)Math.ceil(q.measureText(title))+dp(18);
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
@@ -6013,7 +6013,7 @@ public class MainActivity extends Activity {
    continuous.setGravity(Gravity.TOP);
    continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
    continuous.setTextIsSelectable(true);
-   continuous.setPadding(dp(4),dp(afterTable?0:10),dp(4),dp(beforeTable?0:12));
+   continuous.setPadding(dp(4),dp(afterTable?0:3),dp(4),dp(beforeTable?0:6));
    applySharedTextMetrics(continuous);
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
