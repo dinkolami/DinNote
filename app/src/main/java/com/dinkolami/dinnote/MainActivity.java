@@ -576,23 +576,30 @@ public class MainActivity extends Activity {
   if(!footer.isEmpty()){TextView foot=text(footer,11);foot.setTextColor(0xff68746c);foot.setPadding(dp(8),dp(12),dp(8),dp(4));panel.addView(foot);}
   dialog.show();
  }
+ String healthNormalized(String value){
+  return java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC).replaceAll("[\\p{M}\\u0640\\u200e\\u200f\\u2063]","").replaceAll("[\\s\\p{Z}]+"," ").trim();
+ }
+ boolean healthMatches(String body,String quote){
+  if(body.contains(quote))return true;
+  String needle=healthNormalized(quote);return needle.length()>=12&&healthNormalized(body).contains(needle);
+ }
  void findHealthSource(String id,int pos){
   org.json.JSONObject original=collectionItems(id).optJSONObject(pos);if(original==null)return;
   String quote=cleanSelectableReadingText(original.optString("text")).trim();
-  if(quote.length()<12){new AlertDialog.Builder(this).setMessage("Petikan terlalu pendek untuk padanan yang selamat.").setPositiveButton("Tutup",null).show();return;}
+  if(healthNormalized(quote).length()<12){new AlertDialog.Builder(this).setMessage("Petikan terlalu pendek untuk padanan yang selamat.").setPositiveButton("Tutup",null).show();return;}
   final String before=original.toString();final java.util.Map<String,?> snapshot=prefs.getAll();
   new Thread(()->{
    java.util.ArrayList<String> keys=new java.util.ArrayList<>(),labels=new java.util.ArrayList<>();
    for(String key:new java.util.TreeSet<String>(snapshot.keySet())){Object body=snapshot.get(key);if(!(key.startsWith("n_")||key.startsWith("m_"))||!(body instanceof String)||Boolean.TRUE.equals(snapshot.get("deleted_"+key)))continue;
-    if(((String)body).contains(quote)){keys.add(key);labels.add(String.valueOf(snapshot.containsKey("title_"+key)?snapshot.get("title_"+key):key));}
+    if(healthMatches((String)body,quote)){keys.add(key);labels.add(String.valueOf(snapshot.containsKey("title_"+key)?snapshot.get("title_"+key):key));}
    }
    runOnUiThread(()->{if(isFinishing()||isDestroyed())return;
-    if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Cari Semula Sumber").setMessage("Tiada padanan teks tepat ditemui. Petikan tidak diubah.").setPositiveButton("Tutup",null).show();return;}
+    if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Cari Semula Sumber").setMessage("Tiada padanan teks ditemui. Petikan tidak diubah.").setPositiveButton("Tutup",null).show();return;}
     new AlertDialog.Builder(this).setTitle("Pilih padanan sumber").setItems(labels.toArray(new String[0]),(d,w)->{
      String key=keys.get(w);new AlertDialog.Builder(this).setTitle("Sahkan pautan").setMessage("Pautkan petikan "+(pos+1)+" kepada "+labels.get(w)+"? Teks petikan tidak akan diubah.").setNegativeButton("Batal",null).setPositiveButton("Pautkan",(x,y)->{
       org.json.JSONArray latest=collectionItems(id);org.json.JSONObject item=latest.optJSONObject(pos);
-      if(item==null||!before.equals(item.toString())||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!prefs.getString(key,"").contains(quote)){Toast.makeText(this,"Data berubah. Jalankan pemeriksaan semula.",Toast.LENGTH_LONG).show();return;}
-      try{item.put("source",key);item.put("title",prefs.getString("title_"+key,labels.get(w)));if(!prefs.edit().putString("smart_collection_"+id,latest.toString()).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();return;}showCollection(id,pos);}catch(org.json.JSONException e){Toast.makeText(this,"Pautan gagal",Toast.LENGTH_SHORT).show();}
+      if(item==null||!before.equals(item.toString())||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!healthMatches(prefs.getString(key,""),quote)){Toast.makeText(this,"Data berubah. Jalankan pemeriksaan semula.",Toast.LENGTH_LONG).show();return;}
+      try{item.put("source",key);item.put("title",prefs.getString("title_"+key,labels.get(w)));if(!prefs.edit().putString("health_relink_backup_"+id,prefs.getString("smart_collection_"+id,"[]")).putString("smart_collection_"+id,latest.toString()).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();return;}showCollection(id,pos);}catch(org.json.JSONException e){Toast.makeText(this,"Pautan gagal",Toast.LENGTH_SHORT).show();}
      }).show();
     }).setNegativeButton("Batal",null).show();
    });
