@@ -5972,6 +5972,7 @@ public class MainActivity extends Activity {
  }
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key,boolean afterTable,boolean beforeTable){
    if(text.trim().isEmpty())return;
+   if(addVocabularySections(body,text,fontSize,key,afterTable,beforeTable))return;
    TextView continuous=text("",fontSize);
    android.text.SpannableStringBuilder rendered=readerLabelText(text);
    // Section closing markers are removed by readerLabelText, leaving a final empty layout line.
@@ -5986,6 +5987,44 @@ public class MainActivity extends Activity {
    applySharedTextMetrics(continuous);
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
+ }
+ boolean addVocabularySections(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
+  java.util.regex.Matcher heading=java.util.regex.Pattern.compile("(?im)^[ \\t]*#[ \\t]*Syarah[ \\t]+Kalima[ht][ \\t]*\\r?$").matcher(raw);
+  if(!heading.find())return false;
+  int start=heading.start(),end=raw.length();
+  java.util.regex.Matcher next=java.util.regex.Pattern.compile("(?m)^[ \\t]*#").matcher(raw);
+  if(next.find(heading.end()))end=next.start();
+  String section=raw.substring(heading.end(),end).trim();
+  java.util.regex.Matcher item=java.util.regex.Pattern.compile("(?m)^[ \\t]*(\\d+)[.)][ \\t]+([^\\r\\n]+)\\r?\\n").matcher(section);
+  java.util.ArrayList<String[]> pairs=new java.util.ArrayList<>();
+  int previous=-1;String word=null,number=null;
+  while(item.find()){
+   if(previous<0&&!section.substring(0,item.start()).trim().isEmpty())return false;
+   if(previous>=0){String meaning=section.substring(previous,item.start()).trim();if(meaning.isEmpty())return false;pairs.add(new String[]{number,word,meaning});}
+   word=item.group(2).trim();number=item.group(1);previous=item.end();
+   if(!word.matches("(?s).*\\p{InArabic}.*")||word.matches("(?s).*[A-Za-z].*"))return false;
+  }
+  if(previous<0)return false;
+  String meaning=section.substring(previous).trim();if(meaning.isEmpty())return false;
+  pairs.add(new String[]{number,word,meaning});
+  for(String[] pair:pairs)if(!pair[2].matches("(?s).*[A-Za-z].*")||pair[2].contains("DINPHOTO:")||pair[2].contains("\u2063"))return false;
+  addContinuousBoxReading(body,raw.substring(0,start),size,key,afterTable,true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),dp(4),dp(4),dp(8));body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+  addContinuousBoxReading(panel,raw.substring(start,heading.end()),size,key,true,true);
+  TextView toggle=text("",12);toggle.setTextColor(0xff216e4e);toggle.setGravity(Gravity.CENTER);toggle.setPadding(dp(10),dp(8),dp(10),dp(8));toggle.setBackground(rounded(0xffeaf3ed,0xffc4d8ca,9));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.gravity=Gravity.CENTER_HORIZONTAL;tp.bottomMargin=dp(6);panel.addView(toggle,tp);
+  LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows,new LinearLayout.LayoutParams(-1,-2));
+  String preference="vocabulary_card_layout";Runnable draw=()->{boolean cards=prefs.getBoolean(preference,false);toggle.setText(cards?"Kad  ·  Tukar ke dua kolum":"Dua kolum  ·  Tukar ke kad");rows.removeAllViews();
+   for(String[] pair:pairs){
+    LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(7),dp(9),dp(7));row.setBackground(rounded(0xfffdfefa,0xffd5e1d8,9));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
+    TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);collectionSelection(arabic,key);
+    TextView explanation=text("",size);explanation.setText(mixedReaderDirection(readerLabelText(pair[2])));explanation.setTextColor(0xff303c43);explanation.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);explanation.setTextIsSelectable(true);applySharedTextMetrics(explanation);collectionSelection(explanation,key);
+    View rule=new View(this);rule.setBackgroundColor(0xffd5e1d8);
+    if(cards){row.addView(arabic,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(4);line.bottomMargin=dp(5);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
+    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,3));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,2));}
+   }
+  };toggle.setOnClickListener(v->{prefs.edit().putBoolean(preference,!prefs.getBoolean(preference,false)).apply();draw.run();});draw.run();
+  if(end<raw.length())addContinuousBoxReading(body,raw.substring(end),size,key,true,beforeTable);
+  return true;
  }
  int newlines(String text,int from,int to){
   int count=0;
