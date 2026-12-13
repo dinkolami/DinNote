@@ -6579,7 +6579,7 @@ public class MainActivity extends Activity {
   labels.add("Mazhab");labels.add("Berkotak");
   final int[] section=readingSectionAt(target,from);
   if(section!=null||document.at(from)!=null)labels.add("Buang Kotak");
-  new AlertDialog.Builder(this).setTitle("Format Kotak").setItems(labels.toArray(new String[0]),(d,i)->{
+  java.util.function.IntConsumer chooseFormat=i->{
    if(editor!=target||!document.text.contentEquals(target.getText()))return;
    int base=QUOTE_KINDS.length+1;
    if(i<QUOTE_KINDS.length)insertBox(target,document,from,to,QUOTE_KINDS[i],true);
@@ -6589,7 +6589,20 @@ public class MainActivity extends Activity {
    else if(i==base+tags.length+1)insertReadingTag("BERKOTAK");
    else if(section!=null&&document.at(from)==null)removeReadingSection(target,section);
    else {NoteBoxes.Box box=document.at(from);if(box!=null)unwrapBox(target,box);}
-  }).setNegativeButton("Batal",null).show();
+  };
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(4));
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(panel);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Format Kotak").setView(scroll).setNegativeButton("Batal",null).create();
+  LinearLayout row=null;int count=0;
+  for(int i=0;i<labels.size();i++){
+   final int choice=i;String label=labels.get(i);boolean remove=label.equals("Buang Kotak");
+   if(remove||count%2==0){row=new LinearLayout(this);row.setOrientation(0);panel.addView(row,new LinearLayout.LayoutParams(-1,-2));}
+   TextView tile=text(label,13);tile.setGravity(Gravity.CENTER);tile.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);tile.setTextColor(remove?0xff59665e:0xff246447);tile.setPadding(dp(6),dp(5),dp(6),dp(5));tile.setMinHeight(dp(42));tile.setBackground(rounded(remove?0xfffafbf9:0xffedf4ef,0xffb6c8bc,8));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(tile,lp);
+   tile.setOnClickListener(v->{dialog.dismiss();chooseFormat.accept(choice);});
+   if(!remove){count++;if(count%2==1&&(i+1==labels.size()||labels.get(i+1).equals("Buang Kotak"))){View spacer=new View(this);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1f));}}
+  }
+  dialog.show();
  }
  void insertBox(EditText target,NoteBoxes.Document document,int from,int to,NoteBoxes.Kind kind,boolean quote){
   if(!document.canWrap(from,to)){
