@@ -234,6 +234,13 @@ public class MainActivity extends Activity {
  stopAutoReading();editor=null;selected=null;readerScroll=null;base("Maktabah");tafsirPageActive=true;tafsirPageBack=()->leaveMatanIndex();
  org.json.JSONArray entries=matanEntries(key);
  String savedTitle=prefs.getString("scroll_title_"+key,"").trim();
+ if(savedTitle.isEmpty()||savedTitle.equals("Tajuk")||savedTitle.equals("Matan baharu")){
+  String existing=prefs.getString("title_"+key,"").trim();
+  if(existing.isEmpty()||existing.equals("Matan baharu")||existing.equals("Tajuk")){
+   org.json.JSONObject first=entries.optJSONObject(0);String candidate=first==null?"":first.optString("title").trim();
+   if(!candidate.isEmpty()){prefs.edit().putString("scroll_title_"+key,candidate).putString("title_"+key,candidate).apply();savedTitle=candidate;}
+  }else{prefs.edit().putString("scroll_title_"+key,existing).apply();savedTitle=existing;}
+ }
  if(!savedTitle.isEmpty()&&!savedTitle.equals("Tajuk")&&!savedTitle.equals(prefs.getString("title_"+key,"")))prefs.edit().putString("title_"+key,savedTitle).apply();
  int opened=Math.max(0,Math.min(index,entries.length()-1));
  if(entries.length()>0){prefs.edit().putInt("matan_last_"+key,opened).apply();recordMatanRead(key,opened,entries.optJSONObject(opened),0);}
@@ -1392,7 +1399,7 @@ public class MainActivity extends Activity {
  }
  void recordMatanRead(String key,int index,org.json.JSONObject item,int section){
   if(item==null||!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false))return;
-  if(item.optString("title").trim().isEmpty()&&item.optString("arabic").trim().isEmpty()&&item.optString("translation").trim().isEmpty()&&item.optString("syarah_arab").trim().isEmpty()&&item.optString("syarah").trim().isEmpty()&&item.optString("notes").trim().isEmpty())return;
+  if(item.optString("scroll_main").trim().isEmpty()&&item.optString("scroll_detail").trim().isEmpty()&&item.optString("title").trim().isEmpty()&&item.optString("arabic").trim().isEmpty()&&item.optString("translation").trim().isEmpty()&&item.optString("syarah_arab").trim().isEmpty()&&item.optString("syarah").trim().isEmpty()&&item.optString("notes").trim().isEmpty())return;
   try{
    org.json.JSONArray old=matanHistory(),next=new org.json.JSONArray();
    org.json.JSONObject entry=new org.json.JSONObject();entry.put("book",key);entry.put("index",index);entry.put("title",item.optString("title"));entry.put("section",section);entry.put("time",System.currentTimeMillis());next.put(entry);
@@ -1420,7 +1427,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<history.length()&&count<3;i++){
    org.json.JSONObject entry=history.optJSONObject(i);if(entry==null)continue;String key=entry.optString("book");if(!isMatanBook(key)||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))continue;
    org.json.JSONArray items=matanEntries(key);int index=resolveMatanHistory(entry,items);if(index<0)continue;org.json.JSONObject item=items.optJSONObject(index);if(item==null)continue;count++;
-   String name=item.optString("title").trim();if(name.isEmpty())name="Matan "+(index+1);
+   String name=item.optString("title").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"")).trim();if(name.isEmpty())name="Matan "+(index+1);
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(new PostingOutline(true));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
