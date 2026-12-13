@@ -559,12 +559,19 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(18),dp(8),dp(18),dp(12));scroll.addView(panel);
   String[] lines=report.split("\\n");
   for(int i=0;i<4&&i<lines.length;i+=2){LinearLayout pair=new LinearLayout(this);panel.addView(pair);for(int j=i;j<i+2&&j<lines.length;j++){TextView tile=text(lines[j],17);tile.setPadding(dp(10),dp(12),dp(10),dp(12));tile.setTextColor(j==3?0xff9a671b:0xff216e4e);tile.setBackground(rounded(0xffedf4ef,0xffdce5dc,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));pair.addView(tile,lp);}}
-  for(int i=4;i<lines.length;i++){String line=lines[i];if(line.trim().isEmpty())continue;TextView row=text(line,14);row.setPadding(dp(8),dp(6),dp(8),dp(6));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:line.contains("amaran")?0xff9a671b:0xff46554d);panel.addView(row);}
+  for(int i=4;i<lines.length;i++){String line=lines[i];if(line.trim().isEmpty()||line.contains("amaran pautan sumber tidak tersedia"))continue;TextView row=text(line,13);row.setPadding(dp(8),dp(4),dp(8),dp(4));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:0xff46554d);panel.addView(row);}
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setView(scroll).setPositiveButton("Tutup",null).create();
-  for(String id:collectionIds()){org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source");if(!((source.startsWith("n_")||source.startsWith("m_"))&&(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false))))continue;final int pos=i;
-   TextView link=text("↗ "+prefs.getString("smart_collection_name_"+id,"MyNote")+" · Petikan "+(i+1),15);link.setPadding(dp(8),dp(10),dp(8),dp(10));panel.addView(link);link.setOnClickListener(v->{dialog.dismiss();showCollection(id,pos);});
-   TextView repair=text("Cari Semula Sumber",13);repair.setTextColor(0xff216e4e);repair.setPadding(dp(16),dp(4),dp(8),dp(10));panel.addView(repair);repair.setOnClickListener(v->{dialog.dismiss();findHealthSource(id,pos);});
-  }}
+  for(String id:collectionIds()){org.json.JSONArray items=collectionItems(id);java.util.ArrayList<Integer> positions=new java.util.ArrayList<>();
+   for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source");if((source.startsWith("n_")||source.startsWith("m_"))&&(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)))positions.add(i);}
+   if(positions.isEmpty())continue;
+   LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(6),dp(10),dp(4));group.setBackground(rounded(0xfffcfdfa,0xffdce5dc,8));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.topMargin=dp(8);panel.addView(group,gp);
+   TextView heading=text(prefs.getString("smart_collection_name_"+id,"MyNote")+" · "+positions.size()+" amaran",15);heading.setTypeface(heading.getTypeface(),android.graphics.Typeface.BOLD);heading.setTextColor(0xff9a671b);group.addView(heading);
+   for(int pos:positions){LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);group.addView(line,new LinearLayout.LayoutParams(-1,-2));TextView label=text("Petikan "+(pos+1),14);label.setTextColor(0xff9a671b);line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+    TextView open=text("↗",22);open.setGravity(Gravity.CENTER);open.setContentDescription("Buka petikan "+(pos+1));line.addView(open,new LinearLayout.LayoutParams(dp(48),dp(48)));open.setOnClickListener(v->{dialog.dismiss();showCollection(id,pos);});
+    TextView repair=text("⌕",24);repair.setGravity(Gravity.CENTER);repair.setContentDescription("Cari semula sumber petikan "+(pos+1));line.addView(repair,new LinearLayout.LayoutParams(dp(48),dp(48)));repair.setOnClickListener(v->{dialog.dismiss();findHealthSource(id,pos);});
+   }
+  }
+  TextView legend=text("↗ Buka petikan     ⌕ Cari semula sumber",12);legend.setGravity(Gravity.CENTER);legend.setPadding(0,dp(10),0,0);panel.addView(legend);
   dialog.show();
  }
  void findHealthSource(String id,int pos){
