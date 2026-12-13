@@ -6011,7 +6011,7 @@ public class MainActivity extends Activity {
   for(String[] pair:pairs)if(!pair[2].matches("(?s).*[A-Za-z].*")||pair[2].contains("DINPHOTO:")||pair[2].contains("\u2063"))return false;
   addContinuousBoxReading(body,raw.substring(0,start),size,key,afterTable,true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),dp(4),dp(4),dp(8));body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
-  addContinuousBoxReading(panel,raw.substring(start,heading.end()),size,key,true,true);
+  addContinuousBoxReading(panel,raw.substring(start,heading.end()).toUpperCase(java.util.Locale.ROOT),size,key,true,true);
   TextView toggle=text("",12);toggle.setTextColor(0xff216e4e);toggle.setGravity(Gravity.CENTER);toggle.setPadding(dp(10),dp(8),dp(10),dp(8));toggle.setBackground(rounded(0xffeaf3ed,0xffc4d8ca,9));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.gravity=Gravity.CENTER_HORIZONTAL;tp.bottomMargin=dp(6);panel.addView(toggle,tp);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows,new LinearLayout.LayoutParams(-1,-2));
   boolean hasArabicExplanation=false;for(String[] pair:pairs)if(pair[2].matches("(?s).*\\p{InArabic}.*"))hasArabicExplanation=true;final boolean defaultCards=hasArabicExplanation;
