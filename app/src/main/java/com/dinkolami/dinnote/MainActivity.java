@@ -3748,7 +3748,7 @@ public class MainActivity extends Activity {
   content.setPadding(readingSide,dp(10),readingSide,dp(12));content.setLineSpacing(readerLineExtra(),readerLineMultiplier());content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
-  boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find();
+  boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---|---")){hasLists=true;break;}
   for(String line:displayLines)if(line.matches("^\\s*(?:\\d+\\)\\s+|[•☐☑✓]\\s+).*")){hasLists=true;break;}
@@ -5988,11 +5988,12 @@ public class MainActivity extends Activity {
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
  }
+  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:#|\\u2063)[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)[ \\t]*\\r?$");
  boolean addVocabularySections(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
-  java.util.regex.Matcher heading=java.util.regex.Pattern.compile("(?im)^[ \\t]*#[ \\t]*Syarah[ \\t]+Kalima[ht][ \\t]*\\r?$").matcher(raw);
+  java.util.regex.Matcher heading=VOCABULARY_HEADING.matcher(raw);
   if(!heading.find())return false;
   int start=heading.start(),end=raw.length();
-  java.util.regex.Matcher next=java.util.regex.Pattern.compile("(?m)^[ \\t]*#").matcher(raw);
+  java.util.regex.Matcher next=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#|\\u2063|---[A-Z]+---)").matcher(raw);
   if(next.find(heading.end()))end=next.start();
   String section=raw.substring(heading.end(),end).trim();
   java.util.regex.Matcher item=java.util.regex.Pattern.compile("(?m)^[ \\t]*(\\d+)[.)][ \\t]+([^\\r\\n]+)\\r?\\n").matcher(section);
@@ -6013,7 +6014,8 @@ public class MainActivity extends Activity {
   addContinuousBoxReading(panel,raw.substring(start,heading.end()),size,key,true,true);
   TextView toggle=text("",12);toggle.setTextColor(0xff216e4e);toggle.setGravity(Gravity.CENTER);toggle.setPadding(dp(10),dp(8),dp(10),dp(8));toggle.setBackground(rounded(0xffeaf3ed,0xffc4d8ca,9));LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-2,-2);tp.gravity=Gravity.CENTER_HORIZONTAL;tp.bottomMargin=dp(6);panel.addView(toggle,tp);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);panel.addView(rows,new LinearLayout.LayoutParams(-1,-2));
-  String preference="vocabulary_card_layout";Runnable draw=()->{boolean cards=prefs.getBoolean(preference,false);toggle.setText(cards?"Kad  ·  Tukar ke dua kolum":"Dua kolum  ·  Tukar ke kad");rows.removeAllViews();
+  boolean hasArabicExplanation=false;for(String[] pair:pairs)if(pair[2].matches("(?s).*\\p{InArabic}.*"))hasArabicExplanation=true;final boolean defaultCards=hasArabicExplanation;
+  String preference="vocabulary_card_layout";Runnable draw=()->{boolean cards=prefs.getBoolean(preference,defaultCards);toggle.setText(cards?"Kad  ·  Tukar ke dua kolum":"Dua kolum  ·  Tukar ke kad");rows.removeAllViews();
    for(String[] pair:pairs){
     LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(7),dp(9),dp(7));row.setBackground(rounded(0xfffdfefa,0xffd5e1d8,9));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
     TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);collectionSelection(arabic,key);
@@ -6022,7 +6024,7 @@ public class MainActivity extends Activity {
     if(cards){row.addView(arabic,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(4);line.bottomMargin=dp(5);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
     else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,3));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,2));}
    }
-  };toggle.setOnClickListener(v->{prefs.edit().putBoolean(preference,!prefs.getBoolean(preference,false)).apply();draw.run();});draw.run();
+  };toggle.setOnClickListener(v->{prefs.edit().putBoolean(preference,!prefs.getBoolean(preference,defaultCards)).apply();draw.run();});draw.run();
   if(end<raw.length())addContinuousBoxReading(body,raw.substring(end),size,key,true,beforeTable);
   return true;
  }
