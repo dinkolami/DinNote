@@ -542,9 +542,21 @@ public class MainActivity extends Activity {
     }
    }).show();
  }
+ void showDataHealthCheck(){
+  new AlertDialog.Builder(this).setTitle("DinNote Health Check")
+   .setMessage("Semak Nota, Maktabah, struktur JSON dan pautan MyNote. Pemeriksaan offline tanpa mengubah data.")
+   .setNegativeButton("Batal",null).setPositiveButton("Mulakan Pemeriksaan",(d,w)->{
+    new Thread(()->{
+     final String report;
+     try{report=DataHealthCheck.inspect(prefs.getAll());}
+     catch(Exception e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Pemeriksaan tidak selesai").setMessage("Data tidak dapat diperiksa. Tiada perubahan dibuat.").setPositiveButton("Tutup",null).show();});return;}
+     runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setMessage(report).setPositiveButton("Tutup",null).show();});
+    }).start();
+   }).show();
+ }
  void showSettings(){
   new AlertDialog.Builder(this).setTitle("Tetapan DinNote")
-   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi"},(dialog,which)->{
+   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi","Pemeriksaan Data"},(dialog,which)->{
     if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
       .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
@@ -567,6 +579,7 @@ public class MainActivity extends Activity {
     else if(which==4)startContentImport();
     else if(which==5)showTrash();
     else if(which==6)configurePin();
+    else if(which==9)showDataHealthCheck();
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();}).setNegativeButton("Batal",null).show();}
     else{
      String version="Tidak diketahui";
