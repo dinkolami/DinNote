@@ -26,7 +26,7 @@ final class DataHealthCheck {
     Object category=data.get("cat_"+key);
     if(category!=null&&!(category instanceof String)){issues++;add(details,title,"Ralat: jenis Board tidak sah");}
     else if(category instanceof String&&!knownBoard(data,key,(String)category)){issues++;add(details,title,"Board tidak tersenarai: "+category);}
-    if(!matan){issues+=checkBoxes((String)value,title,details);}
+    if(!matan){issues+=checkBoxes((String)value,title,details);issues+=checkTables((String)value,title,details);}
    }
    if(matan||collection){
     try{
@@ -35,6 +35,7 @@ final class DataHealthCheck {
      for(int i=0;i<array.length();i++){
       JSONObject item=array.optJSONObject(i);
       if(item==null){issues++;add(details,title,"Rekod "+(i+1)+" bukan objek JSON");continue;}
+      if(matan){issues+=checkMatan(item,title+" · Halaman "+(i+1),details);}
       if(collection){
        String source=item.optString("source","");
        if((source.startsWith("n_")||source.startsWith("m_"))&&(!data.containsKey(source)||Boolean.TRUE.equals(data.get("deleted_"+source)))){issues++;add(details,title,"Petikan "+(i+1)+": amaran pautan sumber tidak tersedia (petikan dikekalkan)");}
@@ -43,7 +44,7 @@ final class DataHealthCheck {
     }catch(Exception e){issues++;add(details,title,"Ralat: struktur JSON tidak sah");}
    }
   }
-  return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini turut menyemak Board dan penanda kotak Nota biasa. Fail backup, jadual dan kandungan dalaman matan belum disahkan. Tiada data diubah.";
+  return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini turut menyemak Board, penanda kotak, jadual berformat Markdown dan medan teks Matan. Fail backup belum disahkan. Tiada data diubah.";
  }
  static boolean knownBoard(Map<String,?> data,String key,String category){
   if(category.trim().isEmpty()||category.equals("Tanpa kategori")||category.equals("Semua"))return true;
@@ -58,6 +59,33 @@ final class DataHealthCheck {
   NoteBoxes.Document doc=NoteBoxes.parse(body);int count=0;
   for(NoteBoxes.Box box:doc.boxes)if(!box.closed){count++;add(details,title,"Ralat: kotak "+box.kind.label+" tidak ditutup");}
   if(!doc.orphanEnds.isEmpty()){count+=doc.orphanEnds.size();add(details,title,"Ralat: penutup kotak tanpa pembuka ("+doc.orphanEnds.size()+")");}
+  return count;
+ }
+ private static int checkMatan(JSONObject item,String title,StringBuilder details){
+  int count=0;
+  for(String field:new String[]{"title","arabic","translation","syarah_arab","syarah","notes","scroll_main","scroll_detail","source"}){
+   Object value=item.opt(field);
+   if(value==null||value==JSONObject.NULL)continue;
+   if(!(value instanceof String)){count++;add(details,title,"Ralat: medan "+field+" bukan teks");continue;}
+   if(!field.equals("title")&&!field.equals("source")){count+=checkBoxes((String)value,title+" / "+field,details);count+=checkTables((String)value,title+" / "+field,details);}
+  }
+  return count;
+ }
+ private static int columns(String line){
+  String t=line.trim();if(!t.startsWith("|")||!t.endsWith("|"))return -1;
+  return t.split("\\|",-1).length-2;
+ }
+ private static int checkTables(String body,String title,StringBuilder details){
+  String[] lines=body.split("\\r?\\n",-1);int count=0;boolean fenced=false;
+  for(int i=0;i<lines.length;i++){
+   String t=lines[i].trim();if(t.startsWith("```")){fenced=!fenced;continue;}if(fenced||i==0||!t.matches("\\|(?:[ \\t]*:?-{3,}:?[ \\t]*\\|)+"))continue;
+   int expected=columns(lines[i-1]),separator=columns(t);
+   if(expected<0)continue;
+   if(expected<2||expected>3||expected!=separator){count++;add(details,title,"Amaran: kepala jadual dan pemisah tidak sepadan (baris "+(i+1)+")");}
+   for(int j=i+1;j<lines.length&&lines[j].trim().startsWith("|");j++){
+    if(columns(lines[j])!=expected){count++;add(details,title,"Amaran: bilangan kolum tidak sepadan (baris "+(j+1)+")");}
+   }
+  }
   return count;
  }
  private static void add(StringBuilder out,String title,String message){
