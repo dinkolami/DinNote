@@ -572,6 +572,9 @@ public class MainActivity extends Activity {
    TextView heading=text("Amaran jadual",15);heading.setTextColor(0xff9a671b);group.addView(heading);group.addView(text(name,16));
    for(String warning:warnings.toString().split("\\n")){String prefix="• "+name+": ";TextView detail=text(warning.startsWith(prefix)?warning.substring(prefix.length()):warning,13);detail.setTextColor(0xff9a671b);group.addView(detail);}
    TextView open=text("↗ Buka kandungan",14);open.setPadding(0,dp(10),0,dp(10));group.addView(open);open.setOnClickListener(v->{dialog.dismiss();resumeReading(key);});
+   final String tableBody=(String)boardSnapshot.get(key);
+   java.util.regex.Matcher location=java.util.regex.Pattern.compile("baris (\\d+)").matcher(warnings.toString());final int warningLine=location.find()?Integer.parseInt(location.group(1)):1;
+   TextView direct=text("Edit jadual berkaitan",14);direct.setPadding(0,dp(10),0,dp(10));group.addView(direct);direct.setOnClickListener(v->{dialog.dismiss();if(!tableBody.equals(prefs.getString(key,""))){showDataHealthCheck();return;}int offset=healthLineOffset(tableBody,warningLine);java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(tableBody);String candidate=null;while(tables.find()){if(tables.start()<=offset&&offset<=tables.end()+2){candidate=tables.group();break;}}if(candidate!=null){editSimpleTable(key,candidate);}else{openHealthLine(key,warningLine);}});
    TextView editTable=text("Edit kandungan",14);editTable.setPadding(0,dp(10),0,dp(10));group.addView(editTable);editTable.setOnClickListener(v->{dialog.dismiss();editContentSafely(key,-1);});
   }
 
@@ -600,6 +603,8 @@ public class MainActivity extends Activity {
   if(!footer.isEmpty()){TextView foot=text(footer,11);foot.setTextColor(0xff68746c);foot.setPadding(dp(8),dp(12),dp(8),dp(4));panel.addView(foot);}
   dialog.show();
  }
+ int healthLineOffset(String body,int line){int p=0;for(int i=1;i<line;i++){int next=body.indexOf('\n',p);if(next<0)return body.length();p=next+1;}return p;}
+ void openHealthLine(String key,int line){edit(key);if(editor==null||!key.equals(selected))return;final EditText target=editor;target.post(()->{if(editor!=target)return;int offset=healthLineOffset(target.getText().toString(),line);target.requestFocus();target.setSelection(Math.min(offset,target.length()));target.bringPointIntoView(offset);});}
  void healthBoardAction(String key,String category){
   String store=key.startsWith("m_")?"categories_m":"categories_n";
   new AlertDialog.Builder(this).setTitle("Pemulihan Board").setItems(new String[]{"Daftar Semula Board","Pindah Board"},(d,w)->{

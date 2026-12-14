@@ -83,6 +83,7 @@ final class DataHealthCheck {
    if(expected<0)continue;
    if(expected<2||expected>3||expected!=separator){count++;add(details,title,"Amaran: kepala jadual dan pemisah tidak sepadan (baris "+(i+1)+", sepatutnya "+expected+", dikesan "+separator+")");}
    for(int j=i+1;j<lines.length&&lines[j].trim().startsWith("|");j++){
+    if(columns(lines[j])<0){count++;add(details,title,"Amaran: kemungkinan baris di luar jadual (baris "+(j+1)+", semak format asal)");break;}
     if(columns(lines[j])!=expected){count++;add(details,title,"Amaran: bilangan kolum tidak sepadan (baris "+(j+1)+", sepatutnya "+expected+", dikesan "+(columns(lines[j])<0?"format tidak lengkap":String.valueOf(columns(lines[j])))+")");}
    }
   }
