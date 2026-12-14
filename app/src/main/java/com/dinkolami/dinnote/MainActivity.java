@@ -1177,7 +1177,7 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams latestHeadingParams=new LinearLayout.LayoutParams(-1,-2);
   latestHeadingParams.topMargin=dp(2);latestHeadingParams.bottomMargin=dp(2);
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setClipToPadding(false);
-  card.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
+  card.setBackground(homeSectionGlow());
   card.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams latestCardParams=new LinearLayout.LayoutParams(-1,-2);latestCardParams.topMargin=dp(2);page.addView(card,latestCardParams);
   card.addView(latestHeader,latestHeadingParams);
@@ -1534,6 +1534,32 @@ public class MainActivity extends Activity {
   });
   return out;
  }
+ android.graphics.drawable.Drawable homeSectionGlow(){
+  return new android.graphics.drawable.Drawable(){
+   final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   @Override public void draw(android.graphics.Canvas canvas){
+    android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
+    float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
+    android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
+    float radius=dp(10);
+    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffdfefe);canvas.drawRoundRect(frame,radius,radius,paint);
+    paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
+    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,0xffc4d8cb,0xffcbb075},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
+    canvas.drawRoundRect(frame,radius,radius,paint);
+    paint.setStrokeWidth(w*1.5f);
+    float reach=dp(22);
+    for(int i=0;i<2;i++){
+     float x=i==0?frame.left+radius:frame.right-radius,y=i==0?frame.bottom:frame.top;
+     paint.setShader(new android.graphics.RadialGradient(x,y,reach,new int[]{i==0?0x9078c8a1:0x90e4c56e,0x00ffffff},null,android.graphics.Shader.TileMode.CLAMP));
+     canvas.drawRoundRect(frame,radius,radius,paint);
+    }
+    paint.setShader(null);
+   }
+   @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
+   @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);}
+   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+  };
+ }
  android.graphics.drawable.Drawable homeInsetSurface(int top,int bottom,int border,int radius){
   android.graphics.drawable.GradientDrawable surface=isGoldBorder(border)?new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,bottom},radius):new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{top,bottom});
   surface.setCornerRadius(dp(radius));
@@ -1581,7 +1607,7 @@ public class MainActivity extends Activity {
   int match=-1;for(int i=0;i<items.length();i++){org.json.JSONObject x=items.optJSONObject(i);if(x!=null&&title.equals(x.optString("title"))){if(match>=0)return -1;match=i;}}return match;
  }
  void dashboardMatanHistory(LinearLayout parent){
-  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);card.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);card.setBackground(homeSectionGlow());
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);header.addView(accent,ap);
@@ -1611,7 +1637,7 @@ public class MainActivity extends Activity {
  }
  void dashboardSection(LinearLayout parent,String heading,ArrayList<String> keys,boolean pin){
   LinearLayout target=new LinearLayout(this);target.setOrientation(LinearLayout.VERTICAL);
-  target.setBackground(homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10));
+  target.setBackground(homeSectionGlow());
   target.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams outerParams=new LinearLayout.LayoutParams(-1,-2);
   outerParams.topMargin=dp(2);outerParams.bottomMargin=0;
