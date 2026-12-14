@@ -1315,7 +1315,7 @@ public class MainActivity extends Activity {
    final java.util.ArrayList<String> sampleWisdom=homeWisdomEntries();
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
-   wisdomCard.setBackground(homeSectionGlow());
+   wisdomCard.setBackground(homeSectionGlow(true));
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
@@ -1578,7 +1578,8 @@ public class MainActivity extends Activity {
   });
   return out;
  }
- android.graphics.drawable.Drawable homeSectionGlow(){
+ android.graphics.drawable.Drawable homeSectionGlow(){return homeSectionGlow(false);}
+ android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen){
   return new android.graphics.drawable.Drawable(){
    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path path=new android.graphics.Path();
@@ -1590,7 +1591,9 @@ public class MainActivity extends Activity {
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
     android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
     float radius=dp(10);
-    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffdfefe);canvas.drawRoundRect(frame,radius,radius,paint);
+    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffdfefe);
+    if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
+    canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
     paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,0xffc4d8cb,0xffcbb075},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
