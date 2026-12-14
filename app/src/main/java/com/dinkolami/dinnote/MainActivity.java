@@ -9303,6 +9303,7 @@ public class MainActivity extends Activity {
     }
     if(!tiles.isEmpty()){TextView section=text("Perbandingan rekod aktif",13);section.setTextColor(0xff566a70);content.addView(section);}
     for(int i=0;i<tiles.size();i+=2){
+     if(i==0||i==4){TextView section=text(i==0?"Perbandingan rekod aktif":"Struktur backup",13);section.setTextColor(0xff566a70);section.setPadding(dp(3),dp(6),dp(3),dp(3));content.addView(section);}
      if(i==4){TextView section=text("Pemeriksaan struktur backup",13);section.setPadding(0,dp(8),0,0);section.setTextColor(0xff566a70);content.addView(section);}
      LinearLayout row=new LinearLayout(this);row.setOrientation(0);content.addView(row);
      for(int j=i;j<Math.min(i+2,tiles.size());j++){
