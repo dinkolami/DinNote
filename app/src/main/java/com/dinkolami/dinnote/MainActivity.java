@@ -9254,6 +9254,58 @@ public class MainActivity extends Activity {
     .setPositiveButton("Tutup",null).show();
   }
  }
+ void showPostRestoreReport(String report){
+  LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(20),dp(8),dp(20),dp(14));
+  java.util.ArrayList<String> stats=new java.util.ArrayList<>();
+  java.util.LinkedHashMap<String,java.util.ArrayList<String>> missingSources=new java.util.LinkedHashMap<>();
+  java.util.ArrayList<String> other=new java.util.ArrayList<>();
+  java.util.regex.Pattern missing=java.util.regex.Pattern.compile("^• (.*): Petikan ([0-9]+): amaran pautan sumber tidak tersedia \\(petikan dikekalkan\\)$");
+  for(String line:report.split("\n")){
+   if(line.trim().isEmpty())continue;
+   if(line.matches("^(Nota|Maktabah|Kumpulan MyNote|Perhatian): [0-9]+$")){
+    stats.add(line.replace("Kumpulan MyNote:","MyNote:"));continue;
+   }
+   java.util.regex.Matcher match=missing.matcher(line);
+   if(match.matches()){
+    String group=match.group(1);
+    if(!missingSources.containsKey(group))missingSources.put(group,new java.util.ArrayList<>());
+    missingSources.get(group).add(match.group(2));continue;
+   }
+   other.add(line);
+  }
+  for(int i=0;i<stats.size();i+=2){
+   LinearLayout row=new LinearLayout(this);row.setOrientation(0);content.addView(row);
+   for(int j=i;j<Math.min(i+2,stats.size());j++){
+    String label=stats.get(j);boolean warning=label.startsWith("Perhatian:")&&!label.endsWith(": 0");
+    TextView tile=text(label,14);tile.setTextColor(warning?0xff94691f:0xff19694f);
+    tile.setPadding(dp(10),dp(10),dp(10),dp(10));
+    tile.setBackground(rounded(warning?0xfffaf4e8:0xffeaf2ed,warning?0xffe7dbc2:0xffdbe9de,8));
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(tile,lp);
+   }
+  }
+  for(java.util.Map.Entry<String,java.util.ArrayList<String>> entry:missingSources.entrySet()){
+   LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(12),dp(9),dp(12),dp(9));
+   group.setBackground(rounded(0xfffafbf7,0xffdbe9de,8));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(dp(3),dp(7),dp(3),0);content.addView(group,lp);
+   TextView heading=text(entry.getKey()+" · "+entry.getValue().size()+" amaran",14);
+   heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(0xff94691f);group.addView(heading);
+   TextView indices=text("Petikan "+android.text.TextUtils.join(", ",entry.getValue()),14);indices.setPadding(0,dp(5),0,0);group.addView(indices);
+  }
+  if(!missingSources.isEmpty()){
+   TextView note=text("Pautan sumber tidak tersedia. Petikan berkenaan dikekalkan.",13);
+   note.setTextColor(0xff566a70);note.setPadding(dp(3),dp(9),dp(3),dp(4));content.addView(note);
+  }
+  for(String line:other){
+   TextView detail=text(line,13);detail.setTextColor(line.startsWith("•")?0xff94691f:0xff566a70);
+   detail.setPadding(dp(3),dp(5),dp(3),dp(5));content.addView(detail);
+  }
+  TextView safe=text("Amaran kandungan tidak diubah secara automatik.",12);safe.setTextColor(0xff566a70);
+  safe.setPadding(dp(3),dp(9),dp(3),0);content.addView(safe);
+  ScrollView scroll=new ScrollView(this);scroll.addView(content);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Post-Restore Health Check").setView(scroll).setPositiveButton("Tutup",null).create();
+  dialog.show();
+  if(dialog.getWindow()!=null)dialog.getWindow().setLayout(Math.min(dp(600),getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
+ }
  void showBackupSimulation(org.json.JSONObject values){
   final java.util.Map<String,Object> snapshot=new java.util.HashMap<>();
   java.util.Iterator<String> keys=values.keys();
@@ -9656,7 +9708,7 @@ public class MainActivity extends Activity {
    String summary=report.split("\n\n",2)[0];
    new AlertDialog.Builder(this).setTitle("Data DinNote berjaya dipulihkan")
     .setMessage("✓ Data selepas Restore sepadan dengan rekod yang dijangka.\n✓ Sandaran kecemasan disahkan.\n✓ Transaksi Restore selesai.\n\n"+summary+"\n\nSandaran boleh diakses dalam Tetapan › Recovery Center.")
-    .setNeutralButton("Laporan",(d,w)->new AlertDialog.Builder(this).setTitle("Post-Restore Health Check").setMessage(report+"\n\nAmaran kandungan tidak diubah secara automatik.").setPositiveButton("Tutup",null).show())
+    .setNeutralButton("Laporan",(d,w)->showPostRestoreReport(report))
     .setPositiveButton("Tutup",null).show();
   }catch(Exception e){
    String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
