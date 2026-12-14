@@ -9241,7 +9241,7 @@ public class MainActivity extends Activity {
      .setNeutralButton("Restore Preview",(dialog,which)->showBackupSimulation(values))
      .setPositiveButton("Tutup",null).show();return;
    }
-   TextView warning=text("Perhatian: Pemulihan akan menggantikan semua data sedia ada. Pemeriksaan terperinci dibuat sekali lagi sebelum data diganti.",13);
+   TextView warning=text("Perhatian: Pemulihan akan menggantikan semua data sedia ada. Sandaran kecemasan data semasa mesti berjaya disimpan dan disahkan sebelum data diganti.",13);
    warning.setTextColor(0xff75572d);warning.setPadding(dp(8),dp(16),dp(8),dp(8));panel.addView(warning);
    new AlertDialog.Builder(this).setTitle("Pulihkan Data DinNote").setView(panel)
     .setNegativeButton("Batal",null)
@@ -9348,6 +9348,47 @@ public class MainActivity extends Activity {
     if(key.equals("reader_spacing_mode")&&(!(value instanceof Number)||((Number)value).doubleValue()%1!=0||((Number)value).doubleValue()<0||((Number)value).doubleValue()>2))
      throw new java.io.IOException("Tetapan jarak baris tidak sah (reader_spacing_mode); data sedia ada tidak diubah");
  }
+ java.io.File createPreRestoreRecovery() throws Exception {
+  if(!prefs.edit().commit())throw new java.io.IOException("Gagal menyimpan data semasa");
+  org.json.JSONObject values=new org.json.JSONObject();
+  for(java.util.Map.Entry<String,?> e:prefs.getAll().entrySet()){
+   Object v=e.getValue();
+   if(!(v instanceof String||v instanceof Boolean||v instanceof Number))throw new java.io.IOException("Jenis data Recovery tidak disokong");
+   values.put(e.getKey(),v);
+  }
+  if(values.length()==0)throw new java.io.IOException("Data semasa kosong");
+  String digest=backupDigest(values);
+  java.io.File dir=new java.io.File(getFilesDir(),"recovery");
+  if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Folder Recovery gagal diwujudkan");
+  String name="DinNote-recovery-"+System.currentTimeMillis()+"-"+java.util.UUID.randomUUID()+".json";
+  java.io.File target=new java.io.File(dir,name),temp=new java.io.File(dir,name+".tmp");
+  boolean done=false;
+  try{
+   java.security.MessageDigest expected=java.security.MessageDigest.getInstance("SHA-256");
+   try(java.io.FileOutputStream file=new java.io.FileOutputStream(temp);
+       java.security.DigestOutputStream output=new java.security.DigestOutputStream(file,expected);
+       java.io.Writer writer=new java.io.BufferedWriter(new java.io.OutputStreamWriter(output,java.nio.charset.StandardCharsets.UTF_8))){
+    writer.write("{\"format\":\"DinNote-backup-v1\",\"storage\":\"SharedPreferences\",\"app_package\":");
+    writer.write(org.json.JSONObject.quote(getPackageName()));
+    writer.write(",\"exported_at\":"+System.currentTimeMillis()+",\"data_sha256\":");
+    writer.write(org.json.JSONObject.quote(digest));writer.write(",\"data\":{");
+    java.util.Iterator<String> keys=values.keys();boolean first=true;
+    while(keys.hasNext()){
+     String key=keys.next();if(!first)writer.write(",");first=false;
+     writer.write(org.json.JSONObject.quote(key));writer.write(":");writer.write(backupJsonValue(values.get(key)));
+    }
+    writer.write("}}");writer.flush();file.getFD().sync();
+   }
+   if(temp.length()==0||temp.length()>BACKUP_MAX_BYTES)throw new java.io.IOException("Saiz fail Recovery tidak sah");
+   java.security.MessageDigest actual=java.security.MessageDigest.getInstance("SHA-256");
+   try(java.io.InputStream in=new java.io.FileInputStream(temp)){
+    byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1)actual.update(chunk,0,n);
+   }
+   if(!java.security.MessageDigest.isEqual(expected.digest(),actual.digest()))throw new java.io.IOException("Checksum Recovery tidak sepadan");
+   if(target.exists()||!temp.renameTo(target))throw new java.io.IOException("Gagal memuktamadkan fail Recovery");
+   done=true;return target;
+  }finally{if(!done)temp.delete();}
+ }
  void restoreBackup(android.net.Uri uri,String verifiedDigest){
   try{
    java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
@@ -9422,6 +9463,9 @@ public class MainActivity extends Activity {
       throw new java.io.IOException("Nombor sandaran di luar julat; data sedia ada tidak diubah");
     }
    }
+   if(editor!=null)throw new java.io.IOException("Tutup editor sebelum Restore");
+   java.io.File recovery;
+   try{recovery=createPreRestoreRecovery();}catch(Exception failure){throw new java.io.IOException("Backup kecemasan gagal. Restore dibatalkan: "+failure.getMessage(),failure);}
    android.content.SharedPreferences.Editor tx=prefs.edit().clear();
    java.util.Iterator<String> keys=values.keys();
    while(keys.hasNext()){
@@ -9440,7 +9484,7 @@ public class MainActivity extends Activity {
    readerScroll=null;readerDetector=null;editor=null;titleEditor=null;saveIndicator=null;categoryPicker=null;
    selected=null;items=null;sectionOpen=false;
    home();
-   Toast.makeText(this,"Data DinNote berjaya dipulihkan",Toast.LENGTH_LONG).show();
+   new AlertDialog.Builder(this).setTitle("Data DinNote berjaya dipulihkan").setMessage("Sandaran kecemasan disimpan dan disahkan dalam storan dalaman aplikasi.\n\n"+recovery.getName()).setPositiveButton("Tutup",null).show();
   }catch(Exception e){
    String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
    new AlertDialog.Builder(this).setTitle("Restore DinNote gagal")
