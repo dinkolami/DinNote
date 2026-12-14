@@ -4304,7 +4304,7 @@ public class MainActivity extends Activity {
    readingProgress.setMax(100);
    readingProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff566a70));
    readingProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xfff0f3f6));
-   FrameLayout.LayoutParams trackParams=new FrameLayout.LayoutParams(-1,dp(3),Gravity.TOP);
+   FrameLayout.LayoutParams trackParams=new FrameLayout.LayoutParams(-1,dp(2),Gravity.BOTTOM);
    progressFrame.addView(readingProgress,trackParams);
    TextView readingPercent=text("0%",10);
    readingPercent.setTextColor(0xff73838a);
@@ -4317,9 +4317,9 @@ public class MainActivity extends Activity {
    if(!cleanReading){
     progressFrame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
     progressFrame.setClickable(false);
-    FrameLayout.LayoutParams overlayParams=new FrameLayout.LayoutParams(-1,dp(14),Gravity.BOTTOM);
+    FrameLayout.LayoutParams overlayParams=new FrameLayout.LayoutParams(-1,dp(12),Gravity.BOTTOM);
     normalReaderSurface.addView(progressFrame,overlayParams);
-    percentParams.height=dp(12);readingPercent.setLayoutParams(percentParams);
+    percentParams.height=dp(12);percentParams.gravity=Gravity.BOTTOM|Gravity.RIGHT;readingPercent.setLayoutParams(percentParams);
     // Keep the last line clear of the overlay when scrolled to the end.
     scroll.setPadding(scroll.getPaddingLeft(),scroll.getPaddingTop(),scroll.getPaddingRight(),dp(12));
     scroll.setClipToPadding(false);
