@@ -3644,7 +3644,7 @@ public class MainActivity extends Activity {
   TextView details=text("Ralat: "+failure.getClass().getSimpleName()+": "+String.valueOf(failure.getMessage()),12);details.setTextIsSelectable(true);recovery.addView(details);
  }
  boolean isLectureTemplate(String source){return lectureHeadingPattern().matcher(source).find();}
- java.util.regex.Pattern lectureHeadingPattern(){return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)\\u2063?([^\\r\\n]+)$");}
+ java.util.regex.Pattern lectureHeadingPattern(){return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)\\u2063?(?:<b>)?(?:#{1,2}(?!#)[ \\t]*)?([^\\r\\n]+?)(?:</b>)?[ \\t]*$");}
  java.util.regex.Pattern lectureHeadingPattern(CharSequence source){
   if(!lectureHeadingPattern().matcher(source).find())return lectureHeadingPattern();
   return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|[ \\t]*(?:<b>)?#{1,2}(?!#)|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)[ \\t]*\\u2063?(?:<b>)?(?:#{1,2}(?!#)[ \\t]*)?(?:<b>)?([^\\r\\n]+?)(?:</b>)?[ \\t]*$");
@@ -3741,7 +3741,7 @@ public class MainActivity extends Activity {
   }).setNegativeButton("Batal",null).show();
  }
  void changeLectureSection(String key,int index,String added){
-  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);ArrayList<Integer> offsets=new ArrayList<>();while(m.find())offsets.add(m.start());if(index<0||index>=offsets.size())return;int start=offsets.get(index),end=index+1<offsets.size()?offsets.get(index+1):raw.length();String updated=added==null?raw.substring(0,start)+raw.substring(end):raw.substring(0,end)+(end>0&&raw.charAt(end-1)!='\n'?"\n":"")+"\u2063"+added+"\n\n\n"+raw.substring(end);snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).apply();try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
+  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);ArrayList<Integer> offsets=new ArrayList<>();while(m.find())offsets.add(m.start());if(index<0||index>=offsets.size())return;int start=offsets.get(index),end=index+1<offsets.size()?offsets.get(index+1):raw.length();String updated=added==null?raw.substring(0,start)+raw.substring(end):raw.substring(0,end)+(end>0&&raw.charAt(end-1)!='\n'?"\n":"")+"\u2063#"+added+"\n\n\n"+raw.substring(end);snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).apply();try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
  }
  void renderLectureTemplate(LinearLayout body,String source,int size,String key){
   java.util.regex.Matcher m=lectureHeadingPattern(source).matcher(source);
@@ -4775,7 +4775,7 @@ public class MainActivity extends Activity {
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
    String name=input.getText().toString().trim();if(name.isEmpty()){input.setError("Masukkan nama template");return;}
    StringBuilder structure=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();
-   for(String sub:names){structure.append("\u2063").append(sub).append("\n\n\n");String cat=prefs.getString("lecture_group_"+key+"_"+sub,"");if(!cat.isEmpty())try{groups.put(sub,cat);}catch(org.json.JSONException ignored){}}
+   for(String sub:names){structure.append("\u2063#").append(sub).append("\n\n\n");String cat=prefs.getString("lecture_group_"+key+"_"+sub,"");if(!cat.isEmpty())try{groups.put(sub,cat);}catch(org.json.JSONException ignored){}}
    if(structure.length()==0){input.setError("Tiada subtopik untuk disimpan");return;}
    boolean saved=prefs.edit().putString("lecture_template_body_"+name,structure.toString()).putString("lecture_template_groups_"+name,groups.toString()).commit();
    if(saved){dialog.dismiss();Toast.makeText(this,"Template disimpan: "+name,Toast.LENGTH_LONG).show();}else input.setError("Simpan gagal. Cuba lagi.");
@@ -4842,13 +4842,13 @@ public class MainActivity extends Activity {
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
    String name=nameInput.getText().toString().trim();if(name.isEmpty()){nameInput.setError("Masukkan nama template");return;}if(prefs.contains("lecture_template_body_"+name)){nameInput.setError("Nama template sudah digunakan");return;}
    StringBuilder body=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();java.util.HashSet<String> seen=new java.util.HashSet<>();String category="";
-   for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}if(sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append('\u2063').append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
+   for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}sub=sub.replaceFirst("^#{1,2}[ \\t]*","").trim();if(sub.isEmpty()||sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append("\u2063#").append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
    if(seen.isEmpty()){input.setError("Masukkan sekurang-kurangnya satu subtopik");return;}
    boolean ok=prefs.edit().putString("lecture_template_body_"+name,body.toString()).putString("lecture_template_groups_"+name,groups.toString()).commit();
    if(!ok){input.setError("Simpan gagal");return;}dialog.dismiss();Toast.makeText(this,"Template disimpan",Toast.LENGTH_SHORT).show();openPersonalTemplateList();
   }));dialog.show();
  }
- String originalLectureBody(){return "\u2063Muqaddimah\n\n\n\u2063Ayat al-Quran\n\n\n\u2063Hadis Nabawi\n\n\n\u2063Nukilan Ulama\n\n\n\u2063Kisah Renungan\n\n\n\u2063Kefaqihan\n\n\n\u2063Muhasabah\n\n\n\u2063Penutup\n\n\n";}
+ String originalLectureBody(){return "\u2063#Muqaddimah\n\n\n\u2063#Ayat al-Quran\n\n\n\u2063#Hadis Nabawi\n\n\n\u2063#Nukilan Ulama\n\n\n\u2063#Kisah Renungan\n\n\n\u2063#Kefaqihan\n\n\n\u2063#Muhasabah\n\n\n\u2063#Penutup\n\n\n";}
  String originalLectureGroups(){return "{\"Muqaddimah\":\"Pembukaan\",\"Ayat al-Quran\":\"Pengisian Ilmiah\",\"Hadis Nabawi\":\"Pengisian Ilmiah\",\"Nukilan Ulama\":\"Pengisian Ilmiah\",\"Kisah Renungan\":\"Pendidikan Hati\",\"Kefaqihan\":\"Pengukuhan Ilmu\",\"Muhasabah\":\"Penghayatan\",\"Penutup\":\"Penghayatan\"}";}
  void manageOriginalTemplate(){new AlertDialog.Builder(this).setTitle("Template Asal").setItems(new String[]{"Edit Template Asal","Pulihkan Template Asal"},(d,w)->{if(w==0)editPersonalTemplate(null);else new AlertDialog.Builder(this).setMessage("Pulihkan struktur asal 8 subtopik? Nota sedia ada tidak berubah.").setNegativeButton("Batal",(x,y)->showNewNoteTree()).setPositiveButton("Pulihkan",(x,y)->{prefs.edit().remove("lecture_original_body").remove("lecture_original_groups").apply();showNewNoteTree();}).show();}).setNegativeButton("Batal",(d,w)->showNewNoteTree()).show();}
  void editPersonalTemplate(String name){
@@ -4864,7 +4864,7 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit Template: "+(asal?"Template Asal":name)).setView(panel).setNegativeButton("Batal",(d,w)->{if(asal)showNewNoteTree();else openPersonalTemplateList();}).setPositiveButton("Simpan",null).create();
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
    StringBuilder body=new StringBuilder();org.json.JSONObject groups=new org.json.JSONObject();java.util.HashSet<String> seen=new java.util.HashSet<>();String category="";
-   for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}if(sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append('\u2063').append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
+   for(String line:input.getText().toString().split("\\r?\\n")){String sub=line.trim();if(sub.isEmpty())continue;if(sub.equals("#")||sub.startsWith("# ")){category=sub.substring(1).trim();continue;}sub=sub.replaceFirst("^#{1,2}[ \\t]*","").trim();if(sub.isEmpty()||sub.indexOf('\u2063')>=0||!seen.add(sub)){input.setError("Tajuk tidak sah atau berulang: "+sub);return;}body.append("\u2063#").append(sub).append("\n\n\n");if(!category.isEmpty())try{groups.put(sub,category);}catch(org.json.JSONException e){input.setError("Kategori tidak sah");return;}}
    if(seen.isEmpty()){input.setError("Masukkan sekurang-kurangnya satu subtopik");return;}
    if(!original.equals(prefs.getString(bodyKey,defaultBody))||!originalGroups.equals(prefs.getString(groupKey,defaultGroups))){input.setError("Template telah berubah. Buka semula.");return;}
    boolean ok=prefs.edit().putString(bodyKey,body.toString()).putString(groupKey,groups.toString()).commit();
@@ -4917,7 +4917,7 @@ public class MainActivity extends Activity {
    if(count==0){source.setError("Tiada tajuk subtopik dikenali");return;}
    StringBuilder body=new StringBuilder();StringBuilder preview=new StringBuilder();
    if(unmatched.toString().trim().length()>0)parts[0].insert(0,unmatched.toString()+"\n");
-   for(int i=0;i<names.length;i++){String content=parts[i].toString().trim().replaceAll("\\n[\\t ]*\\n(?:[\\t ]*\\n)*","\n");body.append('\u2063').append(names[i]).append("\n\n").append(content).append("\n\n");preview.append(names[i]).append(content.isEmpty()?" — kosong":" — "+content.length()+" aksara").append("\n");}
+   for(int i=0;i<names.length;i++){String content=parts[i].toString().trim().replaceAll("\\n[\\t ]*\\n(?:[\\t ]*\\n)*","\n");body.append("\u2063#").append(names[i]).append("\n\n").append(content).append("\n\n");preview.append(names[i]).append(content.isEmpty()?" — kosong":" — "+content.length()+" aksara").append("\n");}
    TextView detail=text(count+"/"+names.length+" tajuk dikesan\n\n"+preview+"\nTeks sebelum tajuk pertama disimpan dalam Muqaddimah. Nota baharu akan dicipta.",14);detail.setPadding(dp(16),dp(8),dp(16),dp(8));ScrollView scroll=new ScrollView(this);scroll.addView(detail);
    new AlertDialog.Builder(this).setTitle("Pratonton Import").setView(scroll).setNegativeButton("Semak semula",null).setPositiveButton("Import",(d,w)->{
     String key="n_"+java.util.UUID.randomUUID().toString();
@@ -4933,11 +4933,12 @@ public class MainActivity extends Activity {
   dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(x->{
    String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Masukkan tajuk");return;}
    String key="n_"+java.util.UUID.randomUUID().toString();
-   String body="\u2063Muqaddimah\n\n\n\u2063Ayat al-Quran\n\n\n\u2063Hadis Nabawi\n\n\n\u2063Nukilan Ulama\n\n\n\u2063Kisah Renungan\n\n\n\u2063Kefaqihan\n\n\n\u2063Muhasabah\n\n\n\u2063Penutup\n\n\n";
-   if(blank)body="\u2063Subtopik 1\n\n\n";else if(template!=null)body=prefs.getString("lecture_template_body_"+template,body);
+   String body="\u2063#Muqaddimah\n\n\n\u2063#Ayat al-Quran\n\n\n\u2063#Hadis Nabawi\n\n\n\u2063#Nukilan Ulama\n\n\n\u2063#Kisah Renungan\n\n\n\u2063#Kefaqihan\n\n\n\u2063#Muhasabah\n\n\n\u2063#Penutup\n\n\n";
+   if(blank)body="\u2063#Subtopik 1\n\n\n";else if(template!=null)body=prefs.getString("lecture_template_body_"+template,body);
    android.content.SharedPreferences.Editor changes=prefs.edit();
    boolean customOriginal=!blank&&template==null&&prefs.contains("lecture_original_body");if(customOriginal)body=prefs.getString("lecture_original_body",body);if(blank||template!=null||customOriginal)changes.putBoolean("custom_groups_"+key,true);
    if(template!=null||customOriginal)try{org.json.JSONObject groups=new org.json.JSONObject(customOriginal?prefs.getString("lecture_original_groups",originalLectureGroups()):prefs.getString("lecture_template_groups_"+template,"{}"));java.util.Iterator<String> it=groups.keys();while(it.hasNext()){String sub=it.next();changes.putString("lecture_group_"+key+"_"+sub,groups.getString(sub));}}catch(org.json.JSONException ignored){}
+   body=standardizeNewLectureHeadings(body);
    boolean ok=changes.putString(key,body).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
    if(ok){dialog.dismiss();maktabah=false;try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
   }));dialog.show();
@@ -4953,6 +4954,12 @@ public class MainActivity extends Activity {
    // Do not delete or rewrite a damaged note. Offer recovery and backup.
    showReaderRecovery(key,failure);
   }
+ }
+ String standardizeNewLectureHeadings(String source){
+  java.util.regex.Matcher m=lectureHeadingPattern(source).matcher(source);
+  StringBuffer out=new StringBuffer();
+  while(m.find())m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement("\u2063#"+m.group(1).trim()));
+  m.appendTail(out);return out.toString();
  }
  String markLectureHeadings(String source){
   java.util.regex.Matcher m=lectureHeadingPattern(source).matcher(source);
