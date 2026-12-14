@@ -683,9 +683,7 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  settingsGroup(content,dialog,"Paparan",new String[]{"▤"},new String[]{"Paparkan petikan isi"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF"},new int[]{8});
-  settingsGroup(content,dialog,"Bacaan",new String[]{"Aa"},new String[]{"Saiz tulisan bacaan"},new String[]{reader},new int[]{0});
-  settingsGroup(content,dialog,"Editor",new String[]{"✎"},new String[]{"Saiz tulisan editor"},new String[]{edit},new int[]{1});
+  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"▤","Aa","✎"},new String[]{"Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit},new int[]{8,0,1});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan","Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,3,4,9,10,5});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
