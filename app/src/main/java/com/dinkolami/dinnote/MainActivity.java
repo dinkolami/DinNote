@@ -2205,17 +2205,16 @@ public class MainActivity extends Activity {
  }
  void addLectureModeBar(LinearLayout parent,String key,int mode,boolean editing){
   LinearLayout menu=new LinearLayout(this);menu.setGravity(Gravity.CENTER_VERTICAL);menu.setBaselineAligned(false);parent.addView(menu,new LinearLayout.LayoutParams(-1,-2));menu.setPadding(dp(4),0,dp(4),0);
-  String[] labels={"☷ Expand","▤ Paparan Siap","✎ Edit Penuh"};
+  String[] labels={"▤ Paparan Siap","✎ Editor","☷ Expand"};
   for(int i=0;i<labels.length;i++){
-   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);android.graphics.drawable.GradientDrawable modeFrame=new android.graphics.drawable.GradientDrawable();modeFrame.setColor((editing?i==2:(mode==2?i==1:i==0))?0xffedf4eb:0xfffffefd);modeFrame.setCornerRadius(dp(7));modeFrame.setStroke(dp(1),0xffb6cdbd);item.setBackground(modeFrame);
+   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);boolean active=editing?i==1:(mode==2?i==0:i==2);item.setTypeface(android.graphics.Typeface.create(active?"sans-serif-medium":"sans-serif",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);item.setBackground(active?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
-   item.setOnClickListener(v->{if(editing){if(choice==2)return;finishEditingSafely(choice==0?0:2);return;}if(choice==0)switchLectureView(key,0);else if(choice==1)switchLectureView(key,2);else if(choice==2)edit(key);});
+   item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0)switchLectureView(key,2);else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
  }
  void showPagedReader(String key){
   enableLectureZoom(key);startLectureTimer(key);
   final String rawPagedText=selectedReadingText(key);
-  if(isLectureTemplate(rawPagedText)&&!prefs.getBoolean("reader_clean_mode",false))addLectureModeBar(root,key,2,false);
   final android.text.SpannableStringBuilder source=readerLabelText(rawPagedText);
   if(isLectureTemplate(rawPagedText)){
    java.util.regex.Matcher headings=lectureHeadingPattern().matcher(source.toString());
@@ -2244,6 +2243,7 @@ public class MainActivity extends Activity {
   FrameLayout readingFrame=new FrameLayout(this);
   root.addView(readingFrame,new LinearLayout.LayoutParams(-1,0,1));
   readingFrame.addView(pageRow,new FrameLayout.LayoutParams(-1,-1));
+  if(isLectureTemplate(rawPagedText)&&!prefs.getBoolean("reader_clean_mode",false))addLectureModeBar(root,key,2,false);
   // The divider belongs to the fixed reading frame, never to the changing page views.
   if(spread){
    FrameLayout fixedDivider=new FrameLayout(this);
@@ -4000,7 +4000,7 @@ public class MainActivity extends Activity {
   // Lift the two metadata labels visibly without changing the title or reading boxes.
   sectionLabel.setTranslationY(-dp(7));
   categoryLine.setTranslationY(-dp(7));
-  if(!cleanReading){if(isLectureTemplate(fullReadingText)&&!fullReadingText.contains(" || "))addLectureModeBar(root,key,prefs.getInt("lecture_view_"+key,0),false);}
+
   TextView title=text(heading,20);title.setMaxLines(Integer.MAX_VALUE);
   // Preserve complete long titles, including multi-line Arabic, without clipping.
   title.setEllipsize(null);title.setLineSpacing(dp(2),1.05f);
@@ -4453,6 +4453,7 @@ public class MainActivity extends Activity {
    if(!cleanReading){
     normalReaderSurface.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
     root.addView(normalReaderSurface,new LinearLayout.LayoutParams(-1,0,1));
+    if(isLectureTemplate(fullReadingText)&&!fullReadingText.contains(" || "))addLectureModeBar(root,key,prefs.getInt("lecture_view_"+key,0),false);
    }
    // Overlay progress without reserving a separate bottom row.
    FrameLayout progressFrame=new FrameLayout(this);
@@ -5001,7 +5002,7 @@ public class MainActivity extends Activity {
  int countLectureHeadingsBefore(CharSequence value,int offset){int count=0;java.util.regex.Matcher m=lectureHeadingPattern().matcher(value);while(m.find()&&m.start()<offset)count++;return count;}
  int[] lectureQuickBounds(CharSequence value,int index){java.util.regex.Matcher m=lectureHeadingPattern().matcher(value);int i=0,start=-1;while(m.find()){if(i==index){start=m.end();if(start<value.length()&&value.charAt(start)=='\n')start++;}else if(i==index+1)return new int[]{start,m.start()};i++;}return start<0?null:new int[]{start,value.length()};}
  void attachLectureEditorPanel(final EditText active){
-  if(selected!=null){LinearLayout modes=new LinearLayout(this);modes.setOrientation(1);root.addView(modes,Math.min(1,root.getChildCount()));addLectureModeBar(modes,selected,0,true);}
+  if(selected!=null){addLectureModeBar(root,selected,0,true);}
   active.setTransformationMethod(new LectureHeadingTransformation());
   // Subtopic management is centralized in Expand; keep the full editor visible.
   active.setVisibility(View.VISIBLE);
