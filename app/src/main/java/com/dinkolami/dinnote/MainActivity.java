@@ -9190,7 +9190,16 @@ public class MainActivity extends Activity {
     Object value=values.get(key);
     if(key.startsWith("n_")&&value instanceof String)notes++;
     if(key.startsWith("m_")&&value instanceof String)books++;
-    if(key.startsWith("smart_collection_")&&value instanceof String){new org.json.JSONArray((String)value);collections++;}
+    if(key.startsWith("smart_collection_name_")){
+     if(!(value instanceof String))throw new java.io.IOException("Nama kumpulan MyNote tidak sah");
+     String id=key.substring("smart_collection_name_".length());
+     Object items=values.opt("smart_collection_"+id);
+     if(items!=null){
+      if(!(items instanceof String))throw new java.io.IOException("Jenis kandungan MyNote tidak sah: "+value);
+      try{new org.json.JSONArray((String)items);}catch(org.json.JSONException ex){throw new java.io.IOException("Format kandungan MyNote tidak sah: "+value);}
+     }
+     collections++;
+    }
    }
    if(notes+books==0)throw new java.io.IOException("Tiada nota atau kitab dalam sandaran");
    // Validate essential types before presenting a restore confirmation.
@@ -9212,7 +9221,7 @@ public class MainActivity extends Activity {
    if(uri.getLastPathSegment()!=null)filename=uri.getLastPathSegment();
    LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(22),dp(12),dp(22),dp(12));
    TextView title=text("✓  Fail sandaran dikenal pasti",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff566a70);panel.addView(title);
-   TextView details=text(filename+"\\n\\n"+notes+" nota    •    "+books+" kitab    •    "+collections+" MyNote\\n\\n✓ Format DinNote disokong\\n"+(backup.has("app_package")?"✓ Identiti aplikasi sepadan":"Identiti aplikasi tidak direkodkan")+"\\n"+(backup.has("data_sha256")?"✓ Checksum SHA-256 sepadan":"Perhatian: sandaran lama tanpa checksum")+"\\n✓ Kandungan asas ditemui",14);
+   TextView details=text(filename+"\n"+String.format(java.util.Locale.US,"%.2f MB",buffer.size()/1000000.0)+"\n\n"+notes+" nota    •    "+books+" kitab    •    "+collections+" MyNote\n\n✓ Format DinNote disokong\n"+(backup.has("app_package")?"✓ Identiti aplikasi sepadan":"Identiti aplikasi tidak direkodkan")+"\n"+(backup.has("data_sha256")?"✓ Checksum SHA-256 sepadan":"Perhatian: sandaran lama tanpa checksum")+"\n✓ Kandungan asas ditemui",14);
    details.setTextColor(0xff596e75);details.setPadding(dp(12),dp(12),dp(12),dp(12));details.setBackground(rounded(0xfff2f8f3,0xffdbe9de,12));panel.addView(details);
    if(inspectOnly){
     TextView notice=text("Pemeriksaan asas sahaja. Tiada Restore dilakukan dan tiada data sedia ada diubah.",13);notice.setPadding(dp(8),dp(12),dp(8),dp(8));panel.addView(notice);
@@ -9225,7 +9234,7 @@ public class MainActivity extends Activity {
     .setPositiveButton("Pulihkan Sekarang",(dialog,which)->restoreBackup(uri,verifiedDigest)).show();
   }catch(Exception e){
    new AlertDialog.Builder(this).setTitle(inspectOnly?"Pemeriksaan backup gagal":"Sandaran tidak dapat dipulihkan")
-    .setMessage(e.getMessage()+"\\n\\nData sedia ada tidak diubah.")
+    .setMessage((e instanceof org.json.JSONException?"Format JSON fail sandaran tidak sah.":e.getMessage())+"\n\nData sedia ada tidak diubah.")
     .setPositiveButton("Tutup",null).show();
   }
  }
