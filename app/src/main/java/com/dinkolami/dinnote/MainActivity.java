@@ -1315,10 +1315,8 @@ public class MainActivity extends Activity {
    final java.util.ArrayList<String> sampleWisdom=homeWisdomEntries();
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
-   final int[] wisdomBorders={0xffd8c69c,0xffb7d2be,0xffd4c5df};
-   final int wisdomStyle=new java.util.Random().nextInt(wisdomBorders.length);
-   wisdomCard.setBackground(new WisdomGlowFrame());
-   wisdomCard.setClipToOutline(true);
+   wisdomCard.setBackground(homeSectionGlow());
+   wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
    wisdomParams.bottomMargin=dp(5);footer.addView(wisdomCard,wisdomParams);
