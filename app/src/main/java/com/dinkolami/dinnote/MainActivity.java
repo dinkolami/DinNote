@@ -2205,11 +2205,11 @@ public class MainActivity extends Activity {
  }
  void addLectureModeBar(LinearLayout parent,String key,int mode,boolean editing){
   LinearLayout menu=new LinearLayout(this);menu.setGravity(Gravity.CENTER_VERTICAL);menu.setBaselineAligned(false);parent.addView(menu,new LinearLayout.LayoutParams(-1,-2));menu.setPadding(dp(4),0,dp(4),0);
-  String[] labels={"☷ Expand","▤ Paparan Siap","✎ Edit Penuh","⌘ Peta Minda"};
+  String[] labels={"☷ Expand","▤ Paparan Siap","✎ Edit Penuh"};
   for(int i=0;i<labels.length;i++){
-   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);android.graphics.drawable.GradientDrawable modeFrame=new android.graphics.drawable.GradientDrawable();modeFrame.setColor((editing?i==2:(mode==3?i==3:mode==2?i==1:i==0))?0xffedf4eb:0xfffffefd);modeFrame.setCornerRadius(dp(7));modeFrame.setStroke(dp(1),0xffb6cdbd);item.setBackground(modeFrame);
+   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);android.graphics.drawable.GradientDrawable modeFrame=new android.graphics.drawable.GradientDrawable();modeFrame.setColor((editing?i==2:(mode==2?i==1:i==0))?0xffedf4eb:0xfffffefd);modeFrame.setCornerRadius(dp(7));modeFrame.setStroke(dp(1),0xffb6cdbd);item.setBackground(modeFrame);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
-   item.setOnClickListener(v->{if(editing){if(choice==2)return;finishEditingSafely(choice==0?0:choice==1?2:3);return;}if(choice==0)switchLectureView(key,0);else if(choice==1)switchLectureView(key,2);else if(choice==2)edit(key);else switchLectureView(key,3);});
+   item.setOnClickListener(v->{if(editing){if(choice==2)return;finishEditingSafely(choice==0?0:2);return;}if(choice==0)switchLectureView(key,0);else if(choice==1)switchLectureView(key,2);else if(choice==2)edit(key);});
   }
  }
  void showPagedReader(String key){
@@ -3959,7 +3959,7 @@ public class MainActivity extends Activity {
   Button layoutButton=action("▥",bar,()->{boolean now=prefs.getBoolean("reader_two_columns",availableReaderWidthDp>=600);prefs.edit().putBoolean("reader_two_columns",!now).apply();read(key);});layoutButton.setContentDescription("Tukar paparan satu atau dua kolum");layoutButton.setTextColor(0xff216e4e); Button readerOptions=action("⋮",bar,()->showReaderActions(key,compactReaderToolbar));readerOptions.setContentDescription(key.startsWith("m_")?"Menu tindakan kitab":"Menu tindakan nota");
   }
   }
-  if(!cleanReading&&isLectureTemplate(selectedReadingText(key))&&prefs.getInt("lecture_view_"+key,0)==3){addLectureModeBar(root,key,3,false);renderLectureMindMap(key,15);return;}
+  if(isLectureTemplate(selectedReadingText(key))&&prefs.getInt("lecture_view_"+key,0)==3){prefs.edit().putInt("lecture_view_"+key,0).apply();}
   // Page-by-page reader for long Nota and Maktabah content.
   if(selectedReadingText(key).length()>=100 && availableReaderWidthDp>=500 && prefs.getBoolean("reader_swipe_mode",false) && (!isLectureTemplate(selectedReadingText(key)) || prefs.getInt("lecture_view_"+key,0)==2)){ // Optional unfolded swipe reader.
    try{showPagedReader(key);return;}
