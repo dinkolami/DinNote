@@ -7531,7 +7531,7 @@ public class MainActivity extends Activity {
  }
  void renderBoardRows(LinearLayout panel,AlertDialog dialog,LinkedHashSet<String> nodes,String parent,int depth,java.util.Map<String,Integer> counts){
   for(String name:nodes){if(!boardParent(name).equals(parent))continue;
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(Math.min(depth,8)*14),0,dp(3),0);row.setBackground(rounded(0xfffdfefe,0xffe0e7e2,7));panel.addView(row);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(Math.min(depth,8)*14),0,dp(3),0);row.setBackground(rounded(android.graphics.Color.TRANSPARENT,0xffe0e7e2,7));panel.addView(row);
    boolean children=false;for(String n:nodes)if(boardParent(n).equals(name)){children=true;break;}
    final boolean hasChildren=children;
    TextView arrow=text(children?"▾":"",15);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);arrow.setIncludeFontPadding(false);arrow.setTextColor(0xff216e4e);row.addView(arrow,new LinearLayout.LayoutParams(dp(28),dp(32)));TextView label=text((depth==0?"▣  ":"↳  ")+boardLeaf(name),15);label.setTextColor(0xff216e4e);label.setMinHeight(dp(32));label.setPadding(dp(3),0,dp(3),0);label.setIncludeFontPadding(false);label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
