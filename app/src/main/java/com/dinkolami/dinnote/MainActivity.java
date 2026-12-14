@@ -9289,9 +9289,9 @@ public class MainActivity extends Activity {
     java.util.LinkedHashMap<String,java.util.ArrayList<String>> groups=new java.util.LinkedHashMap<>();
     LinearLayout warnings=new LinearLayout(this);warnings.setOrientation(1);
     for(String line:result.split("\n")){
-     if(line.trim().isEmpty())continue;
+     if(line.trim().isEmpty()||line.equals("Perbandingan Nota dan Maktabah (rekod aktif)")||line.equals("Pemeriksaan struktur backup"))continue;
      if(line.matches("^(Baharu dalam backup|Tiada dalam backup|Berbeza|Sepadan|Nota|Maktabah|Kumpulan MyNote|Perhatian): [0-9]+$")){
-      tiles.add(line.replace("Kumpulan MyNote:","MyNote:"));continue;
+      tiles.add(line.replace("Kumpulan MyNote:","MyNote:").replace("Baharu dalam backup:","Baharu:").replace("Tiada dalam backup:","Tiada:"));continue;
      }
      if(line.startsWith("• ")&&line.contains(": Petikan ")){
       int split=line.indexOf(": Petikan ");
@@ -9301,7 +9301,9 @@ public class MainActivity extends Activity {
      }
      TextView detail=text(line,13);detail.setPadding(0,dp(6),0,dp(6));detail.setTextColor(line.startsWith("•")?0xff94691f:0xff566a70);warnings.addView(detail);
     }
+    if(!tiles.isEmpty()){TextView section=text("Perbandingan rekod aktif",13);section.setTextColor(0xff566a70);content.addView(section);}
     for(int i=0;i<tiles.size();i+=2){
+     if(i==4){TextView section=text("Pemeriksaan struktur backup",13);section.setPadding(0,dp(8),0,0);section.setTextColor(0xff566a70);content.addView(section);}
      LinearLayout row=new LinearLayout(this);row.setOrientation(0);content.addView(row);
      for(int j=i;j<Math.min(i+2,tiles.size());j++){
       String label=tiles.get(j);TextView tile=text(label,14);
@@ -9314,12 +9316,24 @@ public class MainActivity extends Activity {
      LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(12),dp(8),dp(12),dp(8));box.setBackground(rounded(0xfffafbf7,0xffdbe9de,8));
      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,0);content.addView(box,lp);
      TextView heading=text(group.getKey()+" · "+group.getValue().size()+" amaran",14);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(0xff94691f);box.addView(heading);
-     for(String item:group.getValue()){TextView detail=text(item,13);detail.setTextColor(0xff94691f);detail.setPadding(0,dp(6),0,dp(4));box.addView(detail);}
+     java.util.ArrayList<String> missingSources=new java.util.ArrayList<>();
+     for(String item:group.getValue()){
+      if(item.matches("Petikan [0-9]+: amaran pautan sumber tidak tersedia \\(petikan dikekalkan\\)")){
+       missingSources.add(item.substring(8,item.indexOf(':')));continue;
+      }
+      TextView detail=text(item,13);detail.setTextColor(0xff94691f);detail.setPadding(0,dp(6),0,dp(4));box.addView(detail);
+     }
+     if(!missingSources.isEmpty()){
+      TextView items=text("Petikan "+android.text.TextUtils.join(", ",missingSources),14);items.setTextColor(0xff94691f);items.setPadding(0,dp(6),0,dp(4));box.addView(items);
+      TextView note=text("Pautan sumber tidak tersedia. Petikan dikekalkan.",12);note.setTextColor(0xff566a70);box.addView(note);
+     }
     }
     content.addView(warnings);
     TextView safe=text("Tiada Restore dilakukan. Tiada data diubah.",13);safe.setTextColor(0xff19694f);safe.setPadding(0,dp(12),0,0);content.addView(safe);
     ScrollView scroll=new ScrollView(this);scroll.addView(content);
-    new AlertDialog.Builder(this).setTitle("Restore Preview").setView(scroll).setPositiveButton("Tutup",null).show();
+    AlertDialog preview=new AlertDialog.Builder(this).setTitle("Restore Preview").setView(scroll).setPositiveButton("Tutup",null).create();
+    preview.show();
+    if(preview.getWindow()!=null)preview.getWindow().setLayout(Math.min(dp(600),getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
    });
   }).start();
  }
