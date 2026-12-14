@@ -559,10 +559,22 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(18),dp(8),dp(18),dp(12));scroll.addView(panel);
   String[] lines=report.split("\\n");
   for(int i=0;i<4&&i<lines.length;i+=2){LinearLayout pair=new LinearLayout(this);panel.addView(pair);for(int j=i;j<i+2&&j<lines.length;j++){TextView tile=text(lines[j].replace("Kumpulan MyNote:","MyNote:"),17);tile.setPadding(dp(10),dp(12),dp(10),dp(12));tile.setTextColor(j==3?0xff9a671b:0xff216e4e);tile.setBackground(rounded(0xffedf4ef,0xffdce5dc,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));pair.addView(tile,lp);}}
+  java.util.HashSet<String> ordinaryTableWarnings=new java.util.HashSet<>();java.util.Map<String,?> healthSnapshot=prefs.getAll();for(String k:healthSnapshot.keySet()){if(!(k.startsWith("n_")||k.startsWith("m_"))||!(healthSnapshot.get(k) instanceof String)||Boolean.TRUE.equals(healthSnapshot.get("deleted_"+k))||"matan-v1".equals(healthSnapshot.get("book_template_"+k)))continue;StringBuilder w=new StringBuilder();DataHealthCheck.checkTables((String)healthSnapshot.get(k),String.valueOf(healthSnapshot.containsKey("title_"+k)?healthSnapshot.get("title_"+k):k),w);java.util.Collections.addAll(ordinaryTableWarnings,w.toString().split("\\n"));}
   String footer="";
-  for(int i=4;i<lines.length;i++){String line=lines[i];if(line.startsWith("Pemeriksaan ini")){footer=line;continue;}if(line.trim().isEmpty()||line.contains("amaran pautan sumber tidak tersedia")||line.contains("Board tidak tersenarai:"))continue;TextView row=text(line,13);row.setPadding(dp(8),dp(4),dp(8),dp(4));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:0xff46554d);panel.addView(row);}
+  for(int i=4;i<lines.length;i++){String line=lines[i];if(line.startsWith("Pemeriksaan ini")){footer=line;continue;}if(line.trim().isEmpty()||line.contains("amaran pautan sumber tidak tersedia")||line.contains("Board tidak tersenarai:")||ordinaryTableWarnings.contains(line))continue;TextView row=text(line,13);row.setPadding(dp(8),dp(4),dp(8),dp(4));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:0xff46554d);panel.addView(row);}
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setView(scroll).setPositiveButton("Tutup",null).create();
   java.util.Map<String,?> boardSnapshot=prefs.getAll();
+  for(String key:new java.util.TreeSet<String>(boardSnapshot.keySet())){
+   if(!(key.startsWith("n_")||key.startsWith("m_"))||!(boardSnapshot.get(key) instanceof String)||Boolean.TRUE.equals(boardSnapshot.get("deleted_"+key))||"matan-v1".equals(boardSnapshot.get("book_template_"+key)))continue;
+   String name=String.valueOf(boardSnapshot.containsKey("title_"+key)?boardSnapshot.get("title_"+key):key);
+   StringBuilder warnings=new StringBuilder();if(DataHealthCheck.checkTables((String)boardSnapshot.get(key),name,warnings)==0)continue;
+   LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(8),dp(10),dp(8));group.setBackground(rounded(0xfffcfdfa,0xffdce5dc,8));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.topMargin=dp(8);panel.addView(group,gp);
+   TextView heading=text("Amaran jadual",15);heading.setTextColor(0xff9a671b);group.addView(heading);group.addView(text(name,16));
+   for(String warning:warnings.toString().split("\\n")){String prefix="• "+name+": ";TextView detail=text(warning.startsWith(prefix)?warning.substring(prefix.length()):warning,13);detail.setTextColor(0xff9a671b);group.addView(detail);}
+   TextView open=text("↗ Buka kandungan",14);open.setPadding(0,dp(10),0,dp(10));group.addView(open);open.setOnClickListener(v->{dialog.dismiss();resumeReading(key);});
+   TextView editTable=text("Edit kandungan",14);editTable.setPadding(0,dp(10),0,dp(10));group.addView(editTable);editTable.setOnClickListener(v->{dialog.dismiss();editContentSafely(key,-1);});
+  }
+
   for(String key:new java.util.TreeSet<String>(boardSnapshot.keySet())){
    if(!(key.startsWith("n_")||key.startsWith("m_"))||!(boardSnapshot.get(key) instanceof String)||Boolean.TRUE.equals(boardSnapshot.get("deleted_"+key)))continue;
    Object cat=boardSnapshot.get("cat_"+key);if(!(cat instanceof String)||DataHealthCheck.knownBoard(boardSnapshot,key,(String)cat))continue;

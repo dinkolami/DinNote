@@ -75,15 +75,15 @@ final class DataHealthCheck {
   String t=line.trim();if(!t.startsWith("|")||!t.endsWith("|"))return -1;
   return t.split("\\|",-1).length-2;
  }
- private static int checkTables(String body,String title,StringBuilder details){
+ static int checkTables(String body,String title,StringBuilder details){
   String[] lines=body.split("\\r?\\n",-1);int count=0;boolean fenced=false;
   for(int i=0;i<lines.length;i++){
    String t=lines[i].trim();if(t.startsWith("```")){fenced=!fenced;continue;}if(fenced||i==0||!t.matches("\\|(?:[ \\t]*:?-{3,}:?[ \\t]*\\|)+"))continue;
    int expected=columns(lines[i-1]),separator=columns(t);
    if(expected<0)continue;
-   if(expected<2||expected>3||expected!=separator){count++;add(details,title,"Amaran: kepala jadual dan pemisah tidak sepadan (baris "+(i+1)+")");}
+   if(expected<2||expected>3||expected!=separator){count++;add(details,title,"Amaran: kepala jadual dan pemisah tidak sepadan (baris "+(i+1)+", sepatutnya "+expected+", dikesan "+separator+")");}
    for(int j=i+1;j<lines.length&&lines[j].trim().startsWith("|");j++){
-    if(columns(lines[j])!=expected){count++;add(details,title,"Amaran: bilangan kolum tidak sepadan (baris "+(j+1)+")");}
+    if(columns(lines[j])!=expected){count++;add(details,title,"Amaran: bilangan kolum tidak sepadan (baris "+(j+1)+", sepatutnya "+expected+", dikesan "+(columns(lines[j])<0?"format tidak lengkap":String.valueOf(columns(lines[j])))+")");}
    }
   }
   return count;
