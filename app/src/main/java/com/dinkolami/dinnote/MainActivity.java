@@ -3,7 +3,7 @@ import android.app.*;import android.os.*;import android.graphics.Color;import an
 public class MainActivity extends Activity {
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
+ public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
   try{installMindmapDemoOnce();installQuranDutPilotOnce();home();}
   catch(Exception problem){
@@ -7676,6 +7676,70 @@ public class MainActivity extends Activity {
  }
 
  private static final int BACKUP_MAX_BYTES=200*1024*1024;
+ // One-time conversion of legacy standalone heading markers. Never rewrite inline hashes,
+ // rich-text color attributes, internal template markers, or existing double hashes.
+ static final java.util.regex.Pattern LEGACY_HASH_HEADING=java.util.regex.Pattern.compile("(?m)^([ \\t]*(?:<(?:b|i|u|fsize=\\d+|color=#[0-9A-Fa-f]{6}|align=\\d+)>)*[ \\t]*)#(?!#)(?=[ \\t]*[^#\\r\\n \\t])");
+ String migrateLegacyHashText(String value){
+  return LEGACY_HASH_HEADING.matcher(value).replaceAll("$1##");
+ }
+ String migrateLegacyHashArray(String value,String[] fields) throws org.json.JSONException {
+  org.json.JSONArray entries=new org.json.JSONArray(value);boolean changed=false;
+  for(int i=0;i<entries.length();i++){
+   org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;
+   for(String field:fields){Object old=item.opt(field);if(!(old instanceof String))continue;
+    String next=migrateLegacyHashText((String)old);
+    if(!next.equals(old)){item.put(field,next);changed=true;}
+   }
+  }
+  return changed?entries.toString():value;
+ }
+ boolean migrateLegacyHashHeadings(){
+  final String flag="double_hash_heading_migration_v1";
+  if(prefs.getBoolean(flag,false))return true;
+  java.util.Map<String,?> original=prefs.getAll();
+  java.util.Map<String,Object> updated=new java.util.HashMap<>(original);
+  int changed=0;
+  try{
+   for(java.util.Map.Entry<String,?> entry:original.entrySet()){
+    String key=entry.getKey();if(!(entry.getValue() instanceof String))continue;
+    String old=(String)entry.getValue();if(old.indexOf('#')<0)continue;
+    String next=old;
+    if(key.startsWith("m_")&&"matan-v1".equals(original.get("book_template_"+key))){
+     next=migrateLegacyHashArray(old,new String[]{"arabic","translation","syarah","syarah_arab","notes","scroll_main","scroll_detail"});
+    }else if(key.startsWith("n_")||key.startsWith("m_")||key.startsWith("tafsir_verse_")||key.startsWith("lecture_template_body_")||key.equals("lecture_original_body")){
+     next=migrateLegacyHashText(old);
+    }else if(key.startsWith("smart_collection_")&&original.containsKey("smart_collection_name_"+key.substring("smart_collection_".length()))){
+     next=migrateLegacyHashArray(old,new String[]{"text"});
+    }else if(key.startsWith("history_n_")||key.startsWith("history_m_")||key.startsWith("history_tafsir_verse_")){
+     next=migrateLegacyHashArray(old,new String[]{"body"});
+    }
+    if(!old.equals(next)){updated.put(key,next);changed++;}
+   }
+   if(changed==0){
+    if(!prefs.edit().putBoolean(flag,true).commit())throw new java.io.IOException("Penanda migrasi gagal disimpan");
+    return true;
+   }
+   // Persist a verified, full pre-migration recovery file before changing any preference.
+   java.io.File recovery=createPreRestoreRecovery(original);
+   beginRestoreJournal(recovery,original);
+   updated.put(flag,true);
+   writeVerifiedPreferences(updated);
+   clearRestoreJournal();
+   Toast.makeText(this,"Migrasi # ke ## selesai: "+changed+" rekod. Sandaran asal tersedia di Recovery Center.",Toast.LENGTH_LONG).show();
+   return true;
+  }catch(Exception failure){
+   android.util.Log.e("DinNote","Legacy hash migration failed",failure);
+   if(restoreJournal().exists()&&!recoverInterruptedRestore())return false;
+   // Do not continue editing unmigrated content: retry after freeing storage or exit.
+   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(24),dp(36),dp(24),dp(24));
+   root=panel;setContentView(panel);
+   panel.addView(text("Migrasi tajuk belum selesai",20));
+   panel.addView(text("Data asal dikekalkan. Jangan padam data aplikasi. Pastikan storan mencukupi, kemudian cuba semula.",15));
+   Button retry=new Button(this);retry.setText("Cuba semula");panel.addView(retry);retry.setOnClickListener(v->recreate());
+   Button exit=new Button(this);exit.setText("Keluar");panel.addView(exit);exit.setOnClickListener(v->finish());
+   return false;
+  }
+ }
  String backupJsonValue(Object value)throws org.json.JSONException{
   if(value==null||value==org.json.JSONObject.NULL)return "null";
   if(value instanceof String)return org.json.JSONObject.quote((String)value);
