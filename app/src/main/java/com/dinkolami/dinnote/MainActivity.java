@@ -7400,7 +7400,7 @@ public class MainActivity extends Activity {
     String name=getItem(position);if(name==null)name="";
     int depth=0;for(String node=boardParent(name);!node.isEmpty();node=boardParent(node))depth++;
     boolean top=depth==0;
-    LinearLayout row=new LinearLayout(MainActivity.this);row.setPadding(dp(5),0,dp(5),0);
+    LinearLayout row=new LinearLayout(MainActivity.this);row.setPadding(dp(5),position==0?dp(5):0,dp(5),position==getCount()-1?dp(5):0);
     TextView label=new TextView(MainActivity.this);
     label.setText((top?"▣  ":"↳  ")+boardLeaf(name));label.setContentDescription(name);
     label.setTextSize(14);label.setGravity(Gravity.CENTER_VERTICAL);label.setMinHeight(dp(top?30:28));
