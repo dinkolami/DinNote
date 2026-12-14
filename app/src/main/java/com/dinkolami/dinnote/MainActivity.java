@@ -9177,13 +9177,14 @@ public class MainActivity extends Activity {
    org.json.JSONObject values=backup.getJSONObject("data");
    if(backup.has("data_sha256")&&!backupDigest(values).equalsIgnoreCase(backup.getString("data_sha256")))
     throw new java.io.IOException("Integriti fail sandaran gagal");
-   int notes=0,books=0;
+   int notes=0,books=0,collections=0;
    java.util.Iterator<String> keys=values.keys();
    while(keys.hasNext()){
     String key=keys.next();
     Object value=values.get(key);
     if(key.startsWith("n_")&&value instanceof String)notes++;
     if(key.startsWith("m_")&&value instanceof String)books++;
+    if(key.startsWith("smart_collection_")&&value instanceof String){new org.json.JSONArray((String)value);collections++;}
    }
    if(notes+books==0)throw new java.io.IOException("Tiada nota atau kitab dalam sandaran");
    // Validate essential types before presenting a restore confirmation.
@@ -9199,24 +9200,26 @@ public class MainActivity extends Activity {
         itemKey.equals("categories_n")||itemKey.equals("categories_m"))&&!(itemValue instanceof String))
      throw new java.io.IOException("Tajuk atau kategori dalam sandaran tidak sah");
    }
+   if(values.length()>100000)throw new java.io.IOException("Terlalu banyak rekod sandaran");
+   final String verifiedDigest=backupDigest(values);
    String filename="Fail sandaran DinNote";
    if(uri.getLastPathSegment()!=null)filename=uri.getLastPathSegment();
    LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(22),dp(12),dp(22),dp(12));
    TextView title=text("✓  Fail sandaran dikenal pasti",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff566a70);panel.addView(title);
-   TextView details=text(filename+"\\n\\n"+notes+" nota    •    "+books+" kitab\\n\\n✓ Format DinNote disokong\\n✓ Identiti aplikasi sepadan\\n✓ Kandungan asas ditemui",14);
+   TextView details=text(filename+"\\n\\n"+notes+" nota    •    "+books+" kitab    •    "+collections+" MyNote\\n\\n✓ Format DinNote disokong\\n"+(backup.has("app_package")?"✓ Identiti aplikasi sepadan":"Identiti aplikasi tidak direkodkan")+"\\n"+(backup.has("data_sha256")?"✓ Checksum SHA-256 sepadan":"Perhatian: sandaran lama tanpa checksum")+"\\n✓ Kandungan asas ditemui",14);
    details.setTextColor(0xff596e75);details.setPadding(dp(12),dp(12),dp(12),dp(12));details.setBackground(rounded(0xfff2f8f3,0xffdbe9de,12));panel.addView(details);
    TextView warning=text("Perhatian: Pemulihan akan menggantikan semua data sedia ada. Pemeriksaan terperinci dibuat sekali lagi sebelum data diganti.",13);
    warning.setTextColor(0xff75572d);warning.setPadding(dp(8),dp(16),dp(8),dp(8));panel.addView(warning);
    new AlertDialog.Builder(this).setTitle("Pulihkan Data DinNote").setView(panel)
     .setNegativeButton("Batal",null)
-    .setPositiveButton("Pulihkan Sekarang",(dialog,which)->restoreBackup(uri)).show();
+    .setPositiveButton("Pulihkan Sekarang",(dialog,which)->restoreBackup(uri,verifiedDigest)).show();
   }catch(Exception e){
    new AlertDialog.Builder(this).setTitle("Sandaran tidak dapat dipulihkan")
     .setMessage(e.getMessage()+"\\n\\nData sedia ada tidak diubah.")
     .setPositiveButton("Tutup",null).show();
   }
  }
- void restoreBackup(android.net.Uri uri){
+ void restoreBackup(android.net.Uri uri,String verifiedDigest){
   try{
    java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
@@ -9245,6 +9248,7 @@ public class MainActivity extends Activity {
    org.json.JSONObject values=backup.getJSONObject("data");
    if(backup.has("data_sha256")&&!backupDigest(values).equalsIgnoreCase(backup.getString("data_sha256")))
     throw new java.io.IOException("Integriti fail sandaran gagal; data sedia ada tidak diubah");
+   if(!backupDigest(values).equals(verifiedDigest))throw new java.io.IOException("Fail berubah selepas pemeriksaan; pilih semula fail");
    if(values.length()==0)throw new java.io.IOException("Sandaran kosong; data sedia ada tidak diubah");
    if(values.length()>100000)throw new java.io.IOException("Terlalu banyak rekod sandaran; data sedia ada tidak diubah");
    // Reject unrelated JSON before clearing the existing DinNote preferences.
