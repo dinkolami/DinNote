@@ -1537,6 +1537,10 @@ public class MainActivity extends Activity {
  android.graphics.drawable.Drawable homeSectionGlow(){
   return new android.graphics.drawable.Drawable(){
    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   final android.graphics.Path path=new android.graphics.Path();
+   final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();
+   final float[] pos=new float[2];
+   final Runnable tick=()->invalidateSelf();
    @Override public void draw(android.graphics.Canvas canvas){
     android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
@@ -1547,14 +1551,19 @@ public class MainActivity extends Activity {
     paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,0xffc4d8cb,0xffcbb075},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStrokeWidth(w*1.5f);
-    float reach=dp(22);
+    float reach=dp(24);
+    path.reset();path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
+    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%10000L)/10000f;
     for(int i=0;i<2;i++){
-     float x=i==0?frame.left+radius:frame.right-radius,y=i==0?frame.bottom:frame.top;
-     paint.setShader(new android.graphics.RadialGradient(x,y,reach,new int[]{i==0?0x9078c8a1:0x90e4c56e,0x00ffffff},null,android.graphics.Shader.TileMode.CLAMP));
+     measure.getPosTan(((phase+i*0.5f)%1f)*length,pos,null);
+     float x=pos[0],y=pos[1];
+     paint.setShader(new android.graphics.RadialGradient(x,y,reach,new int[]{0xfffefef5,i==0?0xcc39a875:0xccd6ae48,i==0?0x0039a875:0x00d6ae48},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
+    if(isVisible()&&getCallback()!=null){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+40L);}
    }
+   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
    @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);}
    @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
