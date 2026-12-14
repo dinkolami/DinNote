@@ -7482,8 +7482,8 @@ public class MainActivity extends Activity {
   Button notes=new Button(this);notes.setText("Nota");styleBoardButton(notes,!maktabah);tabs.addView(notes,new LinearLayout.LayoutParams(0,dp(36),1));notes.setBackground(!maktabah?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));notes.setEnabled(maktabah);notes.setOnClickListener(v->{maktabah=false;manageCategories();});
   Button books=new Button(this);books.setText("Maktabah");styleBoardButton(books,maktabah);tabs.addView(books,new LinearLayout.LayoutParams(0,dp(36),1));books.setBackground(maktabah?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));books.setEnabled(!maktabah);books.setOnClickListener(v->{maktabah=true;manageCategories();});
   Button back=new Button(this);back.setText("›");styleBoardButton(back,false);tabs.addView(back,new LinearLayout.LayoutParams(dp(40),dp(36)));back.setBackground(homeGlossy(0,12));back.setContentDescription("Kembali ke senarai posting");back.setOnClickListener(v->openSection(maktabah));
-  TextView heading=text("Board Tree",16);heading.setTextColor(0xff216e4e);heading.setPadding(dp(12),0,dp(4),0);heading.setSingleLine(true);
-  LinearLayout boardTitle=new LinearLayout(this);boardTitle.setGravity(Gravity.CENTER_VERTICAL);boardTitle.setPadding(0,dp(2),dp(8),dp(2));root.addView(boardTitle);boardTitle.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+  TextView heading=text("Board Tree",15);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextColor(0xff216e4e);heading.setPadding(dp(9),0,dp(9),0);heading.setSingleLine(true);heading.setIncludeFontPadding(false);heading.setGravity(Gravity.CENTER);android.graphics.drawable.GradientDrawable headingFrame=new android.graphics.drawable.GradientDrawable();headingFrame.setColor(0xffeaf3ed);headingFrame.setCornerRadius(dp(6));headingFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);heading.setBackground(headingFrame);
+  LinearLayout boardTitle=new LinearLayout(this);boardTitle.setGravity(Gravity.CENTER_VERTICAL);boardTitle.setPadding(dp(4),dp(2),dp(8),dp(2));root.addView(boardTitle);boardTitle.addView(heading,new LinearLayout.LayoutParams(-2,dp(28)));View headingRule=new View(this){@Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);android.graphics.Paint p=new android.graphics.Paint(3);p.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));p.setColor(0xff9bbda9);float y=getHeight()/2f;float d=getResources().getDisplayMetrics().density*0.5f;c.drawLine(0,y-d,getWidth(),y-d,p);p.setColor(0xCCFFFFFF);c.drawLine(0,y+d,getWidth(),y+d,p);}};boardTitle.addView(headingRule,new LinearLayout.LayoutParams(0,dp(28),1));
   addBoardToolbarIcon(boardTitle,0,"Cari Board",()->showBoardSearch(maktabah));
   addBoardToolbarIcon(boardTitle,1,"Tambah Board",()->categoryDialog(null));
   addBoardToolbarIcon(boardTitle,2,"Lipat semua",()->setAllBoardBranches(panel,false));
@@ -7495,7 +7495,7 @@ public class MainActivity extends Activity {
  void addBoardToolbarIcon(LinearLayout row,int kind,String label,Runnable action){
   View icon=new View(this){
    @Override protected void onDraw(android.graphics.Canvas c){
-    super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);float scale=dp(20)/20f;c.scale(scale,scale);
+    super.onDraw(c);c.save();c.translate(getWidth()/2f,getHeight()/2f);float scale=dp(17)/20f;c.scale(scale,scale);
     android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);p.setColor(0xff216e4e);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
     if(kind==0){c.drawCircle(-2,-2,5.5f,p);c.drawLine(2,2,7,7,p);}
     else if(kind==1){c.drawLine(-6,0,6,0,p);c.drawLine(0,-6,0,6,p);}
@@ -7503,7 +7503,7 @@ public class MainActivity extends Activity {
     c.restore();
    }
   };
-  icon.setContentDescription(label);icon.setFocusable(true);icon.setBackground(homeGlossy(0,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(32),dp(32));lp.leftMargin=dp(4);row.addView(icon,lp);applyTouchFeedback(icon);icon.setOnClickListener(v->action.run());
+  icon.setContentDescription(label);icon.setFocusable(true);icon.setBackground(homeGlossy(0,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(28),dp(28));lp.leftMargin=kind==0?0:dp(3);row.addView(icon,lp);applyTouchFeedback(icon);icon.setOnClickListener(v->action.run());
  }
  void appendOrderedBoardCategories(LinkedHashSet<String> nodes,java.util.Set<String> actual,String parent,ArrayList<String> ordered){
   for(String node:nodes)if(boardParent(node).equals(parent)){
