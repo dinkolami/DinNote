@@ -571,11 +571,11 @@ public class MainActivity extends Activity {
    LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(8),dp(10),dp(8));group.setBackground(rounded(0xfffcfdfa,0xffdce5dc,8));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.topMargin=dp(8);panel.addView(group,gp);
    TextView heading=text("Amaran jadual",15);heading.setTextColor(0xff9a671b);group.addView(heading);group.addView(text(name,16));
    for(String warning:warnings.toString().split("\\n")){String prefix="• "+name+": ";TextView detail=text(warning.startsWith(prefix)?warning.substring(prefix.length()):warning,13);detail.setTextColor(0xff9a671b);group.addView(detail);}
-   TextView open=text("↗ Buka kandungan",14);open.setPadding(0,dp(10),0,dp(10));group.addView(open);open.setOnClickListener(v->{dialog.dismiss();resumeReading(key);});
+   TextView open=text("↗ Buka kandungan",14);open.setPadding(0,dp(6),0,dp(6));group.addView(open);open.setOnClickListener(v->{dialog.dismiss();resumeReading(key);});
    final String tableBody=(String)boardSnapshot.get(key);
    java.util.regex.Matcher location=java.util.regex.Pattern.compile("baris (\\d+)").matcher(warnings.toString());final int warningLine=location.find()?Integer.parseInt(location.group(1)):1;
-   TextView direct=text("Edit jadual berkaitan",14);direct.setPadding(0,dp(10),0,dp(10));group.addView(direct);direct.setOnClickListener(v->{dialog.dismiss();if(!tableBody.equals(prefs.getString(key,""))){showDataHealthCheck();return;}int offset=healthLineOffset(tableBody,warningLine);java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(tableBody);String candidate=null;while(tables.find()){if(tables.start()<=offset&&offset<=tables.end()+2){candidate=tables.group();break;}}if(candidate!=null){editSimpleTable(key,candidate);}else{openHealthLine(key,warningLine);}});
-   TextView editTable=text("Edit kandungan",14);editTable.setPadding(0,dp(10),0,dp(10));group.addView(editTable);editTable.setOnClickListener(v->{dialog.dismiss();editContentSafely(key,-1);});
+   TextView direct=text("✎ Edit jadual berkaitan",14);direct.setPadding(0,dp(6),0,dp(6));group.addView(direct);direct.setOnClickListener(v->{dialog.dismiss();if(!tableBody.equals(prefs.getString(key,""))){showDataHealthCheck();return;}int offset=healthLineOffset(tableBody,warningLine);java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(tableBody);String candidate=null;while(tables.find()){if(tables.start()<=offset&&offset<=tables.end()+2){candidate=tables.group();break;}}if(candidate!=null){editSimpleTable(key,candidate);}else{openHealthLine(key,warningLine);}});
+   TextView editTable=text("✎ Edit kandungan",14);editTable.setPadding(0,dp(6),0,dp(6));group.addView(editTable);editTable.setOnClickListener(v->{dialog.dismiss();editContentSafely(key,-1);});
   }
 
   for(String key:new java.util.TreeSet<String>(boardSnapshot.keySet())){

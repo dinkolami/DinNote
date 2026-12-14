@@ -44,7 +44,7 @@ final class DataHealthCheck {
     }catch(Exception e){issues++;add(details,title,"Ralat: struktur JSON tidak sah");}
    }
   }
-  return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini turut menyemak Board, penanda kotak, jadual berformat Markdown dan medan teks Matan. Fail backup belum disahkan. Tiada data diubah.";
+  return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini turut menyemak Board, penanda kotak, jadual yang dikenali parser DinNote dan medan teks Matan. Fail backup belum disahkan. Tiada data diubah.";
  }
  static boolean knownBoard(Map<String,?> data,String key,String category){
   if(category.trim().isEmpty()||category.equals("Tanpa kategori")||category.equals("Semua"))return true;
@@ -76,15 +76,15 @@ final class DataHealthCheck {
   return t.split("\\|",-1).length-2;
  }
  static int checkTables(String body,String title,StringBuilder details){
-  String[] lines=body.split("\\r?\\n",-1);int count=0;boolean fenced=false;
-  for(int i=0;i<lines.length;i++){
-   String t=lines[i].trim();if(t.startsWith("```")){fenced=!fenced;continue;}if(fenced||i==0||!t.matches("\\|(?:[ \\t]*:?-{3,}:?[ \\t]*\\|)+"))continue;
-   int expected=columns(lines[i-1]),separator=columns(t);
-   if(expected<0)continue;
-   if(expected<2||expected>3||expected!=separator){count++;add(details,title,"Amaran: kepala jadual dan pemisah tidak sepadan (baris "+(i+1)+", sepatutnya "+expected+", dikesan "+separator+")");}
-   for(int j=i+1;j<lines.length&&lines[j].trim().startsWith("|");j++){
-    if(columns(lines[j])<0){count++;add(details,title,"Amaran: kemungkinan baris di luar jadual (baris "+(j+1)+", semak format asal)");break;}
-    if(columns(lines[j])!=expected){count++;add(details,title,"Amaran: bilangan kolum tidak sepadan (baris "+(j+1)+", sepatutnya "+expected+", dikesan "+(columns(lines[j])<0?"format tidak lengkap":String.valueOf(columns(lines[j])))+")");}
+  int count=0;
+  java.util.regex.Matcher tables=MainActivity.SIMPLE_TABLE.matcher(body);
+  while(tables.find()){
+   String[] lines=tables.group().split("\\r?\\n",-1);
+   int expected=columns(lines[0]),line=1;
+   for(int p=0;p<tables.start();p++)if(body.charAt(p)=='\n')line++;
+   for(int j=1;j<lines.length;j++){
+    int actual=columns(lines[j]);
+    if(actual!=expected){count++;add(details,title,"Amaran: bilangan kolum tidak sepadan (baris "+(line+j)+", sepatutnya "+expected+", dikesan "+actual+")");}
    }
   }
   return count;
