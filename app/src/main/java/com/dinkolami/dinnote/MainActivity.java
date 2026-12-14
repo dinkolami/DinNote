@@ -863,14 +863,14 @@ public class MainActivity extends Activity {
   if(listHost!=root){
    View boardPane=root.findViewWithTag("board_split_left"),splitDivider=root.findViewWithTag("board_split_divider");
    if(boardPane!=null&&splitDivider!=null){
-    TextView toggle=text(boardPane.getVisibility()==View.VISIBLE?"◀":"▶",16);toggle.setGravity(Gravity.CENTER);toggle.setTextColor(0xff216e4e);toggle.setBackground(rounded(0xfff8faf8,0xffdce5df,8));
+    TextView toggle=text(boardPane.getVisibility()==View.VISIBLE?"‹":"›",24);toggle.setGravity(Gravity.CENTER);toggle.setPadding(0,0,0,0);toggle.setIncludeFontPadding(false);toggle.setSingleLine(true);toggle.setTextColor(0xff216e4e);toggle.setBackground(homeGlossy(0,8));
     toggle.setContentDescription(boardPane.getVisibility()==View.VISIBLE?"Sembunyikan Board":"Munculkan Board");
     LinearLayout.LayoutParams toggleParams=new LinearLayout.LayoutParams(dp(32),dp(30));toggleParams.rightMargin=dp(6);filters.addView(toggle,0,toggleParams);
     applyTouchFeedback(toggle);toggle.setOnClickListener(v->{
      boolean hide=boardPane.getVisibility()==View.VISIBLE;
      boardPane.setVisibility(hide?View.GONE:View.VISIBLE);splitDivider.setVisibility(hide?View.GONE:View.VISIBLE);
      prefs.edit().putBoolean("board_split_hidden",hide).apply();
-     toggle.setText(hide?"▶":"◀");toggle.setContentDescription(hide?"Munculkan Board":"Sembunyikan Board");
+     toggle.setText(hide?"›":"‹");toggle.setContentDescription(hide?"Munculkan Board":"Sembunyikan Board");
     });
    }
   }
@@ -4728,7 +4728,7 @@ public class MainActivity extends Activity {
   addNewNoteTreeRow(personal,"└─","＋ Tambah Template",2,()->{dialog.dismiss();addPersonalTemplate();},null);
   addNewNoteTreeRow(lecture,"└─","Template Kosong",1,()->{dialog.dismiss();createLectureTemplateWith(null,true);},null);
   LinearLayout smart=newNoteTreeBox(panel);addNewNoteTreeRow(smart,"","Smart Import",0,()->{dialog.dismiss();showAutoLectureImport();},null);
-  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){android.graphics.drawable.GradientDrawable frame=new GoldGlowDrawable(14);frame.setColor(0xfff8faf7);frame.setCornerRadius(dp(14));frame.setStroke(dp(2),0xffc99a20);window.setBackgroundDrawable(frame);window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
+  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){android.graphics.drawable.GradientDrawable frame=pageGlow(0xfff8faf7,0xffcbb77e,14);window.setBackgroundDrawable(frame);window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
   scroll.getLayoutParams().height=Math.min(dp(360),dp(32)*(6+names.size())+dp(16));scroll.requestLayout();
  }
  TextView addNewNoteTreeRow(LinearLayout parent,String branch,String name,int depth,Runnable action,Runnable manage){
@@ -4815,7 +4815,7 @@ public class MainActivity extends Activity {
    TextView arrow=text("›",19);arrow.setTextColor(0xff719384);row.addView(arrow);row.setOnClickListener(v->{dialog.dismiss();choice.accept(index);});if(manage!=null)row.setOnLongClickListener(v->{if(index==templates.size()-1)return false;dialog.dismiss();manage.accept(index);return true;});
   }
   TextView cancel=text("Batal",14);cancel.setTextColor(0xff216e4e);cancel.setGravity(Gravity.RIGHT);cancel.setPadding(dp(8),dp(8),dp(4),dp(6));panel.addView(cancel);cancel.setOnClickListener(v->dialog.dismiss());
-  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(rounded(0xfff8faf7,0xffc5d9ce,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
+  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(pageGlow(0xfff8faf7,0xffcbb77e,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
  }
  void showAutoLectureImport(){
   ArrayList<String> choices=new ArrayList<>();choices.add("Template Asal");ArrayList<String> personal=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("lecture_template_body_"))personal.add(k.substring("lecture_template_body_".length()));java.util.Collections.sort(personal);choices.addAll(personal);
@@ -7356,7 +7356,7 @@ public class MainActivity extends Activity {
   });refresh.run();dialog.show();
  }
  void renderHomeBoards(LinearLayout outer,boolean books){
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(2),dp(2),dp(2),dp(2));panel.setBackground(rounded(0xfffdfefe,0xffd8c68a,8));
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(2),dp(2),dp(2),dp(2));panel.setBackground(pageGlow(0xfffdfefe,0xffcbb77e,8));
   LinearLayout.LayoutParams boxParams=new LinearLayout.LayoutParams(-1,-2);boxParams.bottomMargin=dp(8);outer.addView(panel,boxParams);
   TextView heading=dashboardText(books?"▤  Maktabah":"✎  Nota",16,true);heading.setTextColor(0xff216e4e);heading.setPadding(dp(8),dp(7),dp(5),dp(7));heading.setBackground(rounded(0xffe3eee7,0xffdce7df,5));LinearLayout boardHeader=new LinearLayout(this);boardHeader.setGravity(Gravity.CENTER_VERTICAL);boardHeader.setBackground(rounded(0xffe3eee7,0xffdce7df,5));panel.addView(boardHeader);boardHeader.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
   TextView boardSearch=text("⌕",22);boardSearch.setGravity(Gravity.CENTER);boardSearch.setTextColor(0xff216e4e);boardSearch.setContentDescription("Cari Board "+(books?"Maktabah":"Nota"));boardHeader.addView(boardSearch,new LinearLayout.LayoutParams(dp(36),dp(38)));boardSearch.setOnClickListener(v->showBoardSearch(books));
@@ -8094,7 +8094,7 @@ public class MainActivity extends Activity {
   org.json.JSONObject current=entries.optJSONObject(index);
   String currentTitle=current==null?"":current.optString("title");
   String bookTitle=prefs.getString("title_"+key,"Matan");TextView indexTitle=text(bookTitle+" — "+(count==0?dutLabels(key)[6]:(index+1)+". "+(currentTitle.isEmpty()?dutLabels(key)[7]:currentTitle)),11);indexTitle.setTextColor(0xff999999);indexTitle.setMaxLines(1);indexTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);indexTitle.setPadding(dp(4),dp(3),dp(4),dp(3));
-  LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);android.graphics.drawable.GradientDrawable popupBg=new android.graphics.drawable.GradientDrawable();popupBg.setColor(0xfffdfcf9);popupBg.setCornerRadius(dp(16));popupBg.setStroke(dp(1),0xffeeeeea);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
+  LinearLayout dropdown=new LinearLayout(this);dropdown.setOrientation(1);android.graphics.drawable.GradientDrawable popupBg=pageGlow(0xfffdfcf9,0xffcbb77e,16);dropdown.setPadding(dp(12),dp(8),dp(12),dp(8));
   android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(popupBg);popup.setOutsideTouchable(true);popup.setElevation(dp(5));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
   
   LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((dutLabels(key)[6])+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("⚙","Tetapan indeks",indexBar,()->{popup.dismiss();dutIndexSettings(key,index);});matanAction("↕","Susun Halaman",indexBar,()->{popup.dismiss();manageDutPages(key,index);});matanAction("+","Tambah "+dutLabels(key)[7],indexBar,()->{popup.dismiss();dutAddPage(key,index,count);});
