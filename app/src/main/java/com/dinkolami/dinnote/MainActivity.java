@@ -9336,6 +9336,13 @@ public class MainActivity extends Activity {
    });
   }).start();
  }
+ // JSON does not retain Java's Integer/Long distinction for small timestamps (including zero).
+ static boolean backupLongKey(String key){
+  return key.startsWith("pinned_at_")||key.startsWith("created_")||
+    key.startsWith("updated_")||key.startsWith("viewed_")||
+    key.startsWith("trashed_at_")||key.startsWith("smart_collection_created_")||
+    key.startsWith("auto_history_at_");
+ }
  static void validateBackupReaderSetting(String key,Object value) throws java.io.IOException {
     // Font levels are integer preferences; reject malformed backups before clearing local data.
     if((key.equals("reader_font_level")||key.equals("editor_font_level"))&&
@@ -9448,11 +9455,11 @@ public class MainActivity extends Activity {
      throw new java.io.IOException("Jenis data nota atau kategori tidak sah; data sedia ada tidak diubah");
     validateBackupReaderSetting(key,value);
     // Validate types of known settings to prevent runtime ClassCastException after restore.
-    if((key.startsWith("updated_")||key.startsWith("viewed_"))&&
-       (!(value instanceof Number)||((Number)value).doubleValue()%1!=0))
-     throw new java.io.IOException("Tarikh nota dalam sandaran tidak sah; data sedia ada tidak diubah");
-    if((key.startsWith("pinned_")||key.startsWith("deleted_"))&&!(value instanceof Boolean))
-     throw new java.io.IOException("Status nota dalam sandaran tidak sah; data sedia ada tidak diubah");
+    if(backupLongKey(key)&&(!(value instanceof Integer||value instanceof Long)||((Number)value).longValue()<0))
+     throw new java.io.IOException("Tarikh nota dalam sandaran tidak sah ("+key+"); data sedia ada tidak diubah");
+    // pinned_at_ is a timestamp, not the boolean pinned_ flag.
+    if(((key.startsWith("pinned_")&&!key.startsWith("pinned_at_"))||key.startsWith("deleted_"))&&!(value instanceof Boolean))
+     throw new java.io.IOException("Status nota dalam sandaran tidak sah ("+key+"); data sedia ada tidak diubah");
     if((key.startsWith("book_author_")||key.startsWith("book_edition_")||key.startsWith("book_reference_")||key.startsWith("book_tags_")||key.startsWith("named_stops_")||key.startsWith("footnotes_")||key.startsWith("quote_"))&&!(value instanceof String))throw new java.io.IOException("Metadata Maktabah tidak sah");
     if(key.equals("book_manual_order")&&!(value instanceof Boolean))throw new java.io.IOException("Susunan kitab tidak sah");
     if((key.startsWith("book_rank_")||key.startsWith("reading_filter_")||key.equals("auto_read_speed"))&&(!(value instanceof Number)||((Number)value).doubleValue()%1!=0||((Number)value).doubleValue()<0||((Number)value).doubleValue()>Integer.MAX_VALUE))throw new java.io.IOException("Tetapan Maktabah tidak sah");
@@ -9472,6 +9479,7 @@ public class MainActivity extends Activity {
     String key=keys.next();Object value=values.get(key);
     if(value instanceof String)tx.putString(key,(String)value);
     else if(value instanceof Boolean)tx.putBoolean(key,(Boolean)value);
+    else if(backupLongKey(key))tx.putLong(key,((Number)value).longValue());
     else if(value instanceof Integer)tx.putInt(key,(Integer)value);
     else if(value instanceof Long)tx.putLong(key,(Long)value);
     else if(value instanceof Number){
