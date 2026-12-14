@@ -683,7 +683,7 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"▤","Aa","✎"},new String[]{"Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit},new int[]{8,0,1});
+  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"▤","Aa","✎","◷"},new String[]{"Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{8,0,1,11});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan","Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,3,4,9,10,5});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
@@ -717,6 +717,7 @@ public class MainActivity extends Activity {
     else if(which==6)configurePin();
     else if(which==9)showDataHealthCheck();
     else if(which==10)showRecoveryCenter();
+    else if(which==11){new AlertDialog.Builder(this).setTitle("Tempoh Skrin Hidup").setSingleChoiceItems(screenTimerLabels,screenTimerIndex(),(d,c)->{prefs.edit().putInt("screen_on_timer_index",c).apply();restartScreenTimer();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else{
      String version="Tidak diketahui";
@@ -2046,7 +2047,7 @@ public class MainActivity extends Activity {
   setContentView(root);applySystemBarInsets(root);
  }
  Button action(String label,LinearLayout bar,Runnable callback){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(12),dp(8),dp(12),dp(8));b.setBackground(rounded(0xfff6f8fa,0xffe1e7e3,12));LinearLayout.LayoutParams buttonParams=new LinearLayout.LayoutParams(-2,dp("reader_toolbar".equals(bar.getTag())?34:"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?34:42));buttonParams.setMargins(dp(3),dp("reader_toolbar".equals(bar.getTag())||"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?3:5),dp(3),dp("reader_toolbar".equals(bar.getTag())||"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?3:5));bar.addView(b,buttonParams);if("editor_format_toolbar".equals(bar.getTag())){b.setBackground(rounded(0xfff6f8fa,0xffd0d7de,7));b.setElevation(0);b.setTextColor(0xff344054);b.setPadding(dp(10),dp(3),dp(10),dp(3));}if("editor_top_toolbar".equals(bar.getTag())){android.graphics.drawable.GradientDrawable pearl=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffffff,0xffedf7f0});pearl.setCornerRadius(dp(16));pearl.setStroke(dp(1),0xffb6cdbd);b.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));b.setTextColor(0xff344054);b.setElevation(0);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.NORMAL);b.setPadding(dp(9),dp(3),dp(9),dp(3));}if("reader_toolbar".equals(bar.getTag())){android.graphics.drawable.GradientDrawable emerald=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffffff,0xffedf7f0});emerald.setCornerRadius(dp(7));emerald.setStroke(dp(1),0xffb6cdbd);b.setBackground(emerald);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);b.setPadding(0,0,0,0);b.setTextColor(0xff216e4e);b.setElevation(0);b.setStateListAnimator(null);b.setSingleLine(true);buttonParams.width=dp(30);buttonParams.height=dp(30);buttonParams.setMargins(dp(2),dp(2),dp(2),dp(2));b.setLayoutParams(buttonParams);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);}if("editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())){b.setBackground(rounded(0xffffffff,0xffd7dedb,9));b.setElevation(0);b.setTextColor(0xff3c5051);b.setPadding(dp(8),dp(2),dp(8),dp(2));}b.setOnClickListener(v->callback.run());return b;}
- void returnFromReader(){if(isTafsirVerseKey(selected)){String book=tafsirParentKey(selected);stopAutoReading();selected=null;readerScroll=null;showTafsirIndex(book);return;}stopAutoReading();lectureStarted=0;lectureTimerKey=null;if(selected!=null)saveReaderPosition(selected);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);prefs.edit().putBoolean("reader_clean_mode",false).apply();selected=null;if(sectionOpen)notesPage();else home();}
+ void returnFromReader(){if(isTafsirVerseKey(selected)){String book=tafsirParentKey(selected);stopAutoReading();selected=null;readerScroll=null;showTafsirIndex(book);return;}stopAutoReading();lectureStarted=0;lectureTimerKey=null;if(selected!=null)saveReaderPosition(selected);restartScreenTimer();prefs.edit().putBoolean("reader_clean_mode",false).apply();selected=null;if(sectionOpen)notesPage();else home();}
 
 
  long lectureStarted=0;
@@ -2574,7 +2575,7 @@ public class MainActivity extends Activity {
   applyBoxSpans(out);
   applyReaderBoxExitGaps(out);
   // Display-only capsules for standalone hash headings, including copied plain text.
-  java.util.regex.Matcher hashHeadings=java.util.regex.Pattern.compile("(?m)^[ \\t]*#([ \\t]*[^#\\r\\n]+)$").matcher(out.toString());
+  java.util.regex.Matcher hashHeadings=java.util.regex.Pattern.compile("(?m)^[ \\t]*#{1,2}([ \\t]*[^#\\r\\n]+)$").matcher(out.toString());
   while(hashHeadings.find()){
    int a=hashHeadings.start(),b=hashHeadings.end(),first=hashHeadings.start(1);
    while(first<b&&Character.isWhitespace(out.charAt(first)))first++;
@@ -3059,7 +3060,7 @@ public class MainActivity extends Activity {
   String opening=(start>0&&value.charAt(start-1)!='\n'?"\n":"")+"---"+code+"---\n";
   String closing="\n---TAMAT---\n";
   android.text.SpannableStringBuilder block=new android.text.SpannableStringBuilder(opening);
-  if(code.equals("BERKOTAK")&&!value.subSequence(start,end).toString().trim().startsWith("#"))block.append("# Tajuk\n");
+  if(code.equals("BERKOTAK")&&!value.subSequence(start,end).toString().trim().startsWith("#"))block.append("## Tajuk\n");
   block.append(value.subSequence(start,end));block.append(closing);
   value.replace(start,end,block);
   editor.setSelection(Math.min(value.length(),start+opening.length()+(end-start)));
@@ -3617,7 +3618,7 @@ public class MainActivity extends Activity {
     String content=source.substring(ends.get(i),i+1<starts.size()?starts.get(i+1):source.length()).trim();
     if(content.isEmpty())continue;
     if(combined.length()>0)combined.append("\n\n");
-    combined.append("#<b>").append(names.get(i).trim()).append("</b>\n").append(content);
+    combined.append("##<b>").append(names.get(i).trim()).append("</b>\n").append(content);
    }
    renderBoxReading(body,combined.toString(),size,key);
    return;
@@ -3765,12 +3766,12 @@ public class MainActivity extends Activity {
    // Lecture mode: the normal back control is the only visible toolbar action.
    // Keep the same ScrollView and its touch scrolling, including Fold6 reflow.
    if(root.getChildCount()>0)root.getChildAt(0).setVisibility(View.GONE);
-   getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+   restartScreenTimer();
    if(android.os.Build.VERSION.SDK_INT>=30){
     android.view.WindowInsetsController controller=getWindow().getInsetsController();
     if(controller!=null)controller.hide(android.view.WindowInsets.Type.statusBars()|android.view.WindowInsets.Type.navigationBars());
    }else getWindow().getDecorView().setSystemUiVisibility(5894);
-  }else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  }else restartScreenTimer();
   if(!cleanReading){
   if(availableReaderWidthDp<500||!prefs.getBoolean("reader_swipe_mode",false)){
    Button readerTop=action("⤒",bar,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);});readerTop.setContentDescription("Go Top — awal bacaan");readerTop.setMinWidth(dp(30));readerTop.setMinimumWidth(dp(30));readerTop.setPadding(dp(3),0,dp(3),0);
@@ -6196,7 +6197,7 @@ public class MainActivity extends Activity {
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
  }
-  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:#|\\u2063)[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)[ \\t]*\\r?$");
+  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:#{1,2}|\\u2063)[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)[ \\t]*\\r?$");
  boolean addVocabularySections(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
   java.util.regex.Matcher heading=VOCABULARY_HEADING.matcher(raw);
   if(!heading.find())return false;
@@ -9448,6 +9449,7 @@ public class MainActivity extends Activity {
     key.startsWith("auto_history_at_");
  }
  static void validateBackupReaderSetting(String key,Object value) throws java.io.IOException {
+    if(key.equals("screen_on_timer_index")&&(!(value instanceof Number)||((Number)value).doubleValue()%1!=0||((Number)value).doubleValue()<0||((Number)value).doubleValue()>6))throw new java.io.IOException("Tetapan tempoh skrin tidak sah");
     // Font levels are integer preferences; reject malformed backups before clearing local data.
     if((key.equals("reader_font_level")||key.equals("editor_font_level"))&&
        (!(value instanceof Number)||((Number)value).doubleValue()%1!=0||
@@ -9876,7 +9878,24 @@ public class MainActivity extends Activity {
   int permille=max==0?0:Math.max(0,Math.min(1000,Math.round(y*1000f/max)));
   prefs.edit().putInt("reading_scroll_"+key,y).putInt("reading_progress_permille_"+key,permille).apply();
  }
+ private final String[] screenTimerLabels={"Ikut tetapan telefon","5 minit","10 minit","15 minit","30 minit","60 minit","Sentiasa hidup"};
+ private final int[] screenTimerMinutes={0,5,10,15,30,60,-1};
+ private final Handler screenTimerHandler=new Handler(Looper.getMainLooper());
+ private final Runnable screenTimerEnd=()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+ private boolean screenTimerActive=false;
+ private int screenTimerIndex(){Object v=prefs.getAll().get("screen_on_timer_index");return v instanceof Number?Math.max(0,Math.min(6,((Number)v).intValue())):3;}
+ private void restartScreenTimer(){
+  screenTimerHandler.removeCallbacks(screenTimerEnd);
+  if(!screenTimerActive||prefs==null)return;
+  int minutes=screenTimerMinutes[screenTimerIndex()];
+  if(minutes==0){screenTimerEnd.run();return;}
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  if(minutes>0)screenTimerHandler.postDelayed(screenTimerEnd,minutes*60000L);
+ }
+ @Override protected void onResume(){super.onResume();screenTimerActive=true;restartScreenTimer();}
+ @Override public void onUserInteraction(){super.onUserInteraction();restartScreenTimer();}
  @Override protected void onPause(){
+  screenTimerActive=false;screenTimerHandler.removeCallbacks(screenTimerEnd);screenTimerEnd.run();
   if(editor==null&&selected!=null)saveReaderPosition(selected);
   if(editor!=null){
    save();
