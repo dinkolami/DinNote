@@ -7400,11 +7400,11 @@ public class MainActivity extends Activity {
     String name=getItem(position);if(name==null)name="";
     int depth=0;for(String node=boardParent(name);!node.isEmpty();node=boardParent(node))depth++;
     boolean top=depth==0;
-    LinearLayout row=new LinearLayout(MainActivity.this);row.setPadding(dp(5),dp(1),dp(5),dp(1));
+    LinearLayout row=new LinearLayout(MainActivity.this);row.setPadding(dp(5),0,dp(5),0);
     TextView label=new TextView(MainActivity.this);
     label.setText((top?"▣  ":"↳  ")+boardLeaf(name));label.setContentDescription(name);
-    label.setTextSize(14);label.setGravity(Gravity.CENTER_VERTICAL);label.setMinHeight(dp(34));
-    label.setPadding(dp(10+Math.min(depth,4)*12),dp(3),dp(8),dp(3));
+    label.setTextSize(14);label.setGravity(Gravity.CENTER_VERTICAL);label.setMinHeight(dp(top?30:28));
+    label.setPadding(dp(10+Math.min(depth,4)*12),dp(1),dp(8),dp(1));
     label.setTextColor(top?0xff216e4e:0xff34483e);
     if(top){label.setTypeface(null,android.graphics.Typeface.BOLD);label.setBackground(rounded(0xffeaf3ed,0xffdce9df,6));}
     row.addView(label,new LinearLayout.LayoutParams(-1,-2));return row;
