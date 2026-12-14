@@ -655,9 +655,38 @@ public class MainActivity extends Activity {
    });
   }).start();
  }
+ void settingsGroup(LinearLayout parent,AlertDialog dialog,String heading,String[] icons,String[] labels,String[] values,int[] ids){
+  LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(6),dp(10),dp(3));group.setBackground(rounded(0xfffffefd,0xffd5dfd5,14));
+  LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.bottomMargin=dp(9);parent.addView(group,gp);
+  TextView title=text(heading,15);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff176b47);title.setPadding(dp(4),dp(4),dp(4),dp(6));group.addView(title);
+  for(int i=0;i<labels.length;i++){
+   if(i>0){View line=new View(this);line.setBackgroundColor(0xffe7ebe4);group.addView(line,new LinearLayout.LayoutParams(-1,1));}
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(46));row.setPadding(0,dp(3),0,dp(3));group.addView(row,new LinearLayout.LayoutParams(-1,-2));
+   TextView icon=text(icons[i],19);icon.setGravity(Gravity.CENTER);icon.setPadding(0,0,0,0);icon.setBackground(rounded(0xffedf3eb,0xffedf3eb,9));row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
+   TextView label=text(labels[i],14);label.setTextColor(0xff263b32);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(dp(9),0,dp(5),0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   TextView value=text(values[i]+"  ›",12);value.setTextColor(0xff63776c);value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);value.setPadding(0,0,dp(2),0);value.setMaxWidth(dp(125));row.addView(value,new LinearLayout.LayoutParams(-2,-2));
+   final int action=ids[i];row.setContentDescription(labels[i]+", "+values[i]);row.setOnClickListener(v->{dialog.dismiss();runSettingsAction(action);});applyTouchFeedback(row);
+  }
+ }
  void showSettings(){
-  new AlertDialog.Builder(this).setTitle("Tetapan DinNote")
-   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi","Pemeriksaan Data","Recovery Center"},(dialog,which)->{
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setBackgroundColor(0xfff6f7f2);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(12),dp(12),dp(14));
+  android.graphics.drawable.GradientDrawable emerald=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff176b47,0xff084535});emerald.setCornerRadii(new float[]{0,0,0,0,dp(24),dp(24),dp(24),dp(24)});emerald.setStroke(dp(1),0xffc5a66b);header.setBackground(emerald);
+  TextView title=text("Tetapan DinNote",21);title.setTextColor(0xfff9f2d9);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(0,0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",26);close.setTextColor(0xffffffff);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));close.setContentDescription("Tutup tetapan");panel.addView(header);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(8),dp(10),dp(8),dp(6));scroll.addView(content);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();close.setOnClickListener(v->dialog.dismiss());
+  int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
+  String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
+  settingsGroup(content,dialog,"Paparan",new String[]{"▤"},new String[]{"Paparkan petikan isi"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF"},new int[]{8});
+  settingsGroup(content,dialog,"Bacaan",new String[]{"Aa"},new String[]{"Saiz tulisan bacaan"},new String[]{reader},new int[]{0});
+  settingsGroup(content,dialog,"Editor",new String[]{"✎"},new String[]{"Saiz tulisan editor"},new String[]{edit},new int[]{1});
+  settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan","Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,3,4,9,10,5});
+  settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
+  settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
+  dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7f2));android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();dialog.getWindow().setLayout(Math.min(dp(600),metrics.widthPixels-dp(12)),Math.min(dp(850),Math.round(metrics.heightPixels*0.88f)));}
+ }
+ void runSettingsAction(int which){
     if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
       .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
@@ -692,9 +721,9 @@ public class MainActivity extends Activity {
       .setMessage("DinNote "+version+"\\nNota dan Maktabah\\nOCR ditangguhkan.")
       .setPositiveButton("Tutup",null).show();
     }
-   }).setNegativeButton("Tutup",null).show();
- }
 
+ }
+ 
   void searchNotesDialog(){
   final EditText field=new EditText(this);field.setSingleLine(true);field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);field.setHint("Cari tajuk atau kandungan nota");field.setContentDescription("Carian tajuk dan kandungan");
   LinearLayout wrapper=new LinearLayout(this);wrapper.setPadding(dp(20),dp(6),dp(20),0);wrapper.addView(field,new LinearLayout.LayoutParams(-1,-2));
