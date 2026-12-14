@@ -7474,21 +7474,21 @@ public class MainActivity extends Activity {
  void manageCategories(){
   ArrayList<String> all=categories();LinkedHashSet<String> nodes=new LinkedHashSet<>();
   for(String name:all){ArrayList<String> chain=new ArrayList<>();for(String n=name;!n.isEmpty();n=boardParent(n))chain.add(0,n);nodes.addAll(chain);}
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(3),dp(3),dp(3),dp(3));
   editor=null;titleEditor=null;categoryPicker=null;selected=null;sectionOpen=true;
   base("DinNote");root.setTag("board_management");
-  LinearLayout tabs=new LinearLayout(this);tabs.setGravity(Gravity.CENTER_VERTICAL);tabs.setPadding(dp(8),dp(6),dp(8),dp(4));root.addView(tabs);
+  LinearLayout tabs=new LinearLayout(this);tabs.setGravity(Gravity.CENTER_VERTICAL);tabs.setPadding(dp(8),dp(3),dp(8),dp(2));
   
-  Button notes=new Button(this);notes.setText("Nota");styleBoardButton(notes,!maktabah);tabs.addView(notes,new LinearLayout.LayoutParams(0,-2,1));notes.setEnabled(maktabah);notes.setOnClickListener(v->{maktabah=false;manageCategories();});
-  Button books=new Button(this);books.setText("Maktabah");styleBoardButton(books,maktabah);tabs.addView(books,new LinearLayout.LayoutParams(0,-2,1));books.setEnabled(!maktabah);books.setOnClickListener(v->{maktabah=true;manageCategories();});
-  Button back=new Button(this);back.setText("›");styleBoardButton(back,false);tabs.addView(back);back.setOnClickListener(v->openSection(maktabah));
+  Button notes=new Button(this);notes.setText("Nota");styleBoardButton(notes,!maktabah);tabs.addView(notes,new LinearLayout.LayoutParams(0,dp(36),1));notes.setBackground(!maktabah?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));notes.setEnabled(maktabah);notes.setOnClickListener(v->{maktabah=false;manageCategories();});
+  Button books=new Button(this);books.setText("Maktabah");styleBoardButton(books,maktabah);tabs.addView(books,new LinearLayout.LayoutParams(0,dp(36),1));books.setBackground(maktabah?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));books.setEnabled(!maktabah);books.setOnClickListener(v->{maktabah=true;manageCategories();});
+  Button back=new Button(this);back.setText("›");styleBoardButton(back,false);tabs.addView(back,new LinearLayout.LayoutParams(dp(40),dp(36)));back.setBackground(homeGlossy(0,12));back.setContentDescription("Kembali ke senarai posting");back.setOnClickListener(v->openSection(maktabah));
   TextView heading=text("Board Tree",16);heading.setTextColor(0xff216e4e);heading.setPadding(dp(12),0,dp(4),0);heading.setSingleLine(true);
-  LinearLayout boardTitle=new LinearLayout(this);boardTitle.setGravity(Gravity.CENTER_VERTICAL);boardTitle.setPadding(0,dp(4),dp(8),dp(4));root.addView(boardTitle);boardTitle.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout boardTitle=new LinearLayout(this);boardTitle.setGravity(Gravity.CENTER_VERTICAL);boardTitle.setPadding(0,dp(2),dp(8),dp(2));root.addView(boardTitle);boardTitle.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
   addBoardToolbarIcon(boardTitle,0,"Cari Board",()->showBoardSearch(maktabah));
   addBoardToolbarIcon(boardTitle,1,"Tambah Board",()->categoryDialog(null));
   addBoardToolbarIcon(boardTitle,2,"Lipat semua",()->setAllBoardBranches(panel,false));
   addBoardToolbarIcon(boardTitle,3,"Kembang semua",()->setAllBoardBranches(panel,true));
-  ScrollView scroll=new ScrollView(this);scroll.addView(panel);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  ScrollView scroll=new ScrollView(this);scroll.addView(panel);scroll.setBackground(pageGlow(android.graphics.Color.TRANSPARENT,0xffcbb77e,12));scroll.setPadding(dp(2),dp(2),dp(2),dp(2));scroll.setClipToPadding(true);LinearLayout.LayoutParams frameParams=new LinearLayout.LayoutParams(-1,0,1);frameParams.setMargins(dp(3),dp(2),dp(3),dp(2));root.addView(scroll,frameParams);root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
   renderBoardRows(panel,null,nodes,"",0,boardPostingCounts(maktabah));
   rememberBoardScroll(scroll,maktabah?"board_scroll_manage_m":"board_scroll_manage_n");
  }
@@ -7503,7 +7503,7 @@ public class MainActivity extends Activity {
     c.restore();
    }
   };
-  icon.setContentDescription(label);icon.setFocusable(true);icon.setBackground(rounded(0xfff8faf8,0xffdce5df,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(36));lp.leftMargin=dp(4);row.addView(icon,lp);applyTouchFeedback(icon);icon.setOnClickListener(v->action.run());
+  icon.setContentDescription(label);icon.setFocusable(true);icon.setBackground(homeGlossy(0,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(32),dp(32));lp.leftMargin=dp(4);row.addView(icon,lp);applyTouchFeedback(icon);icon.setOnClickListener(v->action.run());
  }
  void appendOrderedBoardCategories(LinkedHashSet<String> nodes,java.util.Set<String> actual,String parent,ArrayList<String> ordered){
   for(String node:nodes)if(boardParent(node).equals(parent)){
@@ -7531,12 +7531,12 @@ public class MainActivity extends Activity {
  }
  void renderBoardRows(LinearLayout panel,AlertDialog dialog,LinkedHashSet<String> nodes,String parent,int depth,java.util.Map<String,Integer> counts){
   for(String name:nodes){if(!boardParent(name).equals(parent))continue;
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(Math.min(depth,8)*14),dp(2),dp(3),dp(2));row.setBackground(rounded(0xfffdfefe,0xffe0e7e2,7));panel.addView(row);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(Math.min(depth,8)*14),0,dp(3),0);row.setBackground(rounded(0xfffdfefe,0xffe0e7e2,7));panel.addView(row);
    boolean children=false;for(String n:nodes)if(boardParent(n).equals(name)){children=true;break;}
    final boolean hasChildren=children;
-   TextView arrow=text(children?"▾":"",15);arrow.setGravity(Gravity.CENTER);arrow.setTextColor(0xff216e4e);row.addView(arrow,new LinearLayout.LayoutParams(dp(28),dp(40)));TextView label=text((depth==0?"▣  ":"↳  ")+boardLeaf(name),15);label.setTextColor(0xff216e4e);label.setMinHeight(dp(44));label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   addBoardPostingCount(row,counts.getOrDefault(name,0));
-   TextView grip=text("⠿",20);grip.setGravity(Gravity.CENTER);grip.setTextColor(0xff687b70);grip.setContentDescription("Tekan lama untuk susun "+boardLeaf(name));row.addView(grip,new LinearLayout.LayoutParams(dp(28),dp(44)));
+   TextView arrow=text(children?"▾":"",15);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);arrow.setIncludeFontPadding(false);arrow.setTextColor(0xff216e4e);row.addView(arrow,new LinearLayout.LayoutParams(dp(28),dp(32)));TextView label=text((depth==0?"▣  ":"↳  ")+boardLeaf(name),15);label.setTextColor(0xff216e4e);label.setMinHeight(dp(32));label.setPadding(dp(3),0,dp(3),0);label.setIncludeFontPadding(false);label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   addBoardPostingCount(row,counts.getOrDefault(name,0));View countView=row.getChildAt(row.getChildCount()-1);countView.getLayoutParams().height=dp(32);
+   TextView grip=text("⠿",20);grip.setGravity(Gravity.CENTER);grip.setPadding(0,0,0,0);grip.setIncludeFontPadding(false);grip.setTextColor(0xff687b70);grip.setContentDescription("Tekan lama untuk susun "+boardLeaf(name));row.addView(grip,new LinearLayout.LayoutParams(dp(28),dp(32)));
    grip.setOnLongClickListener(v->v.startDragAndDrop(android.content.ClipData.newPlainText("board",name),new View.DragShadowBuilder(row),name,0));
    row.setOnDragListener((v,event)->{
     Object local=event.getLocalState();
@@ -7550,14 +7550,14 @@ public class MainActivity extends Activity {
      default:return true;
     }
    });
-   Button more=new Button(this);more.setText("⋮");styleBoardButton(more,false);row.addView(more,new LinearLayout.LayoutParams(dp(48),dp(44)));
+   Button more=new Button(this);more.setText("⋮");styleBoardButton(more,false);row.addView(more,new LinearLayout.LayoutParams(dp(38),dp(32)));
    more.setOnClickListener(v->{if(dialog!=null)dialog.dismiss();new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Tambah Sub-board","Pindah Board","Urus kategori"},(d,w)->{if(w==0)addBoardChild(name);else if(w==1)chooseBoardDestination(name);else categoryActions(name);}).setNegativeButton("Batal",null).show();});
    LinearLayout nested=new LinearLayout(this);nested.setOrientation(1);panel.addView(nested);
    label.setOnClickListener(v->{if(dialog!=null)dialog.dismiss();sectionOpen=true;categoryFilter=name;prefs.edit().putString(maktabah?"board_last_m":"board_last_n",name).apply();if(maktabah)savedBooksScroll=0;else savedNotesScroll=0;notesPage();});
    if(hasChildren){restoreBoardBranch(arrow,nested,"board_expand_"+(maktabah?"m:":"n:")+name);renderBoardRows(nested,dialog,nodes,name,depth+1,counts);arrow.setContentDescription("Kembang atau lipat "+boardLeaf(name));arrow.setOnClickListener(v->{boolean show=nested.getVisibility()!=View.VISIBLE;nested.setVisibility(show?View.VISIBLE:View.GONE);saveBoardBranch(nested,show);arrow.setText(show?"▾":"▸");});}
   }
  }
- void styleBoardButton(Button button,boolean active){button.setAllCaps(false);button.setTextColor(0xff216e4e);button.setTextSize(14);button.setElevation(0);button.setStateListAnimator(null);button.setBackground(rounded(active?0xffe3eee7:0xfff8faf8,0xffd4dfd7,8));button.setPadding(dp(8),dp(4),dp(8),dp(4));}
+ void styleBoardButton(Button button,boolean active){button.setAllCaps(false);button.setMinHeight(0);button.setMinimumHeight(0);button.setMinWidth(0);button.setMinimumWidth(0);button.setIncludeFontPadding(false);button.setTextColor(0xff216e4e);button.setTextSize(14);button.setElevation(0);button.setStateListAnimator(null);button.setBackground(rounded(active?0xffe3eee7:0xfff8faf8,0xffd4dfd7,8));button.setPadding(dp(6),0,dp(6),0);}
  void addBookSubcategory(){manageCategories();}
  boolean isBoardBelow(String name,String parent){
   return name.startsWith(parent+" / ")||name.startsWith(parent+" › ");
