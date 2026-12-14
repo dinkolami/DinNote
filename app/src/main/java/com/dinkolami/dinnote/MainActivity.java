@@ -9234,8 +9234,11 @@ public class MainActivity extends Activity {
    TextView details=text("✓ Format DinNote disokong\n"+(backup.has("app_package")?"✓ Identiti aplikasi sepadan":"Identiti aplikasi tidak direkodkan")+"\n"+(backup.has("data_sha256")?"✓ Checksum SHA-256 sepadan":"Perhatian: sandaran lama tanpa checksum")+"\n✓ Kandungan asas ditemui",14);
    details.setTextColor(0xff19694f);details.setPadding(dp(8),dp(12),dp(8),dp(8));panel.addView(details);
    if(inspectOnly){
-    TextView notice=text("Pemeriksaan asas sahaja. Tiada Restore dilakukan dan tiada data sedia ada diubah.",13);notice.setPadding(dp(8),dp(12),dp(8),dp(8));panel.addView(notice);
-    new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Backup").setView(panel).setPositiveButton("Tutup",null).show();return;
+    TextView notice=text("Tiada Restore dilakukan dan tiada data sedia ada diubah.",13);notice.setPadding(dp(8),dp(12),dp(8),dp(8));panel.addView(notice);
+    ScrollView backupScroll=new ScrollView(this);backupScroll.addView(panel);
+    new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Backup").setView(backupScroll)
+     .setNeutralButton("Restore Preview",(dialog,which)->showBackupSimulation(values))
+     .setPositiveButton("Tutup",null).show();return;
    }
    TextView warning=text("Perhatian: Pemulihan akan menggantikan semua data sedia ada. Pemeriksaan terperinci dibuat sekali lagi sebelum data diganti.",13);
    warning.setTextColor(0xff75572d);warning.setPadding(dp(8),dp(16),dp(8),dp(8));panel.addView(warning);
@@ -9247,6 +9250,46 @@ public class MainActivity extends Activity {
     .setMessage((e instanceof org.json.JSONException?"Format JSON fail sandaran tidak sah.":e.getMessage())+"\n\nData sedia ada tidak diubah.")
     .setPositiveButton("Tutup",null).show();
   }
+ }
+ void showBackupSimulation(org.json.JSONObject values){
+  final java.util.Map<String,Object> snapshot=new java.util.HashMap<>();
+  java.util.Iterator<String> keys=values.keys();
+  while(keys.hasNext()){String key=keys.next();snapshot.put(key,values.opt(key));}
+  final java.util.Map<String,?> current=prefs.getAll();
+  final AlertDialog progress=new AlertDialog.Builder(this).setTitle("Restore Preview").setMessage("Memeriksa struktur sandaran…").setCancelable(false).create();
+  progress.show();
+  new Thread(()->{
+   String report;
+   try{
+    int added=0,missing=0,changed=0,same=0;
+    java.util.Set<String> all=new java.util.HashSet<>(snapshot.keySet());all.addAll(current.keySet());
+    for(String key:all){
+     if(!(key.startsWith("n_")||key.startsWith("m_")))continue;
+     boolean a=current.containsKey(key)&&!Boolean.TRUE.equals(current.get("deleted_"+key));
+     boolean b=snapshot.containsKey(key)&&!Boolean.TRUE.equals(snapshot.get("deleted_"+key));
+     if(!a&&!b)continue;
+     if(!a)added++;else if(!b)missing++;else{
+      boolean equal=true;
+      for(String prefix:new String[]{"","title_","cat_","book_template_"})if(!java.util.Objects.equals(current.get(prefix+key),snapshot.get(prefix+key)))equal=false;
+      if(equal)same++;else changed++;
+     }
+    }
+    String health=DataHealthCheck.inspect(snapshot);
+    int footer=health.lastIndexOf("\nPemeriksaan ini turut");
+    if(footer>=0)health=health.substring(0,footer);
+    report="Perbandingan Nota dan Maktabah (rekod aktif)\nBaharu dalam backup: "+added+"\nTiada dalam backup: "+missing+"\nBerbeza: "+changed+"\nSepadan: "+same+"\n\nPemeriksaan struktur backup\n"+health+"\n\nSemakan Board, Matan, kotak, jadual dan pautan MyNote mengikut skop Health Check. Perbandingan meliputi ID, kandungan, tajuk, kategori dan jenis template sahaja. Ini bukan jaminan Restore sebenar.";
+   }catch(Exception ex){report="Simulasi gagal. Struktur sandaran belum dapat disahkan.";}
+   final String result=report;
+   runOnUiThread(()->{
+    if(isFinishing()||isDestroyed())return;
+    progress.dismiss();
+    LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(22),dp(12),dp(22),dp(12));
+    TextView body=text(result,14);content.addView(body);
+    TextView safe=text("Tiada Restore dilakukan. Tiada data diubah.",13);safe.setTextColor(0xff19694f);safe.setPadding(0,dp(12),0,0);content.addView(safe);
+    ScrollView scroll=new ScrollView(this);scroll.addView(content);
+    new AlertDialog.Builder(this).setTitle("Restore Preview").setView(scroll).setPositiveButton("Tutup",null).show();
+   });
+  }).start();
  }
  void restoreBackup(android.net.Uri uri,String verifiedDigest){
   try{
