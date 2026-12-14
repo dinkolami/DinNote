@@ -9285,7 +9285,38 @@ public class MainActivity extends Activity {
     if(isFinishing()||isDestroyed())return;
     progress.dismiss();
     LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(22),dp(12),dp(22),dp(12));
-    TextView body=text(result,14);content.addView(body);
+    java.util.ArrayList<String> tiles=new java.util.ArrayList<>();
+    java.util.LinkedHashMap<String,java.util.ArrayList<String>> groups=new java.util.LinkedHashMap<>();
+    LinearLayout warnings=new LinearLayout(this);warnings.setOrientation(1);
+    for(String line:result.split("\n")){
+     if(line.trim().isEmpty())continue;
+     if(line.matches("^(Baharu dalam backup|Tiada dalam backup|Berbeza|Sepadan|Nota|Maktabah|Kumpulan MyNote|Perhatian): [0-9]+$")){
+      tiles.add(line.replace("Kumpulan MyNote:","MyNote:"));continue;
+     }
+     if(line.startsWith("• ")&&line.contains(": Petikan ")){
+      int split=line.indexOf(": Petikan ");
+      String group=line.substring(2,split);
+      if(!groups.containsKey(group))groups.put(group,new java.util.ArrayList<>());
+      groups.get(group).add(line.substring(split+2));continue;
+     }
+     TextView detail=text(line,13);detail.setPadding(0,dp(6),0,dp(6));detail.setTextColor(line.startsWith("•")?0xff94691f:0xff566a70);warnings.addView(detail);
+    }
+    for(int i=0;i<tiles.size();i+=2){
+     LinearLayout row=new LinearLayout(this);row.setOrientation(0);content.addView(row);
+     for(int j=i;j<Math.min(i+2,tiles.size());j++){
+      String label=tiles.get(j);TextView tile=text(label,14);
+      tile.setTextColor(label.startsWith("Perhatian:")&&!label.endsWith(": 0")?0xff94691f:0xff19694f);
+      tile.setPadding(dp(10),dp(12),dp(10),dp(12));tile.setBackground(rounded(0xffeaf2ed,0xffdbe9de,8));
+      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(tile,lp);
+     }
+    }
+    for(java.util.Map.Entry<String,java.util.ArrayList<String>> group:groups.entrySet()){
+     LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(12),dp(8),dp(12),dp(8));box.setBackground(rounded(0xfffafbf7,0xffdbe9de,8));
+     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,0);content.addView(box,lp);
+     TextView heading=text(group.getKey()+" · "+group.getValue().size()+" amaran",14);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(0xff94691f);box.addView(heading);
+     for(String item:group.getValue()){TextView detail=text(item,13);detail.setTextColor(0xff94691f);detail.setPadding(0,dp(6),0,dp(4));box.addView(detail);}
+    }
+    content.addView(warnings);
     TextView safe=text("Tiada Restore dilakukan. Tiada data diubah.",13);safe.setTextColor(0xff19694f);safe.setPadding(0,dp(12),0,0);content.addView(safe);
     ScrollView scroll=new ScrollView(this);scroll.addView(content);
     new AlertDialog.Builder(this).setTitle("Restore Preview").setView(scroll).setPositiveButton("Tutup",null).show();
