@@ -2038,10 +2038,36 @@ public class MainActivity extends Activity {
  android.graphics.drawable.GradientDrawable pageShade(){
   return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9});
  }
+ class PageGlowDrawable extends android.graphics.drawable.GradientDrawable {
+  final int radius;final android.graphics.Paint glow=new android.graphics.Paint(3);
+  final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
+  final Runnable tick=()->invalidateSelf();
+  PageGlowDrawable(int radius){this.radius=radius;}
+  PageGlowDrawable(Orientation orientation,int[] colors,int radius){super(orientation,colors);this.radius=radius;}
+  @Override public void draw(android.graphics.Canvas canvas){
+   super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
+   float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
+   android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
+   float rad=Math.min(dp(radius),Math.min(frame.width(),frame.height())/2f);
+   path.reset();path.addRoundRect(frame,rad,rad,android.graphics.Path.Direction.CW);measure.setPath(path,true);
+   float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%10000L)/10000f;
+   glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(w*1.5f);
+   for(int i=0;i<3;i++){
+    measure.getPosTan(((phase+i/3f)%1f)*length,pos,null);
+    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(24),new int[]{i==2?0xfff8fff9:0xfffefef5,i==0?0xcc39a875:i==1?0xccd6ae48:0x99d8e5df,i==0?0x0039a875:i==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+    canvas.drawPath(path,glow);
+   }
+   glow.setShader(null);
+   if(isVisible()&&getCallback()!=null){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+40L);}
+  }
+  @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
+ }
+ android.graphics.drawable.GradientDrawable pageGlow(int fill,int stroke,int radius){
+  PageGlowDrawable d=new PageGlowDrawable(radius);d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+ }
  android.graphics.drawable.GradientDrawable editorPaperBackground(boolean focused){
   int border=focused?0xff168254:0xffb8d5c2;
-  android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
-  frame.setColor(android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(12));frame.setStroke(dp(1),border);return frame;
+  return pageGlow(android.graphics.Color.TRANSPARENT,border,12);
  }
  void cleanBase(){
   readerDetector=null;lectureScale=null;lectureHighlighted=null;root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());
@@ -2313,7 +2339,7 @@ public class MainActivity extends Activity {
       page.setIncludeFontPadding(true);
       page.setLineSpacing(extraLine,lineMultiplier);
       page.setPadding(dp(12),dp(10),dp(12),dp(10));
-      page.setBackground(rounded(paper,lectureDark()?0xff53665a:0xffd3c197,5));page.setElevation(0);
+      page.setBackground(pageGlow(paper,lectureDark()?0xff53665a:0xffd3c197,5));page.setElevation(0);
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
       if(i>0)lp.leftMargin=dp(8);
       pageRow.addView(page,lp);
@@ -3893,8 +3919,8 @@ public class MainActivity extends Activity {
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    int[][] tones={{0xffe6f2e9,0xfffdfdf9,0xfffff5d9},{0xffdceee1,0xfffbfdfb,0xffe6f2df},{0xffe1edf9,0xfffcfdff,0xffe7eff9},{0xffe8ebee,0xfffdfdfd,0xffe9ecef},{0xfff5e9d5,0xfffffdf8,0xfff9edd7},{0xffeee5f5,0xfffdfbff,0xfff0e8f8}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
-   android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone]);shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
-  }else body.setBackground(rounded(paperColor,0xffb8c2ca,12));
+   android.graphics.drawable.GradientDrawable shade=new PageGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone],12);shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffb8c2ca);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
+  }else body.setBackground(pageGlow(paperColor,0xffb8c2ca,12));
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
   readingFrame.setMargins(dp(4),dp(4),dp(4),dp(2));scroll.addView(body,readingFrame);
@@ -8159,7 +8185,7 @@ public class MainActivity extends Activity {
  LinearLayout dutPageFrame(LinearLayout page){return dutPageFrame(page,false);}
  LinearLayout dutPageFrame(LinearLayout page,boolean noteBg){
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(6),dp(6),dp(6),dp(6));outer.setBackgroundColor(0xffffffff);
-  android.graphics.drawable.GradientDrawable border=noteBg?pageShade():new android.graphics.drawable.GradientDrawable();if(!noteBg)border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));
+  android.graphics.drawable.GradientDrawable border=noteBg?new PageGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9},5):new PageGlowDrawable(5);if(!noteBg)border.setColor(0xffffffff);border.setStroke(dp(1),0xffdddddd);border.setCornerRadius(dp(5));
   page.setBackground(border);page.setClipToOutline(true);
   hideDutVerticalScrollbars(page);
   outer.addView(page,new LinearLayout.LayoutParams(-1,0,1));return outer;
