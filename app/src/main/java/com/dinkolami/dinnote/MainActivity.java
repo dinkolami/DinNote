@@ -4291,8 +4291,13 @@ public class MainActivity extends Activity {
     lectureSurface.postDelayed(hideLectureBack,3000);
    };
    root.addView(lectureSurface,new LinearLayout.LayoutParams(-1,0,1));
-  }else root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-   // Compact reading progress indicator shared by Nota and Maktabah.
+  }
+   FrameLayout normalReaderSurface=new FrameLayout(this);
+   if(!cleanReading){
+    normalReaderSurface.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+    root.addView(normalReaderSurface,new LinearLayout.LayoutParams(-1,0,1));
+   }
+   // Overlay progress without reserving a separate bottom row.
    FrameLayout progressFrame=new FrameLayout(this);
    progressFrame.setBackgroundColor(0xfff8faf8);
    ProgressBar readingProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
@@ -4309,7 +4314,16 @@ public class MainActivity extends Activity {
    FrameLayout.LayoutParams percentParams=new FrameLayout.LayoutParams(-2,dp(18),Gravity.TOP|Gravity.RIGHT);
    percentParams.rightMargin=dp(8);
    progressFrame.addView(readingPercent,percentParams);
-   if(!cleanReading)root.addView(progressFrame,new LinearLayout.LayoutParams(-1,dp(18)));
+   if(!cleanReading){
+    progressFrame.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+    progressFrame.setClickable(false);
+    FrameLayout.LayoutParams overlayParams=new FrameLayout.LayoutParams(-1,dp(14),Gravity.BOTTOM);
+    normalReaderSurface.addView(progressFrame,overlayParams);
+    percentParams.height=dp(12);readingPercent.setLayoutParams(percentParams);
+    // Keep the last line clear of the overlay when scrolled to the end.
+    scroll.setPadding(scroll.getPaddingLeft(),scroll.getPaddingTop(),scroll.getPaddingRight(),dp(12));
+    scroll.setClipToPadding(false);
+   }
    Runnable updateReadingProgress=()->{
     if(scroll.getChildCount()==0)return;
     int maxScroll=Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight());
