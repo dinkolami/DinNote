@@ -1857,7 +1857,7 @@ public class MainActivity extends Activity {
   String cleaned=raw.replace("\\r\\n","\n").replace("\\n","\n").replace("\\r","\n").replace("\\t"," ");
   // Remove entire subtopic heading lines before flattening the card preview.
   cleaned=lectureHeadingPattern().matcher(cleaned).replaceAll("");
-  cleaned=cleaned.replaceAll("(?m)^[\\t ]*#+[^\\r\\n]*","");
+  cleaned=cleaned.replaceAll("(?m)^[\\t ]*##(?!#)[^\\r\\n]*","");
   cleaned=cleaned.replaceAll("(?i)"+NoteBoxes.MARKER," ");
   cleaned=cleaned.replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC)---"," ");
   cleaned=cleaned.replaceAll("(?i)</?[biu]>","");
@@ -2234,6 +2234,7 @@ public class MainActivity extends Activity {
    java.util.regex.Matcher headings=lectureHeadingPattern().matcher(source.toString());
    while(headings.find()){
     int start=headings.start(),end=headings.end();
+    if(source.getSpans(start,end,PagedLectureHeadingSpan.class).length>0)continue;
     source.setSpan(new PagedLectureHeadingSpan(headings.group(1).trim()),start,end,33);
     source.setSpan(new HeadingDividerSpan(),start,end,33);
     source.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),start,end,33);
@@ -2710,7 +2711,7 @@ public class MainActivity extends Activity {
   applyBoxSpans(out);
   applyReaderBoxExitGaps(out);
   // Display-only capsules for standalone hash headings, including copied plain text.
-  java.util.regex.Matcher hashHeadings=java.util.regex.Pattern.compile("(?m)^[ \\t]*#{1,2}([ \\t]*[^#\\r\\n]+)$").matcher(out.toString());
+  java.util.regex.Matcher hashHeadings=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:##(?!#)|\\u2063#?)([ \\t]*[^#\\r\\n]+)$").matcher(out.toString());
   while(hashHeadings.find()){
    int a=hashHeadings.start(),b=hashHeadings.end(),first=hashHeadings.start(1);
    while(first<b&&Character.isWhitespace(out.charAt(first)))first++;
@@ -3195,7 +3196,7 @@ public class MainActivity extends Activity {
   String opening=(start>0&&value.charAt(start-1)!='\n'?"\n":"")+"---"+code+"---\n";
   String closing="\n---TAMAT---\n";
   android.text.SpannableStringBuilder block=new android.text.SpannableStringBuilder(opening);
-  if(code.equals("BERKOTAK")&&!value.subSequence(start,end).toString().trim().startsWith("#"))block.append("## Tajuk\n");
+  if(code.equals("BERKOTAK")&&!value.subSequence(start,end).toString().trim().startsWith("##"))block.append("## Tajuk\n");
   block.append(value.subSequence(start,end));block.append(closing);
   value.replace(start,end,block);
   editor.setSelection(Math.min(value.length(),start+opening.length()+(end-start)));
@@ -3647,7 +3648,7 @@ public class MainActivity extends Activity {
  java.util.regex.Pattern lectureHeadingPattern(){return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)\\u2063?(?:<b>)?(?:#{1,2}(?!#)[ \\t]*)?([^\\r\\n]+?)(?:</b>)?[ \\t]*$");}
  java.util.regex.Pattern lectureHeadingPattern(CharSequence source){
   if(!lectureHeadingPattern().matcher(source).find())return lectureHeadingPattern();
-  return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|[ \\t]*(?:<b>)?#{1,2}(?!#)|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)[ \\t]*\\u2063?(?:<b>)?(?:#{1,2}(?!#)[ \\t]*)?(?:<b>)?([^\\r\\n]+?)(?:</b>)?[ \\t]*$");
+  return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|[ \\t]*(?:<b>)?##(?!#)|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)[ \\t]*\\u2063?(?:<b>)?(?:#{1,2}(?!#)[ \\t]*)?(?:<b>)?([^\\r\\n]+?)(?:</b>)?[ \\t]*$");
  }
  void moveLectureSection(String key,int index,int delta){
   String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);ArrayList<Integer> starts=new ArrayList<>();while(m.find())starts.add(m.start());
@@ -5586,7 +5587,7 @@ public class MainActivity extends Activity {
     for(int j=0;j<line.length();j++){char ch=line.charAt(j);if(Character.isLetter(ch)){if(Character.UnicodeScript.of(ch)==Character.UnicodeScript.ARABIC)ar++;else latin++;}}
     if(ar>latin&&ar>0)arabicSeen=true;
     else if(arabicSeen&&!divided&&latin>ar){
-     if(!line.startsWith("#")&&!line.startsWith("\u2063"))value.setSpan(new QuoteDividerSpan(0,false),start+pos,start+next,33);divided=true;
+     if(!line.startsWith("##")&&!line.startsWith("\u2063"))value.setSpan(new QuoteDividerSpan(0,false),start+pos,start+next,33);divided=true;
     }
    }
    pos=next+1;
@@ -5852,7 +5853,7 @@ public class MainActivity extends Activity {
     String firstLine=text.substring(translation,lineEnd).trim();
     // A hash heading already owns its divider in the reader. Do not attach
     // a second automatic quote divider to the editable translation paragraph.
-    if(!firstLine.startsWith("#")&&!firstLine.startsWith("\u2063"))
+    if(!firstLine.startsWith("##")&&!firstLine.startsWith("\u2063"))
      value.setSpan(new QuoteDividerSpan(box.depth,false),translation,start+parts.translationEnd,33);
    }
   }else if(box.kind.sacred()){
@@ -6341,12 +6342,12 @@ public class MainActivity extends Activity {
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
  }
-  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:#{1,2}|\\u2063)[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)[ \\t]*\\r?$");
+  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:##(?!#)|\\u2063#?)[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)[ \\t]*\\r?$");
  boolean addVocabularySections(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
   java.util.regex.Matcher heading=VOCABULARY_HEADING.matcher(raw);
   if(!heading.find())return false;
   int start=heading.start(),end=raw.length();
-  java.util.regex.Matcher next=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:#|\\u2063|---[A-Z]+---)").matcher(raw);
+  java.util.regex.Matcher next=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:##(?!#)|\\u2063|---[A-Z]+---)").matcher(raw);
   if(next.find(heading.end()))end=next.start();
   String section=raw.substring(heading.end(),end).trim();
   java.util.regex.Matcher item=java.util.regex.Pattern.compile("(?m)^[ \\t]*(\\d+)[.)][ \\t]+([^\\r\\n]+)\\r?\\n").matcher(section);
@@ -6690,7 +6691,7 @@ public class MainActivity extends Activity {
    String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
    addNoteBoxTextView(panel,arabic,fontSize,true,false);
    String translationPlain=formattedReadingText(translation).toString().trim();
-   if(!arabic.isEmpty()&&!translation.isEmpty()&&(parts.explicitDivider||(!translationPlain.startsWith("#")&&!translationPlain.startsWith("\u2063")))){
+   if(!arabic.isEmpty()&&!translation.isEmpty()&&(parts.explicitDivider||(!translationPlain.startsWith("##")&&!translationPlain.startsWith("\u2063")))){
     View rule=parts.explicitDivider?new View(this):automaticTranslationView();
     if(parts.explicitDivider)rule.setBackgroundColor(QUOTE_BORDER);
     LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,parts.explicitDivider?Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)):dp(30));
