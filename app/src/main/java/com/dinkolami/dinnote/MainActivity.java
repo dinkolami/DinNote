@@ -2207,8 +2207,8 @@ public class MainActivity extends Activity {
   LinearLayout menu=new LinearLayout(this);menu.setGravity(Gravity.CENTER_VERTICAL);menu.setBaselineAligned(false);parent.addView(menu,new LinearLayout.LayoutParams(-1,-2));menu.setPadding(dp(4),0,dp(4),0);
   String[] labels={"☷ Expand","▤ Paparan Siap","✎ Edit Penuh","⌘ Peta Minda"};
   for(int i=0;i<labels.length;i++){
-   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);item.setTypeface(null,android.graphics.Typeface.BOLD);item.setBackground(rounded((editing?i==2:(mode==3?i==3:mode==2?i==1:i==0))?0xffedf4eb:0xfffffefd,0xff9db9ad,10));
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(36),1);lp.setMargins(dp(2),dp(2),dp(2),dp(3));menu.addView(item,lp);
+   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);item.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);android.graphics.drawable.GradientDrawable modeFrame=new android.graphics.drawable.GradientDrawable();modeFrame.setColor((editing?i==2:(mode==3?i==3:mode==2?i==1:i==0))?0xffedf4eb:0xfffffefd);modeFrame.setCornerRadius(dp(7));modeFrame.setStroke(dp(1),0xffb6cdbd);item.setBackground(modeFrame);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==2)return;finishEditingSafely(choice==0?0:choice==1?2:3);return;}if(choice==0)switchLectureView(key,0);else if(choice==1)switchLectureView(key,2);else if(choice==2)edit(key);else switchLectureView(key,3);});
   }
  }
@@ -3978,7 +3978,7 @@ public class MainActivity extends Activity {
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
-   int[][] tones={{0xffe6f2e9,0xfffdfdf9,0xfffff5d9},{0xffdceee1,0xfffbfdfb,0xffe6f2df},{0xffe1edf9,0xfffcfdff,0xffe7eff9},{0xffe8ebee,0xfffdfdfd,0xffe9ecef},{0xfff5e9d5,0xfffffdf8,0xfff9edd7},{0xffeee5f5,0xfffdfbff,0xfff0e8f8}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
+   int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe0f0e4,0xfffbfdfb,0xffe9f3e2},{0xffe4effa,0xfffcfdff,0xffe9f1fa},{0xffeaedf0,0xfffdfdfd,0xffebeef1},{0xfff6ebd9,0xfffffdf9,0xfffaefdb},{0xfff0e8f6,0xfffdfbff,0xfff2eaf9}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
    android.graphics.drawable.GradientDrawable shade=new PageGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone],12);shade.setCornerRadius(dp(12));shade.setStroke(dp(1),0xffcbb77e);scroll.setBackground(shade);body.setBackgroundColor(Color.TRANSPARENT);
   }else body.setBackground(pageGlow(paperColor,0xffcbb77e,12));
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
