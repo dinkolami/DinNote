@@ -3,7 +3,7 @@ import android.app.*;import android.os.*;import android.graphics.Color;import an
 public class MainActivity extends Activity {
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
+ public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
   try{installMindmapDemoOnce();installQuranDutPilotOnce();home();}
   catch(Exception problem){
@@ -9444,7 +9444,116 @@ public class MainActivity extends Activity {
   readerScroll=null;readerDetector=null;editor=null;titleEditor=null;saveIndicator=null;categoryPicker=null;
   selected=null;items=null;sectionOpen=false;
  }
+ // Persistent restore journal. An unfinished transaction always rolls back on startup,
+ // before migrations, demo installation or PIN checks can touch the preference store.
+ java.io.File restoreJournal(){return new java.io.File(new java.io.File(getFilesDir(),"recovery"),"restore-pending.json");}
+ void syncRecoveryDirectory(java.io.File dir) throws Exception {
+  java.io.FileDescriptor fd=android.system.Os.open(dir.getAbsolutePath(),android.system.OsConstants.O_RDONLY|android.system.OsConstants.O_DIRECTORY,0);
+  try{android.system.Os.fsync(fd);}finally{android.system.Os.close(fd);}
+ }
+ byte[] readRecoveryBytes(java.io.File file,int limit) throws java.io.IOException {
+  if(!file.isFile()||file.length()<=0||file.length()>limit)throw new java.io.IOException("Saiz fail Recovery tidak sah");
+  try(java.io.InputStream in=new java.io.FileInputStream(file);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+   byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1){if((long)out.size()+n>limit)throw new java.io.IOException("Fail Recovery terlalu besar");out.write(chunk,0,n);}return out.toByteArray();
+  }
+ }
+ String recoveryFileHash(byte[] bytes) throws Exception {
+  byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+  StringBuilder hex=new StringBuilder();for(byte b:digest)hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return hex.toString();
+ }
+ java.util.Map<String,Object> decodeJournalSnapshot(org.json.JSONObject journal) throws Exception {
+  if(!"DinNote-restore-journal-v1".equals(journal.optString("format")))throw new java.io.IOException("Format penanda Restore tidak sah");
+  String name=journal.getString("recovery");
+  if(!name.matches("DinNote-recovery-[0-9]+-[0-9a-fA-F-]+\\.json"))throw new java.io.IOException("Nama fail Recovery tidak sah");
+  byte[] bytes=readRecoveryBytes(new java.io.File(restoreJournal().getParentFile(),name),BACKUP_MAX_BYTES);
+  if(!recoveryFileHash(bytes).equals(journal.getString("file_sha256")))throw new java.io.IOException("Checksum fail Recovery tidak sepadan");
+  org.json.JSONObject backup=new org.json.JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
+  if(!"DinNote-backup-v1".equals(backup.optString("format"))||!getPackageName().equals(backup.optString("app_package")))throw new java.io.IOException("Identiti fail Recovery tidak sah");
+  org.json.JSONObject values=backup.getJSONObject("data"),types=journal.getJSONObject("numeric_types");
+  if(values.length()==0||!backupDigest(values).equalsIgnoreCase(backup.getString("data_sha256")))throw new java.io.IOException("Integriti data Recovery gagal");
+  java.util.Map<String,Object> snapshot=new java.util.HashMap<>();
+  java.util.Iterator<String> keys=values.keys();
+  int numericCount=0;
+  while(keys.hasNext()){
+   String key=keys.next();Object value=values.get(key);
+   if(value instanceof Number){
+    numericCount++;
+    String type=types.getString(key);
+    if("I".equals(type)){
+     if(!(value instanceof Integer))throw new java.io.IOException("Jenis Integer Recovery tidak sah");
+    }else if("L".equals(type)){
+     if(!(value instanceof Integer||value instanceof Long))throw new java.io.IOException("Jenis Long Recovery tidak sah");
+     value=((Number)value).longValue();
+    }else if("F".equals(type)){
+     float f=((Number)value).floatValue();
+     if(Float.isNaN(f)||Float.isInfinite(f))throw new java.io.IOException("Jenis Float Recovery tidak sah");
+     value=f;
+    }else throw new java.io.IOException("Jenis angka Recovery tidak sah");
+   }else if(!(value instanceof String||value instanceof Boolean))throw new java.io.IOException("Jenis data Recovery tidak sah");
+   snapshot.put(key,value);
+  }
+  if(numericCount!=types.length())throw new java.io.IOException("Metadata jenis data Recovery tidak sepadan");
+  return snapshot;
+ }
+ void beginRestoreJournal(java.io.File recovery,java.util.Map<String,?> original) throws Exception {
+  java.io.File marker=restoreJournal(),dir=marker.getParentFile();
+  if(marker.exists())throw new java.io.IOException("Transaksi Restore terdahulu belum selesai");
+  org.json.JSONObject types=new org.json.JSONObject();
+  for(java.util.Map.Entry<String,?> e:original.entrySet()){
+   Object v=e.getValue();
+   if(v instanceof Integer)types.put(e.getKey(),"I");
+   else if(v instanceof Long)types.put(e.getKey(),"L");
+   else if(v instanceof Float)types.put(e.getKey(),"F");
+   else if(!(v instanceof String||v instanceof Boolean))throw new java.io.IOException("Jenis data asal tidak disokong");
+  }
+  org.json.JSONObject journal=new org.json.JSONObject();
+  journal.put("format","DinNote-restore-journal-v1");
+  journal.put("recovery",recovery.getName());
+  journal.put("file_sha256",recoveryFileHash(readRecoveryBytes(recovery,BACKUP_MAX_BYTES)));
+  journal.put("numeric_types",types);
+  // Prove the on-disk rollback snapshot reconstructs the exact typed original before replacing anything.
+  if(!original.equals(decodeJournalSnapshot(journal)))throw new java.io.IOException("Data Recovery tidak sepadan dengan data asal");
+  byte[] bytes=journal.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+  java.io.File temp=new java.io.File(dir,"restore-pending.tmp");
+  try{
+   try(java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){out.write(bytes);out.flush();out.getFD().sync();}
+   if(marker.exists()||!temp.renameTo(marker))throw new java.io.IOException("Penanda Restore gagal disimpan");
+   syncRecoveryDirectory(dir);
+   // Also persist the directory entry when the recovery folder was newly created.
+   syncRecoveryDirectory(getFilesDir());
+  }finally{if(temp.exists())temp.delete();}
+ }
+ void clearRestoreJournal() throws Exception {
+  java.io.File marker=restoreJournal();
+  if(marker.exists()&&!marker.delete())throw new java.io.IOException("Penanda Restore gagal ditutup");
+  if(marker.getParentFile().isDirectory())syncRecoveryDirectory(marker.getParentFile());
+ }
+ void showInterruptedRestoreLock(){
+  resetAfterRestore();tafsirPageActive=false;
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(24),dp(36),dp(24),dp(24));panel.setBackgroundColor(0xfffafbf7);
+  root=panel;setContentView(panel);
+  TextView title=text("DinNote · Crash Recovery",22);title.setTextColor(0xff176b47);panel.addView(title);
+  TextView message=text("Pemulihan transaksi terdahulu belum dapat disahkan. Nota tidak dibuka bagi mengelakkan perubahan tambahan. Jangan uninstall atau padam data aplikasi. Simpan fail backup asal.",15);message.setPadding(0,dp(16),0,dp(16));panel.addView(message);
+  Button retry=new Button(this);retry.setText("Cuba semula");panel.addView(retry);retry.setOnClickListener(v->recreate());
+  Button exit=new Button(this);exit.setText("Keluar");panel.addView(exit);exit.setOnClickListener(v->finish());
+ }
+ boolean recoverInterruptedRestore(){
+  java.io.File marker=restoreJournal();
+  if(!marker.exists())return true;
+  try{
+   org.json.JSONObject journal=new org.json.JSONObject(new String(readRecoveryBytes(marker,BACKUP_MAX_BYTES),java.nio.charset.StandardCharsets.UTF_8));
+   java.util.Map<String,Object> original=decodeJournalSnapshot(journal);
+   writeVerifiedPreferences(original);
+   clearRestoreJournal();
+   Toast.makeText(this,"Crash Recovery: data asal dikembalikan dan disahkan",Toast.LENGTH_LONG).show();
+   return true;
+  }catch(Exception failure){
+   android.util.Log.e("DinNote","Interrupted restore recovery failed",failure);
+   showInterruptedRestoreLock();return false;
+  }
+ }
  void restoreBackup(android.net.Uri uri,String verifiedDigest){
+  if(restoreJournal().exists()){showInterruptedRestoreLock();return;}
   java.util.Map<String,?> original=null;
   java.io.File recovery=null;
   boolean writeStarted=false;
@@ -9531,6 +9640,7 @@ public class MainActivity extends Activity {
    try{recovery=createPreRestoreRecovery(original);}catch(Exception failure){throw new java.io.IOException("Backup kecemasan gagal. Restore dibatalkan: "+failure.getMessage(),failure);}
    if(!original.equals(prefs.getAll()))throw new java.io.IOException("Data semasa berubah semasa sandaran. Cuba semula.");
    writeStarted=true;
+   beginRestoreJournal(recovery,original);
    writeVerifiedPreferences(expected);
    // Existing content warnings are informational; never discard a restored snapshot for a missing link or draft.
    String health=DataHealthCheck.inspect(prefs.getAll());
@@ -9538,10 +9648,12 @@ public class MainActivity extends Activity {
    final String report=(footer>=0?health.substring(0,footer):health);
    resetAfterRestore();
    home();
+   if(!prefs.edit().commit())throw new java.io.IOException("Gagal memuktamadkan data selepas Restore");
+   clearRestoreJournal();
    writeStarted=false;
    String summary=report.split("\n\n",2)[0];
    new AlertDialog.Builder(this).setTitle("Data DinNote berjaya dipulihkan")
-    .setMessage("✓ Data selepas Restore sepadan dengan rekod yang dijangka.\n✓ Sandaran kecemasan disahkan.\n\n"+summary+"\n\nSandaran boleh diakses dalam Tetapan › Recovery Center.")
+    .setMessage("✓ Data selepas Restore sepadan dengan rekod yang dijangka.\n✓ Sandaran kecemasan disahkan.\n✓ Transaksi Restore selesai.\n\n"+summary+"\n\nSandaran boleh diakses dalam Tetapan › Recovery Center.")
     .setNeutralButton("Laporan",(d,w)->new AlertDialog.Builder(this).setTitle("Post-Restore Health Check").setMessage(report+"\n\nAmaran kandungan tidak diubah secara automatik.").setPositiveButton("Tutup",null).show())
     .setPositiveButton("Tutup",null).show();
   }catch(Exception e){
@@ -9550,13 +9662,15 @@ public class MainActivity extends Activity {
    if(writeStarted&&original!=null){
     try{
      writeVerifiedPreferences(original);
+     clearRestoreJournal();
      result="Auto Rollback berjaya. Data asal telah dikembalikan dan disahkan.";
      resetAfterRestore();
      try{home();}catch(Exception uiFailure){showDataSafeRecovery(uiFailure);}
     }catch(Exception rollbackFailure){
      android.util.Log.e("DinNote","Restore rollback failed",rollbackFailure);
      result="Auto Rollback tidak dapat disahkan. Jangan padam data aplikasi. Gunakan sandaran kecemasan dalam Recovery Center.";
-     try{showDataSafeRecovery(rollbackFailure);}catch(Exception ignored){}
+     showInterruptedRestoreLock();
+     new AlertDialog.Builder(this).setTitle("Crash Recovery").setMessage(result+"\n\nJangan padam fail backup asal.").setPositiveButton("Faham",null).show();return;
     }
    }else if(recovery!=null&&original!=null&&!original.equals(prefs.getAll())){
     result="Data semasa berubah sebelum pemulihan. Tiada transaksi Restore dijalankan.";
