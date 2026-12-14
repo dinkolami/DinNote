@@ -1416,31 +1416,55 @@ public class MainActivity extends Activity {
   add.setOnClickListener(v->{maktabah=false;showNoteCreationMenu();});
   applyTouchFeedback(add);
  }
+ void styleStatusPopup(AlertDialog dialog){
+  android.view.Window window=dialog.getWindow();if(window==null)return;
+  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(0xfffcfdf9,0xffcbb77e,16),dp(5)));
+  window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(28),dp(340)),-2);
+ }
+ int postingStatusColor(int status){return new int[]{0xff9ca3af,0xff21865b,0xffb58916,0xffd45151}[Math.max(0,Math.min(3,status))];}
+ android.graphics.drawable.GradientDrawable postingStatusDot(int status){
+  android.graphics.drawable.GradientDrawable dot=new android.graphics.drawable.GradientDrawable();dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);dot.setColor(postingStatusColor(status));return dot;
+ }
  void showDashboardActions(String key){
   if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
   boolean pinned=prefs.getBoolean("pinned_"+key,false);
   String label=plainDisplayTitle(prefs.getString("title_"+key,""));
-  String[] options={"Edit",pinned?"Buka sematan":"Semat","Duplikasi","Alih ke Tong Sampah"};
-  int[] icons={android.R.drawable.ic_menu_edit,android.R.drawable.ic_menu_agenda,android.R.drawable.ic_menu_add,android.R.drawable.ic_menu_delete};
+  String[] options={"Edit","Edit Status",pinned?"Buka sematan":"Semat","Duplikasi","Alih ke Tong Sampah"};
+  int[] icons={android.R.drawable.ic_menu_edit,0,android.R.drawable.ic_menu_agenda,android.R.drawable.ic_menu_add,android.R.drawable.ic_menu_delete};
   android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,options){
    @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
     TextView row=(TextView)super.getView(position,convertView,parent);
-    android.graphics.drawable.Drawable icon=getResources().getDrawable(icons[position],getTheme()).mutate();
-    icon.setTint(position==3?0xffb64545:0xff398264);
-    icon.setBounds(0,0,dp(22),dp(22));
+    android.graphics.drawable.Drawable icon;
+    if(position==1){icon=postingStatusDot(noteStatus(key));icon.setBounds(0,0,dp(12),dp(12));}
+    else{icon=getResources().getDrawable(icons[position],getTheme()).mutate();icon.setTint(position==4?0xffb64545:0xff398264);icon.setBounds(0,0,dp(20),dp(20));}
     row.setCompoundDrawablesRelative(icon,null,null,null);
-    row.setCompoundDrawablePadding(dp(14));row.setPadding(dp(20),dp(10),dp(16),dp(10));
+    row.setCompoundDrawablePadding(dp(12));row.setPadding(dp(16),dp(5),dp(16),dp(5));row.setMinHeight(dp(38));row.setTextSize(15);
     return row;
    }
   };
-  new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
+  AlertDialog menu=new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
    .setAdapter(adapter,(d,i)->{
     maktabah=key.startsWith("m_");
     if(i==0)edit(key);
-    else if(i==1){prefs.edit().putBoolean("pinned_"+key,!pinned).putLong("pinned_at_"+key,!pinned?System.currentTimeMillis():0L).apply();home();}
-    else if(i==2)duplicateNote(key);
+    else if(i==1)showPostingStatusPopup(key,()->home());
+    else if(i==2){prefs.edit().putBoolean("pinned_"+key,!pinned).putLong("pinned_at_"+key,!pinned?System.currentTimeMillis():0L).apply();home();}
+    else if(i==3)duplicateNote(key);
     else confirmDelete(key);
    }).show();
+  styleStatusPopup(menu);
+ }
+ void showPostingStatusPopup(String key,Runnable refresh){
+  android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,noteStatusLabels){
+   @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
+    TextView row=(TextView)super.getView(position,convertView,parent);
+    android.graphics.drawable.Drawable dot=postingStatusDot(position);dot.setBounds(0,0,dp(12),dp(12));
+    row.setCompoundDrawablesRelative(dot,null,null,null);row.setCompoundDrawablePadding(dp(12));row.setPadding(dp(16),dp(4),dp(16),dp(4));row.setMinHeight(dp(36));row.setTextSize(15);
+    row.setText(noteStatusLabels[position]+(position==noteStatus(key)?"  ✓":""));row.setTextColor(0xff365c48);
+    row.setBackground(position==noteStatus(key)?rounded(0xffeaf3ed,0xffdce9df,6):null);return row;
+   }
+  };
+  AlertDialog status=new AlertDialog.Builder(this).setTitle(key.startsWith("m_")?"Status kitab":"Status nota").setAdapter(adapter,(d,i)->{prefs.edit().putInt("note_status_"+key,i).apply();d.dismiss();refresh.run();}).setNegativeButton("Batal",null).show();
+  styleStatusPopup(status);
  }
  void showAllSearchResults(String query){
   String needle=normalizeCompareText(query);if(needle.isEmpty())return;
@@ -1929,7 +1953,7 @@ public class MainActivity extends Activity {
  final String[] noteStatusLabels={"Tanpa status","Sedia disampaikan","Dalam penyediaan","Belum lengkap"};
  int noteStatus(String k){return Math.max(0,Math.min(3,prefs.getInt("note_status_"+k,0)));}
  boolean matchesNoteStatus(String k){int f=activeStatusFilter();return f==0||noteStatus(k)==(f==4?0:f);}
- void chooseNoteStatus(String k,String filter){new AlertDialog.Builder(this).setTitle(k.startsWith("m_")?"Status kitab":"Status nota").setSingleChoiceItems(noteStatusLabels,noteStatus(k),(d,i)->{prefs.edit().putInt("note_status_"+k,i).apply();d.dismiss();listPage(filter,false);}).setNegativeButton("Batal",null).show();}
+ void chooseNoteStatus(String k,String filter){showPostingStatusPopup(k,()->listPage(filter,false));}
  void chooseNoteStatusFilter(String filter){new AlertDialog.Builder(this).setTitle(maktabah?"Tapis status kitab":"Tapis status nota").setSingleChoiceItems(new String[]{"Semua status","Sedia disampaikan","Dalam penyediaan","Belum lengkap","Tanpa status"},activeStatusFilter(),(d,i)->{if(maktabah)bookStatusFilter=i;else noteStatusFilter=i;d.dismiss();listPage(filter,true);}).setNegativeButton("Batal",null).show();}
  void list(String filter){listPage(filter,false);}
  void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter+"|"+activeStatusFilter();if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
