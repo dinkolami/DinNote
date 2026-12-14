@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
   TextView heading=text("DinNote · Mod Pemulihan",20);heading.setTextColor(0xff176b47);safe.addView(heading);
   TextView warning=text("Paparan utama menghadapi masalah. Nota dan kitab tidak dipadam. Buat backup dahulu sebelum mencuba pembaikan.",15);warning.setPadding(0,dp(12),0,dp(18));safe.addView(warning);
   Button backup=new Button(this);backup.setText("Simpan backup data sekarang");safe.addView(backup);backup.setOnClickListener(v->startBackup());
+  Button recoveryButton=new Button(this);recoveryButton.setText("Recovery Center");safe.addView(recoveryButton);recoveryButton.setOnClickListener(v->showRecoveryCenter());
   Button retry=new Button(this);retry.setText("Cuba buka halaman utama");safe.addView(retry);retry.setOnClickListener(v->openHomeSafely());
   TextView detail=text("Ralat: "+problem.getClass().getSimpleName()+": "+String.valueOf(problem.getMessage()),12);detail.setTextIsSelectable(true);safe.addView(detail);
  }
@@ -656,7 +657,7 @@ public class MainActivity extends Activity {
  }
  void showSettings(){
   new AlertDialog.Builder(this).setTitle("Tetapan DinNote")
-   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi","Pemeriksaan Data"},(dialog,which)->{
+   .setItems(new String[]{"Saiz tulisan bacaan","Saiz tulisan editor","Backup ke fail","Restore daripada fail","Import kandungan JSON","Tong sampah","Kunci PIN aplikasi","Maklumat aplikasi","Paparkan petikan isi","Pemeriksaan Data","Recovery Center"},(dialog,which)->{
     if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
       .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
@@ -680,6 +681,7 @@ public class MainActivity extends Activity {
     else if(which==5)showTrash();
     else if(which==6)configurePin();
     else if(which==9)showDataHealthCheck();
+    else if(which==10)showRecoveryCenter();
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();}).setNegativeButton("Batal",null).show();}
     else{
      String version="Tidak diketahui";
@@ -9355,10 +9357,10 @@ public class MainActivity extends Activity {
     if(key.equals("reader_spacing_mode")&&(!(value instanceof Number)||((Number)value).doubleValue()%1!=0||((Number)value).doubleValue()<0||((Number)value).doubleValue()>2))
      throw new java.io.IOException("Tetapan jarak baris tidak sah (reader_spacing_mode); data sedia ada tidak diubah");
  }
- java.io.File createPreRestoreRecovery() throws Exception {
+ java.io.File createPreRestoreRecovery(java.util.Map<String,?> snapshot) throws Exception {
   if(!prefs.edit().commit())throw new java.io.IOException("Gagal menyimpan data semasa");
   org.json.JSONObject values=new org.json.JSONObject();
-  for(java.util.Map.Entry<String,?> e:prefs.getAll().entrySet()){
+  for(java.util.Map.Entry<String,?> e:snapshot.entrySet()){
    Object v=e.getValue();
    if(!(v instanceof String||v instanceof Boolean||v instanceof Number))throw new java.io.IOException("Jenis data Recovery tidak disokong");
    values.put(e.getKey(),v);
@@ -9396,7 +9398,56 @@ public class MainActivity extends Activity {
    done=true;return target;
   }finally{if(!done)temp.delete();}
  }
+ // Recovery Center uses the same checksum verification and restore confirmation as external backups.
+ void showRecoveryCenter(){
+  java.io.File dir=new java.io.File(getFilesDir(),"recovery");
+  java.io.File[] files=dir.listFiles(f->f.isFile()&&f.getName().matches("DinNote-recovery-[0-9]+-[0-9a-fA-F-]+\\.json"));
+  if(files==null||files.length==0){
+   new AlertDialog.Builder(this).setTitle("Recovery Center").setMessage("Tiada sandaran kecemasan tersedia dalam storan dalaman.").setPositiveButton("Tutup",null).show();return;
+  }
+  java.util.Arrays.sort(files,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
+  String[] labels=new String[files.length];
+  java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm:ss",java.util.Locale.getDefault());
+  for(int i=0;i<files.length;i++)labels[i]=date.format(new java.util.Date(files[i].lastModified()))+" · "+String.format(java.util.Locale.US,"%.2f MB",files[i].length()/1000000.0);
+  new AlertDialog.Builder(this).setTitle("Recovery Center · "+files.length+" sandaran")
+   .setItems(labels,(d,i)->{
+    java.io.File file=files[i];
+    if(!file.isFile()){Toast.makeText(this,"Fail Recovery tidak tersedia",Toast.LENGTH_LONG).show();return;}
+    android.net.Uri uri=android.net.Uri.fromFile(file);
+    new AlertDialog.Builder(this).setTitle(labels[i]).setMessage("Sandaran kecemasan dalaman. Periksa dahulu atau pulihkan melalui pengesahan Restore biasa. Data semasa akan disandarkan semula sebelum pemulihan.")
+     .setNeutralButton("Periksa",(a,b)->previewRestoreBackup(uri,true))
+     .setNegativeButton("Batal",null).setPositiveButton("Pulihkan",(a,b)->previewRestoreBackup(uri,false)).show();
+   }).setPositiveButton("Tutup",null).show();
+ }
+ static Object restoredPreferenceValue(String key,Object value){
+  if(backupLongKey(key))return ((Number)value).longValue();
+  if("board_split_ratio".equals(key)&&value instanceof Number)return ((Number)value).floatValue();
+  if(value instanceof String||value instanceof Boolean||value instanceof Integer||value instanceof Long)return value;
+  if(value instanceof Number)return ((Number)value).floatValue();
+  throw new IllegalArgumentException("Jenis nilai tidak disokong");
+ }
+ void writeVerifiedPreferences(java.util.Map<String,?> snapshot) throws java.io.IOException {
+  android.content.SharedPreferences.Editor tx=prefs.edit().clear();
+  for(java.util.Map.Entry<String,?> entry:snapshot.entrySet()){
+   String key=entry.getKey();Object value=entry.getValue();
+   if(value instanceof String)tx.putString(key,(String)value);
+   else if(value instanceof Boolean)tx.putBoolean(key,(Boolean)value);
+   else if(value instanceof Integer)tx.putInt(key,(Integer)value);
+   else if(value instanceof Long)tx.putLong(key,(Long)value);
+   else if(value instanceof Float)tx.putFloat(key,(Float)value);
+   else throw new java.io.IOException("Jenis data tidak disokong ("+key+")");
+  }
+  if(!tx.commit())throw new java.io.IOException("Gagal menyimpan data");
+  if(!snapshot.equals(prefs.getAll()))throw new java.io.IOException("Data selepas simpan tidak sepadan dengan rekod yang dijangka");
+ }
+ void resetAfterRestore(){
+  readerScroll=null;readerDetector=null;editor=null;titleEditor=null;saveIndicator=null;categoryPicker=null;
+  selected=null;items=null;sectionOpen=false;
+ }
  void restoreBackup(android.net.Uri uri,String verifiedDigest){
+  java.util.Map<String,?> original=null;
+  java.io.File recovery=null;
+  boolean writeStarted=false;
   try{
    java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
@@ -9471,32 +9522,48 @@ public class MainActivity extends Activity {
     }
    }
    if(editor!=null)throw new java.io.IOException("Tutup editor sebelum Restore");
-   java.io.File recovery;
-   try{recovery=createPreRestoreRecovery();}catch(Exception failure){throw new java.io.IOException("Backup kecemasan gagal. Restore dibatalkan: "+failure.getMessage(),failure);}
-   android.content.SharedPreferences.Editor tx=prefs.edit().clear();
+   java.util.Map<String,Object> expected=new java.util.HashMap<>();
    java.util.Iterator<String> keys=values.keys();
    while(keys.hasNext()){
-    String key=keys.next();Object value=values.get(key);
-    if(value instanceof String)tx.putString(key,(String)value);
-    else if(value instanceof Boolean)tx.putBoolean(key,(Boolean)value);
-    else if(backupLongKey(key))tx.putLong(key,((Number)value).longValue());
-    else if(value instanceof Integer)tx.putInt(key,(Integer)value);
-    else if(value instanceof Long)tx.putLong(key,(Long)value);
-    else if(value instanceof Number){
-     // JSON decimals represent SharedPreferences float values; never truncate them to long.
-     tx.putFloat(key,((Number)value).floatValue());
-    }
+    String key=keys.next();expected.put(key,restoredPreferenceValue(key,values.get(key)));
    }
-   if(!tx.commit())throw new java.io.IOException("Gagal menyimpan data");
-   // Discard references to the old editor and reader after replacing all stored records.
-   readerScroll=null;readerDetector=null;editor=null;titleEditor=null;saveIndicator=null;categoryPicker=null;
-   selected=null;items=null;sectionOpen=false;
+   original=new java.util.HashMap<>(prefs.getAll());
+   try{recovery=createPreRestoreRecovery(original);}catch(Exception failure){throw new java.io.IOException("Backup kecemasan gagal. Restore dibatalkan: "+failure.getMessage(),failure);}
+   if(!original.equals(prefs.getAll()))throw new java.io.IOException("Data semasa berubah semasa sandaran. Cuba semula.");
+   writeStarted=true;
+   writeVerifiedPreferences(expected);
+   // Existing content warnings are informational; never discard a restored snapshot for a missing link or draft.
+   String health=DataHealthCheck.inspect(prefs.getAll());
+   int footer=health.lastIndexOf("\nPemeriksaan ini turut");
+   final String report=(footer>=0?health.substring(0,footer):health);
+   resetAfterRestore();
    home();
-   new AlertDialog.Builder(this).setTitle("Data DinNote berjaya dipulihkan").setMessage("Sandaran kecemasan disimpan dan disahkan dalam storan dalaman aplikasi.\n\n"+recovery.getName()).setPositiveButton("Tutup",null).show();
+   writeStarted=false;
+   String summary=report.split("\n\n",2)[0];
+   new AlertDialog.Builder(this).setTitle("Data DinNote berjaya dipulihkan")
+    .setMessage("✓ Data selepas Restore sepadan dengan rekod yang dijangka.\n✓ Sandaran kecemasan disahkan.\n\n"+summary+"\n\nSandaran boleh diakses dalam Tetapan › Recovery Center.")
+    .setNeutralButton("Laporan",(d,w)->new AlertDialog.Builder(this).setTitle("Post-Restore Health Check").setMessage(report+"\n\nAmaran kandungan tidak diubah secara automatik.").setPositiveButton("Tutup",null).show())
+    .setPositiveButton("Tutup",null).show();
   }catch(Exception e){
    String reason=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();
+   String result="Pemeriksaan gagal sebelum pemulihan. Data sedia ada tidak diubah.";
+   if(writeStarted&&original!=null){
+    try{
+     writeVerifiedPreferences(original);
+     result="Auto Rollback berjaya. Data asal telah dikembalikan dan disahkan.";
+     resetAfterRestore();
+     try{home();}catch(Exception uiFailure){showDataSafeRecovery(uiFailure);}
+    }catch(Exception rollbackFailure){
+     android.util.Log.e("DinNote","Restore rollback failed",rollbackFailure);
+     result="Auto Rollback tidak dapat disahkan. Jangan padam data aplikasi. Gunakan sandaran kecemasan dalam Recovery Center.";
+     try{showDataSafeRecovery(rollbackFailure);}catch(Exception ignored){}
+    }
+   }else if(recovery!=null&&original!=null&&!original.equals(prefs.getAll())){
+    result="Data semasa berubah sebelum pemulihan. Tiada transaksi Restore dijalankan.";
+   }
    new AlertDialog.Builder(this).setTitle("Restore DinNote gagal")
-    .setMessage("Punca: "+reason+"\n\nData sedia ada tidak diubah jika pemeriksaan gagal sebelum pemulihan. Jangan padam fail backup asal.")
+    .setMessage("Punca: "+reason+"\n\n"+result+(recovery==null?"":"\n\nFail Recovery: "+recovery.getName())+"\n\nJangan padam fail backup asal.")
+    .setNeutralButton("Recovery Center",(d,w)->showRecoveryCenter())
     .setPositiveButton("Faham",null).show();
   }
  }
