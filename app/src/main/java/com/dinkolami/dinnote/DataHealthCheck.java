@@ -45,7 +45,7 @@ final class DataHealthCheck {
   }
   return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini turut menyemak Board dan penanda kotak Nota biasa. Fail backup, jadual dan kandungan dalaman matan belum disahkan. Tiada data diubah.";
  }
- private static boolean knownBoard(Map<String,?> data,String key,String category){
+ static boolean knownBoard(Map<String,?> data,String key,String category){
   if(category.trim().isEmpty()||category.equals("Tanpa kategori")||category.equals("Semua"))return true;
   Object raw=data.get(key.startsWith("n_")?"categories_n":"categories_m");
   if(!(raw instanceof String))return false;

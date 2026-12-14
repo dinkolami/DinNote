@@ -560,8 +560,20 @@ public class MainActivity extends Activity {
   String[] lines=report.split("\\n");
   for(int i=0;i<4&&i<lines.length;i+=2){LinearLayout pair=new LinearLayout(this);panel.addView(pair);for(int j=i;j<i+2&&j<lines.length;j++){TextView tile=text(lines[j].replace("Kumpulan MyNote:","MyNote:"),17);tile.setPadding(dp(10),dp(12),dp(10),dp(12));tile.setTextColor(j==3?0xff9a671b:0xff216e4e);tile.setBackground(rounded(0xffedf4ef,0xffdce5dc,8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),dp(3),dp(3),dp(3));pair.addView(tile,lp);}}
   String footer="";
-  for(int i=4;i<lines.length;i++){String line=lines[i];if(line.startsWith("Pemeriksaan ini")){footer=line;continue;}if(line.trim().isEmpty()||line.contains("amaran pautan sumber tidak tersedia"))continue;TextView row=text(line,13);row.setPadding(dp(8),dp(4),dp(8),dp(4));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:0xff46554d);panel.addView(row);}
+  for(int i=4;i<lines.length;i++){String line=lines[i];if(line.startsWith("Pemeriksaan ini")){footer=line;continue;}if(line.trim().isEmpty()||line.contains("amaran pautan sumber tidak tersedia")||line.contains("Board tidak tersenarai:"))continue;TextView row=text(line,13);row.setPadding(dp(8),dp(4),dp(8),dp(4));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:0xff46554d);panel.addView(row);}
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setView(scroll).setPositiveButton("Tutup",null).create();
+  java.util.Map<String,?> boardSnapshot=prefs.getAll();
+  for(String key:new java.util.TreeSet<String>(boardSnapshot.keySet())){
+   if(!(key.startsWith("n_")||key.startsWith("m_"))||!(boardSnapshot.get(key) instanceof String)||Boolean.TRUE.equals(boardSnapshot.get("deleted_"+key)))continue;
+   Object cat=boardSnapshot.get("cat_"+key);if(!(cat instanceof String)||DataHealthCheck.knownBoard(boardSnapshot,key,(String)cat))continue;
+   String category=(String)cat;
+   LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(8),dp(10),dp(8));group.setBackground(rounded(0xfffcfdfa,0xffdce5dc,8));LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.topMargin=dp(8);panel.addView(group,gp);
+   TextView heading=text("Board tidak tersenarai",15);heading.setTextColor(0xff9a671b);group.addView(heading);
+   TextView name=text(String.valueOf(boardSnapshot.containsKey("title_"+key)?boardSnapshot.get("title_"+key):key),16);group.addView(name);
+   TextView path=text(category,13);path.setTextDirection(View.TEXT_DIRECTION_LTR);group.addView(path);
+   TextView open=text("↗ Buka kandungan",14);open.setPadding(0,dp(12),0,dp(12));group.addView(open);open.setOnClickListener(v->{dialog.dismiss();resumeReading(key);});
+   TextView fix=text("Daftar Semula Board / Pindah Board",14);fix.setPadding(0,dp(12),0,dp(12));group.addView(fix);fix.setOnClickListener(v->{dialog.dismiss();healthBoardAction(key,category);});
+  }
   for(String id:collectionIds()){org.json.JSONArray items=collectionItems(id);java.util.ArrayList<Integer> positions=new java.util.ArrayList<>();
    for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source");if((source.startsWith("n_")||source.startsWith("m_"))&&(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)))positions.add(i);}
    if(positions.isEmpty())continue;
@@ -575,6 +587,22 @@ public class MainActivity extends Activity {
   TextView legend=text("↗ Buka petikan     ⌕ Cari semula sumber",12);legend.setGravity(Gravity.CENTER);legend.setPadding(0,dp(10),0,0);panel.addView(legend);
   if(!footer.isEmpty()){TextView foot=text(footer,11);foot.setTextColor(0xff68746c);foot.setPadding(dp(8),dp(12),dp(8),dp(4));panel.addView(foot);}
   dialog.show();
+ }
+ void healthBoardAction(String key,String category){
+  String store=key.startsWith("m_")?"categories_m":"categories_n";
+  new AlertDialog.Builder(this).setTitle("Pemulihan Board").setItems(new String[]{"Daftar Semula Board","Pindah Board"},(d,w)->{
+   if(w==0){new AlertDialog.Builder(this).setTitle("Sahkan pendaftaran").setMessage(category).setNegativeButton("Batal",null).setPositiveButton("Daftar",(x,y)->{
+    if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!category.equals(prefs.getString("cat_"+key,""))||category.contains("|"))return;
+    String raw=prefs.getString(store,"");if(!DataHealthCheck.knownBoard(prefs.getAll(),key,category)){if(!prefs.edit().putString(store,raw.isEmpty()?category:raw+"|"+category).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();return;}}
+    showDataHealthCheck();
+   }).show();}else{
+    java.util.ArrayList<String> choices=new java.util.ArrayList<>();choices.add("Tanpa kategori");for(String n:prefs.getString(store,"").split("\\|"))if(!n.trim().isEmpty()&&!choices.contains(n.trim()))choices.add(n.trim());
+    new AlertDialog.Builder(this).setTitle("Pilih Board").setItems(choices.toArray(new String[0]),(x,y)->{String target=choices.get(y);new AlertDialog.Builder(this).setTitle("Sahkan pindah").setMessage(category+" → "+target).setNegativeButton("Batal",null).setPositiveButton("Pindah",(q,r)->{
+     if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!category.equals(prefs.getString("cat_"+key,""))||!DataHealthCheck.knownBoard(prefs.getAll(),key,target))return;
+     if(!prefs.edit().putString("health_board_backup_"+key,category).putString("cat_"+key,target).commit()){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();return;}showDataHealthCheck();
+    }).show();}).setNegativeButton("Batal",null).show();
+   }
+  }).setNegativeButton("Batal",null).show();
  }
  String healthNormalized(String value){
   return java.text.Normalizer.normalize(value,java.text.Normalizer.Form.NFC).replaceAll("[\\p{M}\\u0640\\u200e\\u200f\\u2063]","").replaceAll("[\\s\\p{Z}]+"," ").trim();
