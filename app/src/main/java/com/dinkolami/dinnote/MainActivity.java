@@ -2050,11 +2050,12 @@ public class MainActivity extends Activity {
    android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
    float rad=Math.min(dp(radius),Math.min(frame.width(),frame.height())/2f);
    path.reset();path.addRoundRect(frame,rad,rad,android.graphics.Path.Direction.CW);measure.setPath(path,true);
-   float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%10000L)/10000f;
+   float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%15000L)/15000f;
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(w*1.5f);
-   for(int i=0;i<3;i++){
-    measure.getPosTan(((phase+i/3f)%1f)*length,pos,null);
-    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(24),new int[]{i==2?0xfff8fff9:0xfffefef5,i==0?0xcc39a875:i==1?0xccd6ae48:0x99d8e5df,i==0?0x0039a875:i==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+   for(int i=0;i<6;i++){
+    int colorIndex=i%3;
+    measure.getPosTan(((phase+i/6f)%1f)*length,pos,null);
+    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(24),new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
