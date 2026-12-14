@@ -545,7 +545,7 @@ public class MainActivity extends Activity {
  }
  void showDataHealthCheck(){
   new AlertDialog.Builder(this).setTitle("DinNote Health Check")
-   .setMessage("Semak Nota, Maktabah, struktur JSON dan pautan MyNote. Pemeriksaan offline tanpa mengubah data.")
+   .setMessage("Semak Nota, Maktabah, Board, penanda kotak, struktur JSON dan pautan MyNote. Pemeriksaan offline tanpa mengubah data.")
    .setNegativeButton("Batal",null).setPositiveButton("Mulakan Pemeriksaan",(d,w)->{
     new Thread(()->{
      final String report;

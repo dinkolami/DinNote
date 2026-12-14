@@ -22,6 +22,12 @@ final class DataHealthCheck {
    if(collection)title=String.valueOf(data.get("smart_collection_name_"+key.substring("smart_collection_".length())));
    if(post&&!(value instanceof String)){issues++;add(details,title,"Ralat: jenis kandungan tidak sah");continue;}
    if(post&&!matan&&((String)value).trim().isEmpty()){issues++;add(details,title,"Kandungan kosong (mungkin draf)");}
+   if(post){
+    Object category=data.get("cat_"+key);
+    if(category!=null&&!(category instanceof String)){issues++;add(details,title,"Ralat: jenis Board tidak sah");}
+    else if(category instanceof String&&!knownBoard(data,key,(String)category)){issues++;add(details,title,"Board tidak tersenarai: "+category);}
+    if(!matan){issues+=checkBoxes((String)value,title,details);}
+   }
    if(matan||collection){
     try{
      JSONArray array=new JSONArray((String)value);
@@ -37,7 +43,22 @@ final class DataHealthCheck {
     }catch(Exception e){issues++;add(details,title,"Ralat: struktur JSON tidak sah");}
    }
   }
-  return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini tidak mengesahkan fail backup, format kotak atau keseluruhan struktur board. Tiada data diubah.";
+  return "Nota: "+notes+"\nMaktabah: "+books+"\nKumpulan MyNote: "+groups+"\nPerhatian: "+issues+"\n\n"+(issues==0?"Tiada masalah dikesan dalam skop ini.":details.toString())+"\nPemeriksaan ini turut menyemak Board dan penanda kotak Nota biasa. Fail backup, jadual dan kandungan dalaman matan belum disahkan. Tiada data diubah.";
+ }
+ private static boolean knownBoard(Map<String,?> data,String key,String category){
+  if(category.trim().isEmpty()||category.equals("Tanpa kategori")||category.equals("Semua"))return true;
+  Object raw=data.get(key.startsWith("n_")?"categories_n":"categories_m");
+  if(!(raw instanceof String))return false;
+  for(String name:((String)raw).split("\\|")){
+   String n=name.trim();if(n.equals(category)||n.startsWith(category+" › ")||n.startsWith(category+" / "))return true;
+  }
+  return false;
+ }
+ private static int checkBoxes(String body,String title,StringBuilder details){
+  NoteBoxes.Document doc=NoteBoxes.parse(body);int count=0;
+  for(NoteBoxes.Box box:doc.boxes)if(!box.closed){count++;add(details,title,"Ralat: kotak "+box.kind.label+" tidak ditutup");}
+  if(!doc.orphanEnds.isEmpty()){count+=doc.orphanEnds.size();add(details,title,"Ralat: penutup kotak tanpa pembuka ("+doc.orphanEnds.size()+")");}
+  return count;
  }
  private static void add(StringBuilder out,String title,String message){
   if(out.length()<12000)out.append("• ").append(title).append(": ").append(message).append('\n');
