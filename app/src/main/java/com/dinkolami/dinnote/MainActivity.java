@@ -934,9 +934,9 @@ public class MainActivity extends Activity {
   final android.graphics.Paint imagePaint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG|android.graphics.Paint.FILTER_BITMAP_FLAG);
   void drawCorners(android.graphics.Canvas canvas,android.graphics.Rect b){
    android.graphics.Bitmap bitmap=wisdomCorner();if(bitmap==null)return;
-   float size=Math.min(dp(36),Math.min(b.width(),b.height())*0.30f);
+   float size=Math.min(dp(50),Math.min(b.width(),b.height())*0.40f);
    float inset=dp(3);
-   imagePaint.setAlpha(195);
+   imagePaint.setAlpha(255);
    for(int x=0;x<2;x++)for(int y=0;y<2;y++){
     canvas.save();canvas.translate(x==0?b.left+inset:b.right-inset,y==0?b.top+inset:b.bottom-inset);
     canvas.scale(x==0?1f:-1f,y==0?1f:-1f);
@@ -948,7 +948,9 @@ public class MainActivity extends Activity {
    android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
    float radius=dp(11);android.graphics.RectF rect=new android.graphics.RectF(b.left+1,b.top+1,b.right-1,b.bottom-1);
    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffcf8ed);canvas.drawRoundRect(rect,radius,radius,paint);
-   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1f);paint.setColor(0xffd8c69c);canvas.drawRoundRect(rect,radius,radius,paint);
+   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(1f);paint.setColor(0xffb58c3f);canvas.drawRoundRect(rect,radius,radius,paint);
+   android.graphics.RectF inner=new android.graphics.RectF(rect);inner.inset(dp(3),dp(3));
+   paint.setColor(0xffcfad69);paint.setStrokeWidth(dp(0.7f));canvas.drawRoundRect(inner,dp(8),dp(8),paint);
    float phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
    android.graphics.Path path=new android.graphics.Path();path.addRoundRect(rect,radius,radius,android.graphics.Path.Direction.CW);
    android.graphics.PathMeasure measure=new android.graphics.PathMeasure(path,true);float length=measure.getLength();float[] pos=new float[2];
