@@ -882,14 +882,21 @@ public class MainActivity extends Activity {
    compactSummary=new LinearLayout(this);compactSummary.setGravity(Gravity.CENTER_VERTICAL);
    filters.addView(compactSummary,new LinearLayout.LayoutParams(0,-2,2f));
   }
-  listHost.addView(filters);
+  LinearLayout postingFrame=new LinearLayout(this);postingFrame.setOrientation(1);
+  postingFrame.setBackground(pageGlow(android.graphics.Color.TRANSPARENT,0xffcbb77e,12));
+  postingFrame.setPadding(dp(2),dp(2),dp(2),dp(2));
+  postingFrame.setClipToPadding(true);
+  LinearLayout.LayoutParams postingFrameParams=new LinearLayout.LayoutParams(-1,0,1);
+  postingFrameParams.setMargins(dp(3),dp(2),dp(3),dp(2));
+  listHost.addView(postingFrame,postingFrameParams);
+  postingFrame.addView(filters);
   if(!categoryFilter.equals("Semua")&&!categoryFilter.equals("Tanpa kategori")){
    HorizontalScrollView trailScroll=new HorizontalScrollView(this);trailScroll.setHorizontalScrollBarEnabled(false);
    LinearLayout trail=new LinearLayout(this);trail.setGravity(Gravity.CENTER_VERTICAL);trail.setPadding(dp(14),0,dp(14),0);trailScroll.addView(trail);
    ArrayList<String> chain=new ArrayList<>();for(String n=categoryFilter;!n.isEmpty();n=boardParent(n))chain.add(0,n);
    addBoardTrailLink(trail,maktabah?"Maktabah":"Nota","Semua",false);
    for(String node:chain){TextView sep=text(" › ",13);sep.setPadding(dp(2),0,dp(2),0);sep.setTextColor(0xff87958c);trail.addView(sep);addBoardTrailLink(trail,boardLeaf(node),node,node.equals(categoryFilter));}
-   listHost.addView(trailScroll,new LinearLayout.LayoutParams(-1,dp(24)));trailScroll.post(()->trailScroll.fullScroll(View.FOCUS_RIGHT));
+   postingFrame.addView(trailScroll,new LinearLayout.LayoutParams(-1,dp(24)));trailScroll.post(()->trailScroll.fullScroll(View.FOCUS_RIGHT));
   }
   sort.setOnClickListener(v->{
    String[] choices={"New","Old","Latest Updated","Tajuk A–Z","Kerap dibuka"};
@@ -901,7 +908,7 @@ public class MainActivity extends Activity {
    }
    new AlertDialog.Builder(this).setTitle("Susunan").setItems(labels,(d,i)->{sortMode=choices[i];prefs.edit().putString("posting_sort_mode",sortMode).apply();sort.setContentDescription("Susun: "+sortMode+". Tekan untuk ubah susunan");list(search.getText().toString());}).show();
   });
-  View line=new View(this);line.setBackgroundColor(0xffd0d7de);listHost.addView(line,new LinearLayout.LayoutParams(-1,1));ScrollView sc=new ScrollView(this);listScroll=sc;sc.setOverScrollMode(View.OVER_SCROLL_NEVER);sc.setFillViewport(true);sc.setVerticalScrollBarEnabled(true);items=new LinearLayout(this);items.setOrientation(1);items.setPadding(0,0,0,dp(12));sc.addView(items);listHost.addView(sc,new LinearLayout.LayoutParams(-1,0,1));listHost.addView(tabs,new LinearLayout.LayoutParams(-1,-2));catFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){categoryFilter=cats.get(pos);prefs.edit().putString(maktabah?"board_last_m":"board_last_n",categoryFilter).apply();list(search.getText().toString());}});search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){list(s.toString());}public void afterTextChanged(Editable e){}});list("");
+  View line=new View(this);line.setBackgroundColor(0xffd0d7de);postingFrame.addView(line,new LinearLayout.LayoutParams(-1,1));ScrollView sc=new ScrollView(this);listScroll=sc;sc.setOverScrollMode(View.OVER_SCROLL_NEVER);sc.setFillViewport(true);sc.setVerticalScrollBarEnabled(true);items=new LinearLayout(this);items.setOrientation(1);items.setPadding(0,0,0,dp(12));sc.addView(items);postingFrame.addView(sc,new LinearLayout.LayoutParams(-1,0,1));listHost.addView(tabs,new LinearLayout.LayoutParams(-1,-2));catFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){categoryFilter=cats.get(pos);prefs.edit().putString(maktabah?"board_last_m":"board_last_n",categoryFilter).apply();list(search.getText().toString());}});search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){list(s.toString());}public void afterTextChanged(Editable e){}});list("");
  int restoreY=maktabah?savedBooksScroll:savedNotesScroll;
  sc.post(()->sc.scrollTo(0,Math.max(0,restoreY)));
  }
