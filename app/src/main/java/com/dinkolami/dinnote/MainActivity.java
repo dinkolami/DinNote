@@ -1265,7 +1265,7 @@ public class MainActivity extends Activity {
     dashboardRowIcon.setColorFilter(0xff536a5c);
     dashboardRowIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
     LinearLayout.LayoutParams dashboardRowIconParams=new LinearLayout.LayoutParams(dp(17),dp(17));
-    dashboardRowIconParams.rightMargin=dp(9);row.addView(dashboardRowIcon,dashboardRowIconParams);
+    dashboardRowIconParams.rightMargin=dp(9);row.addView(dashboardRowIcon,dashboardRowIconParams);addHomeNoteStatus(row,k);
     row.addView(item,new LinearLayout.LayoutParams(0,-2,1));
     item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     long when=prefs.getLong("created_"+k,0L);
@@ -1727,7 +1727,7 @@ public class MainActivity extends Activity {
    entryIcon.setColorFilter(pin?0xff8b6925:0xff536a5c);
    entryIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
    LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(17),dp(17));iconParams.rightMargin=dp(9);
-   line.addView(entryIcon,iconParams);
+   line.addView(entryIcon,iconParams);addHomeNoteStatus(line,key);
    if(pin)entry.setTextColor(0xff8b6925);
    line.addView(entry,new LinearLayout.LayoutParams(0,-2,1));
    Object rawStamp=prefs.getAll().get("updated_"+key);
@@ -1912,6 +1912,17 @@ public class MainActivity extends Activity {
   Button date=new Button(this);date.setText(fmt.format(cal.getTime()));form.addView(date);date.setOnClickListener(v->new android.app.DatePickerDialog(this,(p,y,m,d)->{cal.set(y,m,d);date.setText(fmt.format(cal.getTime()));},cal.get(java.util.Calendar.YEAR),cal.get(java.util.Calendar.MONTH),cal.get(java.util.Calendar.DAY_OF_MONTH)).show());
   AlertDialog editor=new AlertDialog.Builder(this).setTitle(index<0?"Tambah rekod":"Edit rekod").setView(form).setPositiveButton("Simpan",null).setNegativeButton("Batal",(d,w)->showDelivery(k,filter)).create();
   editor.setOnShowListener(d->editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String name=place.getText().toString().trim();if(name.isEmpty()){place.setError("Masukkan nama tempat");return;}try{org.json.JSONObject o=new org.json.JSONObject();o.put("place",name);o.put("date",fmt.format(cal.getTime()));if(index<0)a.put(o);else a.put(index,o);saveDelivery(k,a);editor.dismiss();listPage(filter,false);showDelivery(k,filter);}catch(Exception e){Toast.makeText(this,"Rekod tidak dapat disimpan",Toast.LENGTH_SHORT).show();}}));editor.show();
+ }
+ void addHomeNoteStatus(LinearLayout row,String key){
+  if(key==null||!key.startsWith("n_"))return;
+  int status=noteStatus(key);if(status==0)return;
+  View dot=new View(this);
+  android.graphics.drawable.GradientDrawable circle=new android.graphics.drawable.GradientDrawable();
+  circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+  circle.setColor(new int[]{0,0xff21865b,0xffb58916,0xff9ca3af}[status]);
+  dot.setBackground(circle);dot.setContentDescription(noteStatusLabels[status]);
+  LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(dp(8),dp(8));params.rightMargin=dp(5);
+  row.addView(dot,params);
  }
  int noteStatusFilter=0;
  final String[] noteStatusLabels={"Tanpa status","Sedia disampaikan","Dalam penyediaan","Belum lengkap"};
