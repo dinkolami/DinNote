@@ -2204,13 +2204,18 @@ public class MainActivity extends Activity {
   try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
  }
  void addLectureModeBar(LinearLayout parent,String key,int mode,boolean editing){
-  LinearLayout menu=new LinearLayout(this);menu.setGravity(Gravity.CENTER_VERTICAL);menu.setBaselineAligned(false);parent.addView(menu,new LinearLayout.LayoutParams(-1,-2));menu.setPadding(dp(4),0,dp(4),0);
+  LinearLayout menu=new LinearLayout(this);menu.setTag("lecture_bottom_modes");menu.setGravity(Gravity.CENTER_VERTICAL);menu.setBaselineAligned(false);parent.addView(menu,new LinearLayout.LayoutParams(-1,-2));menu.setPadding(dp(4),0,dp(4),0);
   String[] labels={"▤ Paparan Siap","✎ Editor","☷ Expand"};
   for(int i=0;i<labels.length;i++){
    final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);boolean active=editing?i==1:(mode==2?i==0:i==2);item.setTypeface(android.graphics.Typeface.create(active?"sans-serif-medium":"sans-serif",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);item.setBackground(active?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0)switchLectureView(key,2);else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
+ }
+ void addPageBoundaryButtons(LinearLayout parent,Runnable top,Runnable bottom){
+  LinearLayout footer=parent.findViewWithTag("lecture_bottom_modes");
+  if(footer==null){footer=new LinearLayout(this);footer.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);footer.setPadding(dp(4),0,dp(4),0);parent.addView(footer,new LinearLayout.LayoutParams(-1,-2));}
+  for(int i=0;i<2;i++){final boolean first=i==0;TextView arrow=text(first?"⤒":"⤓",16);arrow.setGravity(Gravity.CENTER);arrow.setIncludeFontPadding(false);arrow.setTextColor(0xff216e4e);arrow.setBackground(homeGlossy(0,12));arrow.setContentDescription(first?"Ke awal kandungan":"Ke akhir kandungan");arrow.setFocusable(true);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(30),dp(30));ap.setMargins(dp(2),dp(2),dp(2),dp(2));footer.addView(arrow,ap);arrow.setOnClickListener(v->{if(first)top.run();else bottom.run();});applyTouchFeedback(arrow);}
  }
  void showPagedReader(String key){
   enableLectureZoom(key);startLectureTimer(key);
@@ -3895,8 +3900,6 @@ public class MainActivity extends Activity {
   }else restartScreenTimer();
   if(!cleanReading){
   if(availableReaderWidthDp<500||!prefs.getBoolean("reader_swipe_mode",false)){
-   Button readerTop=action("⤒",bar,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);});readerTop.setContentDescription("Go Top — awal bacaan");readerTop.setMinWidth(dp(30));readerTop.setMinimumWidth(dp(30));readerTop.setPadding(dp(3),0,dp(3),0);
-   Button readerBottom=action("⤓",bar,()->{if(readerScroll!=null&&readerScroll.getChildCount()>0)readerScroll.smoothScrollTo(0,readerScroll.getChildAt(0).getHeight());});readerBottom.setContentDescription("Go Bottom — akhir bacaan");readerBottom.setMinWidth(dp(30));readerBottom.setMinimumWidth(dp(30));readerBottom.setPadding(dp(3),0,dp(3),0);
    final Button[] autoButton={null};
    final boolean[] autoRunning={false};
    final float[] remainder={0f};
@@ -4454,6 +4457,7 @@ public class MainActivity extends Activity {
     normalReaderSurface.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
     root.addView(normalReaderSurface,new LinearLayout.LayoutParams(-1,0,1));
     if(isLectureTemplate(fullReadingText)&&!fullReadingText.contains(" || "))addLectureModeBar(root,key,prefs.getInt("lecture_view_"+key,0),false);
+    addPageBoundaryButtons(root,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);},()->{if(readerScroll!=null&&readerScroll.getChildCount()>0)readerScroll.smoothScrollTo(0,readerScroll.getChildAt(0).getHeight());});
    }
    // Overlay progress without reserving a separate bottom row.
    FrameLayout progressFrame=new FrameLayout(this);
@@ -5358,10 +5362,6 @@ public class MainActivity extends Activity {
   Button checklistButton=action("☑",formatBar,()->insertEditorText("☐ "));checklistButton.setVisibility(View.GONE);
   checklistButton.setContentDescription("Masukkan kotak semak");
     underlineButton.setContentDescription("Garis bawah teks terpilih");
-  Button goTopButton=action("⤒",formatBar,()->jumpEditorBoundary(false,editorMomentum));
-  goTopButton.setContentDescription("Ke awal kandungan");goTopButton.setTextColor(0xff176b47);
-  Button goBottomButton=action("⤓",formatBar,()->jumpEditorBoundary(true,editorMomentum));
-  goBottomButton.setContentDescription("Ke akhir kandungan");goBottomButton.setTextColor(0xff176b47);
   Button pageMarkerButton=action("▤",formatBar,()->insertOriginalPageMarker());pageMarkerButton.setContentDescription("Muka Surat Asal Kitab");
   // Uniform compact emerald buttons; formatting is highlighted while the caret is inside markup.
   // One shared editor toolbar for Nota and Maktabah: identical actions, order and sizing.
@@ -5435,6 +5435,7 @@ public class MainActivity extends Activity {
    if(!tafsirEditor&&initial.endsWith(NoteBoxes.END))initial+="\n";
    editor.setText(formattedReadingText(initial));editor.setSelection(Math.max(0,Math.min(remembered,editor.length())));}
   if(key!=null&&!isTafsirVerseKey(key)&&isLectureTemplate(prefs.getString(key,""))){attachLectureEditorPanel(editor);preserveLectureHeading(editor);}
+  addPageBoundaryButtons(root,()->jumpEditorBoundary(false,editorMomentum),()->jumpEditorBoundary(true,editorMomentum));
   int cursor=savedCursor;
   if(boxIndex>=0){
    java.util.List<NoteBoxes.Box> boxes=NoteBoxes.parse(activeBody.getText().toString()).boxes;
