@@ -1992,7 +1992,7 @@ public class MainActivity extends Activity {
   lastOpenedCard=k;read(k);
  });}
  if(pageCount>1){
-  LinearLayout pagination=new LinearLayout(this);pagination.setOrientation(LinearLayout.VERTICAL);pagination.setGravity(Gravity.CENTER);pagination.setPadding(dp(8),dp(12),dp(8),dp(16));
+  LinearLayout pagination=new LinearLayout(this);pagination.setOrientation(LinearLayout.VERTICAL);pagination.setGravity(Gravity.CENTER);pagination.setBackground(pageGlow(0xfffcfdf9,0xffcbb77e,12));pagination.setElevation(dp(7));pagination.setPadding(dp(6),dp(7),dp(6),dp(8));
   LinearLayout pages=new LinearLayout(this);pages.setGravity(Gravity.CENTER);
   TextView prev=paginationChip("‹",false,true,postingPage>0);prev.setContentDescription("Halaman sebelumnya");pages.addView(prev,paginationParams());prev.setOnClickListener(v->{if(postingPage>0){postingPage--;listPage(pageFilter,true);}});prev.setEnabled(postingPage>0);
   for(int i=0;i<pageCount;i++){
@@ -2002,7 +2002,7 @@ public class MainActivity extends Activity {
   }
   TextView next=paginationChip("›",false,true,postingPage+1<pageCount);next.setContentDescription("Halaman seterusnya");pages.addView(next,paginationParams());next.setOnClickListener(v->{if(postingPage+1<pageCount){postingPage++;listPage(pageFilter,true);}});next.setEnabled(postingPage+1<pageCount);
   pagination.addView(pages);
-  TextView indicator=text("Halaman "+(postingPage+1)+" daripada "+pageCount,11);indicator.setTextColor(0xff66756c);indicator.setGravity(Gravity.CENTER);indicator.setPadding(0,dp(6),0,0);pagination.addView(indicator);items.addView(pagination);
+  TextView indicator=text("Halaman "+(postingPage+1)+" daripada "+pageCount,11);indicator.setTextColor(0xff66756c);indicator.setGravity(Gravity.CENTER);indicator.setPadding(0,dp(6),0,0);pagination.addView(indicator);LinearLayout.LayoutParams pagerFrame=new LinearLayout.LayoutParams(-1,-2);pagerFrame.setMargins(dp(12),dp(8),dp(12),dp(10));items.addView(pagination,pagerFrame);
  }
  if(pageNavigation&&listScroll!=null)listScroll.post(()->{if(listScroll!=null)listScroll.scrollTo(0,0);});
  }
