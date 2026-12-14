@@ -121,7 +121,22 @@ public class MainActivity extends Activity {
   bell.setOnClickListener(v->{if(editor!=null){save();if(selected==null)return;}manageCategories();});
   header.addView(settingsMenu);
   root.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
-  View border=new View(this);border.setBackgroundColor(0xffd5bb72);
+  View border=new View(this){
+   final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   @Override protected void onDraw(android.graphics.Canvas canvas){
+    float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
+    ink.setShader(new android.graphics.LinearGradient(0,0,0,h,new int[]{0xff8e825d,0xffcbb77e,0xfff9f4dc},new float[]{0f,0.45f,1f},android.graphics.Shader.TileMode.CLAMP));
+    canvas.drawRect(0,0,w,h,ink);ink.setShader(null);
+    float phase=(android.os.SystemClock.uptimeMillis()%15000L)/15000f;
+    for(int i=0;i<6;i++){
+     float x=((phase+i/6f)%1f)*w;
+     int c=i%3==0?0xff39a875:i%3==1?0xfff8da85:0xfff8fff9;
+     ink.setShader(new android.graphics.RadialGradient(x,h*0.5f,dp(22),new int[]{c,c&0x00ffffff},null,android.graphics.Shader.TileMode.CLAMP));
+     canvas.drawRect(0,h*0.25f,w,h*0.85f,ink);
+    }
+    ink.setShader(null);if(isShown())postInvalidateDelayed(40L);
+   }
+  };
   root.addView(border,new LinearLayout.LayoutParams(-1,dp(1)));
  }
  android.graphics.Bitmap transparentHeaderLogo(){
@@ -810,8 +825,8 @@ public class MainActivity extends Activity {
    renderHomeBoards(panel,false);renderHomeBoards(panel,true);
    rememberBoardScroll(boards,"board_scroll_split");
    android.widget.FrameLayout divider=new android.widget.FrameLayout(this);divider.setContentDescription("Tarik untuk laras kelebaran panel");divider.setTag("board_split_divider");
-   View goldLine=new View(this);goldLine.setBackgroundColor(0xffd5bb72);divider.addView(goldLine,new android.widget.FrameLayout.LayoutParams(dp(1),-1,Gravity.CENTER));
-   split.addView(divider,new LinearLayout.LayoutParams(dp(12),-1));
+   divider.setBackgroundColor(Color.TRANSPARENT);
+   split.addView(divider,new LinearLayout.LayoutParams(dp(5),-1));
    listHost=new LinearLayout(this);listHost.setOrientation(1);listHost.setTag("board_list_pane");split.addView(listHost,new LinearLayout.LayoutParams(0,-1,1));
    final LinearLayout rightPane=listHost;
    float ratio=Math.max(0.30f,Math.min(0.65f,prefs.getFloat("board_split_ratio",0.5f)));
