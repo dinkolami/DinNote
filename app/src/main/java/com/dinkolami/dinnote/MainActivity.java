@@ -107,8 +107,8 @@ public class MainActivity extends Activity {
   header.setPadding(dp(8),dp(3),dp(8),dp(3));header.setBackgroundColor(Color.TRANSPARENT);
   ImageView menu=headerIcon("⌂",0xff9daeb9,"Halaman utama DinNote");header.addView(menu);
   menu.setOnClickListener(v->home());
-  ImageView settingsMenu=headerIcon("☰",0xff9daeb9,"Menu DinNote dan Tetapan");
-  settingsMenu.setOnClickListener(v->showMainMenu());
+  ImageView settingsMenu=headerIcon("⚙",0xff216e4e,"Tetapan DinNote");
+  settingsMenu.setOnClickListener(v->showSettings());
   ImageView logo=new ImageView(this);logo.setImageBitmap(transparentHeaderLogo());logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setContentDescription("Logo DinNote");logo.setClickable(true);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(rounded(0xfffdfefe,0xffb89543,50));logo.setClipToOutline(true);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(34),dp(34));lp.leftMargin=dp(6);lp.rightMargin=dp(5);header.addView(logo,lp);
   logo.setOnClickListener(v->home());
@@ -673,10 +673,12 @@ public class MainActivity extends Activity {
  }
  void showSettingsAt(int scrollY){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setBackgroundColor(0xfff6f7f2);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(12),dp(12),dp(14));
-  android.graphics.drawable.GradientDrawable emerald=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff176b47,0xff084535});emerald.setCornerRadii(new float[]{0,0,0,0,dp(24),dp(24),dp(24),dp(24)});emerald.setStroke(dp(1),0xffc5a66b);header.setBackground(emerald);
-  TextView title=text("Tetapan DinNote",21);title.setTextColor(0xfff9f2d9);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(0,0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView close=text("‹",30);close.setTextColor(0xffffffff);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));close.setContentDescription("Tutup tetapan");panel.addView(header);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(10),dp(5),dp(10),dp(4));
+  TextView close=text("‹",28);close.setTextColor(0xff176b47);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(40),dp(40)));close.setContentDescription("Kembali");
+  View leftLine=new View(this);leftLine.setBackgroundColor(0xffc5a66b);header.addView(leftLine,new LinearLayout.LayoutParams(0,dp(1),1));
+  TextView title=text("◇  Tetapan DinNote  ◇",17);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setGravity(Gravity.CENTER);title.setPadding(dp(12),dp(6),dp(12),dp(6));title.setBackground(rounded(0xfffffefd,0xffc5a66b,6));header.addView(title,new LinearLayout.LayoutParams(-2,-2));
+  View rightLine=new View(this);rightLine.setBackgroundColor(0xffc5a66b);header.addView(rightLine,new LinearLayout.LayoutParams(0,dp(1),1));
+  header.addView(new View(this),new LinearLayout.LayoutParams(dp(40),1));panel.addView(header);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(8),dp(10),dp(8),dp(6));scroll.addView(content);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
