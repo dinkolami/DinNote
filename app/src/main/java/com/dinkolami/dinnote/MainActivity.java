@@ -9448,7 +9448,9 @@ public class MainActivity extends Activity {
  // before migrations, demo installation or PIN checks can touch the preference store.
  java.io.File restoreJournal(){return new java.io.File(new java.io.File(getFilesDir(),"recovery"),"restore-pending.json");}
  void syncRecoveryDirectory(java.io.File dir) throws Exception {
-  java.io.FileDescriptor fd=android.system.Os.open(dir.getAbsolutePath(),android.system.OsConstants.O_RDONLY|android.system.OsConstants.O_DIRECTORY,0);
+  // O_DIRECTORY is not exposed by the public Android SDK. This is an app-private directory.
+  if(dir==null||!dir.isDirectory())throw new java.io.IOException("Folder Recovery tidak sah");
+  java.io.FileDescriptor fd=android.system.Os.open(dir.getAbsolutePath(),android.system.OsConstants.O_RDONLY,0);
   try{android.system.Os.fsync(fd);}finally{android.system.Os.close(fd);}
  }
  byte[] readRecoveryBytes(java.io.File file,int limit) throws java.io.IOException {
