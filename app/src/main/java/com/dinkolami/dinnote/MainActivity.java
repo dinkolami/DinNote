@@ -3645,8 +3645,12 @@ public class MainActivity extends Activity {
  }
  boolean isLectureTemplate(String source){return lectureHeadingPattern().matcher(source).find();}
  java.util.regex.Pattern lectureHeadingPattern(){return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)\\u2063?([^\\r\\n]+)$");}
+ java.util.regex.Pattern lectureHeadingPattern(CharSequence source){
+  if(!lectureHeadingPattern().matcher(source).find())return lectureHeadingPattern();
+  return java.util.regex.Pattern.compile("(?m)^(?=\\u2063|[ \\t]*(?:<b>)?#{1,2}(?!#)|(?:Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)[ \\t]*\\u2063?(?:<b>)?(?:#{1,2}(?!#)[ \\t]*)?(?:<b>)?([^\\r\\n]+?)(?:</b>)?[ \\t]*$");
+ }
  void moveLectureSection(String key,int index,int delta){
-  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern().matcher(raw);ArrayList<Integer> starts=new ArrayList<>();while(m.find())starts.add(m.start());
+  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);ArrayList<Integer> starts=new ArrayList<>();while(m.find())starts.add(m.start());
   int other=index+delta;if(index<0||index>=starts.size()||other<0||other>=starts.size())return;
   int low=Math.min(index,other),high=low+1;int a=starts.get(low),b=starts.get(high),c=high+1<starts.size()?starts.get(high+1):raw.length();
   String first=raw.substring(a,b),second=raw.substring(b,c);if(!second.endsWith("\n"))second+="\n";
@@ -3671,7 +3675,7 @@ public class MainActivity extends Activity {
  void showLectureMindMap(String key,int size){switchLectureView(key,3);}
  void renderLectureMindMap(String key,int size){
   String raw=prefs.getString(key,"");ArrayList<String> names=new ArrayList<>();ArrayList<Integer> starts=new ArrayList<>(),ends=new ArrayList<>();
-  java.util.regex.Matcher m=lectureHeadingPattern().matcher(raw);while(m.find()){names.add(m.group(1));starts.add(m.start());ends.add(m.end());}
+  java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);while(m.find()){names.add(m.group(1));starts.add(m.start());ends.add(m.end());}
   LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(8),dp(4),dp(8),dp(3));
   TextView title=text(prefs.getString("title_"+key,"Peta Minda"),16);title.setGravity(Gravity.CENTER);title.setPadding(dp(6),dp(3),dp(6),dp(3));title.setBackground(homeGlossy(0,12));root.addView(title);
   LinearLayout columns=new LinearLayout(this);boolean wide=getResources().getConfiguration().screenWidthDp>=600;columns.setOrientation(wide?0:1);LinearLayout.LayoutParams columnsLp=new LinearLayout.LayoutParams(-1,0,1);columnsLp.topMargin=dp(4);columnsLp.bottomMargin=dp(4);root.addView(columns,columnsLp);
@@ -3689,6 +3693,7 @@ public class MainActivity extends Activity {
   this.root.addView(root,new LinearLayout.LayoutParams(-1,0,1));
  }
  int lectureGroup(String name){
+  for(String known:new String[]{"Muqaddimah","Maqasid Kuliah","Pra Topik","Ayat al-Quran","Hadis Nabawi","Kupasan Kalimah","Nukilan Ulama","Kalam Hikmah","Kisah Renungan","Kefaqihan","Perbahasan Hukum","Kaedah Fiqh","Realiti Semasa","Muhasabah","Persoalan Muhasabah","Tuntutan Amalan","Khulasah","Penutup","Penutup dan Doa"})if(known.equalsIgnoreCase(name.trim())){name=known;break;}
   switch(name){
    case "Muqaddimah":
    case "Maqasid Kuliah":
@@ -3718,7 +3723,7 @@ public class MainActivity extends Activity {
   LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);View stripe=new View(this);stripe.setBackgroundColor(lectureGroupColor(g));line.addView(stripe,new LinearLayout.LayoutParams(dp(2),dp(17)));TextView label=text(new String[]{"Pembukaan","Pengisian Ilmiah","Pendidikan Hati","Pengukuhan Ilmu","Penghayatan"}[g],13);label.setTextColor(lectureGroupColor(g));label.setPadding(dp(8),dp(5),0,dp(5));line.addView(label);parent.addView(line);
  }
  void copyLectureSectionToNote(String key,int index){
-  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern().matcher(raw);
+  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);
   ArrayList<Integer> offsets=new ArrayList<>();while(m.find())offsets.add(m.start());
   if(index<0||index>=offsets.size())return;
   final String section=raw.substring(offsets.get(index),index+1<offsets.size()?offsets.get(index+1):raw.length());
@@ -3736,14 +3741,14 @@ public class MainActivity extends Activity {
   }).setNegativeButton("Batal",null).show();
  }
  void changeLectureSection(String key,int index,String added){
-  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern().matcher(raw);ArrayList<Integer> offsets=new ArrayList<>();while(m.find())offsets.add(m.start());if(index<0||index>=offsets.size())return;int start=offsets.get(index),end=index+1<offsets.size()?offsets.get(index+1):raw.length();String updated=added==null?raw.substring(0,start)+raw.substring(end):raw.substring(0,end)+(end>0&&raw.charAt(end-1)!='\n'?"\n":"")+"\u2063"+added+"\n\n\n"+raw.substring(end);snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).apply();try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
+  String raw=prefs.getString(key,"");java.util.regex.Matcher m=lectureHeadingPattern(raw).matcher(raw);ArrayList<Integer> offsets=new ArrayList<>();while(m.find())offsets.add(m.start());if(index<0||index>=offsets.size())return;int start=offsets.get(index),end=index+1<offsets.size()?offsets.get(index+1):raw.length();String updated=added==null?raw.substring(0,start)+raw.substring(end):raw.substring(0,end)+(end>0&&raw.charAt(end-1)!='\n'?"\n":"")+"\u2063"+added+"\n\n\n"+raw.substring(end);snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).apply();try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
  }
  void renderLectureTemplate(LinearLayout body,String source,int size,String key){
-  java.util.regex.Matcher m=lectureHeadingPattern().matcher(source);
+  java.util.regex.Matcher m=lectureHeadingPattern(source).matcher(source);
   ArrayList<String> names=new ArrayList<>();ArrayList<Integer> starts=new ArrayList<>();ArrayList<Integer> ends=new ArrayList<>();
   while(m.find()){names.add(m.group(1));starts.add(m.start());ends.add(m.end());}
   if(starts.isEmpty())return;
-  if(prefs.getInt("lecture_view_"+key,0)!=2&&starts.get(0)>0){TextView prefix=text("",size);prefix.setText(readerLabelText(source.substring(0,starts.get(0))));body.addView(prefix);}
+  if(prefs.getInt("lecture_view_"+key,0)!=2&&starts.get(0)>0){TextView prefix=text("",size);prefix.setText(mixedReaderDirection(readerLabelText(source.substring(0,starts.get(0)))));prefix.setTextColor(0xff303c43);prefix.setGravity(Gravity.TOP);prefix.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);prefix.setTextIsSelectable(true);prefix.setPadding(dp(4),dp(3),dp(4),dp(6));applySharedTextMetrics(prefix);collectionSelection(prefix,key);body.addView(prefix); }
   ArrayList<View> panels=new ArrayList<>();ArrayList<TextView> headers=new ArrayList<>();
   int mode=prefs.getInt("lecture_view_"+key,0);
 
@@ -3806,7 +3811,7 @@ public class MainActivity extends Activity {
     panel.setVisibility(View.VISIBLE);
     arrow.setText("▴");
     String raw=prefs.getString(key,"");
-    java.util.regex.Matcher matcher=lectureHeadingPattern().matcher(raw);
+    java.util.regex.Matcher matcher=lectureHeadingPattern(raw).matcher(raw);
     ArrayList<Integer> ss=new ArrayList<>(),ee=new ArrayList<>();
     while(matcher.find()){ss.add(matcher.start());ee.add(matcher.end());}
     if(sectionIndex>=ee.size())return;
@@ -3952,7 +3957,7 @@ public class MainActivity extends Activity {
    lectureMode.setContentDescription("Paparan Nota Kuliah");
   }
   Button readerFont=action("Aa",bar,()->showReaderSettings(key));readerFont.setContentDescription("Ubah saiz tulisan Nota dan Maktabah");
-  Button bgShortcut=action("◉",bar,()->choosePostingBackground(key));bgShortcut.setContentDescription("Pilihan warna background");
+  Button bgShortcut=action("◉",bar,()->choosePostingBackground(key));bgShortcut.setTextSize(21);bgShortcut.setContentDescription("Pilihan warna background");
   Button bookmarkButton=action("♧",bar,()->{int pos=prefs.getInt("reading_scroll_"+key,0);new AlertDialog.Builder(this).setTitle("Penanda bacaan").setMessage("Kedudukan terakhir: "+pos+" px").setPositiveButton("Simpan penanda",(d,w)->{prefs.edit().putInt("bookmark_scroll_"+key,prefs.getInt("reading_scroll_"+key,0)).apply();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();}).setNeutralButton("Pergi ke penanda",(d,w)->{int target=prefs.getInt("bookmark_scroll_"+key,-1);if(target>=0){read(key);root.post(()->{ScrollView currentScroll=(ScrollView)root.getChildAt(root.getChildCount()-2);currentScroll.post(()->currentScroll.scrollTo(0,target));});}else Toast.makeText(this,"Tiada penanda",Toast.LENGTH_SHORT).show();}).setNegativeButton("Tutup",null).show();});bookmarkButton.setContentDescription("Penanda bacaan");Button readerEdit=action("✎",bar,()->{});readerEdit.setOnClickListener(v->{if(!readerEdit.isEnabled())return;readerEdit.setEnabled(false);readerEdit.setText("…");readerEdit.setContentDescription("Sedang membuka editor");readerEdit.postDelayed(()->{if(!readerEdit.isAttachedToWindow())return;try{edit(key);}finally{readerEdit.setEnabled(true);readerEdit.setText("✎");}},100);});readerEdit.setContentDescription(key.startsWith("m_")?"Sunting kandungan kitab":"Sunting kandungan nota");
   boolean compactReaderToolbar=availableReaderWidthDp<500;
   if(compactReaderToolbar){bookmarkButton.setText("⋮");bookmarkButton.setContentDescription("Menu tindakan Nota dan Maktabah, termasuk Salin Semua Teks");bookmarkButton.setOnClickListener(v->showReaderActions(key,true));bookmarkButton.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle("Penanda bacaan").setItems(new String[]{"Simpan penanda","Pergi ke penanda"},(d,which)->{if(which==0){prefs.edit().putInt("bookmark_scroll_"+key,prefs.getInt("reading_scroll_"+key,0)).apply();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();}else{int target=prefs.getInt("bookmark_scroll_"+key,-1);if(target>=0&&readerScroll!=null)readerScroll.post(()->readerScroll.scrollTo(0,target));else Toast.makeText(this,"Tiada penanda",Toast.LENGTH_SHORT).show();}}).show();return true;});}
@@ -4102,14 +4107,14 @@ public class MainActivity extends Activity {
    renderLectureTemplate(body,fullReadingText,readingSizes[fontLevel],key);
    if(deferredLectureTitle!=null){
     int menuIndex=lectureStart;
-    java.util.regex.Matcher headingMatcher=lectureHeadingPattern().matcher(fullReadingText);
+    java.util.regex.Matcher headingMatcher=lectureHeadingPattern(fullReadingText).matcher(fullReadingText);
     if(prefs.getInt("lecture_view_"+key,0)!=2&&headingMatcher.find()&&headingMatcher.start()>0)menuIndex++;
     body.addView(deferredLectureTitle,menuIndex);lectureStart++;
    }
    if(twoColumnReading){
     int first=lectureStart;
-    if(prefs.getInt("lecture_view_"+key,0)!=2 && lectureHeadingPattern().matcher(fullReadingText).find()){
-     java.util.regex.Matcher firstHeading=lectureHeadingPattern().matcher(fullReadingText);
+    if(prefs.getInt("lecture_view_"+key,0)!=2 && lectureHeadingPattern(fullReadingText).matcher(fullReadingText).find()){
+     java.util.regex.Matcher firstHeading=lectureHeadingPattern(fullReadingText).matcher(fullReadingText);
      if(firstHeading.find()&&firstHeading.start()>0)first++;
     }
     // Lecture controls now live above the scrolling content.
@@ -4851,7 +4856,7 @@ public class MainActivity extends Activity {
   String originalGroups=prefs.getString(groupKey,defaultGroups);
   org.json.JSONObject oldGroups;try{oldGroups=new org.json.JSONObject(originalGroups);}catch(org.json.JSONException e){oldGroups=new org.json.JSONObject();}
   StringBuilder initial=new StringBuilder();String previous="";
-  java.util.regex.Matcher matcher=lectureHeadingPattern().matcher(original);
+  java.util.regex.Matcher matcher=lectureHeadingPattern(original).matcher(original);
   while(matcher.find()){String sub=matcher.group(1).trim();String cat=oldGroups.optString(sub,"");if(!cat.equals(previous)){initial.append("# ").append(cat).append("\n");previous=cat;}initial.append(sub).append("\n");}
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
   TextView hint=text("Satu subtopik setiap baris. Gunakan # Nama kategori untuk kumpulan; # sahaja untuk tanpa kategori. Tambah, padam atau susun semula baris. Nota lama tidak berubah.",13);panel.addView(hint);
@@ -4889,7 +4894,7 @@ public class MainActivity extends Activity {
  }
  void showAutoLectureImport(String template){
   final String[] defaults={"Muqaddimah","Ayat al-Quran","Hadis Nabawi","Nukilan Ulama","Kisah Renungan","Kefaqihan","Muhasabah","Penutup"};
-  ArrayList<String> selected=new ArrayList<>();if(template!=null){java.util.regex.Matcher m=lectureHeadingPattern().matcher(prefs.getString("lecture_template_body_"+template,""));while(m.find())selected.add(m.group(1).trim());}else selected.addAll(java.util.Arrays.asList(defaults));
+  ArrayList<String> selected=new ArrayList<>();if(template!=null){java.util.regex.Matcher m=lectureHeadingPattern(prefs.getString("lecture_template_body_"+template,"")).matcher(prefs.getString("lecture_template_body_"+template,""));while(m.find())selected.add(m.group(1).trim());}else selected.addAll(java.util.Arrays.asList(defaults));
   if(selected.isEmpty()){Toast.makeText(this,"Template kosong",Toast.LENGTH_SHORT).show();return;}
   final String[] names=selected.toArray(new String[0]);final org.json.JSONObject groups;try{groups=new org.json.JSONObject(template==null?"{}":prefs.getString("lecture_template_groups_"+template,"{}"));}catch(org.json.JSONException e){Toast.makeText(this,"Kategori template tidak sah",Toast.LENGTH_SHORT).show();return;}
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
@@ -4950,9 +4955,9 @@ public class MainActivity extends Activity {
   }
  }
  String markLectureHeadings(String source){
-  java.util.regex.Matcher m=lectureHeadingPattern().matcher(source);
+  java.util.regex.Matcher m=lectureHeadingPattern(source).matcher(source);
   StringBuffer out=new StringBuffer();
-  while(m.find())m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement("\u2063"+m.group(1)));
+  while(m.find()){String original=m.group();boolean explicitHash=original.replace("\u2063","").replace("<b>","").trim().startsWith("#");m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(explicitHash?original:"\u2063"+m.group(1)));}
   m.appendTail(out);return out.toString();
  }
  void preserveLectureHeading(EditText active){
@@ -5012,8 +5017,8 @@ public class MainActivity extends Activity {
   handle.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)return true;if(event.getActionMasked()==android.view.MotionEvent.ACTION_MOVE){int[] xy=new int[2];split.getLocationOnScreen(xy);float f=Math.max(.30f,Math.min(.70f,(event.getRawX()-xy[0])/Math.max(1,split.getWidth())));left.setLayoutParams(new LinearLayout.LayoutParams(0,-1,f));active.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1-f));return true;}return true;});
   active.post(()->revealEditorCursor(active));
  }
- int countLectureHeadingsBefore(CharSequence value,int offset){int count=0;java.util.regex.Matcher m=lectureHeadingPattern().matcher(value);while(m.find()&&m.start()<offset)count++;return count;}
- int[] lectureQuickBounds(CharSequence value,int index){java.util.regex.Matcher m=lectureHeadingPattern().matcher(value);int i=0,start=-1;while(m.find()){if(i==index){start=m.end();if(start<value.length()&&value.charAt(start)=='\n')start++;}else if(i==index+1)return new int[]{start,m.start()};i++;}return start<0?null:new int[]{start,value.length()};}
+ int countLectureHeadingsBefore(CharSequence value,int offset){int count=0;java.util.regex.Matcher m=lectureHeadingPattern(value).matcher(value);while(m.find()&&m.start()<offset)count++;return count;}
+ int[] lectureQuickBounds(CharSequence value,int index){java.util.regex.Matcher m=lectureHeadingPattern(value).matcher(value);int i=0,start=-1;while(m.find()){if(i==index){start=m.end();if(start<value.length()&&value.charAt(start)=='\n')start++;}else if(i==index+1)return new int[]{start,m.start()};i++;}return start<0?null:new int[]{start,value.length()};}
  void attachLectureEditorPanel(final EditText active){
   active.setTransformationMethod(new LectureHeadingTransformation());
   // Subtopic management is centralized in Expand; keep the full editor visible.
@@ -5022,7 +5027,7 @@ public class MainActivity extends Activity {
  void showLectureEditorIndex(){
   if(editor==null)return;
   final EditText active=editor;
-  java.util.regex.Matcher m=lectureHeadingPattern().matcher(active.getText());
+  java.util.regex.Matcher m=lectureHeadingPattern(active.getText()).matcher(active.getText());
   ArrayList<String> names=new ArrayList<>();ArrayList<Integer> offsets=new ArrayList<>();
   while(m.find()){names.add(m.group(1));offsets.add(m.end());}
   new AlertDialog.Builder(this).setTitle("Indeks Nota Kuliah").setItems(names.toArray(new String[0]),(d,i)->{
@@ -6087,7 +6092,7 @@ public class MainActivity extends Activity {
   for(SacredArabicSizeSpan span:e.getSpans(0,e.length(),SacredArabicSizeSpan.class))e.removeSpan(span);
   refreshEditorArabicFont(e);
   for(LectureHeadingVisualSpan span:e.getSpans(0,e.length(),LectureHeadingVisualSpan.class))e.removeSpan(span);
-  java.util.regex.Matcher heading=lectureHeadingPattern().matcher(e.toString());
+  java.util.regex.Matcher heading=lectureHeadingPattern(e.toString()).matcher(e.toString());
   while(heading.find())if(heading.start()<heading.end()&&e.charAt(heading.start())=='\u2063')e.setSpan(new LectureHeadingVisualSpan(),heading.start(),heading.end(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   for(OriginalPageSpan span:e.getSpans(0,e.length(),OriginalPageSpan.class))e.removeSpan(span);
   java.util.regex.Matcher pageMarks=java.util.regex.Pattern.compile("(?m)^---MSASAL:([0-9]{1,7})---[ \\t]*$").matcher(e.toString());
