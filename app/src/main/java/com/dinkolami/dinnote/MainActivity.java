@@ -665,17 +665,20 @@ public class MainActivity extends Activity {
    TextView icon=text(icons[i],19);icon.setGravity(Gravity.CENTER);icon.setPadding(0,0,0,0);icon.setBackground(rounded(0xffedf3eb,0xffedf3eb,9));row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
    TextView label=text(labels[i],14);label.setTextColor(0xff263b32);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(dp(9),0,dp(5),0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    TextView value=text(values[i]+"  ›",12);value.setTextColor(0xff63776c);value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);value.setPadding(0,0,dp(2),0);value.setMaxWidth(dp(125));row.addView(value,new LinearLayout.LayoutParams(-2,-2));
-   final int action=ids[i];row.setContentDescription(labels[i]+", "+values[i]);row.setOnClickListener(v->{dialog.dismiss();runSettingsAction(action);});applyTouchFeedback(row);
+   final int action=ids[i];row.setContentDescription(labels[i]+", "+values[i]);row.setOnClickListener(v->{if(action==5||action==10){dialog.dismiss();runSettingsAction(action);}else runSettingsAction(action);});applyTouchFeedback(row);
   }
  }
  void showSettings(){
+  showSettingsAt(0);
+ }
+ void showSettingsAt(int scrollY){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setBackgroundColor(0xfff6f7f2);
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(16),dp(12),dp(12),dp(14));
   android.graphics.drawable.GradientDrawable emerald=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff176b47,0xff084535});emerald.setCornerRadii(new float[]{0,0,0,0,dp(24),dp(24),dp(24),dp(24)});emerald.setStroke(dp(1),0xffc5a66b);header.setBackground(emerald);
   TextView title=text("Tetapan DinNote",21);title.setTextColor(0xfff9f2d9);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(0,0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView close=text("×",26);close.setTextColor(0xffffffff);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));close.setContentDescription("Tutup tetapan");panel.addView(header);
+  TextView close=text("‹",30);close.setTextColor(0xffffffff);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));close.setContentDescription("Tutup tetapan");panel.addView(header);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(8),dp(10),dp(8),dp(6));scroll.addView(content);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();close.setOnClickListener(v->dialog.dismiss());
+  AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
   settingsGroup(content,dialog,"Paparan",new String[]{"▤"},new String[]{"Paparkan petikan isi"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF"},new int[]{8});
@@ -684,8 +687,11 @@ public class MainActivity extends Activity {
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan","Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,3,4,9,10,5});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
-  dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7f2));android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();dialog.getWindow().setLayout(Math.min(dp(600),metrics.widthPixels-dp(12)),Math.min(dp(850),Math.round(metrics.heightPixels*0.88f)));}
+  dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7f2));dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setLayout(-1,-1);}scroll.post(()->scroll.scrollTo(0,scrollY));
  }
+ AlertDialog settingsScreen;
+ ScrollView settingsScroll;
+ void refreshSettingsScreen(){if(settingsScreen==null||!settingsScreen.isShowing())return;int y=settingsScroll==null?0:settingsScroll.getScrollY();settingsScreen.dismiss();showSettingsAt(y);}
  void runSettingsAction(int which){
     if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
@@ -693,7 +699,7 @@ public class MainActivity extends Activity {
        Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),(d,choice)->{
         prefs.edit().putInt("reader_font_level",choice).apply();
         d.dismiss();
-        Toast.makeText(this,"Saiz tulisan bacaan dikemas kini",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,"Saiz tulisan bacaan dikemas kini",Toast.LENGTH_SHORT).show();refreshSettingsScreen();
        }).setNegativeButton("Batal",null).show();
     }else if(which==1){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan editor")
@@ -702,7 +708,7 @@ public class MainActivity extends Activity {
         prefs.edit().putInt("reader_font_level",choice).putInt("editor_font_level",choice).apply();
         d.dismiss();
         if(editor!=null)editor.setTextSize(new int[]{14,16,18,22}[choice]);
-        Toast.makeText(this,"Saiz tulisan editor dikemas kini",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,"Saiz tulisan editor dikemas kini",Toast.LENGTH_SHORT).show();refreshSettingsScreen();
        }).setNegativeButton("Batal",null).show();
     }else if(which==2)startBackup();
     else if(which==3)startRestore();
@@ -711,7 +717,7 @@ public class MainActivity extends Activity {
     else if(which==6)configurePin();
     else if(which==9)showDataHealthCheck();
     else if(which==10)showRecoveryCenter();
-    else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();}).setNegativeButton("Batal",null).show();}
+    else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else{
      String version="Tidak diketahui";
      try{
