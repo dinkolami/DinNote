@@ -543,10 +543,14 @@ public class MainActivity extends Activity {
     }
    }).show();
  }
+ void pickHealthBackup(){
+  try{Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivityForResult(intent,4917);}
+  catch(Exception e){Toast.makeText(this,"Pemilih fail tidak tersedia",Toast.LENGTH_SHORT).show();}
+ }
  void showDataHealthCheck(){
   new AlertDialog.Builder(this).setTitle("DinNote Health Check")
    .setMessage("Semak Nota, Maktabah, Board, kotak, jadual, medan Matan dan pautan MyNote. Pemeriksaan offline tanpa mengubah data.")
-   .setNegativeButton("Batal",null).setPositiveButton("Mulakan Pemeriksaan",(d,w)->{
+   .setNeutralButton("Periksa Fail Backup",(d,w)->pickHealthBackup()).setNegativeButton("Batal",null).setPositiveButton("Mulakan Pemeriksaan",(d,w)->{
     new Thread(()->{
      final String report;
      try{report=DataHealthCheck.inspect(prefs.getAll());}
@@ -562,7 +566,7 @@ public class MainActivity extends Activity {
   java.util.HashSet<String> ordinaryTableWarnings=new java.util.HashSet<>();java.util.Map<String,?> healthSnapshot=prefs.getAll();for(String k:healthSnapshot.keySet()){if(!(k.startsWith("n_")||k.startsWith("m_"))||!(healthSnapshot.get(k) instanceof String)||Boolean.TRUE.equals(healthSnapshot.get("deleted_"+k))||"matan-v1".equals(healthSnapshot.get("book_template_"+k)))continue;StringBuilder w=new StringBuilder();DataHealthCheck.checkTables((String)healthSnapshot.get(k),String.valueOf(healthSnapshot.containsKey("title_"+k)?healthSnapshot.get("title_"+k):k),w);java.util.Collections.addAll(ordinaryTableWarnings,w.toString().split("\\n"));}
   String footer="";
   for(int i=4;i<lines.length;i++){String line=lines[i];if(line.startsWith("Pemeriksaan ini")){footer=line;continue;}if(line.trim().isEmpty()||line.contains("amaran pautan sumber tidak tersedia")||line.contains("Board tidak tersenarai:")||ordinaryTableWarnings.contains(line))continue;TextView row=text(line,13);row.setPadding(dp(8),dp(4),dp(8),dp(4));row.setTextColor(line.contains("Ralat:")?0xffa42e2e:0xff46554d);panel.addView(row);}
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setView(scroll).setPositiveButton("Tutup",null).create();
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Data").setView(scroll).setNeutralButton("Periksa Backup",(d,w)->pickHealthBackup()).setPositiveButton("Tutup",null).create();
   java.util.Map<String,?> boardSnapshot=prefs.getAll();
   for(String key:new java.util.TreeSet<String>(boardSnapshot.keySet())){
    if(!(key.startsWith("n_")||key.startsWith("m_"))||!(boardSnapshot.get(key) instanceof String)||Boolean.TRUE.equals(boardSnapshot.get("deleted_"+key))||"matan-v1".equals(boardSnapshot.get("book_template_"+key)))continue;
@@ -9097,6 +9101,7 @@ public class MainActivity extends Activity {
   if(request==DIN_PHOTO_CAMERA){android.net.Uri uri=pendingDinPhoto;pendingDinPhoto=null;if(result==RESULT_OK)insertDinPhoto(uri);else if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   android.net.Uri uri=data.getData();
+  if(request==4917){previewRestoreBackup(uri,true);return;}
   if(request==PDF_EXPORT_CREATE){try{writePdfExport(uri);Toast.makeText(this,"PDF berjaya disimpan",Toast.LENGTH_LONG).show();}catch(Exception e){android.util.Log.e("DinNote","PDF export failed",e);new AlertDialog.Builder(this).setTitle("Eksport PDF gagal").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK",null).show();}finally{pdfExportTitle="";pdfExportBody="";}return;} if(request==BOOK_TEXT_IMPORT){importBookText(uri);return;}
   if(request==BACKUP_CREATE){
    try{
@@ -9155,7 +9160,8 @@ public class MainActivity extends Activity {
    previewRestoreBackup(uri);
   }
  }
- void previewRestoreBackup(android.net.Uri uri){
+ void previewRestoreBackup(android.net.Uri uri){previewRestoreBackup(uri,false);}
+ void previewRestoreBackup(android.net.Uri uri,boolean inspectOnly){
   try{
    java.io.ByteArrayOutputStream buffer=new java.io.ByteArrayOutputStream();
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
@@ -9208,13 +9214,17 @@ public class MainActivity extends Activity {
    TextView title=text("✓  Fail sandaran dikenal pasti",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff566a70);panel.addView(title);
    TextView details=text(filename+"\\n\\n"+notes+" nota    •    "+books+" kitab    •    "+collections+" MyNote\\n\\n✓ Format DinNote disokong\\n"+(backup.has("app_package")?"✓ Identiti aplikasi sepadan":"Identiti aplikasi tidak direkodkan")+"\\n"+(backup.has("data_sha256")?"✓ Checksum SHA-256 sepadan":"Perhatian: sandaran lama tanpa checksum")+"\\n✓ Kandungan asas ditemui",14);
    details.setTextColor(0xff596e75);details.setPadding(dp(12),dp(12),dp(12),dp(12));details.setBackground(rounded(0xfff2f8f3,0xffdbe9de,12));panel.addView(details);
+   if(inspectOnly){
+    TextView notice=text("Pemeriksaan asas sahaja. Tiada Restore dilakukan dan tiada data sedia ada diubah.",13);notice.setPadding(dp(8),dp(12),dp(8),dp(8));panel.addView(notice);
+    new AlertDialog.Builder(this).setTitle("Laporan Pemeriksaan Backup").setView(panel).setPositiveButton("Tutup",null).show();return;
+   }
    TextView warning=text("Perhatian: Pemulihan akan menggantikan semua data sedia ada. Pemeriksaan terperinci dibuat sekali lagi sebelum data diganti.",13);
    warning.setTextColor(0xff75572d);warning.setPadding(dp(8),dp(16),dp(8),dp(8));panel.addView(warning);
    new AlertDialog.Builder(this).setTitle("Pulihkan Data DinNote").setView(panel)
     .setNegativeButton("Batal",null)
     .setPositiveButton("Pulihkan Sekarang",(dialog,which)->restoreBackup(uri,verifiedDigest)).show();
   }catch(Exception e){
-   new AlertDialog.Builder(this).setTitle("Sandaran tidak dapat dipulihkan")
+   new AlertDialog.Builder(this).setTitle(inspectOnly?"Pemeriksaan backup gagal":"Sandaran tidak dapat dipulihkan")
     .setMessage(e.getMessage()+"\\n\\nData sedia ada tidak diubah.")
     .setPositiveButton("Tutup",null).show();
   }
