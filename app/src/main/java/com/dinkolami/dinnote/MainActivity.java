@@ -924,7 +924,25 @@ public class MainActivity extends Activity {
   }
   target.setText(arabic.length()>0?arabic.toString():entry.split("\\r?\\n",2)[0].trim());
  }
+ // Original generated transparent PNG, embedded for offline use without external requests.
+ private android.graphics.Bitmap wisdomCornerBitmap;
+ android.graphics.Bitmap wisdomCorner(){
+  if(wisdomCornerBitmap==null){byte[] png=android.util.Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAEAAAAA9CAMAAAAqC5/zAAAAYFBMVEUAAAC2izHHmjeYaBjQqUy2ii6bbxvQqUrEmTileSS2iy/Wrk3XsU+acSW2jjBsJQB6Vw7DmDdxSwy7lEPv3mrHmzu0m0p9Tw13Swf///9qOwBoPwJgOAJ/f3//qqr//wB7L8baAAAAIHRSTlMA6esg8KZhlaCcZSVf8CIKEXD0+hEpDFWUAnO6/AIDATx16YAAAAKPSURBVHja1VfZctswDCRAADxFSZaVo+f//2VXTp2kTTqpyZeWM5b0wF0ugQVIO/dPjsX34QA7l1LwoetNwNae3tlXTYnC7gKH/Dv72t4s96w4hoqRRdLs3Ky8RuY3BPKrqjm0F4rItBHJRNKcL5WnyFPy7nyuNfwcGpjD6yEsUq+iKp0ePm10OlGYnTJ5VudKEKKEQURmlhjPRIIf6bFTxvuqofIDpk+yTSKtMsXoz4GS2VMwjUM5B/YuM3ON+QKbyZbnLQS6B34TIWgw86qV7RJejnvZnUFEwvQZMp5XfRXEb0IHFstPeCCNUWiKobiGjyOcWI3i+dFBRn43jYjfSTZs+WCSsIsuizHvzYQ5LktWN5tqZH3XYV4PvLskYps+3xPkQ0aG2gxC9t4uOO//YFDvXxRMk3dRS1jdfkz3c2T72Nc1qcj2BVGchJdC2DeH+BRj04+dfI4e8wTxg5N4jklBcN3t8helUBgGXuRIBKzio/dJ9ZZauhPvQskmBDV1Zb/MtxX0wvAN/JulBoJJb28GSBgRYEjngZ5vbyS6wiolIP9r7OtFSlHhmK8xcOvBo3R8ZtsrLJBvh7eA8i+SUHRHzXf0UhinxQlLZ7auCAhZVM1HVfSFMNkjLzkOnCOuqvMcSzdDOfZ+NNMBgtBYbO4lqGjk0mWBa1fWgg5gNkCwc+qHo42TH4FfCI74za2bYIKLaqjaTWAcq6CS+gkaHYew7ydw6ONk3QRqOE32bri7iwkdqTuC6EjCrTRdegk87g+iPs79RsqJrOiAE1dcDmWoFsxoRMCRRvUjBKvGIbxbKbtBAj9KMPgHY9VBgjhG8B0X63Y3QIDTmcaiuOByMhYDHU3j4KmAA2F2//H4Aa49FnG716LtAAAAAElFTkSuQmCC",android.util.Base64.DEFAULT);wisdomCornerBitmap=android.graphics.BitmapFactory.decodeByteArray(png,0,png.length);}
+  return wisdomCornerBitmap;
+ }
  class WisdomGlowFrame extends android.graphics.drawable.Drawable {
+  final android.graphics.Paint imagePaint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG|android.graphics.Paint.FILTER_BITMAP_FLAG);
+  void drawCorners(android.graphics.Canvas canvas,android.graphics.Rect b){
+   android.graphics.Bitmap bitmap=wisdomCorner();if(bitmap==null)return;
+   float size=Math.min(dp(36),Math.min(b.width(),b.height())*0.30f);
+   float inset=dp(3);
+   imagePaint.setAlpha(195);
+   for(int x=0;x<2;x++)for(int y=0;y<2;y++){
+    canvas.save();canvas.translate(x==0?b.left+inset:b.right-inset,y==0?b.top+inset:b.bottom-inset);
+    canvas.scale(x==0?1f:-1f,y==0?1f:-1f);
+    canvas.drawBitmap(bitmap,null,new android.graphics.RectF(0,0,size,size),imagePaint);canvas.restore();
+   }
+  }
   final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();if(b.width()<2||b.height()<2)return;
@@ -942,6 +960,7 @@ public class MainActivity extends Activity {
     paint.setStrokeWidth(Math.max(1.5f,dp(1)*1.15f));canvas.drawPath(path,paint);
    }
    paint.setShader(null);
+   drawCorners(canvas,b);
    if(isVisible()&&getCallback()!=null)scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+50L);
   }
   final Runnable tick=()->invalidateSelf();
@@ -1255,7 +1274,7 @@ public class MainActivity extends Activity {
   if(true){
    final java.util.ArrayList<String> sampleWisdom=homeWisdomEntries();
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
-   wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
+   wisdomCard.setPadding(dp(22),dp(4),dp(22),dp(7));
    final int[] wisdomBorders={0xffd8c69c,0xffb7d2be,0xffd4c5df};
    final int wisdomStyle=new java.util.Random().nextInt(wisdomBorders.length);
    wisdomCard.setBackground(new WisdomGlowFrame());
