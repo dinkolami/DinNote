@@ -5,7 +5,7 @@ public class MainActivity extends Activity {
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
-  try{installMindmapDemoOnce();installQuranDutPilotOnce();home();}
+  try{installMindmapDemoOnce();home();}
   catch(Exception problem){
    android.util.Log.e("DinNote","Home startup failure; entering data-safe recovery",problem);
    showDataSafeRecovery(problem);
@@ -251,11 +251,11 @@ public class MainActivity extends Activity {
   String current=prefs.getString("cat_"+key,"Kitab-Kitab");
   for(String raw:prefs.getString("categories_m","").split("\\|")){String cat=raw.trim();if(!cat.isEmpty()&&!cat.equals("Semua")&&!destinations.contains(cat))destinations.add(cat);}
   if(!destinations.contains("Kitab-Kitab"))destinations.add("Kitab-Kitab");
-  new AlertDialog.Builder(this).setTitle("Pindah Matan Scroll ke Board").setSingleChoiceItems(destinations.toArray(new String[0]),destinations.indexOf(current),(d,w)->{
+  new AlertDialog.Builder(this).setTitle("Pindah Kitab Interaktif ke Board").setSingleChoiceItems(destinations.toArray(new String[0]),destinations.indexOf(current),(d,w)->{
    String target=destinations.get(w);d.dismiss();if(target.equals(current))return;
-   new AlertDialog.Builder(this).setMessage("Pindah keseluruhan Matan Scroll ke "+target+"?").setNegativeButton("Batal",null).setPositiveButton("Pindah",(a,b)->{
+   new AlertDialog.Builder(this).setMessage("Pindah keseluruhan Kitab Interaktif ke "+target+"?").setNegativeButton("Batal",null).setPositiveButton("Pindah",(a,b)->{
     if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
-    if(prefs.edit().putString("cat_"+key,target).commit()){Toast.makeText(this,"Matan Scroll dipindahkan ke "+target,Toast.LENGTH_SHORT).show();showMatanBook(key,index);}else Toast.makeText(this,"Gagal menyimpan pemindahan",Toast.LENGTH_LONG).show();
+    if(prefs.edit().putString("cat_"+key,target).commit()){Toast.makeText(this,"Kitab Interaktif dipindahkan ke "+target,Toast.LENGTH_SHORT).show();showMatanBook(key,index);}else Toast.makeText(this,"Gagal menyimpan pemindahan",Toast.LENGTH_LONG).show();
    }).show();
   }).setNegativeButton("Batal",null).show();
  }
@@ -263,9 +263,9 @@ public class MainActivity extends Activity {
  stopAutoReading();editor=null;selected=null;readerScroll=null;base("Maktabah");tafsirPageActive=true;tafsirPageBack=()->leaveMatanIndex();
  org.json.JSONArray entries=matanEntries(key);
  String savedTitle=prefs.getString("scroll_title_"+key,"").trim();
- if(savedTitle.isEmpty()||savedTitle.equals("Tajuk")||savedTitle.equals("Matan baharu")){
+ if(savedTitle.isEmpty()||savedTitle.equals("Tajuk")||savedTitle.equals("Matan baharu")||savedTitle.equals("Kitab Interaktif baharu")){
   String existing=prefs.getString("title_"+key,"").trim();
-  if(existing.isEmpty()||existing.equals("Matan baharu")||existing.equals("Tajuk")){
+  if(existing.isEmpty()||existing.equals("Matan baharu")||existing.equals("Kitab Interaktif baharu")||existing.equals("Tajuk")){
    org.json.JSONObject first=entries.optJSONObject(0);String candidate=first==null?"":first.optString("title").trim();
    if(!candidate.isEmpty()){prefs.edit().putString("scroll_title_"+key,candidate).putString("title_"+key,candidate).apply();savedTitle=candidate;}
   }else{prefs.edit().putString("scroll_title_"+key,existing).apply();savedTitle=existing;}
@@ -1049,7 +1049,7 @@ public class MainActivity extends Activity {
   LinearLayout tabs=new LinearLayout(this);tabs.setPadding(dp(12),dp(3),dp(12),dp(2));tabs.setGravity(Gravity.CENTER_VERTICAL);int toolbarWidth=homeWindowWidthDp()>=440?(int)(homeWindowWidthDp()*(1f-Math.max(0.30f,Math.min(0.65f,prefs.getFloat("board_split_ratio",0.5f))))):getResources().getConfiguration().screenWidthDp;boolean narrowToolbar=toolbarWidth<370;int toolbarIconWidth=narrowToolbar?36:43;TextView notes=text(toolbarWidth<300?"✎":"✎ Nota",narrowToolbar?12:13);TextView books=text(toolbarWidth<300?"▤":"▤ Maktabah",narrowToolbar?12:13);notes.setSingleLine(true);books.setSingleLine(true);notes.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);books.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);notes.setGravity(Gravity.CENTER);books.setGravity(Gravity.CENTER);notes.setTypeface(null,maktabah?android.graphics.Typeface.NORMAL:android.graphics.Typeface.BOLD);books.setTypeface(null,maktabah?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);notes.setPadding(dp(3),0,dp(3),0);books.setPadding(dp(3),0,dp(3),0);notes.setBackground(maktabah?homeGlossy(0,12):pageGlow(0xffdcefe4,0xffcbb77e,12));notes.setTextColor(maktabah?0xff65777b:0xff566a70);notes.setContentDescription(maktabah?"Buka Nota":"Nota, bahagian dipilih");books.setBackground(maktabah?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));books.setTextColor(maktabah?0xff566a70:0xff65777b);books.setContentDescription(maktabah?"Maktabah, bahagian dipilih":"Buka Maktabah");LinearLayout.LayoutParams noteTabParams=new LinearLayout.LayoutParams(0,dp(36),1f);noteTabParams.rightMargin=dp(4);tabs.addView(notes,noteTabParams);
  LinearLayout.LayoutParams bookTabParams=new LinearLayout.LayoutParams(0,dp(36),1.25f);bookTabParams.rightMargin=dp(7);tabs.addView(books,bookTabParams);
  TextView quickSearch=new TextView(this){ final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1.6f));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);float x=getWidth()/2f-dp(2),y=getHeight()/2f-dp(2);canvas.drawCircle(x,y,dp(5),pen);canvas.drawLine(x+dp(4),y+dp(4),x+dp(8),y+dp(8),pen);} };quickSearch.setGravity(Gravity.CENTER);quickSearch.setPadding(0,0,0,0);quickSearch.setIncludeFontPadding(false);quickSearch.setTextColor(0xff566a70);quickSearch.setBackground(homeGlossy(0,12));quickSearch.setContentDescription("Cari tajuk, isi atau kategori");applyTouchFeedback(quickSearch);LinearLayout.LayoutParams quickSearchParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));quickSearchParams.rightMargin=dp(5);tabs.addView(quickSearch,quickSearchParams);
- TextView quickAdd=text("✚",20);quickAdd.setGravity(Gravity.CENTER);quickAdd.setPadding(0,0,0,0);quickAdd.setIncludeFontPadding(false);quickAdd.setTextColor(0xff566a70);quickAdd.setBackground(homeGlossy(0,12));quickAdd.setContentDescription(maktabah?"Kitab baharu":"Nota baharu");quickAdd.setOnClickListener(v->{if(maktabah)showBookAddMenu();else showNoteCreationMenu();});applyTouchFeedback(quickAdd);
+ TextView quickAdd=text("✚",20);quickAdd.setGravity(Gravity.CENTER);quickAdd.setPadding(0,0,0,0);quickAdd.setIncludeFontPadding(false);quickAdd.setTextColor(0xff566a70);quickAdd.setBackground(homeGlossy(0,12));quickAdd.setContentDescription(maktabah?"Kitab baharu":"Nota baharu");quickAdd.setOnClickListener(v->{if(maktabah)showHomeBookTemplates();else showNoteCreationMenu();});applyTouchFeedback(quickAdd);
  LinearLayout.LayoutParams quickParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));quickParams.rightMargin=dp(5);tabs.addView(quickAdd,quickParams);
  TextView quickCategory=text("⚙",19);quickCategory.setGravity(Gravity.CENTER);quickCategory.setPadding(0,0,0,0);quickCategory.setIncludeFontPadding(false);quickCategory.setTextColor(0xff596e75);quickCategory.setBackground(homeGlossy(0,12));quickCategory.setContentDescription("Urus kategori");quickCategory.setOnClickListener(v->manageCategories());applyTouchFeedback(quickCategory);
  LinearLayout.LayoutParams categoryButtonParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));categoryButtonParams.rightMargin=dp(5);tabs.addView(quickCategory,categoryButtonParams);
@@ -5191,16 +5191,16 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(14),dp(12),dp(14),dp(8));
   TextView heading=text("◇  "+title,17);heading.setTextColor(0xff216e4e);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setPadding(dp(4),0,0,dp(10));panel.addView(heading);
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
-  ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(320),dp(48)*templates.size())));
+  ScrollView scroll=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);panel.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(dp(320),(dp(44)+dp(2))*templates.size())));
   for(int i=0;i<templates.size();i++){final int index=i;String name=templates.get(i);
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(42));row.setPadding(dp(10),dp(5),dp(8),dp(5));row.setBackground(rounded(0xfffffefd,0xffd7c69d,9));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(6);list.addView(row,lp);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(44));row.setPadding(dp(10),0,dp(8),0);row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(44));lp.bottomMargin=dp(2);list.addView(row,lp);
    TextView mark=text("❖",15);mark.setTextColor(0xffb59a55);row.addView(mark);
    TextView label=text(name,15);label.setTextColor(0xff216e4e);label.setPadding(dp(9),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1f));
    if(manage!=null&&index<templates.size()-1){TextView options=text("⋮",20);options.setTextColor(0xff719384);options.setGravity(Gravity.CENTER);options.setContentDescription("Urus template "+name);row.addView(options,new LinearLayout.LayoutParams(dp(40),-1));options.setOnClickListener(v->{dialog.dismiss();manage.accept(index);});}
-   TextView arrow=text("›",19);arrow.setTextColor(0xff719384);row.addView(arrow);row.setOnClickListener(v->{dialog.dismiss();choice.accept(index);});if(manage!=null)row.setOnLongClickListener(v->{if(index==templates.size()-1)return false;dialog.dismiss();manage.accept(index);return true;});
+   TextView arrow=text("›",19);arrow.setTextColor(0xff719384);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);row.addView(arrow,new LinearLayout.LayoutParams(dp(24),-1));applyTouchFeedback(row);row.setOnClickListener(v->{dialog.dismiss();choice.accept(index);});if(manage!=null)row.setOnLongClickListener(v->{if(index==templates.size()-1)return false;dialog.dismiss();manage.accept(index);return true;});
   }
   TextView cancel=text("Batal",14);cancel.setTextColor(0xff216e4e);cancel.setGravity(Gravity.RIGHT);cancel.setPadding(dp(8),dp(8),dp(4),dp(6));panel.addView(cancel);cancel.setOnClickListener(v->dialog.dismiss());
-  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(pageGlow(0xfff8faf7,0xffcbb77e,14));window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
+  dialog.show();android.view.Window window=dialog.getWindow();if(window!=null){styleFloatingActionWindow(window);window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(340)),-2);}
  }
  void showAutoLectureImport(){
   ArrayList<String> choices=new ArrayList<>();choices.add("Template Asal");ArrayList<String> personal=new ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("lecture_template_body_"))personal.add(k.substring("lecture_template_body_".length()));java.util.Collections.sort(personal);choices.addAll(personal);
@@ -8423,17 +8423,15 @@ public class MainActivity extends Activity {
   }).show()).setNeutralButton("Susunan asal",(dg,w)->{prefs.edit().putBoolean("book_manual_order",false).apply();notesPage();}).setNegativeButton("Selesai",(dg,w)->notesPage()).show();
  }
  void showHomeBookTemplates(){
-  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab biasa","Matan — DUT","Matan — Scroll","Import / urus kitab")),i->{
+  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab Interaktif","Import / urus kitab")),i->{
    maktabah=true;
-   if(i==0)edit(null);
-   else if(i==1)createMatanBook();
-   else if(i==2)createMatanBook(true);
+   if(i==0)createMatanBook(true);
    else showBookAddMenu();
   });
  }
  void showBookAddMenu(){
-  showCreationChoices("Tambah kitab",new ArrayList<>(java.util.Arrays.asList("Tulis / tampal teks","DUT","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual")),position->{
-   int i=position==1?11:position==0?0:position-1;
+  showCreationChoices("Tambah kitab",new ArrayList<>(java.util.Arrays.asList("Tulis / tampal teks","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual")),position->{
+   int i=position;
    if(i==0)edit(null);
    else if(i==1){Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/html","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/epub+zip","application/pdf","application/zip","application/octet-stream"});startActivityForResult(intent,BOOK_TEXT_IMPORT);}
    else if(i==2)startContentImport();
@@ -8445,7 +8443,6 @@ public class MainActivity extends Activity {
    else if(i==8)showThematicIndex();
    else if(i==9)showBookManagement();
    else if(i==10)showManualBookOrder();
-   else if(i==11)createMatanBook();
   });
  }
  private org.json.JSONArray tafsirQuran;
@@ -8504,7 +8501,7 @@ public class MainActivity extends Activity {
   String key="m_"+java.util.UUID.randomUUID().toString();
   org.json.JSONArray initial=new org.json.JSONArray();initial.put(new org.json.JSONObject());
   long now=System.currentTimeMillis();
-  if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,continuous?"Matan baharu":"DUT baharu").putBoolean("matan_scroll_"+key,continuous).putString("cat_"+key,"Kitab-Kitab").putString("book_author_"+key,"").putString("book_template_"+key,"matan-v1").putLong("created_"+key,now).putLong("updated_"+key,now).commit()){maktabah=true;showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+  if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,continuous?"Kitab Interaktif baharu":"DUT baharu").putBoolean("matan_scroll_"+key,continuous).putString("cat_"+key,"Kitab-Kitab").putString("book_author_"+key,"").putString("book_template_"+key,"matan-v1").putLong("created_"+key,now).putLong("updated_"+key,now).commit()){maktabah=true;showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
  }
  EditText matanField(LinearLayout panel,String label,String value,boolean arabic){
   TextView caption=text(label,12);caption.setTextColor(0xff666666);panel.addView(caption);
