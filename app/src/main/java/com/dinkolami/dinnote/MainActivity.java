@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
   });
   view.requestApplyInsets();
  }
- TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(green);t.setPadding(24,20,24,20);return t;}
+ TextView text(String s,int size){TextView t=new BoxFrameTextView();t.setText(s);t.setTextSize(size);t.setTextColor(green);t.setPadding(24,20,24,20);return t;}
 
  void base(String title){
   readerDetector=null;
@@ -5103,6 +5103,11 @@ public class MainActivity extends Activity {
     super(MainActivity.this);
     caretPaint.setColor(0xff087b4c);caretPaint.setStrokeWidth(dp(3));
    }
+   @Override protected void onDraw(android.graphics.Canvas c){
+    boolean previous=drawingPaddedBoxFrames;
+    drawingPaddedBoxFrames=drawPaddedBoxFrames(this,c);
+    try{super.onDraw(c);}finally{drawingPaddedBoxFrames=previous;}
+   }
    void scheduleCursorUi(){
     removeCallbacks(refreshCursorUi);
     postOnAnimation(refreshCursorUi);
@@ -5598,13 +5603,58 @@ public class MainActivity extends Activity {
    pos=next+1;
   }
  }
+ // Layout spans reserve only a leading margin. Draw frames in the
+ // view padding to provide clearance on both sides of wrapped text.
+ private boolean drawingPaddedBoxFrames;
+ boolean hasPaddedBoxFrames(CharSequence t){
+  if(!(t instanceof Spanned))return false;
+  Spanned sp=(Spanned)t;
+  return sp.getSpans(0,sp.length(),ReadingSectionFrame.class).length>0
+   ||sp.getSpans(0,sp.length(),EditorSectionFrame.class).length>0
+   ||sp.getSpans(0,sp.length(),BoxBodySpan.class).length>0;
+ }
+ class BoxFrameTextView extends TextView {
+  BoxFrameTextView(){super(MainActivity.this);}
+  @Override protected void onMeasure(int w,int h){
+   if(hasPaddedBoxFrames(getText())&&(getPaddingLeft()<dp(12)||getPaddingRight()<dp(12)))
+    setPadding(Math.max(getPaddingLeft(),dp(12)),getPaddingTop(),Math.max(getPaddingRight(),dp(12)),getPaddingBottom());
+   super.onMeasure(w,h);
+  }
+  @Override protected void onDraw(android.graphics.Canvas c){
+   boolean previous=drawingPaddedBoxFrames;
+   drawingPaddedBoxFrames=drawPaddedBoxFrames(this,c);
+   try{super.onDraw(c);}finally{drawingPaddedBoxFrames=previous;}
+  }
+ }
+ boolean drawPaddedBoxFrames(TextView view,android.graphics.Canvas c){
+  android.text.Layout layout=view.getLayout();
+  if(layout==null||!hasPaddedBoxFrames(layout.getText()))return false;
+  int leftRoom=Math.min(dp(8),Math.max(0,view.getCompoundPaddingLeft()-dp(1)));
+  int rightRoom=Math.min(dp(8),Math.max(0,view.getCompoundPaddingRight()-dp(1)));
+  if(leftRoom==0||rightRoom==0)return false;
+  Spanned sp=(Spanned)layout.getText();
+  int save=c.save();
+  c.translate(view.getCompoundPaddingLeft(),view.getTotalPaddingTop());
+  android.graphics.Rect clip=c.getClipBounds();
+  int first=layout.getLineForVertical(clip.top),last=layout.getLineForVertical(clip.bottom);
+  for(int line=first;line<=last;line++){
+   int a=layout.getLineStart(line),b=layout.getLineEnd(line);
+   if(a>=b)continue;
+   int top=layout.getLineTop(line),base=layout.getLineBaseline(line),bottom=layout.getLineBottom(line);
+   for(ReadingSectionFrame f:sp.getSpans(a,b,ReadingSectionFrame.class))f.drawBackground(c,view.getPaint(),-leftRoom,layout.getWidth()+rightRoom,top,base,bottom,sp,a,b,line);
+   for(EditorSectionFrame f:sp.getSpans(a,b,EditorSectionFrame.class))f.drawBackground(c,view.getPaint(),-leftRoom,layout.getWidth()+rightRoom,top,base,bottom,sp,a,b,line);
+   for(BoxBodySpan f:sp.getSpans(a,b,BoxBodySpan.class))f.drawBackground(c,view.getPaint(),-leftRoom,layout.getWidth()+rightRoom,top,base,bottom,sp,a,b,line);
+  }
+  c.restoreToCount(save);
+  return true;
+ }
  class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
-  ReadingSectionInset(){super(dp(12));}
+  ReadingSectionInset(){super(dp(4));}
  }
  class EditorSectionFrame implements android.text.style.LineBackgroundSpan {
   final ReadingSectionFrame painter=new ReadingSectionFrame(true);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
-   painter.drawFrame(this,c,p,left,right,top,baseline,bottom,t,start,end,line);
+   if(!drawingPaddedBoxFrames)painter.drawFrame(this,c,p,left,right,top,baseline,bottom,t,start,end,line);
   }
  }
  class ReadingSectionFrame implements android.text.style.LineBackgroundSpan, android.text.style.LineHeightSpan {
@@ -5618,7 +5668,7 @@ public class MainActivity extends Activity {
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
-   if(!(t instanceof android.text.Spanned))return;
+   if(drawingPaddedBoxFrames||!(t instanceof android.text.Spanned))return;
    drawFrame(this,c,p,left,right,top,baseline,bottom,t,start,end,line);
   }
   void drawFrame(Object owner,android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
@@ -5671,6 +5721,7 @@ public class MainActivity extends Activity {
   final android.graphics.Paint reusablePaint=new android.graphics.Paint(3);
   BoxBodySpan(NoteBoxes.Box box,int b,int i,int z){bg=b;ink=i;first=box.start;last=z;depth=box.depth;quote=box.quote||box.kind==NoteBoxes.Kind.HIKMAH;}
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
+   if(drawingPaddedBoxFrames)return;
    // Span offsets are rebased when a paginated reader takes a subsequence.
    int actualFirst=first,actualLast=last;
    if(t instanceof android.text.Spanned){android.text.Spanned sp=(android.text.Spanned)t;actualFirst=sp.getSpanStart(this);actualLast=sp.getSpanEnd(this);}
@@ -5716,7 +5767,7 @@ public class MainActivity extends Activity {
   }
  }
  class BoxInsetSpan extends android.text.style.LeadingMarginSpan.Standard {
-  BoxInsetSpan(){super(dp(16));}
+  BoxInsetSpan(){super(dp(8));}
  }
  static final int QUOTE_BORDER=0xffbcbcbc;
  static final int QUOTE_LABEL=0xff626262;
@@ -5741,15 +5792,36 @@ public class MainActivity extends Activity {
    paint.setTextSize(paint.getTextSize()*0.78f);
   }
  }
- class QuoteSourceAlignment extends android.text.style.AlignmentSpan.Standard implements android.text.style.LineHeightSpan {
+ class QuoteSourceAlignment extends android.text.style.AlignmentSpan.Standard implements android.text.style.LineHeightSpan.WithDensity {
   QuoteSourceAlignment(){super(android.text.Layout.Alignment.ALIGN_OPPOSITE);}
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
    if(a<0||b<=a||end<=a||start>=b)return;
-   if(start<=a){fm.ascent-=dp(6);fm.top=Math.min(fm.top,fm.ascent);}
-   if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   compactReferenceLine(t,start,end,a,b,fm,null);
+   }
+   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm,TextPaint paint){
+    if(!(t instanceof Spanned))return;
+    Spanned sp=(Spanned)t;int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
+    if(a<0||b<=a||end<=a||start>=b)return;
+    compactReferenceLine(t,start,end,a,b,fm,paint);
+   }
+   private void compactReferenceLine(CharSequence t,int start,int end,int a,int b,android.graphics.Paint.FontMetricsInt fm,TextPaint paint){
+    boolean arabic=false;
+    for(int i=Math.max(a,start);i<Math.min(b,end);i++)if(Character.UnicodeScript.of(t.charAt(i))==Character.UnicodeScript.ARABIC){arabic=true;break;}
+    if(paint!=null&&!arabic){
+     android.graphics.Paint ref=new android.graphics.Paint(paint);
+     ref.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.ITALIC));
+     ref.setTextSize(paint.getTextSize()*0.78f);
+     android.graphics.Paint.FontMetricsInt normal=ref.getFontMetricsInt();
+     int natural=normal.descent-normal.ascent;
+     int target=Math.max(natural,Math.round((ref.getTextSize()*1.3f-readerLineExtra())/readerLineMultiplier()));
+     fm.ascent=normal.ascent-(target-natural);fm.descent=normal.descent;
+     fm.top=fm.ascent;fm.bottom=fm.descent;fm.leading=0;
+    }
+    if(start<=a){fm.ascent-=dp(3);fm.top=Math.min(fm.top,fm.ascent);}
+    if(end>=b){fm.descent+=dp(3);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
  }
  class QuoteSourceInset extends android.text.style.ReplacementSpan {
@@ -6645,7 +6717,7 @@ public class MainActivity extends Activity {
    border.setColor(Color.TRANSPARENT);
    border.setCornerRadius(dp(4));
    border.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),QUOTE_BORDER);
-   panel.setBackground(border);panel.setPadding(dp(9),dp(6),dp(9),dp(6));
+   panel.setBackground(border);panel.setPadding(dp(14),dp(6),dp(14),dp(6));
   }else{
    android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable();
    fill.setColor(legacyBoxBackground(box.kind));fill.setCornerRadius(dp(box.kind==NoteBoxes.Kind.HIKMAH?12:2));
@@ -6653,7 +6725,7 @@ public class MainActivity extends Activity {
    stripe.setColor(box.kind==NoteBoxes.Kind.FIRMAN?0xffbba66e:box.kind==NoteBoxes.Kind.SABDA?0xff83a98e:0xff737976);
    android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{stripe,fill});
    layers.setLayerInset(1,dp(3),0,0,0);
-   if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc3cad1);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(9),dp(3),dp(6),dp(3));
+   if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc3cad1);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(14),dp(3),dp(14),dp(3));
   }
 
   TextView label=text((plainFrame?"":"❖  ")+boxLabel(box),11);
@@ -6727,6 +6799,7 @@ public class MainActivity extends Activity {
   if(source){
    value.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
    value.setTypeface(value.getTypeface(),android.graphics.Typeface.ITALIC);
+    value.setLineSpacing(0,1.3f);
   }
   panel.addView(value,new LinearLayout.LayoutParams(-1,-2));
  }
