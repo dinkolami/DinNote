@@ -283,22 +283,29 @@ public class MainActivity extends Activity {
   try{String before=block.toString();sections=syncSideSections(block,detail,raw);if(!before.equals(block.toString())&&!prefs.edit().putString(book,all.toString()).commit()){renderBoxReading(parent,raw,16,local);return;}}
   catch(org.json.JSONException e){renderBoxReading(parent,raw,16,local);return;}
   // Never cut a structured box, fenced diagram or rich markup across views.
-  boolean complex=raw.contains("---")||raw.contains("DINPHOTO:")||raw.contains("\u0060\u0060\u0060")||raw.matches("(?s).*<(?:b|i|u|color=|fsize=|align=)[^>]*>.*");
+  boolean complex=false;
+  NoteBoxes.Document structured=NoteBoxes.parse(normalizeStructuralMarkers(raw));
+  for(SideSection s:sections){
+   for(NoteBoxes.Box box:structured.boxes)if(s.start>box.start&&s.start<box.end)complex=true;
+   java.util.regex.Matcher fence=java.util.regex.Pattern.compile("(?m)^\\x60\\x60\\x60").matcher(raw);int fences=0;while(fence.find()&&fence.start()<s.start)fences++;if(fences%2!=0)complex=true;
+   java.util.regex.Matcher marker=java.util.regex.Pattern.compile("(?im)^\\s*---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marker.find()&&marker.start()<s.start)inside=!marker.group(1).equalsIgnoreCase("TAMAT");if(inside)complex=true;
+   for(int boundary:new int[]{s.start,s.headEnd}){java.util.regex.Matcher tags=java.util.regex.Pattern.compile("<(/?)(b|i|u|color|fsize|align)(?:=[^>]+)?>").matcher(raw);int depth=0;while(tags.find()&&tags.start()<boundary)depth+=tags.group(1).isEmpty()?1:-1;if(depth>0)complex=true;}
+  }
   if(complex){
    LinearLayout index=new LinearLayout(this);index.setOrientation(1);parent.addView(index);
-   for(SideSection s:sections){final String scope=s.id;TextView badge=sideRow(index,s.title+"  ·  "+sideScopeCount(block,scope)+"  ›",false,()->sideOpenScopeAt(book,pos,scope,()->{}));sideSectionTargets.put(badge,()->sideOpenScopeAt(book,pos,scope,()->{}));}
+   for(SideSection s:sections){final String scope=s.id;final Runnable[] refresh={()->{}};Runnable open=()->sideOpenScopeAt(book,pos,scope,refresh[0]);TextView badge=sideRow(index,s.title+"  ·  "+sideScopeCount(block,scope)+"  ›",false,open);refresh[0]=()->{org.json.JSONObject current=matanEntries(book).optJSONObject(pos);badge.setText(s.title+"  ·  "+sideScopeCount(current,scope)+"  ›");};sideSectionTargets.put(badge,open);}
    renderBoxReading(parent,raw,16,local);return;
   }
   if(sections.get(0).start>0)renderBoxReading(parent,raw.substring(0,sections.get(0).start),16,local);
   for(SideSection s:sections){final String scope=s.id;LinearLayout section=new LinearLayout(this);section.setOrientation(1);parent.addView(section);
    LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);section.addView(header,new LinearLayout.LayoutParams(-1,-2));
    LinearLayout label=new LinearLayout(this);label.setOrientation(1);header.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   renderBoxReading(label,raw.substring(s.start,s.headEnd),16,local);
+   boolean vocabulary=VOCABULARY_HEADING.matcher(raw.substring(s.start,s.headEnd)).find();if(vocabulary){TextView name=text(s.title,13);name.setTextColor(0xff216e4e);label.addView(name);}else renderBoxReading(label,raw.substring(s.start,s.headEnd),16,local);
    TextView badge=text("",11);badge.setGravity(Gravity.CENTER);badge.setPadding(0,0,0,0);badge.setTextColor(0xff47745d);badge.setBackground(floatingActionItem(false));header.addView(badge,new LinearLayout.LayoutParams(dp(34),dp(26)));
    Runnable refresh=()->{org.json.JSONObject current=matanEntries(book).optJSONObject(pos);int n=current==null?0:sideScopeCount(current,scope);badge.setText(n==0?"＋":"☷ "+n);badge.setContentDescription("Nota Sampingan "+s.title+", "+n+" catatan");};refresh.run();
    Runnable open=()->sideOpenScopeAt(book,pos,scope,refresh);badge.setOnClickListener(v->open.run());sideSectionTargets.put(section,open);
    String body=raw.substring(s.headEnd,s.end);if(body.startsWith("\r\n"))body=body.substring(2);else if(body.startsWith("\n"))body=body.substring(1);
-   renderBoxReading(section,body,16,local);
+   renderBoxReading(section,vocabulary?raw.substring(s.start,s.end):body,16,local);
   }
  }
  // The marginal notes travel with their owning block in the existing book JSON.
