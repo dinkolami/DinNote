@@ -6305,21 +6305,6 @@ public class MainActivity extends Activity {
     String line=value.subSequence(start,end).toString().trim();
     return line.equals(NoteBoxes.END)||line.equals("---TAMAT---");
    }
-   private void moveOutsideTrailingBox(){
-    if(tafsirEditor||getSelectionStart()!=getSelectionEnd())return;
-    Editable value=getText();int cursor=getSelectionStart();
-    for(NoteBoxes.Box box:NoteBoxes.parse(value.toString()).boxes){
-     if(!box.closed||cursor<box.bodyStart||cursor>=box.end)continue;
-     int last=box.bodyEnd;
-     while(last>box.bodyStart&&Character.isWhitespace(value.charAt(last-1)))last--;
-     if(cursor<=last)continue;
-     int outside=box.end;
-     if(outside>0&&value.charAt(outside-1)!='\n'){value.insert(outside,"\n");outside++;}
-     if(openBoxGap(outside))return;
-     if(outside==value.length()||value.charAt(outside)!='\n')value.insert(outside,"\n");
-     setSelection(outside);return;
-    }
-   }
    private int boxSpaceCaret(Editable value,int pos){
     if(!followsBoxEnd(value,pos)||pos>=value.length()||value.charAt(pos)!=' ')return pos;
     int next=pos+1;
@@ -6436,7 +6421,6 @@ public class MainActivity extends Activity {
    }
    @Override public boolean onKeyDown(int code,KeyEvent event){
     if(code==KeyEvent.KEYCODE_DEL&&deleteStructuredDivider())return true;
-    if(code==KeyEvent.KEYCODE_ENTER){moveOutsideTrailingBox();openBoxGap(getSelectionStart());}
     return super.onKeyDown(code,event);
    }
    @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info){
@@ -6444,11 +6428,11 @@ public class MainActivity extends Activity {
     if(base==null)return null;
     return new android.view.inputmethod.InputConnectionWrapper(base,false){
      @Override public boolean commitText(CharSequence text,int newCursorPosition){
-      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&text!=null&&text.length()>0){moveOutsideTrailingBox();openBoxGap(getSelectionStart());}
+      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&text!=null&&text.length()>0){openBoxGap(getSelectionStart());}
       return super.commitText(text,newCursorPosition);
      }
      @Override public boolean setComposingText(CharSequence text,int newCursorPosition){
-      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0&&text!=null&&text.length()>0){moveOutsideTrailingBox();openBoxGap(getSelectionStart());}
+      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0&&text!=null&&text.length()>0){openBoxGap(getSelectionStart());}
       return super.setComposingText(text,newCursorPosition);
      }
      @Override public boolean deleteSurroundingText(int before,int after){if(before==1&&after==0&&deleteStructuredDivider())return true;return super.deleteSurroundingText(before,after);}
