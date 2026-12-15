@@ -268,9 +268,24 @@ public class MainActivity extends Activity {
  int sideScopeCount(org.json.JSONObject block,String scope){int count=0;org.json.JSONArray n=sideNotes(block);for(int i=0;i<n.length();i++){org.json.JSONObject o=n.optJSONObject(i);if(o!=null&&scope.equals(o.optString("scope","")))count++;}return count;}
  String sideScopeTitle(org.json.JSONObject block,String scope){org.json.JSONObject o=sideSectionMeta(block).optJSONObject(sideIndex(sideSectionMeta(block),"id",scope));return o==null?"Subtopik":o.optString("title","Subtopik");}
  final WeakHashMap<View,Runnable> sideSectionTargets=new WeakHashMap<>();
+ static class InlineSideTarget{
+  final TextView view;final int offset;final String title;Runnable open;
+  InlineSideTarget(TextView v,int o,String t){view=v;offset=o;title=t;}
+ }
+ final WeakHashMap<View,ArrayList<InlineSideTarget>> inlineSideTargets=new WeakHashMap<>();
+ void collectInlineSideHeadings(View view,ArrayList<InlineSideTarget> out){
+  if(view instanceof TextView){TextView t=(TextView)view;CharSequence content=t.getText();if(content instanceof Spanned){Spanned sp=(Spanned)content;PagedLectureHeadingSpan[] headings=sp.getSpans(0,sp.length(),PagedLectureHeadingSpan.class);java.util.Arrays.sort(headings,(a,b)->Integer.compare(sp.getSpanStart(a),sp.getSpanStart(b)));for(PagedLectureHeadingSpan h:headings){int offset=sp.getSpanStart(h);if(offset>=0)out.add(new InlineSideTarget(t,offset,h.title));}}}
+  if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)collectInlineSideHeadings(group.getChildAt(i),out);}
+ }
  Runnable sideSectionAt(View parent,float x,float y){
   if(parent==null||!parent.isShown())return null;android.graphics.Rect bounds=new android.graphics.Rect();if(!parent.getGlobalVisibleRect(bounds)||!bounds.contains((int)x,(int)y))return null;
   if(parent instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)parent;for(int i=group.getChildCount()-1;i>=0;i--){Runnable r=sideSectionAt(group.getChildAt(i),x,y);if(r!=null)return r;}}
+  ArrayList<InlineSideTarget> inline=inlineSideTargets.get(parent);
+  if(inline!=null){
+   InlineSideTarget nearest=null;int nearestY=Integer.MIN_VALUE;
+   for(InlineSideTarget item:inline){TextView t=item.view;if(!t.isShown()||t.getLayout()==null)continue;int[] location=new int[2];t.getLocationOnScreen(location);int top=location[1]+t.getTotalPaddingTop()+t.getLayout().getLineTop(t.getLayout().getLineForOffset(item.offset));if(top<=y&&top>=nearestY){nearest=item;nearestY=top;}}
+   if(nearest!=null)return nearest.open;
+  }
   return sideSectionTargets.get(parent);
  }
  void sideOpenScopeAt(String book,int pos,String scope,Runnable refresh){
@@ -281,7 +296,7 @@ public class MainActivity extends Activity {
 
  // Index targets are the actual reading views, not a second copy of the book.
  static class InteractiveIndexEntry{
-  final int block;final String title,context;final boolean detail,heading;final View target;
+  final int block;final String title,context;final boolean detail,heading;final View target;int textOffset=-1;
   InteractiveIndexEntry(int b,String t,String context,boolean d,boolean h,View v){block=b;title=t;this.context=context;detail=d;heading=h;target=v;}
  }
  final ArrayList<InteractiveIndexEntry> interactiveIndex=new ArrayList<>();
@@ -296,7 +311,9 @@ public class MainActivity extends Activity {
   final Runnable jump=()->{
    if(sideBookScroll!=scroll||!scroll.isAttachedToWindow()||!entry.target.isShown()||!entry.target.isAttachedToWindow())return;
    View content=scroll.getChildAt(0);if(content==null)return;
-   int y=Math.max(0,matanScrollTop(entry.target,content)-dp(5));scroll.scrollTo(0,y);
+   int y=matanScrollTop(entry.target,content);
+   if(entry.textOffset>=0&&entry.target instanceof TextView){TextView t=(TextView)entry.target;if(t.getLayout()!=null)y+=t.getTotalPaddingTop()+t.getLayout().getLineTop(t.getLayout().getLineForOffset(Math.min(t.length(),entry.textOffset)));}
+   scroll.scrollTo(0,Math.max(0,y-dp(5)));
    prefs.edit().putInt("matan_last_"+book,entry.block).apply();
    recordMatanRead(book,entry.block,matanEntries(book).optJSONObject(entry.block),0);
   };
@@ -351,9 +368,19 @@ public class MainActivity extends Activity {
    for(int boundary:new int[]{s.start,s.headEnd}){java.util.regex.Matcher tags=java.util.regex.Pattern.compile("<(/?)(b|i|u|color|fsize|align)(?:=[^>]+)?>").matcher(raw);int depth=0;while(tags.find()&&tags.start()<boundary)depth+=tags.group(1).isEmpty()?1:-1;if(depth>0)complex=true;}
   }
   if(complex){
-   LinearLayout index=new LinearLayout(this);index.setOrientation(1);parent.addView(index);
-   for(SideSection s:sections){final String scope=s.id;final Runnable[] refresh={()->{}};Runnable open=()->sideOpenScopeAt(book,pos,scope,refresh[0]);TextView badge=sideRow(index,s.title+"  ·  "+sideScopeCount(block,scope)+"  ›",false,open);refresh[0]=()->{org.json.JSONObject current=matanEntries(book).optJSONObject(pos);badge.setText(s.title+"  ·  "+sideScopeCount(current,scope)+"  ›");};sideSectionTargets.put(badge,open);sideBookRefreshers.add(refresh[0]);addInteractiveIndex(pos,s.title,block.optString("title","Matan "+(pos+1)),detail,true,badge);sideScopeIndexTargets.put(pos+"|"+scope,interactiveIndex.get(interactiveIndex.size()-1));}
-   renderBoxReading(parent,raw,16,local);return;
+   // Preserve the structured box and bind existing headings, not duplicate rows.
+   renderBoxReading(parent,raw,16,local);
+   ArrayList<InlineSideTarget> headings=new ArrayList<>(),targets=new ArrayList<>();collectInlineSideHeadings(parent,headings);int cursor=0;
+   for(SideSection s:sections){final String scope=s.id;InlineSideTarget match=null;
+    for(int j=cursor;j<headings.size();j++){InlineSideTarget h=headings.get(j);if(normalizeCompareText(h.title).equals(normalizeCompareText(s.title))){match=h;cursor=j+1;break;}}
+    View target=match==null?parent:match.view;
+    addInteractiveIndex(pos,s.title,block.optString("title","Matan "+(pos+1)),detail,true,target);
+    InteractiveIndexEntry entry=interactiveIndex.get(interactiveIndex.size()-1);
+    if(match!=null){entry.textOffset=match.offset;match.open=()->sideOpenScopeAt(book,pos,scope,()->refreshSideBookIndicators(book));targets.add(match);}
+    sideScopeIndexTargets.put(pos+"|"+scope,entry);
+   }
+   if(!targets.isEmpty())inlineSideTargets.put(parent,targets);
+   return;
   }
   if(sections.get(0).start>0)renderBoxReading(parent,raw.substring(0,sections.get(0).start),16,local);
   for(SideSection s:sections){final String scope=s.id;LinearLayout section=new LinearLayout(this);section.setOrientation(1);parent.addView(section);addInteractiveIndex(pos,s.title,block.optString("title","Matan "+(pos+1)),detail,true,section);sideScopeIndexTargets.put(pos+"|"+scope,interactiveIndex.get(interactiveIndex.size()-1));
@@ -457,7 +484,7 @@ public class MainActivity extends Activity {
   Collections.sort(ordered,(x,y)->Boolean.compare(y.optBoolean("pinned"),x.optBoolean("pinned")));
   for(org.json.JSONObject item:ordered){SideRef ref=new SideRef(book,id,item.optString("id"),scope);TextView row=sideRow(p,(item.optBoolean("pinned")?"📌  ":"")+item.optString("title","Tanpa tajuk")+"  ›",false,()->{d.dismiss();sideRead(ref,refresh);});row.setOnLongClickListener(v->{d.dismiss();sideActions(ref,refresh);return true;});}
   if(ordered.isEmpty()){TextView empty=text("Belum ada catatan untuk bahagian ini.",13);empty.setPadding(dp(5),dp(4),dp(5),dp(7));p.addView(empty);}
-  if(scope.isEmpty()){org.json.JSONArray meta=sideSectionMeta(block);for(int j=0;j<meta.length();j++){org.json.JSONObject s=meta.optJSONObject(j);if(s==null)continue;String sectionId=s.optString("id");if(sectionId.isEmpty())continue;int count=sideScopeCount(block,sectionId);if(count==0)continue;sideRow(p,(s.optBoolean("active",true)?"Subtopik · ":"Arkib · ")+s.optString("title")+"  ·  "+count+"  ›",false,()->{d.dismiss();sideOpen(book,id,sectionId,refresh);});}}
+  if(scope.isEmpty()){org.json.JSONArray meta=sideSectionMeta(block);for(int j=0;j<meta.length();j++){org.json.JSONObject s=meta.optJSONObject(j);if(s==null)continue;String sectionId=s.optString("id");if(sectionId.isEmpty())continue;int count=sideScopeCount(block,sectionId);if(count==0&&!s.optBoolean("active",true))continue;sideRow(p,(s.optBoolean("active",true)?"Subtopik · ":"Arkib · ")+s.optString("title")+(count>0?"  ·  "+count:"")+"  ›",false,()->{d.dismiss();sideOpen(book,id,sectionId,refresh);});}}
   TextView add=sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,scope,refresh);});add.setMinHeight(dp(36));add.setGravity(Gravity.CENTER);sideShow(d);
  }
  void sideName(String book,String blockId,String noteId,String scope,Runnable refresh){sideName(book,blockId,noteId,scope,refresh,()->sideOpen(book,blockId,scope,refresh));}
@@ -717,7 +744,7 @@ public class MainActivity extends Activity {
  final SideRef reopen=sideReturn!=null&&key.equals(sideReturn.book)?sideReturn:null;sideReturn=null;
  final SideRef sourceJump=globalSideJump!=null&&key.equals(globalSideJump.book)?globalSideJump:null;globalSideJump=null;
  final CrossVisit returnCross=crossRestore!=null&&key.equals(crossRestore.from)?crossRestore:null;crossRestore=null;
- final int restoreY=sideReturnY,restoreWidth=sideReturnWidth;sideBookExpanded.clear();sideBookRefreshers.clear();interactiveIndex.clear();interactiveExpand.clear();sideScopeIndexTargets.clear();if(reopen!=null)sideBookExpanded.addAll(sideReturnExpanded);if(returnCross!=null)sideBookExpanded.addAll(returnCross.expanded);sideReturnExpanded.clear();
+ final int restoreY=sideReturnY,restoreWidth=sideReturnWidth;sideBookExpanded.clear();sideBookRefreshers.clear();interactiveIndex.clear();interactiveExpand.clear();sideScopeIndexTargets.clear();inlineSideTargets.clear();if(reopen!=null)sideBookExpanded.addAll(sideReturnExpanded);if(returnCross!=null)sideBookExpanded.addAll(returnCross.expanded);sideReturnExpanded.clear();
  stopAutoReading();editor=null;selected=null;readerScroll=null;base("Maktabah");tafsirPageActive=true;tafsirPageBack=()->leaveMatanIndex();
  org.json.JSONArray entries=matanEntries(key);
  if(sourceJump!=null&&!sourceJump.scope.isEmpty()){org.json.JSONObject block=entries.optJSONObject(index);if(block!=null){org.json.JSONArray meta=sideSectionMeta(block);org.json.JSONObject section=meta.optJSONObject(sideIndex(meta,"id",sourceJump.scope));if(section!=null&&section.optBoolean("active",true)&&"detail".equals(section.optString("field")))sideBookExpanded.add(index);}}
