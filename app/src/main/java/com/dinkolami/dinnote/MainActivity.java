@@ -6251,6 +6251,8 @@ public class MainActivity extends Activity {
   final boolean tafsirEditor=isTafsirVerseKey(key);
   class NoteEditText extends EditText{
    private boolean revealAfterResize;
+   private float boxTapDownX,boxTapDownY;
+   private boolean boxTapMoved;
    private final android.graphics.Paint caretPaint=new android.graphics.Paint(3);
    private final Runnable refreshCursorUi=()->{
     if(editor!=this)return;
@@ -6480,21 +6482,48 @@ public class MainActivity extends Activity {
     if(bottom-top<dp(3))return;
     canvas.drawLine(x,top+dp(1),x,bottom-dp(1),caretPaint);
    }
+   // Locate a real separator by marker offsets, even if its layout span is stale.
+   // The hit band is at least 20dp high; it does not change paragraph height.
+   private int compactBoxTapOffset(android.text.Layout layout,Editable value,int y){
+    int best=-1;float bestDistance=Float.MAX_VALUE;
+    for(java.util.regex.Pattern pattern:new java.util.regex.Pattern[]{COMPACT_READER_BOX_GAP,ADJACENT_EDITOR_BOXES}){
+     java.util.regex.Matcher m=pattern.matcher(value);
+     while(m.find()){
+      boolean existing=pattern==COMPACT_READER_BOX_GAP;
+      int offset=existing?m.start(1):m.end();
+      int line=layout.getLineForOffset(offset);
+      float top=layout.getLineTop(line),bottom=existing?layout.getLineBottom(line):top;
+      float center=(top+bottom)/2f;
+      float half=Math.max(dp(10),(bottom-top)/2f);
+      float distance=Math.abs(y-center);
+      if(distance<=half&&distance<bestDistance){best=offset;bestDistance=distance;}
+     }
+    }
+    return best;
+   }
    @Override public boolean onTouchEvent(android.view.MotionEvent event){
+    int action=event.getActionMasked();
+    if(action==android.view.MotionEvent.ACTION_DOWN){boxTapDownX=event.getX();boxTapDownY=event.getY();boxTapMoved=false;}
+    else if(action==android.view.MotionEvent.ACTION_MOVE||action==android.view.MotionEvent.ACTION_UP){
+     int slop=android.view.ViewConfiguration.get(MainActivity.this).getScaledTouchSlop();
+     if(Math.abs(event.getX()-boxTapDownX)>slop||Math.abs(event.getY()-boxTapDownY)>slop)boxTapMoved=true;
+    }else if(action==android.view.MotionEvent.ACTION_CANCEL||action==android.view.MotionEvent.ACTION_POINTER_DOWN)boxTapMoved=true;
+    android.text.Layout beforeLayout=getLayout();
+    int gapTap=-1;
+    if(!tafsirEditor&&action==android.view.MotionEvent.ACTION_UP&&!boxTapMoved&&event.getEventTime()-event.getDownTime()<android.view.ViewConfiguration.getLongPressTimeout()&&beforeLayout!=null){
+     gapTap=compactBoxTapOffset(beforeLayout,getText(),(int)(event.getY()-getTotalPaddingTop()+getScrollY()));
+    }
     boolean handled=super.onTouchEvent(event);
-    if(!tafsirEditor&&event.getActionMasked()==android.view.MotionEvent.ACTION_UP&&getSelectionStart()==getSelectionEnd()){
+    if(gapTap>=0&&gapTap<=length()&&getSelectionStart()==getSelectionEnd()){
+     requestFocus();
+     if(!openBoxGap(gapTap))setSelection(gapTap);
+     scheduleCursorUi();invalidate();return true;
+    }
+    if(!tafsirEditor&&action==android.view.MotionEvent.ACTION_UP&&!boxTapMoved&&event.getEventTime()-event.getDownTime()<android.view.ViewConfiguration.getLongPressTimeout()&&getSelectionStart()==getSelectionEnd()){
      android.text.Layout layout=getLayout();
      if(layout!=null){
       Editable value=getText();
       int y=(int)(event.getY()-getTotalPaddingTop()+getScrollY());
-      // Resolve a tap on the compact real paragraph before the hidden box markers.
-      int hitLine=layout.getLineForVertical(y);
-      for(EditorBoxGapSpan gap:value.getSpans(layout.getLineStart(hitLine),layout.getLineEnd(hitLine),EditorBoxGapSpan.class)){
-       int a=value.getSpanStart(gap),b=value.getSpanEnd(gap);
-       if(a>=0&&b>a&&layout.getLineForOffset(a)==hitLine&&y>=layout.getLineTop(hitLine)&&y<layout.getLineBottom(hitLine)){
-        setSelection(a);return handled;
-       }
-      }
       for(BoxMarkerSpan marker:value.getSpans(0,value.length(),BoxMarkerSpan.class)){
        int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
        if(a<0||b<a||!(NoteBoxes.END.contentEquals(value.subSequence(a,b))||value.subSequence(a,b).toString().trim().equals("---TAMAT---")))continue;
