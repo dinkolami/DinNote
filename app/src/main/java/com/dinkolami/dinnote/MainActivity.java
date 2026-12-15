@@ -277,6 +277,64 @@ public class MainActivity extends Activity {
   if(id.isEmpty()){try{id=java.util.UUID.randomUUID().toString();b.put("side_block_id",id);if(!prefs.edit().putString(book,a.toString()).commit())return;}catch(org.json.JSONException e){return;}}
   sideOpen(book,id,scope,refresh);
  }
+
+ // Index targets are the actual reading views, not a second copy of the book.
+ static class InteractiveIndexEntry{
+  final int block;final String title,context;final boolean detail,heading;final View target;
+  InteractiveIndexEntry(int b,String t,String context,boolean d,boolean h,View v){block=b;title=t;this.context=context;detail=d;heading=h;target=v;}
+ }
+ final ArrayList<InteractiveIndexEntry> interactiveIndex=new ArrayList<>();
+ final HashMap<Integer,Runnable> interactiveExpand=new HashMap<>();
+ void addInteractiveIndex(int pos,String title,String context,boolean detail,boolean heading,View target){
+  interactiveIndex.add(new InteractiveIndexEntry(pos,title,context,detail,heading,target));
+ }
+ void jumpInteractiveIndex(String book,InteractiveIndexEntry entry){
+  final ScrollView scroll=sideBookScroll;
+  if(scroll==null||!book.equals(sideBookKey)||!scroll.isAttachedToWindow())return;
+  if(entry.detail){Runnable expand=interactiveExpand.get(entry.block);if(expand!=null)expand.run();}
+  final Runnable jump=()->{
+   if(sideBookScroll!=scroll||!scroll.isAttachedToWindow()||!entry.target.isShown()||!entry.target.isAttachedToWindow())return;
+   View content=scroll.getChildAt(0);if(content==null)return;
+   int y=Math.max(0,matanScrollTop(entry.target,content)-dp(5));scroll.scrollTo(0,y);
+   prefs.edit().putInt("matan_last_"+book,entry.block).apply();
+   recordMatanRead(book,entry.block,matanEntries(book).optJSONObject(entry.block),0);
+  };
+  if(scroll.isLayoutRequested()||entry.target.isLayoutRequested()){
+   scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
+    @Override public void onGlobalLayout(){if(scroll.getViewTreeObserver().isAlive())scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);scroll.post(jump);}
+   });scroll.requestLayout();
+  }else scroll.post(jump);
+ }
+ void showInteractiveIndex(String book){
+  if(!book.equals(sideBookKey)||sideBookScroll==null||!sideBookScroll.isAttachedToWindow())return;
+  final ArrayList<InteractiveIndexEntry> snapshot=new ArrayList<>(interactiveIndex);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));
+  TextView title=text("☷  Indeks Kitab",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(5),dp(4),dp(5),dp(4));panel.addView(title);
+  TextView info=text("",12);info.setTextColor(0xff68766d);info.setPadding(dp(5),0,dp(5),dp(5));panel.addView(info);
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik…");search.setPadding(dp(10),dp(5),dp(10),dp(5));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
+  ScrollView listScroll=new ScrollView(this);LinearLayout results=new LinearLayout(this);results.setOrientation(1);results.setPadding(0,dp(5),0,0);listScroll.addView(results,new ScrollView.LayoutParams(-1,-2));
+  int height=Math.min(dp(420),Math.round(getResources().getDisplayMetrics().heightPixels*0.48f));panel.addView(listScroll,new LinearLayout.LayoutParams(-1,height));
+  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+  Runnable render=()->{
+   results.removeAllViews();String query=normalizeCompareText(search.getText().toString()).toLowerCase(java.util.Locale.ROOT);int count=0;
+   for(InteractiveIndexEntry entry:snapshot){
+    String hay=normalizeCompareText(entry.title+" "+entry.context+(entry.detail?" Huraian":"")).toLowerCase(java.util.Locale.ROOT);
+    if(!query.isEmpty()&&!hay.contains(query))continue;count++;
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(5),dp(6),dp(5));row.setBackground(floatingActionItem(false));
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(entry.heading?dp(12):0,0,0,dp(3));results.addView(row,lp);
+    TextView number=text(entry.heading?(entry.detail?"↳":"·"):String.format(java.util.Locale.US,"%02d",entry.block+1),13);number.setPadding(0,0,0,0);number.setGravity(Gravity.CENTER);row.addView(number,new LinearLayout.LayoutParams(dp(28),-2));
+    LinearLayout words=new LinearLayout(this);words.setOrientation(1);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+    TextView label=text(entry.title,14);label.setPadding(dp(4),0,dp(3),0);label.setTextColor(0xff216e4e);if(!entry.heading)label.setTypeface(null,android.graphics.Typeface.BOLD);words.addView(label);
+    if(entry.heading&&(!query.isEmpty()||entry.detail)){TextView context=text(entry.context+(entry.detail?" · Huraian":""),11);context.setTextColor(0xff68766d);context.setPadding(dp(4),dp(2),0,0);words.addView(context);}
+    TextView arrow=text("›",18);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);row.addView(arrow,new LinearLayout.LayoutParams(dp(22),-2));row.setMinimumHeight(dp(40));applyTouchFeedback(row);
+    row.setOnClickListener(v->{android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(imm!=null)imm.hideSoftInputFromWindow(search.getWindowToken(),0);dialog.dismiss();jumpInteractiveIndex(book,entry);});
+   }
+   info.setText(count+" daripada "+snapshot.size()+" tajuk");
+   if(count==0){TextView empty=text("Tiada tajuk sepadan.",13);results.addView(empty);}listScroll.scrollTo(0,0);
+  };
+  search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int n,int after){}public void onTextChanged(CharSequence s,int a,int before,int n){render.run();}public void afterTextChanged(Editable e){}});
+  panel.setFocusableInTouchMode(true);panel.requestFocus();render.run();dialog.show();Window w=dialog.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);}
+ }
  void renderSideSections(LinearLayout parent,String book,int pos,boolean detail,String raw,String local){
   ArrayList<SideSection> sections=sideSections(raw);if(sections.isEmpty()){renderBoxReading(parent,raw,16,local);return;}
   org.json.JSONArray all=matanEntries(book);org.json.JSONObject block=all.optJSONObject(pos);if(block==null){renderBoxReading(parent,raw,16,local);return;}
@@ -293,11 +351,11 @@ public class MainActivity extends Activity {
   }
   if(complex){
    LinearLayout index=new LinearLayout(this);index.setOrientation(1);parent.addView(index);
-   for(SideSection s:sections){final String scope=s.id;final Runnable[] refresh={()->{}};Runnable open=()->sideOpenScopeAt(book,pos,scope,refresh[0]);TextView badge=sideRow(index,s.title+"  ·  "+sideScopeCount(block,scope)+"  ›",false,open);refresh[0]=()->{org.json.JSONObject current=matanEntries(book).optJSONObject(pos);badge.setText(s.title+"  ·  "+sideScopeCount(current,scope)+"  ›");};sideSectionTargets.put(badge,open);}
+   for(SideSection s:sections){final String scope=s.id;final Runnable[] refresh={()->{}};Runnable open=()->sideOpenScopeAt(book,pos,scope,refresh[0]);TextView badge=sideRow(index,s.title+"  ·  "+sideScopeCount(block,scope)+"  ›",false,open);refresh[0]=()->{org.json.JSONObject current=matanEntries(book).optJSONObject(pos);badge.setText(s.title+"  ·  "+sideScopeCount(current,scope)+"  ›");};sideSectionTargets.put(badge,open);sideBookRefreshers.add(refresh[0]);addInteractiveIndex(pos,s.title,block.optString("title","Matan "+(pos+1)),detail,true,badge);}
    renderBoxReading(parent,raw,16,local);return;
   }
   if(sections.get(0).start>0)renderBoxReading(parent,raw.substring(0,sections.get(0).start),16,local);
-  for(SideSection s:sections){final String scope=s.id;LinearLayout section=new LinearLayout(this);section.setOrientation(1);parent.addView(section);
+  for(SideSection s:sections){final String scope=s.id;LinearLayout section=new LinearLayout(this);section.setOrientation(1);parent.addView(section);addInteractiveIndex(pos,s.title,block.optString("title","Matan "+(pos+1)),detail,true,section);
    LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);section.addView(header,new LinearLayout.LayoutParams(-1,-2));
    LinearLayout label=new LinearLayout(this);label.setOrientation(1);header.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    boolean vocabulary=VOCABULARY_HEADING.matcher(raw.substring(s.start,s.headEnd)).find();if(vocabulary){TextView name=text(s.title,13);name.setTextColor(0xff216e4e);label.addView(name);}else renderBoxReading(label,raw.substring(s.start,s.headEnd),16,local);
@@ -487,7 +545,7 @@ public class MainActivity extends Activity {
  }
  void showScrollMatan(String key,int index){
  final SideRef reopen=sideReturn!=null&&key.equals(sideReturn.book)?sideReturn:null;sideReturn=null;
- final int restoreY=sideReturnY,restoreWidth=sideReturnWidth;sideBookExpanded.clear();sideBookRefreshers.clear();if(reopen!=null)sideBookExpanded.addAll(sideReturnExpanded);sideReturnExpanded.clear();
+ final int restoreY=sideReturnY,restoreWidth=sideReturnWidth;sideBookExpanded.clear();sideBookRefreshers.clear();interactiveIndex.clear();interactiveExpand.clear();if(reopen!=null)sideBookExpanded.addAll(sideReturnExpanded);sideReturnExpanded.clear();
  stopAutoReading();editor=null;selected=null;readerScroll=null;base("Maktabah");tafsirPageActive=true;tafsirPageBack=()->leaveMatanIndex();
  org.json.JSONArray entries=matanEntries(key);
  String savedTitle=prefs.getString("scroll_title_"+key,"").trim();
@@ -505,11 +563,12 @@ public class MainActivity extends Activity {
  View left=new View(this);left.setBackgroundColor(0xffb6c8bc);bar.addView(left,new LinearLayout.LayoutParams(0,dp(1),1));
  TextView heading=text(prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"Tajuk")),14);heading.setTextColor(0xff216e4e);heading.setGravity(Gravity.CENTER);heading.setPadding(dp(12),dp(5),dp(12),dp(5));heading.setBackground(rounded(0xfff6f9f3,0xffb6c8bc,8));bar.addView(heading);
  View right=new View(this);right.setBackgroundColor(0xffb6c8bc);bar.addView(right,new LinearLayout.LayoutParams(0,dp(1),1));
+ TextView indexButton=text("☷",21);indexButton.setGravity(Gravity.CENTER);indexButton.setPadding(0,0,0,0);indexButton.setContentDescription("Indeks Pintar Kitab");indexButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams indexParams=new LinearLayout.LayoutParams(dp(34),dp(32));indexParams.leftMargin=dp(5);bar.addView(indexButton,indexParams);applyTouchFeedback(indexButton);indexButton.setOnClickListener(v->showInteractiveIndex(key));
  final long[] titleTap={0};heading.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(titleTap[0]>0&&now-titleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){titleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setText(heading.getText());new AlertDialog.Builder(this).setTitle("Tukar nama tajuk").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{String value=name.getText().toString().trim();prefs.edit().putString("scroll_title_"+key,value.isEmpty()?"Tajuk":value).putString("title_"+key,value.isEmpty()?"Tajuk":value).apply();showMatanBook(key,index);}).show();}else titleTap[0]=now;});
  ScrollView scroll=new ScrollView(this);sideBookScroll=scroll;sideBookKey=key;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);
  if(entries.length()==0){action("+ Tambah matan",list,()->insertScrollMatan(key,0));return;}
  java.util.ArrayList<View> cards=new java.util.ArrayList<>();
- for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;final Runnable[] sideRefresh={()->{}};LinearLayout card=new SideSwipe(true,()->sideOpenAt(key,pos,sideRefresh[0]));card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));card.setBackground(rounded(0xfffcfdfa,0xffdce5dc,10));applyOuterFlare(card,10);cards.add(card);
+ for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;final Runnable[] sideRefresh={()->{}};LinearLayout card=new SideSwipe(true,()->sideOpenAt(key,pos,sideRefresh[0]));card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));card.setBackground(rounded(0xfffcfdfa,0xffdce5dc,10));applyOuterFlare(card,10);cards.add(card);String indexTitle=item.optString("title").trim();if(indexTitle.isEmpty())indexTitle="Matan "+(pos+1);addInteractiveIndex(pos,indexTitle,indexTitle,false,false,card);
  LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);card.addView(tools);TextView serial=text(String.format(java.util.Locale.US,"%02d",i+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(green?0xff47745d:0xff92743b);serial.setPadding(0,0,dp(6),0);tools.addView(serial);TextView title=text(item.optString("title").trim().isEmpty()?"+ Tajuk":item.optString("title"),12);title.setTextColor(item.optString("title").trim().isEmpty()?0xffa0aaa3:0xff748078);title.setMinHeight(dp(32));title.setGravity(Gravity.CENTER_VERTICAL);tools.addView(title,new LinearLayout.LayoutParams(0,-2,1));
  TextView sideBadge=text("",11);sideBadge.setGravity(Gravity.CENTER);sideBadge.setTextColor(0xff47745d);sideBadge.setPadding(0,0,0,0);sideBadge.setBackground(floatingActionItem(false));tools.addView(sideBadge,new LinearLayout.LayoutParams(dp(32),dp(26)));sideRefresh[0]=()->{int count=sideScopeCount(matanEntries(key).optJSONObject(pos),"");sideBadge.setText(count==0?"＋":"☷ "+count);sideBadge.setContentDescription("Nota Sampingan, "+count+" catatan");};sideRefresh[0].run();sideBookRefreshers.add(sideRefresh[0]);sideBadge.setOnClickListener(v->sideOpenAt(key,pos,sideRefresh[0]));
  final long[] itemTitleTap={0};title.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(itemTitleTap[0]>0&&now-itemTitleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){itemTitleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Tajuk (pilihan)");name.setText(item.optString("title"));new AlertDialog.Builder(this).setTitle("Tajuk matan").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{org.json.JSONArray latest=matanEntries(key);org.json.JSONObject target=latest.optJSONObject(pos);if(target==null)return;try{String value=name.getText().toString().trim();target.put("title",value);if(prefs.edit().putString(key,latest.toString()).commit()){item.put("title",value);title.setText(value.isEmpty()?"+ Tajuk":value);title.setTextColor(value.isEmpty()?0xffa0aaa3:0xff748078);recordMatanRead(key,pos,target,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException ignored){}}).show();}else itemTitleTap[0]=now;});
@@ -519,7 +578,7 @@ public class MainActivity extends Activity {
  View accent=new View(this);accent.setBackgroundColor(green?0xfffd8c73:0xff00b0ff);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));card.addView(accent,ap);
  LinearLayout main=new LinearLayout(this);main.setOrientation(1);card.addView(main);collectionSource=key;renderSideSections(main,key,pos,false,scrollMatanValue(item,false),scrollMatanKey(key,pos,false));
  compactScrollMatanEdges(main);
- LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);card.addView(detail);String explanation=scrollMatanValue(item,true);if(!explanation.trim().isEmpty()){detail.setPadding(0,dp(6),0,0);renderSideSections(detail,key,pos,true,explanation,scrollMatanKey(key,pos,true));compactScrollMatanEdges(detail);}boolean expanded=sideBookExpanded.contains(pos);detail.setVisibility(expanded?View.VISIBLE:View.GONE);toggle.setSelected(expanded);toggle.setContentDescription(expanded?"Tutup huraian":"Buka huraian");toggle.setOnClickListener(v->{boolean open=detail.getVisibility()!=View.VISIBLE;if(open)sideBookExpanded.add(pos);else sideBookExpanded.remove(pos);detail.setVisibility(open?View.VISIBLE:View.GONE);toggle.setSelected(open);toggle.invalidate();toggle.setContentDescription(open?"Tutup huraian":"Buka huraian");});
+ LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);card.addView(detail);String explanation=scrollMatanValue(item,true);if(!explanation.trim().isEmpty()){detail.setPadding(0,dp(6),0,0);renderSideSections(detail,key,pos,true,explanation,scrollMatanKey(key,pos,true));compactScrollMatanEdges(detail);}boolean expanded=sideBookExpanded.contains(pos);detail.setVisibility(expanded?View.VISIBLE:View.GONE);toggle.setSelected(expanded);toggle.setContentDescription(expanded?"Tutup huraian":"Buka huraian");interactiveExpand.put(pos,()->{if(detail.getVisibility()!=View.VISIBLE)toggle.performClick();});toggle.setOnClickListener(v->{boolean open=detail.getVisibility()!=View.VISIBLE;if(open)sideBookExpanded.add(pos);else sideBookExpanded.remove(pos);detail.setVisibility(open?View.VISIBLE:View.GONE);toggle.setSelected(open);toggle.invalidate();toggle.setContentDescription(open?"Tutup huraian":"Buka huraian");});
  }
  final int[] visible={opened};scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(cards.isEmpty())return;int pos=0;for(int n=0;n<cards.size();n++){if(matanScrollTop(cards.get(n),list)>y+dp(12))break;pos=n;}if(pos!=visible[0]){visible[0]=pos;prefs.edit().putInt("matan_last_"+key,pos).apply();recordMatanRead(key,pos,entries.optJSONObject(pos),0);}});
  final boolean[] reopened={false};final int[] cols={0};list.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int c=r-l>=dp(440)?2:1;if(c==cols[0])return;cols[0]=c;list.post(()->{if(!list.isAttachedToWindow())return;for(View card:cards){if(card.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)card.getParent()).removeView(card);}list.removeAllViews();LinearLayout row=null;for(int i=0;i<cards.size();i++){View card=cards.get(i);if(c==1){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);list.addView(card,lp);}else{if(i%2==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);list.addView(row);}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),dp(8));row.addView(card,lp);if(i==cards.size()-1&&i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));}}if(reopen!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;if(restoreWidth>0&&Math.abs(scroll.getWidth()-restoreWidth)<dp(16))scroll.scrollTo(0,restoreY);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));scroll.post(()->{if(scroll.isAttachedToWindow()&&sideBookScroll==scroll&&editor==null&&sideRecord(reopen)!=null)sideRead(reopen,()->refreshSideBookIndicators(key));});}});list.requestLayout();}else if(index>0&&index<cards.size())scroll.post(()->scroll.scrollTo(0,matanScrollTop(cards.get(index),list)));});});
