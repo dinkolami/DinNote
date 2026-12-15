@@ -4452,6 +4452,12 @@ public class MainActivity extends Activity {
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[vocabularyIndex+1]=labels[vocabularyIndex];icons[vocabularyIndex+1]=icons[vocabularyIndex];descriptions[vocabularyIndex+1]=descriptions[vocabularyIndex];
   labels[vocabularyIndex]="Huraian";icons[vocabularyIndex]="▥";descriptions[vocabularyIndex]="Dua kolum atau kad";
+  final int convertIndex=!book?labels.length-1:-1;
+  if(convertIndex>=0){
+   int n=labels.length;labels=java.util.Arrays.copyOf(labels,n+1);icons=java.util.Arrays.copyOf(icons,n+1);descriptions=java.util.Arrays.copyOf(descriptions,n+1);
+   labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
+   labels[convertIndex]="Tukar ke Kitab Interaktif";icons[convertIndex]="▤";descriptions[convertIndex]="Cipta kitab baharu tanpa mengubah nota asal";
+  }
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(dp(12),dp(8),dp(12),dp(10));scroll.addView(panel);
@@ -4484,6 +4490,7 @@ public class MainActivity extends Activity {
     dialog[0].dismiss();
     if(option==crossIndex){showCrossLinks(key);}
     else if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Huraian").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==convertIndex)showNoteToInteractiveBook(key);
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
     else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
     else if(option==bgColorIndex){int current=Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
@@ -4525,7 +4532,7 @@ public class MainActivity extends Activity {
    else if(j==3||j==contentsIndex||name.equals("Indeks Kitab"))group=1;
    else if(j==hafazanIndex||name.startsWith("Nota Tepi")||name.startsWith("Catatan Kaki")||name.startsWith("Penanda"))group=2;
    else if(j==2||j==4)group=4;
-   else if(j==transferIndex||j==transferIndex+1||name.equals("Eksport PDF"))group=5;
+   else if(j==transferIndex||j==transferIndex+1||j==convertIndex||name.equals("Eksport PDF"))group=5;
    groups.get(group).add(j);
   }
   final String[] actionLabels=labels;
@@ -5600,6 +5607,71 @@ public class MainActivity extends Activity {
    collectionTouchText=null;
   }
   return handled;
+ }
+ // Convert by copying raw content into the standard interactive-book schema.
+ org.json.JSONObject convertedMatan(String title,String raw)throws org.json.JSONException{
+  org.json.JSONObject item=new org.json.JSONObject();item.put("title",title);item.put("scroll_main",raw);item.put("scroll_detail","");return item;
+ }
+ org.json.JSONArray noteConversionEntries(String raw,String title,boolean split)throws org.json.JSONException{
+  org.json.JSONArray result=new org.json.JSONArray();
+  if(!split){result.put(convertedMatan(title,raw));return result;}
+  ArrayList<SideSection> boundaries=new ArrayList<>();ArrayList<SideSection> candidates=sideSections(raw);
+  int candidate=0,offset=0,boxes=0,rich=0;boolean fence=false,section=false,vocabulary=false;
+  java.util.regex.Pattern tags=java.util.regex.Pattern.compile("<(/?)(?:b|i|u|color|fsize|align)(?:=[^>]+)?>",java.util.regex.Pattern.CASE_INSENSITIVE);
+  for(String line:raw.split("\\n",-1)){
+   while(candidate<candidates.size()&&candidates.get(candidate).start<offset)candidate++;
+   if(candidate<candidates.size()&&candidates.get(candidate).start==offset&&!fence&&boxes==0&&!section&&!vocabulary&&rich==0)boundaries.add(candidates.get(candidate));
+   String plain=line.replaceAll("</?[biu]>|\\*","").trim().toUpperCase(java.util.Locale.ROOT);
+   if(plain.startsWith("\u0060\u0060\u0060")){fence=!fence;}
+   else if(!fence){
+    if(plain.equals("---KOTAKTAMAT---"))boxes=Math.max(0,boxes-1);
+    else if(plain.matches("---KOTAK(?:PETIKAN)?(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)---"))boxes++;
+    else if(plain.equals("---TAMAT---"))section=false;
+    else if(plain.matches("---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---"))section=true;
+    else if(plain.matches("---(?:SYARAHKALIMAH|HURAIAN)---"))vocabulary=true;
+    else if(plain.matches("---(?:HURAIANTAMAT|TAMATSYARAHKALIMAH)---"))vocabulary=false;
+    java.util.regex.Matcher t=tags.matcher(line);while(t.find())rich=Math.max(0,rich+(t.group(1).isEmpty()?1:-1));
+   }
+   offset+=line.length()+1;
+  }
+  if(boundaries.isEmpty()){result.put(convertedMatan(title,raw));return result;}
+  int first=boundaries.get(0).start;
+  boolean preface=!raw.substring(0,first).trim().isEmpty();
+  if(preface)result.put(convertedMatan("Muqaddimah",raw.substring(0,first)));
+  for(int i=0;i<boundaries.size();i++){
+   SideSection heading=boundaries.get(i);int start=i==0&&!preface?0:heading.start;int end=i+1<boundaries.size()?boundaries.get(i+1).start:raw.length();
+   // Keep the original ## line and formatting, so the source is losslessly recoverable.
+   result.put(convertedMatan(heading.title,raw.substring(start,end)));
+  }
+  return result;
+ }
+ void showNoteToInteractiveBook(String key){
+  if(key==null||!key.startsWith("n_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
+  final String raw=prefs.getString(key,"");String existing=prefs.getString("title_"+key,"").trim();final String title=existing.isEmpty()?"Tanpa tajuk":existing;
+  if(raw.trim().isEmpty()){Toast.makeText(this,"Nota masih kosong",Toast.LENGTH_SHORT).show();return;}
+  try{
+   final org.json.JSONArray single=noteConversionEntries(raw,title,false),multiple=noteConversionEntries(raw,title,true);
+   LinearLayout panel=sidePanel("Tukar ke Kitab Interaktif",title+" · Nota asal dikekalkan");
+   Dialog dialog=sideDialog(panel);
+   sideRow(panel,"Jadikan satu matan",false,()->{dialog.dismiss();chooseConvertedBookBoard(key,raw,title,single);});
+   sideRow(panel,"Pecahkan mengikut tajuk ## · "+multiple.length()+" matan",false,()->{dialog.dismiss();chooseConvertedBookBoard(key,raw,title,multiple);});
+   TextView note=text("Tajuk dalam kotak berformat kekal sebagai subtopik.",12);note.setPadding(dp(5),dp(2),dp(5),dp(3));note.setTextColor(0xff68766d);panel.addView(note);sideShow(dialog);
+  }catch(org.json.JSONException e){Toast.makeText(this,"Gagal menyediakan penukaran",Toast.LENGTH_LONG).show();}
+ }
+ void chooseConvertedBookBoard(String source,String raw,String title,org.json.JSONArray entries){
+  ArrayList<String> boards=new ArrayList<>();boards.add("Kitab-Kitab");boards.add("Tanpa kategori");
+  for(String value:prefs.getString("categories_m","").split("\\|")){String board=value.trim();if(!board.isEmpty()&&!board.equals("Semua")&&!boards.contains(board))boards.add(board);}
+  new AlertDialog.Builder(this).setTitle("Pilih Board Maktabah").setItems(boards.toArray(new String[0]),(d,i)->{
+   String board=boards.get(i);
+   new AlertDialog.Builder(this).setTitle("Cipta Kitab Interaktif").setMessage(title+"\n"+board+" · "+entries.length()+" matan\n\nNota asal tidak dipadam.").setNegativeButton("Batal",null).setPositiveButton("Cipta",(confirm,w)->{
+    if(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)||!raw.equals(prefs.getString(source,""))){Toast.makeText(this,"Nota asal berubah. Sila mulakan penukaran semula.",Toast.LENGTH_LONG).show();return;}
+    stopAutoReading();saveReaderPosition(source);
+    String key="m_"+java.util.UUID.randomUUID().toString();long now=System.currentTimeMillis();
+    boolean saved=prefs.edit().putString(key,entries.toString()).putString("title_"+key,title).putString("scroll_title_"+key,title).putBoolean("matan_scroll_"+key,true).putString("cat_"+key,board).putString("book_author_"+key,"").putString("book_template_"+key,"matan-v1").putLong("created_"+key,now).putLong("updated_"+key,now).commit();
+    if(saved){selected=null;readerScroll=null;maktabah=true;sectionOpen=true;categoryFilter=board;Toast.makeText(this,"Kitab Interaktif berjaya dicipta",Toast.LENGTH_SHORT).show();showMatanBook(key,0);}
+    else Toast.makeText(this,"Gagal menyimpan kitab",Toast.LENGTH_LONG).show();
+   }).show();
+  }).setNegativeButton("Batal",null).show();
  }
  void transferPosting(String sourceKey,boolean move){
   if(sourceKey==null||!prefs.contains(sourceKey))return;
