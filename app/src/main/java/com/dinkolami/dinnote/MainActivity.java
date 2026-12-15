@@ -3457,6 +3457,9 @@ public class MainActivity extends Activity {
  }
  android.text.SpannableStringBuilder readerLabelText(String source,boolean keepLastLineDescent){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
+  // Keep the first structural editor gap compact in readers without deleting text or changing offsets.
+  java.util.regex.Matcher boxGap=COMPACT_READER_BOX_GAP.matcher(out);
+  while(boxGap.find())out.setSpan(new BoxExitGapSpan(),boxGap.start(1),boxGap.end(1),33);
   // Text-only fallback (pagination/selection): display the title, not its control markers.
   java.util.regex.Matcher vocabularyMarkers=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH)---[ \\t]*(?:\\r?\\n|$)").matcher(out.toString());
   java.util.ArrayList<int[]> vocabularyRanges=new java.util.ArrayList<>();
@@ -6430,6 +6433,7 @@ public class MainActivity extends Activity {
         int start=Math.max(0,Math.min(getSelectionStart(),getSelectionEnd()));
         int end=Math.max(start,Math.max(getSelectionStart(),getSelectionEnd()));
         start=Math.min(start,length());end=Math.min(end,length());
+        if(start==end&&!tafsirEditor)openBoxGap(start);
         getText().replace(start,end,clean);
         setSelection(Math.max(0,Math.min(length(),start+clean.length())));
         if(!tafsirEditor){post(()->{if(editor==this&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0){refreshEditorBoxes(getText());requestLayout();invalidate();}});}
@@ -6666,13 +6670,16 @@ public class MainActivity extends Activity {
    return false;
   });
   restoringEditorCursor=true;
-  if(key!=null){int remembered=savedCursor;String local=myNoteLocalText(key);String initial=repairBoxStructure(normalizeStructuralMarkers(local!=null?local:isLectureTemplate(prefs.getString(key,""))?markLectureHeadings(prefs.getString(key,"")):prefs.getString(key,"")));
+  int adjustedSavedCursor=savedCursor;
+  if(key!=null){String local=myNoteLocalText(key);String initial=repairBoxStructure(normalizeStructuralMarkers(local!=null?local:isLectureTemplate(prefs.getString(key,""))?markLectureHeadings(prefs.getString(key,"")):prefs.getString(key,"")));
    if(!tafsirEditor&&initial.endsWith(NoteBoxes.END))initial+="\n";
-   editor.setText(formattedReadingText(initial));editor.setSelection(Math.max(0,Math.min(remembered,editor.length())));}
+   android.text.SpannableStringBuilder initialEditor=formattedReadingText(initial);
+   if(!tafsirEditor)adjustedSavedCursor=ensureEditorBoxGaps(initialEditor,savedCursor);
+   editor.setText(initialEditor);editor.setSelection(Math.max(0,Math.min(adjustedSavedCursor,editor.length())));}
   if(key!=null&&!isTafsirVerseKey(key)&&isLectureTemplate(prefs.getString(key,""))){attachLectureEditorPanel(editor);preserveLectureHeading(editor);}
   if(key!=null&&!isTafsirVerseKey(key)&&myNoteLocalText(key)==null)addLectureModeBar(root,key,0,true);
   addPageBoundaryButtons(root,()->jumpEditorBoundary(false,editorMomentum),()->jumpEditorBoundary(true,editorMomentum));
-  int cursor=savedCursor;
+  int cursor=adjustedSavedCursor;
   if(boxIndex>=0){
    java.util.List<NoteBoxes.Box> boxes=NoteBoxes.parse(activeBody.getText().toString()).boxes;
    if(boxIndex<boxes.size())cursor=boxes.get(boxIndex).bodyStart;
@@ -6703,7 +6710,7 @@ public class MainActivity extends Activity {
       if(undoHistory.size()>(tafsirEditor&&e.length()>30000?12:100))undoHistory.removeFirst();
       redoHistory.clear();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(0.35f);
      }
-     if(!tafsirEditor)repairTypedBoxMarkers(e,restoring,changeStart,changeCount);
+     if(!tafsirEditor){repairTypedBoxMarkers(e,restoring,changeStart,changeCount);if(changeCount>=3)ensureLiveEditorBoxGaps(e,restoring);}
     }
     activeBody.scheduleDecorations();
     activeBody.scheduleCursorUi();
@@ -7256,6 +7263,27 @@ public class MainActivity extends Activity {
  // Keep user text out of structural marker lines: a broken marker would expose raw tags.
  private static final java.util.regex.Pattern TYPED_BOX_MARKER=
   java.util.regex.Pattern.compile("(?m)^("+NoteBoxes.MARKER+")([^\\r\\n]+)");
+ // Adjacent boxes need a real editable paragraph, not just a hidden marker's pixels.
+ static final String EDITOR_BOX_OPEN="---(?:KOTAK(?:PETIKAN)?(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)|BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \t]*\r?$";
+ static final java.util.regex.Pattern ADJACENT_EDITOR_BOXES=java.util.regex.Pattern.compile("(?m)^---(?:KOTAKTAMAT|TAMAT)---[ \\t]*\\r?\\n(?="+EDITOR_BOX_OPEN+")");
+ static final java.util.regex.Pattern COMPACT_READER_BOX_GAP=java.util.regex.Pattern.compile("(?m)^---(?:KOTAKTAMAT|TAMAT)---[ \\t]*\\r?\\n(\\r?\\n)(?=(?:[ \\t]*\\r?\\n)*"+EDITOR_BOX_OPEN+")");
+ int ensureEditorBoxGaps(android.text.SpannableStringBuilder value,int cursor){
+  ArrayList<Integer> gaps=new ArrayList<>();
+  java.util.regex.Matcher m=ADJACENT_EDITOR_BOXES.matcher(value);
+  while(m.find())gaps.add(m.end());
+  int adjusted=cursor;
+  for(int i=gaps.size()-1;i>=0;i--){int pos=gaps.get(i);value.insert(pos,"\n");if(cursor>pos)adjusted++;}
+  return adjusted;
+ }
+ void ensureLiveEditorBoxGaps(Editable value,boolean[] restoring){
+  if(restoring[0])return;
+  ArrayList<Integer> gaps=new ArrayList<>();
+  java.util.regex.Matcher m=ADJACENT_EDITOR_BOXES.matcher(value);while(m.find())gaps.add(m.end());
+  if(gaps.isEmpty())return;
+  restoring[0]=true;
+  try{for(int i=gaps.size()-1;i>=0;i--)value.insert(gaps.get(i),"\n");}
+  finally{restoring[0]=false;}
+ }
  void repairTypedBoxMarkers(android.text.Editable e,boolean[] restoring,int changeStart,int changeCount){
   int from=changeStart,to=Math.min(e.length(),changeStart+changeCount);
   while(from>0&&e.charAt(from-1)!='\n'&&e.charAt(from-1)!='\r')from--;
