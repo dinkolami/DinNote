@@ -7235,9 +7235,14 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){c.drawText(t,a,b,x,y,p);}
  }
  class QuoteDividerSpan implements android.text.style.LineBackgroundSpan,android.text.style.LineHeightSpan {
-  final int depth;final boolean explicit;
-  QuoteDividerSpan(int depth,boolean explicit){this.depth=depth;this.explicit=explicit;}
+  final int depth;final boolean explicit,diamonds;
+  QuoteDividerSpan(int depth,boolean explicit){this(depth,explicit,false);}
+  QuoteDividerSpan(int depth,boolean explicit,boolean diamonds){this.depth=depth;this.explicit=explicit;this.diamonds=diamonds;}
   @Override public void chooseHeight(CharSequence t,int start,int end,int spanstartv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(diamonds&&t instanceof Spanned){
+    if(start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(16);fm.top=Math.min(fm.top,fm.ascent);}
+    return;
+   }
    if(!explicit&&t instanceof Spanned){
     // Keep Malay translation at normal sans-serif metrics even when a salawat glyph uses Arabic fallback.
     android.graphics.Paint prose=new android.graphics.Paint();prose.setTypeface(android.graphics.Typeface.create("sans-serif",0));prose.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))],getResources().getDisplayMetrics()));
@@ -7251,6 +7256,7 @@ public class MainActivity extends Activity {
    if(!explicit&&t instanceof Spanned&&start>((Spanned)t).getSpanStart(this))return;
    float inset=dp(10+depth*9);
    if(right-left<=2*inset)return;
+   if(diamonds){drawIslamicOrnament(c,left+inset,top+dp(8),right-left-2*inset,"DIAMONDS");return;}
    android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(QUOTE_BORDER);rule.setStrokeWidth(1);
    float y=explicit?(top+bottom)/2f:top+dp(1);
    if(!explicit&&!(t instanceof android.text.Editable)){
@@ -7322,11 +7328,30 @@ public class MainActivity extends Activity {
    p=q+1;
   }
  }
+ // Existing manually inserted dividers must not receive a second automatic ornament.
+ boolean hasManualHikmahDivider(String text){
+  return java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---[ \\t]*$").matcher(text).find()
+   ||text.contains("──────  ");
+ }
+ int hikmahTranslationBoundary(String content,int limit){
+  if(hasManualHikmahDivider(content.substring(0,limit)))return -1;
+  NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,limit);
+  int boundary=parts.translationStart;
+  if(boundary<=0||boundary>=parts.translationEnd||content.substring(0,boundary).trim().isEmpty())return -1;
+  int lineEnd=content.indexOf('\n',boundary);if(lineEnd<0||lineEnd>limit)lineEnd=limit;
+  String first=content.substring(boundary,lineEnd).trim();
+  if(first.startsWith("##")||first.startsWith("\u2063")||!first.matches("(?s).*[A-Za-z].*"))return -1;
+  return boundary;
+ }
  void applyBoxTextSpans(android.text.Spannable value,String text,int start,int end,NoteBoxes.Box box,boolean lastPart){
-  if(start>=end||(!lastPart&&!box.quote&&!box.kind.sacred()))return;
+  if(start>=end||(!lastPart&&!box.quote&&!box.kind.sacred()&&box.kind!=NoteBoxes.Kind.HIKMAH))return;
   String content=text.substring(start,end);
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
-  if(box.quote){
+  int hikmahBoundary=box.kind==NoteBoxes.Kind.HIKMAH?hikmahTranslationBoundary(content,source.start):-1;
+  if(hikmahBoundary>=0){
+   value.setSpan(new QuoteDividerSpan(box.depth,false,true),start+hikmahBoundary,start+source.start,33);
+   if(box.quote)enlargeSacredArabic(value,start,start+hikmahBoundary);
+  }else if(box.quote){
    NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
    enlargeSacredArabic(value,start,start+parts.arabicEnd);
    if(parts.explicitDivider){
@@ -8329,7 +8354,12 @@ public class MainActivity extends Activity {
  void addNoteBoxTextPart(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   if(content.trim().isEmpty())return;
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
-  if(box.quote){
+  int hikmahBoundary=box.kind==NoteBoxes.Kind.HIKMAH?hikmahTranslationBoundary(content,source.start):-1;
+  if(hikmahBoundary>=0){
+   addNoteBoxTextView(panel,content.substring(0,hikmahBoundary).trim(),fontSize,box.quote,false);
+   panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(16)));
+   addNoteBoxTextView(panel,content.substring(hikmahBoundary,source.start).trim(),fontSize,false,false);
+  }else if(box.quote){
    NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
    String arabic=content.substring(0,parts.arabicEnd).trim();
    String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
