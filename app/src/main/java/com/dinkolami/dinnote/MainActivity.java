@@ -6297,6 +6297,20 @@ public class MainActivity extends Activity {
     String line=value.subSequence(start,end).toString().trim();
     return line.equals(NoteBoxes.END)||line.equals("---TAMAT---");
    }
+   private void moveOutsideTrailingBox(){
+    if(tafsirEditor||getSelectionStart()!=getSelectionEnd())return;
+    Editable value=getText();int cursor=getSelectionStart();
+    for(NoteBoxes.Box box:NoteBoxes.parse(value.toString()).boxes){
+     if(!box.closed||cursor<box.bodyStart||cursor>=box.end)continue;
+     int last=box.bodyEnd;
+     while(last>box.bodyStart&&Character.isWhitespace(value.charAt(last-1)))last--;
+     if(cursor<=last)continue;
+     int outside=box.end;
+     if(outside>0&&value.charAt(outside-1)!='\n'){value.insert(outside,"\n");outside++;}
+     if(outside==value.length()||value.charAt(outside)!='\n')value.insert(outside,"\n");
+     setSelection(outside);return;
+    }
+   }
    private boolean openBoxGap(int pos){
     Editable value=getText();
     if(!followsBoxEnd(value,pos)||!boxOpeningAt(value,pos))return false;
@@ -6395,6 +6409,7 @@ public class MainActivity extends Activity {
    }
    @Override public boolean onKeyDown(int code,KeyEvent event){
     if(code==KeyEvent.KEYCODE_DEL&&deleteStructuredDivider())return true;
+    if(code==KeyEvent.KEYCODE_ENTER){moveOutsideTrailingBox();openBoxGap(getSelectionStart());}
     return super.onKeyDown(code,event);
    }
    @Override public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo info){
@@ -6402,11 +6417,11 @@ public class MainActivity extends Activity {
     if(base==null)return null;
     return new android.view.inputmethod.InputConnectionWrapper(base,false){
      @Override public boolean commitText(CharSequence text,int newCursorPosition){
-      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&text!=null&&text.length()>0)openBoxGap(getSelectionStart());
+      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&text!=null&&text.length()>0){moveOutsideTrailingBox();openBoxGap(getSelectionStart());}
       return super.commitText(text,newCursorPosition);
      }
      @Override public boolean setComposingText(CharSequence text,int newCursorPosition){
-      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0&&text!=null&&text.length()>0)openBoxGap(getSelectionStart());
+      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0&&text!=null&&text.length()>0){moveOutsideTrailingBox();openBoxGap(getSelectionStart());}
       return super.setComposingText(text,newCursorPosition);
      }
      @Override public boolean deleteSurroundingText(int before,int after){if(before==1&&after==0&&deleteStructuredDivider())return true;return super.deleteSurroundingText(before,after);}
@@ -7002,6 +7017,7 @@ public class MainActivity extends Activity {
    // Span offsets are rebased when a paginated reader takes a subsequence.
    int actualFirst=first,actualLast=last;
    if(t instanceof android.text.Spanned){android.text.Spanned sp=(android.text.Spanned)t;actualFirst=sp.getSpanStart(this);actualLast=sp.getSpanEnd(this);}
+   if(start>=actualLast||end<=actualFirst)return;
    boolean head=start<=actualFirst,tail=end>=actualLast;
    if(head)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=Math.min(dp(marker.exitGap),Math.max(0,bottom-top-dp(2)));}}}if(bottom<=top)return;
    float inset=Math.min(dp(1+depth*9),Math.max(0,(right-left-dp(8))/2f));
@@ -7156,6 +7172,11 @@ public class MainActivity extends Activity {
     BoxMarkerSpan closing=new BoxMarkerSpan("",ink,plainFrame,gap?5:0);
     closing.editableBoundary=value instanceof Editable&&box.end+3<=value.length()&&value.subSequence(box.end,box.end+3).toString().equals("---");
     value.setSpan(closing,box.bodyEnd,box.closeEnd,33);
+   }
+   if(value instanceof Editable&&box.closed){
+    int visible=box.bodyEnd;
+    while(visible>box.bodyStart&&Character.isWhitespace(value.charAt(visible-1)))visible--;
+    if(visible>box.bodyStart&&box.bodyEnd-visible>1)tail=visible;
    }
    if(tail>box.start)value.setSpan(new BoxBodySpan(box,legacyBoxBackground(box.kind),ink,tail),box.start,tail,33);
    int insetStart=box.start;
