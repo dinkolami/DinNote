@@ -381,9 +381,9 @@ public class MainActivity extends Activity {
   collectionSelectable.put(t,source==null?"":source);
   t.setLongClickable(true);
   t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
-   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(source!=null&&prefs.contains(source))menu.add(0,9138,1,"Pilih teks panjang").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);return true;}
+   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,1,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}
    public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);return true;}return false;}
-   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){mode.finish();selectLongReadingText(source);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
+   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
    public void onDestroyActionMode(android.view.ActionMode mode){}
   });
  }
@@ -3606,17 +3606,20 @@ public class MainActivity extends Activity {
  String cleanSelectableReadingText(String raw){
   return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
  }
- void selectLongReadingText(String key){
-  selectLongReadingSource(prefs.getString(key,""));
+ void selectLongReadingText(String key){selectLongReadingText(key,"");}
+ void selectLongReadingText(String key,String anchor){
+  String local=key==null?null:myNoteLocalText(key);
+  selectLongReadingSource(local!=null?local:key==null?"":prefs.getString(key,""),anchor);
  }
- void selectLongReadingSource(String raw){
+ void selectLongReadingSource(String raw){selectLongReadingSource(raw,"");}
+ void selectLongReadingSource(String raw,String anchor){
   // Hide decorative control markers in the continuous selection view and clipboard.
-  String cleanText=cleanSelectableReadingText(raw);
+  String cleanText=cleanSelectableReadingText(raw.replaceAll("(?im)^---SYARAHKALIMAH---[ \\t]*$","Syarah Kalimah"));
   ScrollView selectionScroll=new ScrollView(this);
   selectionScroll.setFillViewport(false);
   selectionScroll.setPadding(dp(12),dp(8),dp(12),dp(8));
   TextView selectable=text("",Math.max(12,new int[]{14,16,18,22}[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]));
-  selectable.setText(formattedReadingText(cleanText));
+  selectable.setText(formattedReadingText(cleanText),TextView.BufferType.SPANNABLE);
   applySharedTextMetrics(selectable);
   selectable.setTextColor(0xff303c43);
   selectable.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -3634,6 +3637,7 @@ public class MainActivity extends Activity {
    .setNegativeButton("Tutup",null).create();
   dialog.show();
   if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,(int)(getResources().getDisplayMetrics().heightPixels*0.82f));
+  if(anchor!=null&&!anchor.isEmpty())selectable.post(()->{int at=selectable.getText().toString().indexOf(anchor);if(at>=0&&selectable.getText() instanceof android.text.Spannable){selectable.requestFocus();android.text.Selection.setSelection((android.text.Spannable)selectable.getText(),at,at+anchor.length());android.text.Layout layout=selectable.getLayout();if(layout!=null)selectionScroll.scrollTo(0,Math.max(0,layout.getLineTop(layout.getLineForOffset(at))-dp(24)));}});
  }
  boolean resumeNextReading=false;
  void resumeReading(String key){resumeNextReading=true;read(key);}
@@ -3764,6 +3768,12 @@ public class MainActivity extends Activity {
   int mode=prefs.getInt("lecture_view_"+key,0);
 
   if(mode==2){
+   if(VOCABULARY_HEADING.matcher(source).find()){
+    // Preserve the author's blank lines around vocabulary sections in finished mode.
+    StringBuilder preserved=new StringBuilder(source);
+    for(int i=starts.size()-1;i>=0;i--)preserved.replace(starts.get(i),ends.get(i),"##"+names.get(i).trim());
+    renderBoxReading(body,preserved.toString(),size,key);return;
+   }
    StringBuilder combined=new StringBuilder(source.substring(0,starts.get(0)).trim());
    for(int i=0;i<starts.size();i++){
     String content=source.substring(ends.get(i),i+1<starts.size()?starts.get(i+1):source.length()).trim();
@@ -6456,9 +6466,14 @@ public class MainActivity extends Activity {
   String section=raw.substring(heading.end(),end).trim();
   java.util.ArrayList<String[]> pairs=parseVocabularyItems(section);
   if(pairs==null)return false;
-  addContinuousBoxReading(body,raw.substring(0,start).replaceFirst("\\s+$",""),size,key,afterTable,true);
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),0,dp(4),dp(8));body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
-  String caption=heading.group().trim().equalsIgnoreCase(VOCABULARY_START)?"##Syarah Kalimah":raw.substring(start,heading.end()).replace("<b>","").replace("</b>","").toLowerCase(java.util.Locale.ROOT);
+  String prefix=raw.substring(0,start);
+  int beforeLines=trailingVocabularyBlankLines(prefix);
+  addContinuousBoxReading(body,prefix.replaceFirst("\\s+$",""),size,key,afterTable,true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),0,dp(4),0);
+  LinearLayout.LayoutParams panelParams=new LinearLayout.LayoutParams(-1,-2);
+  panelParams.topMargin=vocabularyBlankHeight(beforeLines,size);
+  body.addView(panel,panelParams);
+  String caption=heading.group().trim().equalsIgnoreCase(VOCABULARY_START)?"##syarah kalimah":raw.substring(start,heading.end()).replace("<b>","").replace("</b>","").toLowerCase(java.util.Locale.ROOT);
   java.util.regex.Matcher initials=java.util.regex.Pattern.compile("[a-z]+").matcher(caption);
   StringBuffer titleCase=new StringBuffer();while(initials.find()){String w=initials.group();initials.appendReplacement(titleCase,w.substring(0,1).toUpperCase(java.util.Locale.ROOT)+w.substring(1));}initials.appendTail(titleCase);
   addContinuousBoxReading(panel,titleCase.toString(),size,key,true,true);
@@ -6474,11 +6489,25 @@ public class MainActivity extends Activity {
     int offset=0;while(offset<explanationText.length()){int stop=explanationText.toString().indexOf('\n',offset);if(stop<0)stop=explanationText.length();int spanEnd=Math.min(stop+1,explanationText.length());if(stop>offset){boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(explanationText,offset,stop-offset);explanationText.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_NORMAL),offset,spanEnd,33);}offset=spanEnd;}explanation.setText(explanationText);explanation.setTextColor(0xff303c43);explanation.setGravity(Gravity.TOP);explanation.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);explanation.setTextIsSelectable(true);applySharedTextMetrics(explanation);explanation.setPadding(dp(2),dp(2),dp(2),dp(2));collectionSelection(explanation,key);
     View rule=new View(this);rule.setBackgroundColor(0xffd5e1d8);
     if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
-    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),dp(36));line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,3));}
+    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,3));}
    }
   };draw.run();
-  if(after<raw.length())addContinuousBoxReading(body,raw.substring(after),size,key,true,beforeTable);
+  if(after<raw.length()){
+   String suffix=raw.substring(after);
+   java.util.regex.Matcher blank=java.util.regex.Pattern.compile("^(?:[ \\t]*\\r?\\n)*").matcher(suffix);blank.find();
+   int blankEnd=blank.end();
+   int afterLines=trailingVocabularyBlankLines(raw.substring(heading.end(),end))+newlines(suffix,0,blankEnd);
+   if(afterLines>0){View gap=new View(this);body.addView(gap,new LinearLayout.LayoutParams(-1,vocabularyBlankHeight(afterLines,size)));}
+   addContinuousBoxReading(body,suffix.substring(blankEnd),size,key,true,beforeTable);
+  }
   return true;
+ }
+ int trailingVocabularyBlankLines(String value){
+  int lines=0;for(int i=value.length()-1;i>=0&&Character.isWhitespace(value.charAt(i));i--)if(value.charAt(i)=='\n')lines++;
+  return Math.max(0,lines-1);
+ }
+ int vocabularyBlankHeight(int lines,int size){
+  return Math.round(lines*(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,size,getResources().getDisplayMetrics())*readerLineMultiplier()+readerLineExtra()));
  }
  int newlines(String text,int from,int to){
   int count=0;
