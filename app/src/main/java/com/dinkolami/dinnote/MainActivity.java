@@ -4469,7 +4469,7 @@ public class MainActivity extends Activity {
     }else if(isNumber||isMarked||isIconHeading){
      LinearLayout itemRow=new LinearLayout(this);itemRow.setOrientation(LinearLayout.HORIZONTAL);
      itemRow.setGravity(isNumber?Gravity.CENTER_VERTICAL:Gravity.TOP);itemRow.setPadding(dp(isNumber?8:6),dp(2),dp(isNumber?8:6),dp(2));
-     if(isNumber){itemRow.setBackground(compactNumberFrame());itemRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);collectionBlocks.put(itemRow,line);collectionBlockSources.put(itemRow,key);}
+     if(isNumber){itemRow.setBackground(compactNumberDivider());itemRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);collectionBlocks.put(itemRow,line);collectionBlockSources.put(itemRow,key);}
      String marker=isNumber?numbered.group(1):(isIconHeading?"❖":marked.group(1));
      String value=isNumber?numbered.group(2):(isIconHeading?(iconHeading.group(1)==null?"Huraian":iconHeading.group(1)):marked.group(2));
      boolean arabicHeading=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,0,value.length());
@@ -6762,7 +6762,7 @@ public class MainActivity extends Activity {
    if(!between.trim().isEmpty())addContinuousBoxReading(body,between.replaceFirst("[ \\t\\r\\n]+$",""),size,key,previous>0||afterTable,true);
    String number=items.group(1),value=items.group(2);
    boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,0,value.length());
-   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setBackground(compactNumberFrame());
+   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setBackground(compactNumberDivider());
    LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(2),dp(8),dp(2));
    card.addView(row,new LinearLayout.LayoutParams(-1,-2));
    TextView title=text("",size);title.setText(readerLabelText(value));applySharedTextMetrics(title);compactNumberText(title);title.setTextColor(0xff303c43);title.setGravity((rtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);title.setTextIsSelectable(true);collectionSelection(title,key);numberedCopyPrefixes.put(title,number+") ");
@@ -7176,14 +7176,22 @@ public class MainActivity extends Activity {
   }
   addPlainBoxParagraph(body,value.substring(start),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
  }
- android.graphics.drawable.GradientDrawable compactNumberFrame(){
-  GoldGlowDrawable frame=new GoldGlowDrawable(8);frame.ultraThinHomeBorder=true;
-  frame.setColor(0x28ffffff);frame.setCornerRadius(dp(8));
-  frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb8cfc1);
-  return frame;
+ // Numbered commentary returns to a plain list: a single mint rule, no card frame.
+ android.graphics.drawable.Drawable compactNumberDivider(){
+  return new android.graphics.drawable.Drawable(){
+   final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   {paint.setColor(0xffc5dfcf);paint.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.6f));}
+   @Override public void draw(android.graphics.Canvas canvas){
+    android.graphics.Rect b=getBounds();float y=b.bottom-paint.getStrokeWidth()/2f;
+    canvas.drawLine(b.left+dp(2),y,b.right-dp(2),y,paint);
+   }
+   @Override public void setAlpha(int alpha){paint.setAlpha(alpha);invalidateSelf();}
+   @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);invalidateSelf();}
+   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+  };
  }
  LinearLayout.LayoutParams compactNumberParams(){
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);return lp;
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(2);return lp;
  }
  void compactNumberText(TextView value){
   value.setIncludeFontPadding(false);value.setPadding(dp(2),0,dp(2),0);
@@ -7216,7 +7224,7 @@ public class MainActivity extends Activity {
     final String commentaryKey="syarahan_"+key+"_"+(baseLine+i);
     LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(1);
     LinearLayout heading=new LinearLayout(this);heading.setOrientation(0);heading.setGravity(isNumbered?Gravity.CENTER_VERTICAL:Gravity.TOP);
-    if(isNumbered){wrapper.setBackground(compactNumberFrame());heading.setPadding(dp(8),dp(2),dp(8),dp(2));heading.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);vocabularySelectionScopes.put(body,key);}
+    if(isNumbered){wrapper.setBackground(compactNumberDivider());heading.setPadding(dp(8),dp(2),dp(8),dp(2));heading.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);vocabularySelectionScopes.put(body,key);}
     // Match the original pearl-and-gold numbered medallion in the normal reader.
     FrameLayout medallion=new FrameLayout(this);
     android.graphics.drawable.GradientDrawable ring=new GoldGlowDrawable(0);
