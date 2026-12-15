@@ -377,6 +377,192 @@ public class MainActivity extends Activity {
   if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int j=g.getChildCount()-1;j>=0;j--){TextView found=collectionTextAt(g.getChildAt(j),x,y);if(found!=null)return found;}}
   return null;
  }
+
+ // Cross-card selection uses the existing selectable views; no change to card layout.
+ final WeakHashMap<View,String> vocabularySelectionScopes=new WeakHashMap<>();
+ final Handler vocabularyTouchHandler=new Handler(Looper.getMainLooper());
+ final ArrayList<TextView> vocabularySelectionViews=new ArrayList<>();
+ View vocabularyScope; TextView vocabularyPendingText;
+ float vocabularyDownX,vocabularyDownY,vocabularyDragX,vocabularyDragY;
+ boolean vocabularyDragging; int vocabularyDragSide=1;
+ int vocabularyStartView,vocabularyStartOffset,vocabularyEndView,vocabularyEndOffset;
+ android.view.ActionMode vocabularyActionMode;
+ android.graphics.drawable.Drawable vocabularyHandles;
+ class VocabularyHighlight extends android.text.style.BackgroundColorSpan {VocabularyHighlight(){super(0x664caa87);}}
+ View vocabularyScopeFor(View v){
+  for(View p=v;p!=null;){if(vocabularySelectionScopes.containsKey(p))return p;ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}return null;
+ }
+ void vocabularyCollect(View v){
+  if(v.getVisibility()!=View.VISIBLE)return;
+  if(v instanceof TextView&&!(v instanceof EditText)&&collectionSelectable.containsKey(v)){
+   TextView t=(TextView)v;if(t.getText().length()>0)vocabularySelectionViews.add(t);return;
+  }
+  if(v instanceof ViewGroup){
+   ViewGroup g=(ViewGroup)v;
+   // Arabic is first in the source, even though the two-column card displays it on the right.
+   if("dinnote_vocabulary_row".equals(v.getTag())&&g.getChildCount()==3&&g.getChildAt(0) instanceof TextView&&g.getChildAt(2) instanceof TextView){
+    vocabularyCollect(g.getChildAt(2));vocabularyCollect(g.getChildAt(0));return;
+   }
+   for(int i=0;i<g.getChildCount();i++)vocabularyCollect(g.getChildAt(i));
+  }
+ }
+ int vocabularyOffset(TextView t,float x,float y){
+  int[] pos=new int[2];t.getLocationOnScreen(pos);
+  return Math.max(0,Math.min(t.getText().length(),t.getOffsetForPosition(x-pos[0],y-pos[1])));
+ }
+ android.graphics.PointF vocabularyHandlePoint(int index,int offset){
+  if(index<0||index>=vocabularySelectionViews.size())return null;
+  TextView t=vocabularySelectionViews.get(index);android.text.Layout l=t.getLayout();
+  if(l==null||!t.isAttachedToWindow())return null;
+  int at=Math.max(0,Math.min(offset,t.getText().length())),line=l.getLineForOffset(at);
+  int[] xy=new int[2];t.getLocationOnScreen(xy);
+  return new android.graphics.PointF(xy[0]+t.getTotalPaddingLeft()+l.getPrimaryHorizontal(at)-t.getScrollX(),xy[1]+t.getTotalPaddingTop()+l.getLineBottom(line)-t.getScrollY());
+ }
+ void vocabularyRemoveHighlights(){
+  for(TextView t:vocabularySelectionViews)if(t.getText() instanceof android.text.Spannable){
+   android.text.Spannable sp=(android.text.Spannable)t.getText();
+   for(VocabularyHighlight h:sp.getSpans(0,sp.length(),VocabularyHighlight.class))sp.removeSpan(h);
+  }
+ }
+ void vocabularyPaintSelection(){
+  vocabularyRemoveHighlights();
+  for(int i=vocabularyStartView;i<=vocabularyEndView&&i<vocabularySelectionViews.size();i++){
+   TextView t=vocabularySelectionViews.get(i);if(!(t.getText() instanceof android.text.Spannable))t.setText(t.getText(),TextView.BufferType.SPANNABLE);
+   if(!(t.getText() instanceof android.text.Spannable))continue;
+   android.text.Spannable sp=(android.text.Spannable)t.getText();
+   int a=i==vocabularyStartView?vocabularyStartOffset:0,b=i==vocabularyEndView?vocabularyEndOffset:sp.length();
+   a=Math.max(0,Math.min(a,sp.length()));b=Math.max(a,Math.min(b,sp.length()));
+   if(b>a)sp.setSpan(new VocabularyHighlight(),a,b,33);
+  }
+  if(vocabularyHandles!=null)vocabularyHandles.invalidateSelf();
+  if(vocabularyActionMode!=null)vocabularyActionMode.invalidateContentRect();
+ }
+ String vocabularySelectedText(){
+  StringBuilder out=new StringBuilder();
+  for(int i=vocabularyStartView;i<=vocabularyEndView&&i<vocabularySelectionViews.size();i++){
+   CharSequence t=vocabularySelectionViews.get(i).getText();
+   int a=i==vocabularyStartView?vocabularyStartOffset:0,b=i==vocabularyEndView?vocabularyEndOffset:t.length();
+   a=Math.max(0,Math.min(a,t.length()));b=Math.max(a,Math.min(b,t.length()));
+   if(b>a){if(out.length()>0)out.append('\n');out.append(t,a,b);}
+  }
+  return cleanSelectableReadingText(out.toString());
+ }
+ void vocabularyClearSelection(){
+  vocabularyTouchHandler.removeCallbacks(vocabularyBeginPress);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);
+  vocabularyPendingText=null;vocabularyDragging=false;
+  vocabularyRemoveHighlights();vocabularySelectionViews.clear();vocabularyScope=null;
+  if(vocabularyHandles!=null){getWindow().getDecorView().getOverlay().remove(vocabularyHandles);vocabularyHandles=null;}
+  android.view.ActionMode old=vocabularyActionMode;vocabularyActionMode=null;if(old!=null)old.finish();
+ }
+ void vocabularyShowActions(){
+  if(vocabularyScope==null||vocabularyActionMode!=null)return;
+  vocabularyActionMode=getWindow().getDecorView().startActionMode(new android.view.ActionMode.Callback2(){
+   public boolean onCreateActionMode(android.view.ActionMode m,android.view.Menu menu){
+    menu.add(0,android.R.id.copy,0,"Salin").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+    menu.add(0,9137,1,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);
+    menu.add(0,android.R.id.selectAll,2,"Pilih semua");return true;
+   }
+   public boolean onPrepareActionMode(android.view.ActionMode m,android.view.Menu menu){return false;}
+   public boolean onActionItemClicked(android.view.ActionMode m,android.view.MenuItem item){
+    int id=item.getItemId();
+    if(id==android.R.id.selectAll){vocabularyStartView=0;vocabularyStartOffset=0;vocabularyEndView=vocabularySelectionViews.size()-1;vocabularyEndOffset=vocabularySelectionViews.get(vocabularyEndView).getText().length();vocabularyPaintSelection();return true;}
+    String value=vocabularySelectedText(),source=vocabularySelectionScopes.get(vocabularyScope);
+    if(id==android.R.id.copy){android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));vocabularyClearSelection();return true;}
+    if(id==9137){vocabularyClearSelection();collectionAddFormatted(source,value,true);return true;}return false;
+   }
+   public void onDestroyActionMode(android.view.ActionMode m){if(vocabularyActionMode==m){vocabularyActionMode=null;vocabularyClearSelection();}}
+   @Override public void onGetContentRect(android.view.ActionMode m,View v,android.graphics.Rect out){
+    android.graphics.PointF a=vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),b=vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset);
+    if(a==null||b==null){super.onGetContentRect(m,v,out);return;}
+    int[] pos=new int[2];v.getLocationOnScreen(pos);
+    int x=Math.round(a.x)-pos[0],y=Math.round(a.y)-pos[1];
+    out.set(x-dp(10),Math.max(0,y-dp(28)),x+dp(10),Math.max(dp(1),y));
+   }
+  },android.view.ActionMode.TYPE_FLOATING);
+ }
+ void vocabularyInstallHandles(){
+  View decor=getWindow().getDecorView();
+  vocabularyHandles=new android.graphics.drawable.Drawable(){
+   final android.graphics.Paint pen=new android.graphics.Paint(3);
+   public void draw(android.graphics.Canvas c){
+    int[] pos=new int[2];decor.getLocationOnScreen(pos);pen.setColor(0xff176b47);
+    for(android.graphics.PointF p:new android.graphics.PointF[]{vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset)}){
+     if(p==null)continue;float x=p.x-pos[0],y=p.y-pos[1];
+     c.drawRect(x-dp(1),y-dp(4),x+dp(1),y+dp(8),pen);c.drawCircle(x,y+dp(9),dp(8),pen);
+    }
+   }
+   public void setAlpha(int a){pen.setAlpha(a);}
+   public void setColorFilter(android.graphics.ColorFilter f){pen.setColorFilter(f);}
+   public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
+  };
+  vocabularyHandles.setBounds(0,0,decor.getWidth(),decor.getHeight());decor.getOverlay().add(vocabularyHandles);
+ }
+ final Runnable vocabularyBeginPress=()->{
+  TextView t=vocabularyPendingText;vocabularyPendingText=null;
+  if(t==null||editor!=null||!t.isAttachedToWindow())return;
+  View scope=vocabularyScopeFor(t);if(scope==null)return;
+  t.cancelLongPress();scope.cancelLongPress();
+  long now=android.os.SystemClock.uptimeMillis();
+  android.view.MotionEvent cancel=android.view.MotionEvent.obtain(now,now,android.view.MotionEvent.ACTION_CANCEL,vocabularyDownX,vocabularyDownY,0);
+  super.dispatchTouchEvent(cancel);cancel.recycle();
+  vocabularyClearSelection();vocabularyScope=scope;vocabularyCollect(scope);
+  int index=vocabularySelectionViews.indexOf(t);if(index<0){vocabularyClearSelection();return;}
+  CharSequence content=t.getText();int at=vocabularyOffset(t,vocabularyDownX,vocabularyDownY);
+  if(at==content.length()&&at>0)at--;
+  int a=at,b=Math.min(at+1,content.length());
+  while(a>0&&!Character.isWhitespace(content.charAt(a-1)))a--;
+  while(b<content.length()&&!Character.isWhitespace(content.charAt(b)))b++;
+  vocabularyStartView=vocabularyEndView=index;vocabularyStartOffset=a;vocabularyEndOffset=b;
+  vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
+  t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+ };
+ void vocabularyMoveEndpoint(float x,float y){
+  int best=-1;double distance=Double.MAX_VALUE;
+  for(int i=0;i<vocabularySelectionViews.size();i++){
+   android.graphics.Rect rect=new android.graphics.Rect();TextView t=vocabularySelectionViews.get(i);
+   if(!t.getGlobalVisibleRect(rect))continue;
+   int[] screen=new int[2],window=new int[2];t.getLocationOnScreen(screen);t.getLocationInWindow(window);rect.offset(screen[0]-window[0],screen[1]-window[1]);
+   float dx=Math.max(0,Math.max(rect.left-x,x-rect.right)),dy=Math.max(0,Math.max(rect.top-y,y-rect.bottom));
+   double d=dx*dx+dy*dy*4;if(d<distance){best=i;distance=d;}
+  }
+  if(best<0)return;
+  int at=vocabularyOffset(vocabularySelectionViews.get(best),x,y);
+  if(vocabularyDragSide==0){if(best>vocabularyEndView||(best==vocabularyEndView&&at>vocabularyEndOffset)){vocabularyStartView=vocabularyEndView;vocabularyStartOffset=vocabularyEndOffset;vocabularyEndView=best;vocabularyEndOffset=at;vocabularyDragSide=1;}else{vocabularyStartView=best;vocabularyStartOffset=at;}}
+  else{if(best<vocabularyStartView||(best==vocabularyStartView&&at<vocabularyStartOffset)){vocabularyEndView=vocabularyStartView;vocabularyEndOffset=vocabularyStartOffset;vocabularyStartView=best;vocabularyStartOffset=at;vocabularyDragSide=0;}else{vocabularyEndView=best;vocabularyEndOffset=at;}}
+  vocabularyPaintSelection();
+ }
+ ScrollView vocabularyScroller(){
+  for(View p=vocabularyScope;p!=null;){if(p instanceof ScrollView)return (ScrollView)p;ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}return null;
+ }
+ final Runnable vocabularyAutoScroll=new Runnable(){public void run(){
+  if(!vocabularyDragging||vocabularyScope==null)return;
+  ScrollView scroll=vocabularyScroller();if(scroll==null)return;
+  int[] pos=new int[2];scroll.getLocationOnScreen(pos);int dy=vocabularyDragY<pos[1]+dp(36)?-dp(12):vocabularyDragY>pos[1]+scroll.getHeight()-dp(36)?dp(12):0;
+  if(dy!=0){scroll.scrollBy(0,dy);vocabularyMoveEndpoint(vocabularyDragX,vocabularyDragY);vocabularyTouchHandler.postDelayed(this,40);}
+ }};
+ boolean vocabularyTouch(android.view.MotionEvent e){
+  int action=e.getActionMasked();float x=e.getRawX(),y=e.getRawY();
+  if(vocabularyScope!=null&&(!vocabularyScope.isAttachedToWindow()||editor!=null))vocabularyClearSelection();
+  if(action==android.view.MotionEvent.ACTION_DOWN){
+   if(vocabularyScope!=null){
+    android.graphics.PointF a=vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),b=vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset);
+    double da=a==null?Double.MAX_VALUE:Math.hypot(x-a.x,y-a.y-dp(9)),db=b==null?Double.MAX_VALUE:Math.hypot(x-b.x,y-b.y-dp(9));
+    if(Math.min(da,db)<dp(28)){vocabularyDragging=true;vocabularyDragSide=da<db?0:1;return true;}
+    vocabularyClearSelection();
+   }
+   if(editor==null){
+    TextView t=collectionTextAt(getWindow().getDecorView(),x,y);
+    if(t!=null&&!(t instanceof EditText)&&vocabularyScopeFor(t)!=null){vocabularyPendingText=t;vocabularyDownX=x;vocabularyDownY=y;vocabularyTouchHandler.postDelayed(vocabularyBeginPress,Math.max(100,android.view.ViewConfiguration.getLongPressTimeout()-50));}
+   }
+  }else if(vocabularyDragging&&vocabularyScope!=null){
+   if(action==android.view.MotionEvent.ACTION_MOVE){vocabularyDragX=x;vocabularyDragY=y;vocabularyMoveEndpoint(x,y);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyTouchHandler.postDelayed(vocabularyAutoScroll,40);return true;}
+   if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){vocabularyDragging=false;vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyShowActions();return true;}
+   return true;
+  }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL||action==android.view.MotionEvent.ACTION_POINTER_DOWN||(action==android.view.MotionEvent.ACTION_MOVE&&Math.hypot(x-vocabularyDownX,y-vocabularyDownY)>dp(8))){
+   vocabularyPendingText=null;vocabularyTouchHandler.removeCallbacks(vocabularyBeginPress);
+  }
+  return false;
+ }
  void collectionSelection(TextView t,String source){
   collectionSelectable.put(t,source==null?"":source);
   t.setLongClickable(true);
@@ -4590,6 +4776,7 @@ public class MainActivity extends Activity {
   return false;
  }
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+  if(vocabularyTouch(event))return true;
   int touchAction=event.getActionMasked();
   if(touchAction==android.view.MotionEvent.ACTION_DOWN){
    blockDown=editor==null?blockAtPoint(getWindow().getDecorView(),event.getRawX(),event.getRawY()):null;
@@ -6466,6 +6653,7 @@ public class MainActivity extends Activity {
   String section=raw.substring(heading.end(),end).trim();
   java.util.ArrayList<String[]> pairs=parseVocabularyItems(section);
   if(pairs==null)return false;
+  vocabularySelectionScopes.put(body,key);
   String prefix=raw.substring(0,start);
   int beforeLines=trailingVocabularyBlankLines(prefix);
   addContinuousBoxReading(body,prefix.replaceFirst("\\s+$",""),size,key,afterTable,true);
@@ -10330,5 +10518,5 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ public void onBackPressed(){if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
