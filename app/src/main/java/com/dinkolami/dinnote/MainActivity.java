@@ -6806,8 +6806,44 @@ public class MainActivity extends Activity {
    for(EditorSectionFrame f:sp.getSpans(a,b,EditorSectionFrame.class))f.drawBackground(c,view.getPaint(),-leftRoom,layout.getWidth()+rightRoom,top,base,bottom,sp,a,b,line);
    for(BoxBodySpan f:sp.getSpans(a,b,BoxBodySpan.class))f.drawBackground(c,view.getPaint(),-leftRoom,layout.getWidth()+rightRoom,top,base,bottom,sp,a,b,line);
   }
+  // Continuous text readers use BoxBodySpan rather than a separate box View.
+  // Draw the same thin travelling flare around the complete span rectangle,
+  // not around individual lines. Keep editor frames and text metrics unchanged.
+  if(!(view instanceof EditText)){
+   int visibleStart=layout.getLineStart(first),visibleEnd=layout.getLineEnd(last);
+   BoxBodySpan[] visibleBoxes=sp.getSpans(visibleStart,visibleEnd,BoxBodySpan.class);
+   for(BoxBodySpan frame:visibleBoxes){
+    int a=sp.getSpanStart(frame),b=sp.getSpanEnd(frame);
+    if(a<0||b<=a)continue;
+    int head=layout.getLineForOffset(a),tail=layout.getLineForOffset(Math.max(a,b-1));
+    float top=layout.getLineTop(head)+dp(2),bottom=layout.getLineBottom(tail)-dp(2);
+    for(BoxMarkerSpan marker:sp.getSpans(layout.getLineStart(tail),layout.getLineEnd(tail),BoxMarkerSpan.class)){
+     if(marker.exitGap>0)bottom-=Math.min(dp(marker.exitGap),Math.max(0,bottom-top-dp(2)));
+    }
+    float left=-leftRoom,right=layout.getWidth()+rightRoom;
+    float inset=Math.min(dp(1+frame.depth*9),Math.max(0,(right-left-dp(8))/2f));
+    drawInlineBoxFlare(c,left+inset,top,right-inset,bottom);
+   }
+   if(visibleBoxes.length>0&&view.isShown())view.postInvalidateDelayed(80L);
+  }
   c.restoreToCount(save);
   return true;
+ }
+ void drawInlineBoxFlare(android.graphics.Canvas c,float left,float top,float right,float bottom){
+  if(right-left<dp(4)||bottom-top<dp(4))return;
+  android.graphics.Path path=new android.graphics.Path();
+  float radius=Math.min(dp(5),Math.min((right-left)/2f,(bottom-top)/2f));
+  path.addRoundRect(new android.graphics.RectF(left,top,right,bottom),radius,radius,android.graphics.Path.Direction.CW);
+  android.graphics.PathMeasure measure=new android.graphics.PathMeasure(path,true);
+  float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
+  float reach=Math.max(dp(4),Math.min(dp(62),length*0.12f));float[] pos=new float[2];
+  android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.6f));
+  for(int i=0;i<4;i++){
+   measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
+   int[] colors=i%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
+   glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));c.drawPath(path,glow);
+  }
  }
  class ReadingSectionInset extends android.text.style.LeadingMarginSpan.Standard {
   ReadingSectionInset(){super(dp(4));}
