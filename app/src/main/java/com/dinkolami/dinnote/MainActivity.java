@@ -7078,7 +7078,7 @@ public class MainActivity extends Activity {
     android.graphics.Paint.FontMetricsInt normal=prose.getFontMetricsInt();
     String line=t.subSequence(start,Math.min(end,t.length())).toString();
     if(line.matches("(?s).*[A-Za-z].*")){fm.ascent=Math.max(fm.ascent,normal.ascent);fm.descent=Math.min(fm.descent,normal.descent);fm.top=fm.ascent;fm.bottom=fm.descent;}
-    if(start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(t instanceof android.text.Editable?2:30);fm.top=Math.min(fm.top,fm.ascent);}
+    if(start<=((Spanned)t).getSpanStart(this)){fm.ascent-=dp(26);fm.top=Math.min(fm.top,fm.ascent);}
    }
   }
   @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
@@ -7088,9 +7088,7 @@ public class MainActivity extends Activity {
    if(diamonds){drawIslamicOrnament(c,left+inset,top+dp(8),right-left-2*inset,"DIAMONDS");return;}
    android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(QUOTE_BORDER);rule.setStrokeWidth(1);
    float y=explicit?(top+bottom)/2f:top+dp(1);
-   if(!explicit&&!(t instanceof android.text.Editable)){
-    drawAutomaticTranslation(c,p,left+inset,right-inset,top+dp(14));
-   }else c.drawLine(left+inset,y,right-inset,y,rule);
+   drawAutomaticTranslation(c,p,left+inset,right-inset,explicit?y:top+dp(12));
   }
  }
  void drawAutomaticTranslation(android.graphics.Canvas c,android.graphics.Paint p,float left,float right,float center){
@@ -7169,32 +7167,23 @@ public class MainActivity extends Activity {
   if(start>=end||(!lastPart&&!box.quote&&!box.kind.sacred()&&box.kind!=NoteBoxes.Kind.HIKMAH))return;
   String content=text.substring(start,end);
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
-  int hikmahBoundary=box.kind==NoteBoxes.Kind.HIKMAH?hikmahTranslationBoundary(content,source.start):-1;
-  if(hikmahBoundary>=0){
-   value.setSpan(new QuoteDividerSpan(box.depth,false,true),start+hikmahBoundary,start+source.start,33);
-   if(box.quote)enlargeSacredArabic(value,start,start+hikmahBoundary);
-  }else if(box.quote){
-   NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
-   enlargeSacredArabic(value,start,start+parts.arabicEnd);
-   if(parts.explicitDivider){
-    int from=start+parts.arabicEnd,to=start+parts.translationStart;
-    while(to>from&&(text.charAt(to-1)=='\n'||text.charAt(to-1)=='\r'))to--;
-    if(to>from){
-     value.setSpan(new BoxMarkerSpan("",QUOTE_LABEL,true),from,to,33);
-     value.setSpan(new QuoteDividerSpan(box.depth,true),from,to,33);
-    }
-   }else if(parts.translationStart<parts.translationEnd){
-    int translation=start+parts.translationStart;
-    int lineEnd=text.indexOf('\n',translation);
-    if(lineEnd<0||lineEnd>start+parts.translationEnd)lineEnd=start+parts.translationEnd;
-    String firstLine=text.substring(translation,lineEnd).trim();
-    // A hash heading already owns its divider in the reader. Do not attach
-    // a second automatic quote divider to the editable translation paragraph.
-    if(!firstLine.startsWith("##")&&!firstLine.startsWith("\u2063"))
-     value.setSpan(new QuoteDividerSpan(box.depth,false),translation,start+parts.translationEnd,33);
+  NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
+  boolean manualOrnament=!parts.explicitDivider&&hasManualHikmahDivider(content.substring(0,source.start));
+  if(box.quote||box.kind.sacred())enlargeSacredArabic(value,start,start+parts.arabicEnd);
+  if(parts.explicitDivider){
+   int from=start+parts.arabicEnd,to=start+parts.translationStart;
+   while(to>from&&(text.charAt(to-1)=='\n'||text.charAt(to-1)=='\r'))to--;
+   if(to>from){
+    value.setSpan(new BoxMarkerSpan("",QUOTE_LABEL,true,20),from,to,33);
+    value.setSpan(new QuoteDividerSpan(box.depth,true),from,to,33);
    }
-  }else if(box.kind.sacred()){
-   enlargeSacredArabic(value,start,start+source.start);
+  }else if(!manualOrnament&&parts.translationStart>0&&parts.translationStart<parts.translationEnd){
+   int translation=start+parts.translationStart;
+   int lineEnd=text.indexOf('\n',translation);
+   if(lineEnd<0||lineEnd>start+parts.translationEnd)lineEnd=start+parts.translationEnd;
+   String firstLine=text.substring(translation,lineEnd).trim();
+   if(!firstLine.startsWith("##")&&!firstLine.startsWith("\u2063"))
+    value.setSpan(new QuoteDividerSpan(box.depth,false),translation,start+parts.translationEnd,33);
   }
   styleStandaloneReferences(value,start,end);
   if(source.end>source.start){
@@ -8133,34 +8122,27 @@ public class MainActivity extends Activity {
  void addNoteBoxTextPart(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   if(content.trim().isEmpty())return;
   NoteBoxes.SourceParagraph source=NoteBoxes.sourceParagraph(content,lastPart);
-  int hikmahBoundary=box.kind==NoteBoxes.Kind.HIKMAH?hikmahTranslationBoundary(content,source.start):-1;
-  if(hikmahBoundary>=0){
-   addNoteBoxTextView(panel,content.substring(0,hikmahBoundary).trim(),fontSize,box.quote,false);
-   panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(16)));
-   addNoteBoxTextView(panel,content.substring(hikmahBoundary,source.start).trim(),fontSize,false,false);
-  }else if(box.quote){
-   NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
+  NoteBoxes.QuoteParts parts=new NoteBoxes.QuoteParts(content,source.start);
+  boolean manualOrnament=!parts.explicitDivider&&hasManualHikmahDivider(content.substring(0,source.start));
+  if(!manualOrnament&&(parts.explicitDivider||parts.translationStart<parts.translationEnd)){
    String arabic=content.substring(0,parts.arabicEnd).trim();
    String translation=content.substring(parts.translationStart,parts.translationEnd).trim();
-   addNoteBoxTextView(panel,arabic,fontSize,true,false);
+   addNoteBoxTextView(panel,arabic,fontSize,box.quote||box.kind.sacred(),false);
    String translationPlain=formattedReadingText(translation).toString().trim();
-   if(!arabic.isEmpty()&&!translation.isEmpty()&&(parts.explicitDivider||(!translationPlain.startsWith("##")&&!translationPlain.startsWith("\u2063")))){
-    View rule=parts.explicitDivider?new View(this):automaticTranslationView();
-    if(parts.explicitDivider)rule.setBackgroundColor(QUOTE_BORDER);
-    LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,parts.explicitDivider?Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)):dp(30));
-    divider.setMargins(0,dp(5),0,dp(5));panel.addView(rule,divider);
+   if(parts.explicitDivider||(!arabic.isEmpty()&&!translation.isEmpty()&&!translationPlain.startsWith("##")&&!translationPlain.startsWith("\u2063"))){
+    LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,dp(26));
+    divider.setMargins(0,dp(2),0,dp(2));panel.addView(automaticTranslationView(),divider);
    }
    addNoteBoxTextView(panel,translation,fontSize,false,false);
   }else{
    String prose=content.substring(0,source.start);
    prose=prose.replaceFirst(source.start<content.length()?"(?:\\r?\\n[ \\t]*)+\\z":"\\r?\\n$","");
-   addNoteBoxTextView(panel,prose,fontSize,box.kind.sacred(),false);
+   addNoteBoxTextView(panel,prose,fontSize,box.quote||box.kind.sacred(),false);
   }
-  if(source.hasText)addNoteBoxTextView(panel,content.substring(source.start,source.end).trim(),Math.max(10,fontSize-3),false,true);
+  if(source.end>source.start)addNoteBoxTextView(panel,content.substring(source.start,source.end).trim(),Math.max(10,fontSize-3),false,true);
  }
  void addNoteBoxTextView(LinearLayout panel,String content,int size,boolean enlargeArabic,boolean source){
   if(content.trim().isEmpty())return;
-  if(source)content=content.replaceFirst("(?i)^\\s*Sumber\\s*:\\s*","");
   if(content.trim().isEmpty())return;
   android.text.SpannableStringBuilder rich=readerLabelText(content,true);
   if(enlargeArabic)enlargeSacredArabic(rich,0,rich.length());
@@ -8441,7 +8423,7 @@ public class MainActivity extends Activity {
   String opening=(from==0||text.charAt(from-1)=='\n'?"":"\n")+kind.opening(quote)+"\n";
   android.text.SpannableStringBuilder block=new android.text.SpannableStringBuilder(opening);
   block.append(text,from,to);
-  if(from==to&&quote)block.append("\n---\n\nSumber: ");
+  if(from==to)block.append("\n---\n\nSumber: ");
   if(block.charAt(block.length()-1)!='\n'||(from==to&&!quote))block.append('\n');
   block.append(NoteBoxes.END);
   if(to==text.length()||(text.charAt(to)!='\n'&&text.charAt(to)!='\r'))block.append('\n');
