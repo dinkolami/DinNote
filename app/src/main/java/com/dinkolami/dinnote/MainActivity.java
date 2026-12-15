@@ -6487,6 +6487,14 @@ public class MainActivity extends Activity {
      if(layout!=null){
       Editable value=getText();
       int y=(int)(event.getY()-getTotalPaddingTop()+getScrollY());
+      // Resolve a tap on the compact real paragraph before the hidden box markers.
+      int hitLine=layout.getLineForVertical(y);
+      for(EditorBoxGapSpan gap:value.getSpans(layout.getLineStart(hitLine),layout.getLineEnd(hitLine),EditorBoxGapSpan.class)){
+       int a=value.getSpanStart(gap),b=value.getSpanEnd(gap);
+       if(a>=0&&b>a&&layout.getLineForOffset(a)==hitLine&&y>=layout.getLineTop(hitLine)&&y<layout.getLineBottom(hitLine)){
+        setSelection(a);return handled;
+       }
+      }
       for(BoxMarkerSpan marker:value.getSpans(0,value.length(),BoxMarkerSpan.class)){
        int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
        if(a<0||b<a||!(NoteBoxes.END.contentEquals(value.subSequence(a,b))||value.subSequence(a,b).toString().trim().equals("---TAMAT---")))continue;
@@ -7039,6 +7047,17 @@ public class MainActivity extends Activity {
    fm.ascent=-dp(5);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
  }
+ // Editor-only compact blank paragraph; no character style is inherited by typed text.
+ class EditorBoxGapSpan implements android.text.style.LineHeightSpan {
+  @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
+   if(!(t instanceof android.text.Spanned))return;
+   android.text.Spanned sp=(android.text.Spanned)t;
+   if(start!=sp.getSpanStart(this)||end!=sp.getSpanEnd(this))return;
+   for(int i=start;i<end;i++){char c=t.charAt(i);if(c!='\r'&&c!='\n'&&c!=' '&&c!='\t')return;}
+   int h=Math.max(1,Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,4,getResources().getDisplayMetrics())));
+   fm.ascent=-h;fm.top=-h;fm.descent=0;fm.bottom=0;fm.leading=0;
+  }
+ }
  class BoxFollowingTextGap implements android.text.style.LineHeightSpan {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(!(t instanceof android.text.Spanned))return;
@@ -7553,6 +7572,11 @@ public class MainActivity extends Activity {
   for(QuoteSourceInset span:e.getSpans(0,e.length(),QuoteSourceInset.class))e.removeSpan(span);
   for(QuoteDividerSpan span:e.getSpans(0,e.length(),QuoteDividerSpan.class))e.removeSpan(span);
   applyBoxSpans(e);
+  // Only shrink the existing empty separator, not the marker or ordinary text.
+  for(EditorBoxGapSpan span:e.getSpans(0,e.length(),EditorBoxGapSpan.class))e.removeSpan(span);
+  for(BoxExitGapSpan span:e.getSpans(0,e.length(),BoxExitGapSpan.class))e.removeSpan(span);
+  java.util.regex.Matcher compactGap=COMPACT_READER_BOX_GAP.matcher(e);
+  while(compactGap.find())e.setSpan(new EditorBoxGapSpan(),compactGap.start(1),compactGap.end(1),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
  }
  void clearSelectedFormatting(){
   if(editor==null)return;
