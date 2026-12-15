@@ -2965,13 +2965,14 @@ public class MainActivity extends Activity {
   if(v instanceof TextView){TextView t=(TextView)v;t.setTextColor(0xffe5ece7);t.setBackgroundColor(0xff202824);if(t instanceof EditText)t.setHintTextColor(0xffaebdb3);}
   else if(v instanceof android.view.ViewGroup){v.setBackgroundColor(0xff202824);android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)applyLectureDark(g.getChildAt(i));}
  }
+ String[] postingBackgroundNames(){return new String[]{"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT"};}
  void choosePostingBackground(String key){
-  String[] names={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
+  String[] names=postingBackgroundNames();
   new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius){
-  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
+  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
   return homeSectionGlow(false,tones[tone],radius);
  }
  void chooseLecturePaper(String key){
@@ -4464,14 +4465,14 @@ public class MainActivity extends Activity {
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
   final boolean noteBackground=true;
-  final String[] bgNames={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
+  final String[] bgNames=postingBackgroundNames();
   labels[backgroundIndex]="Background Posting: "+(prefs.getBoolean("posting_background",true)?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
   final int bgColorIndex=noteBackground?backgroundIndex+1:-1;
   if(noteBackground){
    int last=labels.length-1;
    labels=java.util.Arrays.copyOf(labels,last+2);icons=java.util.Arrays.copyOf(icons,last+2);descriptions=java.util.Arrays.copyOf(descriptions,last+2);
    labels[last+1]=labels[last];icons[last+1]=icons[last];descriptions[last+1]=descriptions[last];
-   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)))];
+   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(bgNames.length-1,prefs.getInt("posting_bg_tone",0)))];
   }
   final int crossIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
@@ -4521,7 +4522,7 @@ public class MainActivity extends Activity {
     else if(option==convertIndex)showNoteToInteractiveBook(key);
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
     else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
-    else if(option==bgColorIndex){int current=Math.max(0,Math.min(5,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==hafazanIndex)showHafazan(key);
     else if(option==restartIndex){stopAutoReading();if(readerScroll!=null&&key.equals(selected)){readerScroll.scrollTo(0,0);prefs.edit().putInt("reading_scroll_"+key,0).putInt("reading_progress_permille_"+key,0).apply();}}
     else if(option==contentsIndex)showAutomaticContents(key);
