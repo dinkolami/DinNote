@@ -6280,9 +6280,37 @@ public class MainActivity extends Activity {
     removeCallbacks(refreshDecorations);
     postDelayed(refreshDecorations,90);
    }
+   private boolean boxOpeningAt(CharSequence value,int pos){
+    if(pos<0||pos>=value.length())return false;
+    int end=pos;while(end<value.length()&&value.charAt(end)!='\n'&&value.charAt(end)!='\r')end++;
+    String line=value.subSequence(pos,end).toString().trim();
+    return (!line.equals(NoteBoxes.END)&&NoteBoxes.LINE.matcher(line).matches())
+     ||line.matches("---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---");
+   }
+   private boolean followsBoxEnd(CharSequence value,int pos){
+    if(pos<=0||pos>value.length()||value.charAt(pos-1)!='\n')return false;
+    int end=pos-1;if(end>0&&value.charAt(end-1)=='\r')end--;
+    int start=end;while(start>0&&value.charAt(start-1)!='\n')start--;
+    String line=value.subSequence(start,end).toString().trim();
+    return line.equals(NoteBoxes.END)||line.equals("---TAMAT---");
+   }
+   private boolean openBoxGap(int pos){
+    Editable value=getText();
+    if(!followsBoxEnd(value,pos)||!boxOpeningAt(value,pos))return false;
+    value.insert(pos,"\n");setSelection(pos);scheduleDecorations();scheduleCursorUi();return true;
+   }
+   private boolean protectBoxGapBackspace(Editable value,int cursor){
+    if(!followsBoxEnd(value,cursor))return false;
+    int next=cursor;
+    while(next<value.length()&&(value.charAt(next)=='\r'||value.charAt(next)=='\n'||value.charAt(next)==' '||value.charAt(next)=='\t'))next++;
+    if(!boxOpeningAt(value,next))return false;
+    if(next==cursor)return openBoxGap(cursor);
+    return true;
+   }
    private boolean deleteStructuredDivider(){
     if(tafsirEditor||getSelectionStart()!=getSelectionEnd()||getSelectionStart()<0)return false;
     Editable e=getText();int cursor=getSelectionStart();
+    if(protectBoxGapBackspace(e,cursor))return true;
     // A caret on the first blank line can remove that line without touching a hidden box marker.
     if(cursor==0){
      int end=0;while(end<e.length()&&(e.charAt(end)==' '||e.charAt(end)=='\t'||e.charAt(end)=='\r'))end++;
@@ -6341,7 +6369,7 @@ public class MainActivity extends Activity {
      }
     }
     for(NoteBoxes.Box box:NoteBoxes.parse(e.toString()).boxes){
-     if(box.closed&&cursor>=box.bodyEnd&&cursor<=box.end){
+     if(box.closed&&cursor>=box.bodyEnd&&cursor<box.end){
       int inside=box.bodyEnd;
       if(inside>box.bodyStart&&e.charAt(inside-1)=='\n')inside--;
       if(inside>box.bodyStart&&e.charAt(inside-1)=='\r')inside--;
@@ -6370,6 +6398,14 @@ public class MainActivity extends Activity {
     android.view.inputmethod.InputConnection base=super.onCreateInputConnection(info);
     if(base==null)return null;
     return new android.view.inputmethod.InputConnectionWrapper(base,false){
+     @Override public boolean commitText(CharSequence text,int newCursorPosition){
+      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&text!=null&&text.length()>0)openBoxGap(getSelectionStart());
+      return super.commitText(text,newCursorPosition);
+     }
+     @Override public boolean setComposingText(CharSequence text,int newCursorPosition){
+      if(!tafsirEditor&&getSelectionStart()==getSelectionEnd()&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0&&text!=null&&text.length()>0)openBoxGap(getSelectionStart());
+      return super.setComposingText(text,newCursorPosition);
+     }
      @Override public boolean deleteSurroundingText(int before,int after){if(before==1&&after==0&&deleteStructuredDivider())return true;return super.deleteSurroundingText(before,after);}
      @Override public boolean deleteSurroundingTextInCodePoints(int before,int after){if(before==1&&after==0&&deleteStructuredDivider())return true;return super.deleteSurroundingTextInCodePoints(before,after);}
     };
@@ -6436,8 +6472,13 @@ public class MainActivity extends Activity {
        int a=value.getSpanStart(marker),b=value.getSpanEnd(marker);
        if(a<0||b<a||!(NoteBoxes.END.contentEquals(value.subSequence(a,b))||value.subSequence(a,b).toString().trim().equals("---TAMAT---")))continue;
        int line=layout.getLineForOffset(a);
-       if(y>=layout.getLineTop(line)&&y<layout.getLineBottom(line)){
-        int outside=b;
+       int outside=b;
+       if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
+       if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
+       boolean adjacent=followsBoxEnd(value,outside)&&boxOpeningAt(value,outside);
+       if(y>=layout.getLineTop(line)-dp(2)&&(y<layout.getLineBottom(line)||(adjacent&&y<layout.getLineBottom(line)+dp(5)))){
+        if(adjacent&&openBoxGap(outside))break;
+        outside=b;
         if(outside<value.length()&&value.charAt(outside)=='\r')outside++;
         if(outside<value.length()&&value.charAt(outside)=='\n')outside++;
         else if(outside==value.length()){value.append('\n');outside++;}
@@ -6925,9 +6966,10 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;
    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
    if(start!=a||end>b+2)return;
-   fm.ascent=t.subSequence(a,b).toString().equals("---BERKOTAK---")?0:-dp(4+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
+   fm.ascent=t.subSequence(a,b).toString().equals("---BERKOTAK---")?0:-dp((editableBoundary?12:4)+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
   final int exitGap;
+  boolean editableBoundary;
   final String title;final int ink;final boolean quote;
   BoxMarkerSpan(String t,int i,boolean plainLabel){this(t,i,plainLabel,0);}
   BoxMarkerSpan(String t,int i,boolean plainLabel,int gap){exitGap=gap;title=t;quote=plainLabel;ink=t.contains(" · Do'a")?0xff347d75:t.contains(" · Syafi‘i")?0xff246447:t.contains(" · Hanafi")?0xff345d8c:t.contains(" · Maliki")?0xff94701d:t.contains(" · Hanbali")?0xff78558f:t.contains(" · Fiqh Muqaran")?0xff287e80:t.contains(" · Matan")?0xff246447:t.contains(" · Syarahan")?0xff345d8c:t.contains(" · Dalil")?0xff94701d:t.contains(" · Terjemahan")?0xff78558f:t.contains(" · Khulasah")?0xffa15e29:t.contains(" · Pengajaran & Iktibar")?0xff9d4960:i;}
@@ -7104,7 +7146,9 @@ public class MainActivity extends Activity {
    value.setSpan(new BoxMarkerSpan(label,ink,plainFrame),box.start,box.headEnd,33);
    if(box.closed){
     boolean gap=box.end<value.length()&&!Character.isWhitespace(value.charAt(box.end))&&value.charAt(box.end)!='-';
-    value.setSpan(new BoxMarkerSpan("",ink,plainFrame,gap?5:0),box.bodyEnd,box.closeEnd,33);
+    BoxMarkerSpan closing=new BoxMarkerSpan("",ink,plainFrame,gap?5:0);
+    closing.editableBoundary=value instanceof Editable&&box.end+3<=value.length()&&value.subSequence(box.end,box.end+3).toString().equals("---");
+    value.setSpan(closing,box.bodyEnd,box.closeEnd,33);
    }
    if(tail>box.start)value.setSpan(new BoxBodySpan(box,legacyBoxBackground(box.kind),ink,tail),box.start,tail,33);
    int insetStart=box.start;
@@ -7436,7 +7480,10 @@ public class MainActivity extends Activity {
   while(readingMarks.find()){
    String k=readingMarks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("DOA")?"الدُّعَاءُ · Do'a":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
-   e.setSpan(new BoxMarkerSpan(k.equals("BERKOTAK")?"":label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
+   BoxMarkerSpan sectionMarker=new BoxMarkerSpan(k.equals("BERKOTAK")?"":label,0xff176b47,false);
+   int afterMarker=readingMarks.end();if(afterMarker<e.length()&&e.charAt(afterMarker)=='\r')afterMarker++;if(afterMarker<e.length()&&e.charAt(afterMarker)=='\n')afterMarker++;
+   sectionMarker.editableBoundary=k.equals("TAMAT")&&afterMarker+3<=e.length()&&e.subSequence(afterMarker,afterMarker+3).toString().equals("---");
+   e.setSpan(sectionMarker,readingMarks.start(),readingMarks.end(),33);
    if(k.equals("TAMAT")){
     if(boundedSectionStart>=0){
      int finish=readingMarks.start();
