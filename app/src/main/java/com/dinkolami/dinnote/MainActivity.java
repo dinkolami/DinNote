@@ -919,7 +919,7 @@ public class MainActivity extends Activity {
   if(v instanceof ViewGroup){
    ViewGroup g=(ViewGroup)v;
    // Arabic is first in the source, even though the two-column card displays it on the right.
-   if("dinnote_vocabulary_row".equals(v.getTag())&&g.getChildCount()==3&&g.getChildAt(0) instanceof TextView&&g.getChildAt(2) instanceof TextView){
+   if("dinnote_vocabulary_row".equals(v.getTag())&&g.getChildCount()==3&&g.getChildAt(0) instanceof TextView){
     vocabularyCollect(g.getChildAt(2));vocabularyCollect(g.getChildAt(0));return;
    }
    for(int i=0;i<g.getChildCount();i++)vocabularyCollect(g.getChildAt(i));
@@ -2999,7 +2999,24 @@ public class MainActivity extends Activity {
  void addPageBoundaryButtons(LinearLayout parent,Runnable top,Runnable bottom){
   LinearLayout footer=parent.findViewWithTag("lecture_bottom_modes");
   if(footer==null){footer=new LinearLayout(this);footer.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);footer.setPadding(dp(4),0,dp(4),0);parent.addView(footer,new LinearLayout.LayoutParams(-1,-2));}
-  for(int i=0;i<2;i++){final boolean first=i==0;TextView arrow=text(first?"⤒":"⤓",16);arrow.setGravity(Gravity.CENTER);arrow.setIncludeFontPadding(false);arrow.setTextColor(0xff216e4e);arrow.setBackground(homeGlossy(0,12));arrow.setContentDescription(first?"Ke awal kandungan":"Ke akhir kandungan");arrow.setFocusable(true);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(30),dp(30));ap.setMargins(dp(2),dp(2),dp(2),dp(2));footer.addView(arrow,ap);arrow.setOnClickListener(v->{if(first)top.run();else bottom.run();});applyTouchFeedback(arrow);}
+  footer.setPadding(footer.getPaddingLeft(),footer.getPaddingTop(),footer.getPaddingRight(),dp(3));
+  for(int i=0;i<2;i++){
+   final boolean first=i==0;
+   View arrow=new View(this){
+    final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    @Override protected void onDraw(android.graphics.Canvas c){
+     super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,d=getResources().getDisplayMetrics().density;
+     float sign=first?-1f:1f;
+     pen.setColor(0xff216e4e);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(1.8f*d);pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);pen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+     c.drawLine(x-6*d,y+sign*8*d,x+6*d,y+sign*8*d,pen);
+     c.drawLine(x,y-sign*6*d,x,y+sign*4*d,pen);
+     android.graphics.Path tip=new android.graphics.Path();tip.moveTo(x-4*d,y);tip.lineTo(x,y+sign*4*d);tip.lineTo(x+4*d,y);c.drawPath(tip,pen);
+    }
+   };
+   arrow.setBackground(homeGlossy(0,12));arrow.setContentDescription(first?"Ke awal kandungan":"Ke akhir kandungan");arrow.setFocusable(true);
+   LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(34),dp(34));ap.setMargins(dp(2),dp(2),dp(2),dp(2));footer.addView(arrow,ap);
+   arrow.setOnClickListener(v->{if(first)top.run();else bottom.run();});applyTouchFeedback(arrow);
+  }
  }
  void showPagedReader(String key){
   enableLectureZoom(key);startLectureTimer(key);
@@ -7631,13 +7648,13 @@ public class MainActivity extends Activity {
     LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(4),dp(9),dp(4));GoldGlowDrawable vocabularyFrame=new GoldGlowDrawable(9);vocabularyFrame.ultraThinHomeBorder=true;vocabularyFrame.setColor(Color.TRANSPARENT);vocabularyFrame.setCornerRadius(dp(9));vocabularyFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb9d0c1);row.setBackground(vocabularyFrame);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
     boolean single=pair[1].isEmpty();
     row.setTag("dinnote_vocabulary_row");collectionBlocks.put(row,pair[0]+". "+(single?pair[2]:pair[1]+"\n"+pair[2]));collectionBlockSources.put(row,key);
-    boolean titleRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(pair[1],0,pair[1].length());TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(single?pair[0]+".":cards||titleRtl?pair[1]:pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);arabic.setPadding(dp(2),0,dp(2),0);arabic.setIncludeFontPadding(false);arabic.setTextDirection(titleRtl?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);arabic.setGravity((single?Gravity.CENTER_HORIZONTAL:titleRtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);collectionSelection(arabic,key);
+    String visibleTerm=formattedReadingText(pair[1]).toString().replaceAll("<[^>]+>","").replace("\u200e","").replace("\u200f","").trim();boolean titleRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(visibleTerm,0,visibleTerm.length());TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(single?pair[0]+".":cards||titleRtl?pair[1]:pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);arabic.setPadding(dp(2),0,dp(2),0);arabic.setIncludeFontPadding(false);arabic.setTextDirection(titleRtl?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);arabic.setGravity((single?Gravity.CENTER_HORIZONTAL:titleRtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);collectionSelection(arabic,key);
     TextView explanation=text("",size);android.text.SpannableStringBuilder explanationText=mixedReaderDirection(readerLabelText(pair[2]));
     int offset=0;while(offset<explanationText.length()){int stop=explanationText.toString().indexOf('\n',offset);if(stop<0)stop=explanationText.length();int spanEnd=Math.min(stop+1,explanationText.length());if(stop>offset){boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(explanationText,offset,stop-offset);explanationText.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_NORMAL),offset,spanEnd,33);}offset=spanEnd;}explanation.setText(explanationText);explanation.setTextColor(0xff303c43);explanation.setGravity(Gravity.TOP);explanation.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);explanation.setTextIsSelectable(true);applySharedTextMetrics(explanation);explanation.setPadding(dp(2),dp(2),dp(2),dp(2));collectionSelection(explanation,key);
     View rule=new View(this);rule.setBackgroundColor(0xffd5e1d8);
     if(cards&&single){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(arabic,new LinearLayout.LayoutParams(-2,-2));header.addView(explanation,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));}
     else if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);collectionSelectable.put(serial,key==null?"":key);header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);serial.setTextDirection(View.TEXT_DIRECTION_LTR);if(titleRtl){header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));header.addView(serial,new LinearLayout.LayoutParams(-2,-2));}else{header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));}row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
-    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,single?9:7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);if(titleRtl&&!single){LinearLayout term=new LinearLayout(this);term.setOrientation(0);term.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);term.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size+2);serial.setTextColor(0xff216e4e);serial.setTextDirection(View.TEXT_DIRECTION_LTR);serial.setIncludeFontPadding(false);serial.setPadding(dp(2),0,0,0);applySharedTextMetrics(serial);term.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));term.addView(serial,new LinearLayout.LayoutParams(-2,-2));row.addView(term,new LinearLayout.LayoutParams(0,-2,3));}else row.addView(arabic,new LinearLayout.LayoutParams(0,-2,single?1:3));}
+    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,single?9:7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);if(titleRtl&&!single){LinearLayout term=new LinearLayout(this);term.setOrientation(0);term.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);term.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size+2);serial.setTextColor(0xff216e4e);serial.setTextDirection(View.TEXT_DIRECTION_LTR);serial.setIncludeFontPadding(false);serial.setPadding(dp(2),0,0,0);applySharedTextMetrics(serial);serial.setTextDirection(View.TEXT_DIRECTION_LTR);serial.setIncludeFontPadding(false);term.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));term.addView(serial,new LinearLayout.LayoutParams(-2,-2));row.addView(term,new LinearLayout.LayoutParams(0,-2,3));}else row.addView(arabic,new LinearLayout.LayoutParams(0,-2,single?1:3));}
    }
   };draw.run();
   if(panel.getChildCount()>0){
@@ -7967,44 +7984,16 @@ public class MainActivity extends Activity {
  }
  void renderNoteBox(LinearLayout body,String source,NoteBoxes.Box box,int fontSize,java.util.function.IntConsumer editBox){
   boolean plainFrame=box.quote||box.kind==NoteBoxes.Kind.HIKMAH;
-  LinearLayout panel=plainFrame?new LinearLayout(this):new LinearLayout(this){
-   final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-   @Override protected void dispatchDraw(android.graphics.Canvas canvas){
-    super.dispatchDraw(canvas);
-    float height=getHeight();if(height<=0)return;
-    boolean green=box.kind==NoteBoxes.Kind.SABDA;
-    int dark=!box.kind.sacred()?0xff737976:green?0xff438b65:0xffb49a5d;
-    int light=!box.kind.sacred()?0xfff5f6f5:green?0xffa5f5bb:0xffffe49a;
-    float phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
-    float center=(phase*1.8f-0.4f)*height;
-    glow.setShader(new android.graphics.LinearGradient(0,center-height*0.4f,0,center+height*0.4f,new int[]{dark,light,dark},null,android.graphics.Shader.TileMode.CLAMP));
-    canvas.drawRect(0,0,dp(3),height,glow);
-    if(!box.kind.sacred()){
-     glow.setShader(null);glow.setColor(0xffaeb4b2);glow.setStyle(android.graphics.Paint.Style.STROKE);
-     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.5f),h=w/2f;
-     glow.setStrokeWidth(w);canvas.drawRoundRect(h,h,getWidth()-h,height-h,dp(box.kind==NoteBoxes.Kind.HIKMAH?12:4),dp(box.kind==NoteBoxes.Kind.HIKMAH?12:4),glow);
-     glow.setStyle(android.graphics.Paint.Style.FILL);
-    }
-    if(isShown())postInvalidateDelayed(80);
-   }
-  };
+  LinearLayout panel=new LinearLayout(this);
   panel.setOrientation(LinearLayout.VERTICAL);
   final String rawBlock=source.substring(box.start,box.end);collectionBlocks.put(panel,rawBlock);collectionBlockSources.put(panel,collectionSource);
-  if(plainFrame){
-   android.graphics.drawable.GradientDrawable border=new android.graphics.drawable.GradientDrawable();
-   border.setColor(Color.TRANSPARENT);
-   border.setCornerRadius(dp(4));
-   border.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),QUOTE_BORDER);
-   panel.setBackground(border);panel.setPadding(dp(14),dp(6),dp(14),dp(6));
-  }else{
-   android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable();
-   fill.setColor(legacyBoxBackground(box.kind));fill.setCornerRadius(dp(box.kind==NoteBoxes.Kind.HIKMAH?12:2));
-   android.graphics.drawable.GradientDrawable stripe=new android.graphics.drawable.GradientDrawable();
-   stripe.setColor(box.kind==NoteBoxes.Kind.FIRMAN?0xffbba66e:box.kind==NoteBoxes.Kind.SABDA?0xff83a98e:0xff737976);
-   android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{stripe,fill});
-   layers.setLayerInset(1,dp(3),0,0,0);
-   if(box.kind==NoteBoxes.Kind.HIKMAH){fill.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc3cad1);panel.setBackground(fill);panel.setClipToOutline(true);}else panel.setBackground(layers);panel.setPadding(dp(14),dp(3),dp(14),dp(3));
-  }
+  int radius=plainFrame?5:Math.max(5,box.kind==NoteBoxes.Kind.HIKMAH?12:2);
+  GoldGlowDrawable border=new GoldGlowDrawable(radius);
+  border.ultraThinHomeBorder=true;
+  border.setColor(plainFrame?Color.TRANSPARENT:legacyBoxBackground(box.kind));
+  border.setCornerRadius(dp(radius));
+  border.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),plainFrame?QUOTE_BORDER:0xffc3cad1);
+  panel.setBackground(border);panel.setPadding(dp(14),dp(plainFrame?6:3),dp(14),dp(plainFrame?6:3));
 
   TextView label=text((plainFrame?"":"❖  ")+boxLabel(box),11);
   label.setTextColor(plainFrame?QUOTE_LABEL:legacyBoxInk(box.kind));
