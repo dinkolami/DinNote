@@ -3139,6 +3139,7 @@ public class MainActivity extends Activity {
     // Keep a small bottom reserve so the final line is never clipped.
     int width=Math.max(dp(80),(pageRow.getWidth()-dp(16)-(spread?dp(8):0))/(spread?2:1));
     int textWidth=Math.max(dp(40),width-dp(32)); // Measure narrower than the actual page to avoid unexpected wraps.
+    for(PagedLectureHeadingSpan headingSpan:source.getSpans(0,source.length(),PagedLectureHeadingSpan.class))headingSpan.maxWidth=Math.max(dp(36),textWidth-dp(12));
     int usableHeight=Math.max(dp(40),pageRow.getHeight()-dp(20)-dp(96)); // Reserve an extra full text line and font-descent safety margin.
     // Use identical line spacing in the measuring layout and visible pages.
     final boolean arabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(source).find();
@@ -6709,25 +6710,33 @@ public class MainActivity extends Activity {
   }
  }
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
-  final String title;
+  final String title;int maxWidth=Integer.MAX_VALUE;
   PagedLectureHeadingSpan(String title){this.title=title;}
+  PagedLectureHeadingSpan(String title,int width){this.title=title;maxWidth=width;}
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
+  android.text.StaticLayout titleLayout(android.graphics.Paint p){
+   android.text.TextPaint q=new android.text.TextPaint(headingPaint(p));q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.LEFT);
+   float scale=getResources().getDisplayMetrics().scaledDensity;
+   int limit=Math.max(dp(12),maxWidth-dp(18));
+   float desired=android.text.Layout.getDesiredWidth(title,q);
+   if(desired>limit&&desired>0){q.setTextSize(Math.max(12*scale,q.getTextSize()*limit/desired));desired=android.text.Layout.getDesiredWidth(title,q);}
+   int width=Math.max(1,Math.min(limit,(int)Math.ceil(desired)+1));
+   return android.text.StaticLayout.Builder.obtain(title,0,title.length(),q,width)
+    .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
+    .setIncludePad(false).setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE).build();
+  }
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
-   android.graphics.Paint q=headingPaint(p);
-   if(fm!=null){fm.ascent=(int)Math.floor(q.ascent())-dp(2);fm.descent=(int)Math.ceil(q.descent())+dp(2);fm.top=fm.ascent;fm.bottom=fm.descent;}
-   return (int)Math.ceil(q.measureText(title))+dp(18);
+   android.text.StaticLayout l=titleLayout(p);int baseline=l.getLineBaseline(0);
+   if(fm!=null){fm.ascent=-baseline-dp(2);fm.descent=l.getHeight()-baseline+dp(2);fm.top=fm.ascent;fm.bottom=fm.descent;}
+   return l.getWidth()+dp(18);
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
-   android.graphics.Paint q=headingPaint(p);float right=x+getSize(p,t,a,b,null)-dp(1);
-   float upper=y+q.ascent()-dp(2),lower=y+q.descent()+dp(2);
-   // Reuse the template's actual gold/green glow drawable for inline headings.
+   android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
-   frame.setColor(0xffeaf3ed);
-   frame.setCornerRadius(dp(6));
+   frame.setColor(0xffeaf3ed);frame.setCornerRadius(dp(6));
    frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);
-   frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));
-   frame.draw(c);
-   q.setStyle(android.graphics.Paint.Style.FILL);q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(title,(x+right)/2,y,q);
+   frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));frame.draw(c);
+   c.save();c.translate(x+dp(9),y-l.getLineBaseline(0));l.draw(c);c.restore();
   }
  }
  void applyReadingSectionFrame(android.text.Spannable out,int start,int end){
@@ -6779,6 +6788,15 @@ public class MainActivity extends Activity {
   @Override protected void onMeasure(int w,int h){
    if(hasPaddedBoxFrames(getText())&&(getPaddingLeft()<dp(12)||getPaddingRight()<dp(12)))
     setPadding(Math.max(getPaddingLeft(),dp(12)),getPaddingTop(),Math.max(getPaddingRight(),dp(12)),getPaddingBottom());
+   if(View.MeasureSpec.getMode(w)!=View.MeasureSpec.UNSPECIFIED&&getText() instanceof Spanned){
+    Spanned current=(Spanned)getText();int width=Math.max(dp(36),View.MeasureSpec.getSize(w)-getCompoundPaddingLeft()-getCompoundPaddingRight()-dp(12));
+    PagedLectureHeadingSpan[] headings=current.getSpans(0,current.length(),PagedLectureHeadingSpan.class);android.text.SpannableStringBuilder adjusted=null;
+    for(PagedLectureHeadingSpan heading:headings){if(heading.maxWidth==width)continue;if(adjusted==null)adjusted=new android.text.SpannableStringBuilder(current);
+     int a=current.getSpanStart(heading),b=current.getSpanEnd(heading),flags=current.getSpanFlags(heading);if(a<0||b<=a)continue;
+     adjusted.removeSpan(heading);adjusted.setSpan(new PagedLectureHeadingSpan(heading.title,width),a,b,flags);
+    }
+    if(adjusted!=null)setText(adjusted,TextView.BufferType.SPANNABLE);
+   }
    super.onMeasure(w,h);
   }
   @Override protected void onDraw(android.graphics.Canvas c){
@@ -6824,7 +6842,19 @@ public class MainActivity extends Activity {
     float inset=Math.min(dp(1+frame.depth*9),Math.max(0,(right-left-dp(8))/2f));
     drawInlineBoxFlare(c,left+inset,top,right-inset,bottom);
    }
-   if(visibleBoxes.length>0&&view.isShown())view.postInvalidateDelayed(80L);
+   boolean customFlare=false;
+   for(ReadingSectionFrame frame:sp.getSpans(visibleStart,visibleEnd,ReadingSectionFrame.class)){
+    int a=sp.getSpanStart(frame),b=sp.getSpanEnd(frame);if(a<0||b<=a||!sp.subSequence(a,Math.min(b,a+14)).toString().startsWith("---BERKOTAK---"))continue;
+    int firstBreak=sp.toString().indexOf('\n',a);if(firstBreak<0||firstBreak+1>=b)continue;
+    int head=layout.getLineForOffset(firstBreak+1),tail=layout.getLineForOffset(b-1);
+    float top=layout.getLineTop(head)+dp(1),bottom=layout.getLineBottom(tail)-dp(2);
+    if(sp.getSpans(layout.getLineStart(head),layout.getLineEnd(head),PagedLectureHeadingSpan.class).length>0){
+     android.graphics.Paint hp=new android.graphics.Paint(view.getPaint());hp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);hp.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
+     top=layout.getLineBaseline(head)+(hp.ascent()+hp.descent())/2f-getResources().getDisplayMetrics().density*0.5f;
+    }
+    drawInlineBoxFlare(c,-leftRoom+dp(1),top,layout.getWidth()+rightRoom-dp(1),bottom);customFlare=true;
+   }
+   if((visibleBoxes.length>0||customFlare)&&view.isShown())view.postInvalidateDelayed(80L);
   }
   c.restoreToCount(save);
   return true;
