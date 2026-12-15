@@ -231,7 +231,117 @@ public class MainActivity extends Activity {
  final java.util.HashMap<String,Boolean> scrollMatanDetails=new java.util.HashMap<>();
  String scrollMatanKey(String book,int pos,boolean detail){String k="matan_local_"+book+"_"+pos+"_"+detail;scrollMatanBooks.put(k,book);scrollMatanPositions.put(k,pos);scrollMatanDetails.put(k,detail);return k;}
  void editScrollMatan(String book,int pos,boolean detail){editContentSafely(scrollMatanKey(book,pos,detail),-1);}
- void returnLocalEditor(String key){if(scrollMatanBooks.containsKey(key))showMatanBook(scrollMatanBooks.get(key),scrollMatanPositions.get(key));else showCollection(myNoteEditGroups.get(key));}
+ void returnLocalEditor(String key){if(sideEditors.containsKey(key)){SideRef ref=sideEditors.get(key);int pos=sideIndex(matanEntries(ref.book),"side_block_id",ref.block);if(pos<0){openSection(true);return;}showMatanBook(ref.book,pos);return;}if(scrollMatanBooks.containsKey(key))showMatanBook(scrollMatanBooks.get(key),scrollMatanPositions.get(key));else showCollection(myNoteEditGroups.get(key));}
+
+ // The marginal notes travel with their owning block in the existing book JSON.
+ static class SideRef{
+  final String book,block,note;
+  SideRef(String b,String k,String n){book=b;block=k;note=n;}
+ }
+ final HashMap<String,SideRef> sideEditors=new HashMap<>();
+ int sideIndex(org.json.JSONArray list,String field,String id){
+  for(int i=0;i<list.length();i++){org.json.JSONObject o=list.optJSONObject(i);if(o!=null&&id.equals(o.optString(field)))return i;}return -1;
+ }
+ org.json.JSONArray sideNotes(org.json.JSONObject block){
+  org.json.JSONArray a=block==null?null:block.optJSONArray("side_notes");return a==null?new org.json.JSONArray():a;
+ }
+ org.json.JSONObject sideRecord(SideRef ref){
+  org.json.JSONArray a=matanEntries(ref.book),n=sideNotes(a.optJSONObject(sideIndex(a,"side_block_id",ref.block)));
+  return n.optJSONObject(sideIndex(n,"id",ref.note));
+ }
+ boolean sideSave(String book,org.json.JSONArray a){
+  if(!prefs.contains(book)||prefs.getBoolean("deleted_"+book,false))return false;
+  boolean ok=prefs.edit().putString(book,a.toString()).putLong("updated_"+book,System.currentTimeMillis()).commit();
+  if(!ok)Toast.makeText(this,"Simpan Nota Sampingan gagal",Toast.LENGTH_SHORT).show();return ok;
+ }
+ boolean sideSaveText(SideRef ref,String old,String value){
+  org.json.JSONArray a=matanEntries(ref.book),n=sideNotes(a.optJSONObject(sideIndex(a,"side_block_id",ref.block)));
+  org.json.JSONObject item=n.optJSONObject(sideIndex(n,"id",ref.note));if(item==null||!old.equals(item.optString("text")))return false;
+  try{item.put("text",value);return sideSave(ref.book,a);}catch(org.json.JSONException e){return false;}
+ }
+ String sideEditorKey(SideRef ref){String k="sampingan_local_"+ref.book+"_"+ref.block+"_"+ref.note;sideEditors.put(k,ref);return k;}
+ void editSide(SideRef ref){
+  if(sideRecord(ref)==null)return;
+  tafsirPageActive=false;tafsirPageBack=null;editContentSafely(sideEditorKey(ref),-1);maktabah=true;
+ }
+ boolean sideSelecting(View v){
+  if(v instanceof TextView&&((TextView)v).hasSelection())return true;
+  if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)if(sideSelecting(g.getChildAt(i)))return true;}return false;
+ }
+ class SideSwipe extends LinearLayout{
+  final boolean left;final Runnable callback;float x,y;boolean eligible,swiping;
+  SideSwipe(boolean left,Runnable callback){super(MainActivity.this);this.left=left;this.callback=callback;}
+  @Override public boolean dispatchTouchEvent(MotionEvent e){
+   int a=e.getActionMasked();
+   if(a==MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();eligible=!sideSelecting(this);swiping=false;}
+   else if(a==MotionEvent.ACTION_POINTER_DOWN){eligible=false;swiping=false;}
+   else if(a==MotionEvent.ACTION_MOVE&&eligible&&!swiping){
+    float dx=(e.getRawX()-x)*(left?-1:1),dy=Math.abs(e.getRawY()-y);
+    if((dy>dp(14)&&dy>Math.abs(dx))||e.getEventTime()-e.getDownTime()>=ViewConfiguration.getLongPressTimeout())eligible=false;
+    else if(dx>dp(40)&&dx>dy*1.8f&&!sideSelecting(this)){
+     swiping=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;
+    }
+   }
+   if(swiping){if(a==MotionEvent.ACTION_UP){float dx=(e.getRawX()-x)*(left?-1:1),dy=Math.abs(e.getRawY()-y);swiping=false;eligible=false;if(dx>=dp(56)&&dx>dy*1.5f)post(callback);}else if(a==MotionEvent.ACTION_CANCEL){swiping=false;eligible=false;}return true;}
+   return super.dispatchTouchEvent(e);
+  }
+ }
+ LinearLayout sidePanel(String title,String subtitle){
+  LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(12),dp(9),dp(12),dp(9));TextView h=text(title,17);h.setTextColor(0xff216e4e);h.setTypeface(null,android.graphics.Typeface.BOLD);p.addView(h);
+  if(!subtitle.isEmpty()){TextView s=text(subtitle,12);s.setTextColor(0xff68766d);p.addView(s);}return p;
+ }
+ Dialog sideDialog(LinearLayout p){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);SideSwipe f=new SideSwipe(false,d::dismiss);f.setOrientation(1);
+  ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.round(getResources().getDisplayMetrics().heightPixels*0.76f);int n=View.MeasureSpec.getMode(h)==View.MeasureSpec.UNSPECIFIED?cap:Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(n,View.MeasureSpec.AT_MOST));}};
+  scroll.addView(p,new ScrollView.LayoutParams(-1,-2));f.addView(scroll,new LinearLayout.LayoutParams(-1,-2));d.setContentView(f);d.setCanceledOnTouchOutside(true);return d;
+ }
+ void sideShow(Dialog d){d.show();Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);}}
+ TextView sideRow(LinearLayout p,String name,boolean danger,Runnable run){
+  TextView t=text(name,14);t.setGravity(Gravity.CENTER_VERTICAL);t.setTextColor(danger?0xffa42e2e:0xff216e4e);t.setPadding(dp(12),dp(5),dp(12),dp(5));t.setMinHeight(dp(42));t.setBackground(floatingActionItem(danger));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(3);p.addView(t,lp);applyTouchFeedback(t);t.setOnClickListener(v->run.run());return t;
+ }
+ void sideOpenAt(String book,int pos,Runnable refresh){
+  org.json.JSONArray a=matanEntries(book);org.json.JSONObject block=a.optJSONObject(pos);if(block==null)return;
+  String id=block.optString("side_block_id");if(id.isEmpty()){try{id=java.util.UUID.randomUUID().toString();block.put("side_block_id",id);if(!sideSave(book,a))return;}catch(org.json.JSONException e){return;}}sideOpen(book,id,refresh);
+ }
+ void sideOpen(String book,String id,Runnable refresh){
+  org.json.JSONArray a=matanEntries(book);int pos=sideIndex(a,"side_block_id",id);org.json.JSONObject block=a.optJSONObject(pos);if(block==null)return;org.json.JSONArray n=sideNotes(block);
+  String title=block.optString("title").trim();if(title.isEmpty())title="Matan "+(pos+1);
+  LinearLayout p=sidePanel("Nota Sampingan · الحواشي",title+" · "+n.length()+" catatan");Dialog d=sideDialog(p);
+  ArrayList<org.json.JSONObject> ordered=new ArrayList<>();for(int i=0;i<n.length();i++){org.json.JSONObject item=n.optJSONObject(i);if(item!=null)ordered.add(item);}
+  Collections.sort(ordered,(x,y)->Boolean.compare(y.optBoolean("pinned"),x.optBoolean("pinned")));
+  for(org.json.JSONObject item:ordered){SideRef ref=new SideRef(book,id,item.optString("id"));TextView row=sideRow(p,(item.optBoolean("pinned")?"📌  ":"")+item.optString("title","Tanpa tajuk")+"  ›",false,()->{d.dismiss();sideRead(ref,refresh);});row.setOnLongClickListener(v->{d.dismiss();sideActions(ref,refresh);return true;});}
+  if(n.length()==0)p.addView(text("Belum ada catatan untuk blok ini.",13));
+  sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,refresh);});sideRow(p,"Tutup",false,d::dismiss);sideShow(d);
+ }
+ void sideName(String book,String blockId,String noteId,Runnable refresh){
+  LinearLayout p=sidePanel(noteId==null?"Tambah Nota Sampingan":"Tukar nama nota","");EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Tajuk nota");
+  if(noteId!=null){org.json.JSONObject old=sideRecord(new SideRef(book,blockId,noteId));if(old==null)return;name.setText(old.optString("title"));}p.addView(name,new LinearLayout.LayoutParams(-1,-2));
+  Dialog d=sideDialog(p);sideRow(p,"Simpan",false,()->{
+   String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Masukkan tajuk");return;}
+   org.json.JSONArray a=matanEntries(book);org.json.JSONObject block=a.optJSONObject(sideIndex(a,"side_block_id",blockId));if(block==null)return;org.json.JSONArray n=sideNotes(block);
+   try{String id=noteId;if(id==null){id=java.util.UUID.randomUUID().toString();org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("title",title);item.put("text","");n.put(item);}else{org.json.JSONObject item=n.optJSONObject(sideIndex(n,"id",id));if(item==null)return;item.put("title",title);}
+    block.put("side_notes",n);if(!sideSave(book,a))return;d.dismiss();refresh.run();if(noteId==null)editSide(new SideRef(book,blockId,id));else sideOpen(book,blockId,refresh);
+   }catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}
+  });sideRow(p,"Batal",false,()->{d.dismiss();sideOpen(book,blockId,refresh);});sideShow(d);
+ }
+ void sideRead(SideRef ref,Runnable refresh){
+  org.json.JSONObject item=sideRecord(ref);if(item==null)return;String value=item.optString("text");
+  LinearLayout p=sidePanel(item.optString("title","Nota Sampingan"),"Nota Sampingan");
+  String before=collectionSource;collectionSource=ref.book;try{renderBoxReading(p,value,16,sideEditorKey(ref));}finally{collectionSource=before;}
+  if(value.trim().isEmpty())p.addView(text("Belum ada kandungan.",13));
+  Dialog d=sideDialog(p);sideRow(p,"Edit",false,()->{d.dismiss();editSide(ref);});sideRow(p,"Salin ke MyNote",false,()->{if(!value.trim().isEmpty())collectionAddFormatted(ref.book,value,true);});sideRow(p,"Kembali",false,()->{d.dismiss();sideOpen(ref.book,ref.block,refresh);});sideShow(d);
+ }
+ void sideActions(SideRef ref,Runnable refresh){
+  org.json.JSONObject item=sideRecord(ref);if(item==null)return;LinearLayout p=sidePanel(item.optString("title","Nota Sampingan"),"");Dialog d=sideDialog(p);
+  sideRow(p,"Edit",false,()->{d.dismiss();editSide(ref);});sideRow(p,"Tukar nama",false,()->{d.dismiss();sideName(ref.book,ref.block,ref.note,refresh);});
+  sideRow(p,item.optBoolean("pinned")?"Nyahsemat":"Semat",false,()->{d.dismiss();sideChange(ref,0,refresh);});sideRow(p,"Naik",false,()->{d.dismiss();sideChange(ref,-1,refresh);});sideRow(p,"Turun",false,()->{d.dismiss();sideChange(ref,1,refresh);});
+  sideRow(p,"Padam",true,()->{d.dismiss();AlertDialog confirm=new AlertDialog.Builder(this).setMessage("Padam nota sampingan ini sahaja?").setNegativeButton("Batal",(a,b)->sideOpen(ref.book,ref.block,refresh)).setPositiveButton("Padam",(a,b)->sideChange(ref,2,refresh)).show();styleFloatingActionWindow(confirm.getWindow());});
+  sideRow(p,"Kembali",false,()->{d.dismiss();sideOpen(ref.book,ref.block,refresh);});sideShow(d);
+ }
+ void sideChange(SideRef ref,int action,Runnable refresh){
+  org.json.JSONArray a=matanEntries(ref.book);org.json.JSONObject block=a.optJSONObject(sideIndex(a,"side_block_id",ref.block));org.json.JSONArray n=sideNotes(block);int i=sideIndex(n,"id",ref.note);org.json.JSONObject item=n.optJSONObject(i);if(item==null)return;
+  try{if(action==0)item.put("pinned",!item.optBoolean("pinned"));else if(action==2)n.remove(i);else{int j=i+action;while(j>=0&&j<n.length()&&n.optJSONObject(j)!=null&&n.optJSONObject(j).optBoolean("pinned")!=item.optBoolean("pinned"))j+=action;if(j>=0&&j<n.length()){Object other=n.get(j);n.put(i,other);n.put(j,item);}}block.put("side_notes",n);if(sideSave(ref.book,a))refresh.run();sideOpen(ref.book,ref.block,refresh);}catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}
+ }
  class ScrollSectionBottomPadding implements android.text.style.LineHeightSpan {
  @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
  if(!(t instanceof android.text.Spanned))return;
@@ -281,12 +391,13 @@ public class MainActivity extends Activity {
  ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);
  if(entries.length()==0){action("+ Tambah matan",list,()->insertScrollMatan(key,0));return;}
  java.util.ArrayList<View> cards=new java.util.ArrayList<>();
- for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));card.setBackground(rounded(0xfffcfdfa,0xffdce5dc,10));applyOuterFlare(card,10);cards.add(card);
+ for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;final Runnable[] sideRefresh={()->{}};LinearLayout card=new SideSwipe(true,()->sideOpenAt(key,pos,sideRefresh[0]));card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));card.setBackground(rounded(0xfffcfdfa,0xffdce5dc,10));applyOuterFlare(card,10);cards.add(card);
  LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);card.addView(tools);TextView serial=text(String.format(java.util.Locale.US,"%02d",i+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(green?0xff47745d:0xff92743b);serial.setPadding(0,0,dp(6),0);tools.addView(serial);TextView title=text(item.optString("title").trim().isEmpty()?"+ Tajuk":item.optString("title"),12);title.setTextColor(item.optString("title").trim().isEmpty()?0xffa0aaa3:0xff748078);title.setMinHeight(dp(32));title.setGravity(Gravity.CENTER_VERTICAL);tools.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+ TextView sideBadge=text("",11);sideBadge.setGravity(Gravity.CENTER);sideBadge.setTextColor(0xff47745d);sideBadge.setPadding(0,0,0,0);sideBadge.setBackground(floatingActionItem(false));tools.addView(sideBadge,new LinearLayout.LayoutParams(dp(32),dp(26)));sideRefresh[0]=()->{int count=sideNotes(matanEntries(key).optJSONObject(pos)).length();sideBadge.setText(count==0?"＋":"☷ "+count);sideBadge.setContentDescription("Nota Sampingan, "+count+" catatan");};sideRefresh[0].run();sideBadge.setOnClickListener(v->sideOpenAt(key,pos,sideRefresh[0]));
  final long[] itemTitleTap={0};title.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(itemTitleTap[0]>0&&now-itemTitleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){itemTitleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Tajuk (pilihan)");name.setText(item.optString("title"));new AlertDialog.Builder(this).setTitle("Tajuk matan").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{org.json.JSONArray latest=matanEntries(key);org.json.JSONObject target=latest.optJSONObject(pos);if(target==null)return;try{String value=name.getText().toString().trim();target.put("title",value);if(prefs.edit().putString(key,latest.toString()).commit()){item.put("title",value);title.setText(value.isEmpty()?"+ Tajuk":value);title.setTextColor(value.isEmpty()?0xffa0aaa3:0xff748078);recordMatanRead(key,pos,target,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException ignored){}}).show();}else itemTitleTap[0]=now;});
- TextView mastery=text("",20);mastery.setGravity(Gravity.CENTER);mastery.setPadding(0,0,0,0);mastery.setIncludeFontPadding(false);mastery.setMinHeight(0);mastery.setTextSize(18);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{try{int next=(item.optInt("mastery",0)+1)%3;item.put("mastery",next);prefs.edit().putString(key,entries.toString()).apply();updateMyNoteMastery(mastery,next);}catch(org.json.JSONException ignored){}});
+ TextView mastery=text("",20);mastery.setGravity(Gravity.CENTER);mastery.setPadding(0,0,0,0);mastery.setIncludeFontPadding(false);mastery.setMinHeight(0);mastery.setTextSize(18);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{try{org.json.JSONArray latest=matanEntries(key);org.json.JSONObject target=latest.optJSONObject(pos);if(target==null)return;int next=(target.optInt("mastery",0)+1)%3;target.put("mastery",next);if(prefs.edit().putString(key,latest.toString()).commit()){item.put("mastery",next);updateMyNoteMastery(mastery,next);}}catch(org.json.JSONException ignored){}});
  View toggle=new View(this){final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);paint.setColor(0xff47745d);paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(getResources().getDisplayMetrics().density*1.7f);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,w=dp(5),h=dp(3);float sign=isSelected()?-1:1;android.graphics.Path path=new android.graphics.Path();path.moveTo(cx-w,cy-sign*h);path.lineTo(cx,cy+sign*h);path.lineTo(cx+w,cy-sign*h);canvas.drawPath(path,paint);}};toggle.setContentDescription("Buka huraian");tools.addView(toggle,new LinearLayout.LayoutParams(dp(30),dp(33)));
- View more=action("⋮",tools,()->scrollMatanMenu(new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board"},new String[]{"↑","↓","✎","▤","+","×","↗"},w->{if(w==6){chooseScrollMatanBoard(key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);
+ View more=action("⋮",tools,()->scrollMatanMenu(new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board"},new String[]{"↑","↓","✎","▤","+","×","↗"},w->{if(w==6){chooseScrollMatanBoard(key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian dan Nota Sampingan?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);
  View accent=new View(this);accent.setBackgroundColor(green?0xfffd8c73:0xff00b0ff);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));card.addView(accent,ap);
  LinearLayout main=new LinearLayout(this);main.setOrientation(1);card.addView(main);collectionSource=key;renderBoxReading(main,scrollMatanValue(item,false),16,scrollMatanKey(key,pos,false));
  compactScrollMatanEdges(main);
@@ -296,8 +407,8 @@ public class MainActivity extends Activity {
  final int[] cols={0};list.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int c=r-l>=dp(440)?2:1;if(c==cols[0])return;cols[0]=c;list.post(()->{if(!list.isAttachedToWindow())return;for(View card:cards){if(card.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)card.getParent()).removeView(card);}list.removeAllViews();LinearLayout row=null;for(int i=0;i<cards.size();i++){View card=cards.get(i);if(c==1){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);list.addView(card,lp);}else{if(i%2==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);list.addView(row);}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),dp(8));row.addView(card,lp);if(i==cards.size()-1&&i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));}}if(index>0&&index<cards.size())scroll.post(()->scroll.scrollTo(0,matanScrollTop(cards.get(index),list)));});});
  }
  
- String myNoteLocalText(String key){if(scrollMatanBooks.containsKey(key))return scrollMatanValue(matanEntries(scrollMatanBooks.get(key)).optJSONObject(scrollMatanPositions.get(key)),scrollMatanDetails.get(key));String id=myNoteEditGroups.get(key);Integer pos=myNoteEditPositions.get(key);if(id==null||pos==null)return null;org.json.JSONObject item=collectionItems(id).optJSONObject(pos);return item==null?null:item.optString("text");}
- boolean saveMyNoteLocal(String key,String old,String value){if(scrollMatanBooks.containsKey(key)){String book=scrollMatanBooks.get(key);org.json.JSONArray arr=matanEntries(book);org.json.JSONObject item=arr.optJSONObject(scrollMatanPositions.get(key));boolean detail=scrollMatanDetails.get(key);if(item==null||!old.equals(scrollMatanValue(item,detail)))return false;try{item.put(detail?"scroll_detail":"scroll_main",value);return prefs.edit().putString(book,arr.toString()).commit();}catch(org.json.JSONException e){return false;}}String id=myNoteEditGroups.get(key);Integer pos=myNoteEditPositions.get(key);if(id==null||pos==null)return false;org.json.JSONArray items=collectionItems(id);org.json.JSONObject item=items.optJSONObject(pos);if(item==null||!old.equals(item.optString("text")))return false;try{item.put("text",value);collectionSave(id,items);return true;}catch(org.json.JSONException e){return false;}}
+ String myNoteLocalText(String key){if(sideEditors.containsKey(key)){org.json.JSONObject n=sideRecord(sideEditors.get(key));return n==null?null:n.optString("text");}if(scrollMatanBooks.containsKey(key))return scrollMatanValue(matanEntries(scrollMatanBooks.get(key)).optJSONObject(scrollMatanPositions.get(key)),scrollMatanDetails.get(key));String id=myNoteEditGroups.get(key);Integer pos=myNoteEditPositions.get(key);if(id==null||pos==null)return null;org.json.JSONObject item=collectionItems(id).optJSONObject(pos);return item==null?null:item.optString("text");}
+ boolean saveMyNoteLocal(String key,String old,String value){if(sideEditors.containsKey(key))return sideSaveText(sideEditors.get(key),old,value);if(scrollMatanBooks.containsKey(key)){String book=scrollMatanBooks.get(key);org.json.JSONArray arr=matanEntries(book);org.json.JSONObject item=arr.optJSONObject(scrollMatanPositions.get(key));boolean detail=scrollMatanDetails.get(key);if(item==null||!old.equals(scrollMatanValue(item,detail)))return false;try{item.put(detail?"scroll_detail":"scroll_main",value);return prefs.edit().putString(book,arr.toString()).commit();}catch(org.json.JSONException e){return false;}}String id=myNoteEditGroups.get(key);Integer pos=myNoteEditPositions.get(key);if(id==null||pos==null)return false;org.json.JSONArray items=collectionItems(id);org.json.JSONObject item=items.optJSONObject(pos);if(item==null||!old.equals(item.optString("text")))return false;try{item.put("text",value);collectionSave(id,items);return true;}catch(org.json.JSONException e){return false;}}
  void editMyNoteExcerpt(String id,int pos){String key=myNoteEditKey(id,pos);if(myNoteLocalText(key)==null)return;editContentSafely(key,-1);}
  org.json.JSONArray collectionItems(String id){try{return new org.json.JSONArray(prefs.getString("smart_collection_"+id,"[]"));}catch(Exception e){return new org.json.JSONArray();}}
  java.util.ArrayList<String> collectionIds(){java.util.ArrayList<String> ids=new java.util.ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("smart_collection_name_"))ids.add(k.substring("smart_collection_name_".length()));java.util.Collections.sort(ids,(a,b)->{int pinned=Boolean.compare(prefs.getBoolean("smart_collection_pin_"+b,false),prefs.getBoolean("smart_collection_pin_"+a,false));if(pinned!=0)return pinned;int date=Long.compare(prefs.getLong("smart_collection_created_"+b,0L),prefs.getLong("smart_collection_created_"+a,0L));if(date!=0)return date;int name=prefs.getString("smart_collection_name_"+a,"").compareToIgnoreCase(prefs.getString("smart_collection_name_"+b,""));return name!=0?name:a.compareTo(b);});return ids;}
@@ -4985,7 +5096,7 @@ public class MainActivity extends Activity {
  void finishEditingSafely(){finishEditingSafely(2);}
  private boolean flushEditorBeforeExit(){
   save();
-  if(myNoteLocalText(selected)!=null){return encodedEditorText().equals(myNoteLocalText(selected))&&prefs.edit().commit();}
+  if(myNoteLocalText(selected)!=null||sideEditors.containsKey(selected)){return encodedEditorText().equals(myNoteLocalText(selected))&&prefs.edit().commit();}
   // Include the latest history snapshot in the same durable flush as the note.
   if(!saveHistoryVersion(false)){
    editorRevision++;
@@ -7856,7 +7967,7 @@ public class MainActivity extends Activity {
   pendingAutosaveEditor=null;
   long revision=++editorRevision;
   String value=encodedEditorText();
-  String local=myNoteLocalText(selected);if(local!=null){if(local.equals(value)||saveMyNoteLocal(selected,local,value)){persistEditorPosition();confirmEditorSave(revision);}else if(saveIndicator!=null)saveIndicator.setText("⚠ Simpan gagal");return;}
+  String local=myNoteLocalText(selected);if(local==null&&sideEditors.containsKey(selected)){if(saveIndicator!=null)saveIndicator.setText("⚠ Simpan gagal");return;}if(local!=null){if(local.equals(value)||saveMyNoteLocal(selected,local,value)){persistEditorPosition();confirmEditorSave(revision);}else if(saveIndicator!=null)saveIndicator.setText("⚠ Simpan gagal");return;}
   if(isTafsirVerseKey(selected)){
    if(!value.equals(prefs.getString(selected,""))){String parent=tafsirParentKey(selected);prefs.edit().putString(selected,value).putLong("updated_"+parent,System.currentTimeMillis()).putString("last_edited_key",parent).apply();}
    persistEditorPosition();confirmEditorSave(revision);return;
