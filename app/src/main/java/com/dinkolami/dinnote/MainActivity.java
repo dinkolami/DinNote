@@ -5248,7 +5248,7 @@ public class MainActivity extends Activity {
     java.util.regex.Matcher iconHeading=java.util.regex.Pattern.compile("^\\s*@#(?:\\s+(.+))?$").matcher(line);
     boolean isIconHeading=!isNumber&&iconHeading.matches();
     if(line.trim().equals("---")||line.trim().equals("---FLOWER---")||line.trim().equals("---GEOMETRIC---")||line.trim().equals("---CLASSIC---")||line.trim().equals("---DIAMONDS---")){
-     readingRows.addView(islamicOrnamentView(line.trim().equals("---")?"GEOMETRIC":line.trim().replace("---","")),new LinearLayout.LayoutParams(-1,dp(34)));
+     readingRows.addView(islamicOrnamentView(line.trim().equals("---")?"GEOMETRIC":line.trim().replace("---","")),new LinearLayout.LayoutParams(-1,dp(line.trim().equals("---DIAMONDS---")?16:34)));
     }else if(isNumber||isMarked||isIconHeading){
      LinearLayout itemRow=new LinearLayout(this);itemRow.setOrientation(LinearLayout.HORIZONTAL);
      itemRow.setGravity(isNumber?Gravity.CENTER_VERTICAL:Gravity.TOP);itemRow.setPadding(dp(isNumber?8:6),dp(2),dp(isNumber?8:6),dp(2));
@@ -7144,7 +7144,7 @@ public class MainActivity extends Activity {
  }
  View islamicOrnamentView(final String kind){
   View v=new View(this){
-   @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=Math.min(dp(270),getWidth()*0.90f);if(w>0)drawIslamicOrnament(c,(getWidth()-w)/2f,getHeight()/2f,w,kind);}
+   @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w="DIAMONDS".equals(kind)?Math.max(0,getWidth()-dp(8)):Math.min(dp(270),getWidth()*0.90f);if(w>0)drawIslamicOrnament(c,(getWidth()-w)/2f,getHeight()/2f,w,kind);}
   };v.setContentDescription("Pemisah "+kind);return v;
  }
  void drawIslamicOrnament(android.graphics.Canvas c,float x,float y,float w,String kind){
@@ -7163,16 +7163,20 @@ public class MainActivity extends Activity {
   }
   c.restore();
  }
- class ReaderOrnamentSpan extends android.text.style.ReplacementSpan {
+ class ReaderOrnamentSpan extends android.text.style.ReplacementSpan implements android.text.style.LineBackgroundSpan {
   final String kind;ReaderOrnamentSpan(String k){kind=k;}
-  int width(android.graphics.Paint p){return dp(270);}
-  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){fm.ascent=-dp(17);fm.top=fm.ascent;fm.descent=dp(17);fm.bottom=fm.descent;}return width(p);}
-  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){drawIslamicOrnament(c,x,(top+bottom)/2f,width(p),kind);}
+  boolean diamonds(){return "DIAMONDS".equals(kind);}
+  int width(android.graphics.Paint p){return dp(diamonds()?44:270);}
+  @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){if(fm!=null){int h=dp(diamonds()?8:17);fm.ascent=-h;fm.top=fm.ascent;fm.descent=h;fm.bottom=h;}return width(p);}
+  @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){if(!diamonds())drawIslamicOrnament(c,x,(top+bottom)/2f,width(p),kind);}
+  @Override public void drawBackground(android.graphics.Canvas c,android.graphics.Paint p,int left,int right,int top,int baseline,int bottom,CharSequence t,int start,int end,int line){
+   if(diamonds())drawTitleDiamonds(c,new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),left+dp(4),right-dp(4),(top+bottom)/2f);
+  }
  }
  class DividerCenterSpan extends android.text.style.AlignmentSpan.Standard {DividerCenterSpan(){super(android.text.Layout.Alignment.ALIGN_CENTER);}}
  class EditorDividerSpan extends ReaderOrnamentSpan {
   EditorDividerSpan(String kind){super(kind);}
-  @Override int width(android.graphics.Paint p){return editor==null?dp(270):Math.max(dp(24),Math.min(dp(270),editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight()-dp(22)));}
+  @Override int width(android.graphics.Paint p){return diamonds()?super.width(p):editor==null?dp(270):Math.max(dp(24),Math.min(dp(270),editor.getWidth()-editor.getCompoundPaddingLeft()-editor.getCompoundPaddingRight()-dp(22)));}
  }
  // Keep user text out of structural marker lines: a broken marker would expose raw tags.
  private static final java.util.regex.Pattern TYPED_BOX_MARKER=
@@ -8111,7 +8115,7 @@ public class MainActivity extends Activity {
   int start=0;
   while(ornaments.find()){
    addPlainBoxParagraph(body,value.substring(start,ornaments.start()).replaceFirst("[ \\t\\r\\n]+$",""),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
-   body.addView(islamicOrnamentView(ornaments.group(1)),new LinearLayout.LayoutParams(-1,dp(34)));
+   body.addView(islamicOrnamentView(ornaments.group(1)),new LinearLayout.LayoutParams(-1,dp("DIAMONDS".equals(ornaments.group(1))?16:34)));
    start=ornaments.end();
    while(start<value.length()&&(value.charAt(start)=='\n'||value.charAt(start)=='\r'||value.charAt(start)==' '||value.charAt(start)=='\t'))start++;
   }
@@ -8396,7 +8400,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<kinds.length;i++){
    final String kind=kinds[i];LinearLayout item=new LinearLayout(this);item.setOrientation(1);
    TextView label=text(labels[i],14);label.setGravity(Gravity.CENTER);item.addView(label);
-   item.addView(islamicOrnamentView(kind),new LinearLayout.LayoutParams(-1,dp(42)));
+   item.addView(islamicOrnamentView(kind),new LinearLayout.LayoutParams(-1,dp("DIAMONDS".equals(kind)?24:42)));
    choices.addView(item,new LinearLayout.LayoutParams(-1,-2));
    item.setOnClickListener(v->{dialog.dismiss();insertEditorText("\n---"+kind+"---\n");});
   }
