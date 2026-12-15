@@ -514,13 +514,16 @@ public class MainActivity extends Activity {
  void sideName(String book,String blockId,String noteId,String scope,Runnable refresh,Runnable returnTo){
   LinearLayout p=sidePanel(noteId==null?"Tambah Nota Sampingan":"Tukar nama nota","");EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Tajuk nota");
   if(noteId!=null){org.json.JSONObject old=sideRecord(new SideRef(book,blockId,noteId));if(old==null)return;name.setText(old.optString("title"));}p.addView(name,new LinearLayout.LayoutParams(-1,-2));
-  Dialog d=sideDialog(p);sideRow(p,"Simpan",false,()->{
+  Dialog d=sideDialog(p);LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);p.addView(buttons,new LinearLayout.LayoutParams(-1,-2));
+  TextView save=sideRow(buttons,"Simpan",false,()->{
    String title=name.getText().toString().trim();if(title.isEmpty()){name.setError("Masukkan tajuk");return;}
    org.json.JSONArray a=matanEntries(book);org.json.JSONObject block=a.optJSONObject(sideIndex(a,"side_block_id",blockId));if(block==null)return;org.json.JSONArray n=sideNotes(block);
    try{String id=noteId;if(id==null){id=java.util.UUID.randomUUID().toString();org.json.JSONObject item=new org.json.JSONObject();item.put("id",id);item.put("title",title);item.put("text","");item.put("scope",scope);n.put(item);}else{org.json.JSONObject item=n.optJSONObject(sideIndex(n,"id",id));if(item==null)return;item.put("title",title);}
     block.put("side_notes",n);if(!sideSave(book,a))return;d.dismiss();refresh.run();if(noteId==null){refreshSideBookIndicators(book);editSide(new SideRef(book,blockId,id,scope));}else returnTo.run();
    }catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}
-  });sideRow(p,"Batal",false,()->{d.dismiss();returnTo.run();});sideShow(d);
+  });TextView cancel=sideRow(buttons,"Batal",false,()->{d.dismiss();returnTo.run();});
+  LinearLayout.LayoutParams saveParams=new LinearLayout.LayoutParams(0,-2,1f);saveParams.rightMargin=dp(3);save.setLayoutParams(saveParams);save.setGravity(Gravity.CENTER);
+  LinearLayout.LayoutParams cancelParams=new LinearLayout.LayoutParams(0,-2,1f);cancelParams.leftMargin=dp(3);cancel.setLayoutParams(cancelParams);cancel.setGravity(Gravity.CENTER);sideShow(d);
  }
 
  // Shared original reading-title divider, also used by Nota Sampingan.
