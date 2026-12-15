@@ -367,6 +367,11 @@ public class MainActivity extends Activity {
    java.util.regex.Matcher marker=java.util.regex.Pattern.compile("(?im)^\\s*---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marker.find()&&marker.start()<s.start)inside=!marker.group(1).equalsIgnoreCase("TAMAT");if(inside)complex=true;
    for(int boundary:new int[]{s.start,s.headEnd}){java.util.regex.Matcher tags=java.util.regex.Pattern.compile("<(/?)(b|i|u|color|fsize|align)(?:=[^>]+)?>").matcher(raw);int depth=0;while(tags.find()&&tags.start()<boundary)depth+=tags.group(1).isEmpty()?1:-1;if(depth>0)complex=true;}
   }
+  // A heading inside a vocabulary/Huraian block must not split its table rendering.
+  for(SideSection s:sections){
+   java.util.regex.Matcher vocabulary=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|TAMAT)---[ \\t]*$").matcher(raw);boolean insideVocabulary=false;
+   while(vocabulary.find()&&vocabulary.start()<s.start){String mark=vocabulary.group(1);insideVocabulary=mark.equalsIgnoreCase("SYARAHKALIMAH")||mark.equalsIgnoreCase("HURAIAN");}if(insideVocabulary)complex=true;
+  }
   if(complex){
    // Preserve the structured box and bind existing headings, not duplicate rows.
    renderBoxReading(parent,raw,16,local);
@@ -479,11 +484,12 @@ public class MainActivity extends Activity {
  void sideOpen(String book,String id,String scope,Runnable refresh){
   org.json.JSONArray a=matanEntries(book);int pos=sideIndex(a,"side_block_id",id);org.json.JSONObject block=a.optJSONObject(pos);if(block==null)return;org.json.JSONArray n=sideNotes(block);
   String title=block.optString("title").trim();if(title.isEmpty())title="Matan "+(pos+1);
-  LinearLayout p=sidePanel("Nota Sampingan · الحواشي",(scope.isEmpty()?title+" · "+sideTotalCount(block)+" catatan keseluruhan · "+sideScopeCount(block,"")+" umum":sideScopeTitle(block,scope)+" · "+sideScopeCount(block,scope)+" catatan"));Dialog d=sideDialog(p);
+  int countHere=scope.isEmpty()?sideTotalCount(block):sideScopeCount(block,scope);
+  String subtitle=countHere==0?"":(scope.isEmpty()?title+" · "+countHere+" catatan keseluruhan"+(sideScopeCount(block,"")>0?" · "+sideScopeCount(block,"")+" umum":""):sideScopeTitle(block,scope)+" · "+countHere+" catatan");
+  LinearLayout p=sidePanel("Nota Sampingan · الحواشي",subtitle);p.setPadding(dp(8),dp(4),dp(8),dp(4));Dialog d=sideDialog(p);
   ArrayList<org.json.JSONObject> ordered=new ArrayList<>();for(int i=0;i<n.length();i++){org.json.JSONObject item=n.optJSONObject(i);if(item!=null&&scope.equals(item.optString("scope","")))ordered.add(item);}
   Collections.sort(ordered,(x,y)->Boolean.compare(y.optBoolean("pinned"),x.optBoolean("pinned")));
   for(org.json.JSONObject item:ordered){SideRef ref=new SideRef(book,id,item.optString("id"),scope);TextView row=sideRow(p,(item.optBoolean("pinned")?"📌  ":"")+item.optString("title","Tanpa tajuk")+"  ›",false,()->{d.dismiss();sideRead(ref,refresh);});row.setOnLongClickListener(v->{d.dismiss();sideActions(ref,refresh);return true;});}
-  if(ordered.isEmpty()){TextView empty=text("Belum ada catatan untuk bahagian ini.",13);empty.setPadding(dp(5),dp(4),dp(5),dp(7));p.addView(empty);}
   if(scope.isEmpty()){
    org.json.JSONArray meta=sideSectionMeta(block);int total=0,complete=0;
    for(int j=0;j<meta.length();j++){org.json.JSONObject s=meta.optJSONObject(j);if(s==null||!s.optBoolean("active",true)||s.optString("id").isEmpty())continue;total++;if(sideScopeCount(block,s.optString("id"))>0)complete++;}
@@ -502,7 +508,7 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);p.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{d.dismiss();sideOpen(book,id,sectionId,refresh);});
    }
   }
-  TextView add=sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,scope,refresh);});add.setMinHeight(dp(36));add.setGravity(Gravity.CENTER);sideShow(d);
+  TextView add=sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,scope,refresh);});add.setMinHeight(dp(36));add.setGravity(Gravity.CENTER);add.setPadding(dp(10),dp(3),dp(10),dp(3));sideShow(d);
  }
  void sideName(String book,String blockId,String noteId,String scope,Runnable refresh){sideName(book,blockId,noteId,scope,refresh,()->sideOpen(book,blockId,scope,refresh));}
  void sideName(String book,String blockId,String noteId,String scope,Runnable refresh,Runnable returnTo){
@@ -5626,7 +5632,7 @@ public class MainActivity extends Activity {
    else if(!fence){
     if(plain.equals("---KOTAKTAMAT---"))boxes=Math.max(0,boxes-1);
     else if(plain.matches("---KOTAK(?:PETIKAN)?(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)---"))boxes++;
-    else if(plain.equals("---TAMAT---"))section=false;
+    else if(plain.equals("---TAMAT---")){section=false;vocabulary=false;}
     else if(plain.matches("---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---"))section=true;
     else if(plain.matches("---(?:SYARAHKALIMAH|HURAIAN)---"))vocabulary=true;
     else if(plain.matches("---(?:HURAIANTAMAT|TAMATSYARAHKALIMAH)---"))vocabulary=false;
@@ -5643,6 +5649,10 @@ public class MainActivity extends Activity {
    // Keep the original ## line and formatting, so the source is losslessly recoverable.
    result.put(convertedMatan(heading.title,raw.substring(start,end)));
   }
+  // Reject any unexpected content loss before saving a converted kitab.
+  StringBuilder restored=new StringBuilder(raw.length());
+  for(int i=0;i<result.length();i++)restored.append(result.getJSONObject(i).getString("scroll_main"));
+  if(!raw.contentEquals(restored)){result=new org.json.JSONArray();result.put(convertedMatan(title,raw));}
   return result;
  }
  void showNoteToInteractiveBook(String key){
