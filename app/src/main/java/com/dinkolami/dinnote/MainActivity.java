@@ -744,7 +744,7 @@ public class MainActivity extends Activity {
  ScrollView scroll=new ScrollView(this);sideBookScroll=scroll;sideBookKey=key;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);
  if(entries.length()==0){action("+ Tambah matan",list,()->insertScrollMatan(key,0));return;}
  java.util.ArrayList<View> cards=new java.util.ArrayList<>();
- for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;final Runnable[] sideRefresh={()->{}};LinearLayout card=new SideSwipe(true,()->sideOpenAt(key,pos,sideRefresh[0]));card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));card.setBackground(rounded(0xfffcfdfa,0xffdce5dc,10));applyOuterFlare(card,10);cards.add(card);String indexTitle=item.optString("title").trim();if(indexTitle.isEmpty())indexTitle="Matan "+(pos+1);addInteractiveIndex(pos,indexTitle,indexTitle,false,false,card);
+ for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;final Runnable[] sideRefresh={()->{}};LinearLayout card=new SideSwipe(true,()->sideOpenAt(key,pos,sideRefresh[0]));card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));card.setBackground(homeSectionGlow(false,new int[]{0xfffcfdfa},10));cards.add(card);String indexTitle=item.optString("title").trim();if(indexTitle.isEmpty())indexTitle="Matan "+(pos+1);addInteractiveIndex(pos,indexTitle,indexTitle,false,false,card);
  LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);card.addView(tools);TextView serial=text(String.format(java.util.Locale.US,"%02d",i+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(green?0xff47745d:0xff92743b);serial.setPadding(0,0,dp(6),0);tools.addView(serial);TextView title=text(item.optString("title").trim().isEmpty()?"+ Tajuk":item.optString("title"),12);title.setTextColor(item.optString("title").trim().isEmpty()?0xffa0aaa3:0xff748078);title.setMinHeight(dp(32));title.setGravity(Gravity.CENTER_VERTICAL);tools.addView(title,new LinearLayout.LayoutParams(0,-2,1));
  TextView sideBadge=text("",11);sideBadge.setGravity(Gravity.CENTER);sideBadge.setTextColor(0xff47745d);sideBadge.setPadding(0,0,0,0);sideBadge.setBackground(floatingActionItem(false));tools.addView(sideBadge,new LinearLayout.LayoutParams(dp(32),dp(26)));sideRefresh[0]=()->{int count=sideTotalCount(matanEntries(key).optJSONObject(pos));sideBadge.setText(count==0?"＋":"☷ "+count);sideBadge.setContentDescription("Jumlah Nota Sampingan, "+count+" catatan");};sideRefresh[0].run();sideBookRefreshers.add(sideRefresh[0]);sideBadge.setOnClickListener(v->sideOpenAt(key,pos,sideRefresh[0]));
  final long[] itemTitleTap={0};title.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(itemTitleTap[0]>0&&now-itemTitleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){itemTitleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Tajuk (pilihan)");name.setText(item.optString("title"));new AlertDialog.Builder(this).setTitle("Tajuk matan").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{org.json.JSONArray latest=matanEntries(key);org.json.JSONObject target=latest.optJSONObject(pos);if(target==null)return;try{String value=name.getText().toString().trim();target.put("title",value);if(prefs.edit().putString(key,latest.toString()).commit()){item.put("title",value);title.setText(value.isEmpty()?"+ Tajuk":value);title.setTextColor(value.isEmpty()?0xffa0aaa3:0xff748078);recordMatanRead(key,pos,target,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException ignored){}}).show();}else itemTitleTap[0]=now;});
@@ -2246,6 +2246,8 @@ public class MainActivity extends Activity {
    final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();
    final float[] pos=new float[2];
    final Runnable tick=()->invalidateSelf();
+   long readerLastFrame=-1L;
+   double readerPhase=0d;
    @Override public void draw(android.graphics.Canvas canvas){
     android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
@@ -2262,9 +2264,14 @@ public class MainActivity extends Activity {
     float reach=dp(24);
     path.reset();path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
     float length=measure.getLength();
-    // Scale the cycle on taller reader frames to match the dashboard's gentle travel speed.
-    long period=readerColors==null?10000L:Math.max(10000L,Math.round(10000f*length/Math.max(1f,2f*(frame.width()+dp(160)))));
-    float phase=(android.os.SystemClock.uptimeMillis()%period)/(float)period;
+    // A constant physical travel speed keeps expanded and collapsed cards equally gentle.
+    long now=android.os.SystemClock.uptimeMillis();
+    float phase;
+    if(readerColors==null){phase=(now%10000L)/10000f;}
+    else{
+     if(readerLastFrame>=0L){double elapsed=Math.min(100L,Math.max(0L,now-readerLastFrame))/1000d;readerPhase=(readerPhase+elapsed*95d*getResources().getDisplayMetrics().density/Math.max(1f,length))%1d;}
+     readerLastFrame=now;phase=(float)readerPhase;
+    }
     for(int i=0;i<3;i++){
      measure.getPosTan(((phase+i/3f)%1f)*length,pos,null);
      float x=pos[0],y=pos[1];
