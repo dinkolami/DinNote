@@ -5,7 +5,7 @@ public class MainActivity extends Activity {
  int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
-  try{installMindmapDemoOnce();home();}
+  try{installMindmapDemoOnce();home();autoBackupReady=true;scheduleAutomaticBackupCheck(15000L);}
   catch(Exception problem){
    android.util.Log.e("DinNote","Home startup failure; entering data-safe recovery",problem);
    showDataSafeRecovery(problem);
@@ -1409,7 +1409,7 @@ public class MainActivity extends Activity {
   int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
   settingsGroup(content,dialog,"Paparan & Editor",new String[]{"▤","Aa","✎","◷"},new String[]{"Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{8,0,1,11});
-  settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan","Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,3,4,9,10,5});
+  settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","◷","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Backup Automatik","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan",autoBackupLabels[autoBackupMode()],"Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,12,3,4,9,10,5});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
   dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7f2));dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setLayout(-1,-1);}scroll.post(()->scroll.scrollTo(0,scrollY));
@@ -1442,6 +1442,7 @@ public class MainActivity extends Activity {
     else if(which==6)configurePin();
     else if(which==9)showDataHealthCheck();
     else if(which==10)showRecoveryCenter();
+     else if(which==12)showAutomaticBackupSettings();
     else if(which==11){new AlertDialog.Builder(this).setTitle("Tempoh Skrin Hidup").setSingleChoiceItems(screenTimerLabels,screenTimerIndex(),(d,c)->{prefs.edit().putInt("screen_on_timer_index",c).apply();restartScreenTimer();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else{
@@ -11147,6 +11148,9 @@ public class MainActivity extends Activity {
  }
  java.io.File createPreRestoreRecovery(java.util.Map<String,?> snapshot) throws Exception {
   if(!prefs.edit().commit())throw new java.io.IOException("Gagal menyimpan data semasa");
+  return writeRecoverySnapshot(snapshot,false);
+ }
+ java.io.File writeRecoverySnapshot(java.util.Map<String,?> snapshot,boolean automatic) throws Exception {
   org.json.JSONObject values=new org.json.JSONObject();
   for(java.util.Map.Entry<String,?> e:snapshot.entrySet()){
    Object v=e.getValue();
@@ -11157,7 +11161,7 @@ public class MainActivity extends Activity {
   String digest=backupDigest(values);
   java.io.File dir=new java.io.File(getFilesDir(),"recovery");
   if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Folder Recovery gagal diwujudkan");
-  String name="DinNote-recovery-"+System.currentTimeMillis()+"-"+java.util.UUID.randomUUID()+".json";
+  String name=(automatic?"DinNote-auto-":"DinNote-recovery-")+System.currentTimeMillis()+"-"+java.util.UUID.randomUUID()+".json";
   java.io.File target=new java.io.File(dir,name),temp=new java.io.File(dir,name+".tmp");
   boolean done=false;
   try{
@@ -11186,23 +11190,84 @@ public class MainActivity extends Activity {
    done=true;return target;
   }finally{if(!done)temp.delete();}
  }
+ // Phase 8D: opt-in periodic snapshots, restricted to unlocked foreground use.
+ // Scheduling metadata is deliberately outside the restorable notes preferences.
+ final String[] autoBackupLabels={"OFF","Setiap hari","Setiap 3 hari","Setiap 7 hari"};
+ final long[] autoBackupIntervals={0L,86400000L,259200000L,604800000L};
+ static final java.util.concurrent.atomic.AtomicBoolean autoBackupBusy=new java.util.concurrent.atomic.AtomicBoolean(false);
+ final Handler autoBackupHandler=new Handler(Looper.getMainLooper());
+ boolean autoBackupReady=false,autoBackupForeground=false;
+ final Runnable autoBackupCheck=()->{if(autoBackupReady&&autoBackupForeground){runAutomaticBackup(false);scheduleAutomaticBackupCheck(15*60000L);}};
+ android.content.SharedPreferences autoBackupPrefs(){return getSharedPreferences("auto_backup_settings",MODE_PRIVATE);}
+ int autoBackupMode(){return Math.max(0,Math.min(autoBackupLabels.length-1,autoBackupPrefs().getInt("mode",0)));}
+ boolean isAutomaticBackup(java.io.File file){return file.isFile()&&file.getName().matches("DinNote-auto-[0-9]+-[0-9a-fA-F-]+\\.json");}
+ java.io.File[] automaticBackupFiles(){
+  java.io.File[] files=new java.io.File(getFilesDir(),"recovery").listFiles(f->isAutomaticBackup(f));
+  if(files==null)return new java.io.File[0];
+  java.util.Arrays.sort(files,(a,b)->Long.compare(b.lastModified(),a.lastModified()));return files;
+ }
+ void scheduleAutomaticBackupCheck(long delay){
+  autoBackupHandler.removeCallbacks(autoBackupCheck);
+  if(autoBackupReady&&autoBackupForeground&&autoBackupMode()>0)autoBackupHandler.postDelayed(autoBackupCheck,delay);
+ }
+ void showAutomaticBackupSettings(){
+  java.io.File[] files=automaticBackupFiles();
+  String last=files.length==0?"Belum ada":new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(files[0].lastModified()));
+  new AlertDialog.Builder(this).setTitle("Backup Automatik")
+   .setItems(autoBackupLabels,(d,choice)->{
+    if(!autoBackupPrefs().edit().putInt("mode",choice).commit()){Toast.makeText(this,"Tetapan gagal disimpan",Toast.LENGTH_LONG).show();return;}
+    scheduleAutomaticBackupCheck(15000L);refreshSettingsScreen();
+   })
+   .setNeutralButton("Backup sekarang",(d,w)->runAutomaticBackup(true))
+   .setNegativeButton("Tutup",null)
+   .setTitle("Backup Automatik · "+autoBackupLabels[autoBackupMode()]+"\nTerakhir: "+last)
+   .show();
+ }
+ void runAutomaticBackup(boolean manual){
+  if(!autoBackupReady||!autoBackupForeground||restoreJournal().exists()||editor!=null){
+   if(manual)Toast.makeText(this,"Selesaikan editor atau pemulihan dahulu.",Toast.LENGTH_LONG).show();return;
+  }
+  int mode=autoBackupMode();if(!manual&&mode==0)return;
+  java.io.File[] previous=automaticBackupFiles();long now=System.currentTimeMillis();
+  if(!manual&&previous.length>0&&now-previous[0].lastModified()<autoBackupIntervals[mode]&&now>=previous[0].lastModified())return;
+  if(!autoBackupBusy.compareAndSet(false,true)){if(manual)Toast.makeText(this,"Backup sedang berjalan",Toast.LENGTH_SHORT).show();return;}
+  if(!prefs.edit().commit()){autoBackupBusy.set(false);if(manual)Toast.makeText(this,"Gagal menyimpan data semasa",Toast.LENGTH_LONG).show();return;}
+  final java.util.Map<String,?> snapshot=new java.util.HashMap<>(prefs.getAll());
+  boolean hasData=false;for(String key:snapshot.keySet())if((key.startsWith("n_")||key.startsWith("m_")||key.startsWith("smart_collection_"))&&snapshot.get(key) instanceof String){hasData=true;break;}
+  if(!hasData){autoBackupBusy.set(false);if(manual)Toast.makeText(this,"Tiada nota atau kitab untuk disandarkan",Toast.LENGTH_LONG).show();return;}
+  if(manual)Toast.makeText(this,"Menyediakan backup automatik",Toast.LENGTH_SHORT).show();
+  new Thread(()->{
+   String failure=null;
+   try{
+    java.io.File target=writeRecoverySnapshot(snapshot,true);
+    syncRecoveryDirectory(target.getParentFile());syncRecoveryDirectory(getFilesDir());
+    // Only rotate automatic files after a verified new snapshot; never remove pre-Restore recovery files.
+    java.io.File[] files=automaticBackupFiles();int kept=0;
+    for(java.io.File file:files){if(file.equals(target))continue;if(kept++>=2&&!file.delete())android.util.Log.w("DinNote","Automatic backup rotation failed");}
+   }catch(Exception e){failure=e.getMessage();android.util.Log.e("DinNote","Automatic backup failed",e);}
+   finally{autoBackupBusy.set(false);}
+   final String error=failure;
+   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;if(error==null){if(manual)Toast.makeText(this,"Backup automatik berjaya disahkan",Toast.LENGTH_LONG).show();}
+    else Toast.makeText(this,"Backup automatik gagal. Data asal dikekalkan.",Toast.LENGTH_LONG).show();});
+  },"DinNote-auto-backup").start();
+ }
  // Recovery Center uses the same checksum verification and restore confirmation as external backups.
  void showRecoveryCenter(){
   java.io.File dir=new java.io.File(getFilesDir(),"recovery");
-  java.io.File[] files=dir.listFiles(f->f.isFile()&&f.getName().matches("DinNote-recovery-[0-9]+-[0-9a-fA-F-]+\\.json"));
+  java.io.File[] files=dir.listFiles(f->f.isFile()&&f.getName().matches("DinNote-(?:recovery|auto)-[0-9]+-[0-9a-fA-F-]+\\.json"));
   if(files==null||files.length==0){
-   new AlertDialog.Builder(this).setTitle("Recovery Center").setMessage("Tiada sandaran kecemasan tersedia dalam storan dalaman.").setPositiveButton("Tutup",null).show();return;
+   new AlertDialog.Builder(this).setTitle("Recovery Center").setMessage("Tiada sandaran tersedia dalam storan dalaman.").setPositiveButton("Tutup",null).show();return;
   }
   java.util.Arrays.sort(files,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
   String[] labels=new String[files.length];
   java.text.SimpleDateFormat date=new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm:ss",java.util.Locale.getDefault());
-  for(int i=0;i<files.length;i++)labels[i]=date.format(new java.util.Date(files[i].lastModified()))+" · "+String.format(java.util.Locale.US,"%.2f MB",files[i].length()/1000000.0);
+  for(int i=0;i<files.length;i++)labels[i]=(isAutomaticBackup(files[i])?"Auto · ":"Kecemasan · ")+date.format(new java.util.Date(files[i].lastModified()))+" · "+String.format(java.util.Locale.US,"%.2f MB",files[i].length()/1000000.0);
   new AlertDialog.Builder(this).setTitle("Recovery Center · "+files.length+" sandaran")
    .setItems(labels,(d,i)->{
     java.io.File file=files[i];
     if(!file.isFile()){Toast.makeText(this,"Fail Recovery tidak tersedia",Toast.LENGTH_LONG).show();return;}
     android.net.Uri uri=android.net.Uri.fromFile(file);
-    new AlertDialog.Builder(this).setTitle(labels[i]).setMessage("Sandaran kecemasan dalaman. Periksa dahulu atau pulihkan melalui pengesahan Restore biasa. Data semasa akan disandarkan semula sebelum pemulihan.")
+    new AlertDialog.Builder(this).setTitle(labels[i]).setMessage((isAutomaticBackup(file)?"Sandaran automatik dalaman.":"Sandaran kecemasan dalaman.")+" Periksa dahulu atau pulihkan melalui pengesahan Restore biasa. Data semasa akan disandarkan semula sebelum pemulihan.")
      .setNeutralButton("Periksa",(a,b)->previewRestoreBackup(uri,true))
      .setNegativeButton("Batal",null).setPositiveButton("Pulihkan",(a,b)->previewRestoreBackup(uri,false)).show();
    }).setPositiveButton("Tutup",null).show();
@@ -11576,9 +11641,10 @@ public class MainActivity extends Activity {
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(minutes>0)screenTimerHandler.postDelayed(screenTimerEnd,minutes*60000L);
  }
- @Override protected void onResume(){super.onResume();screenTimerActive=true;restartScreenTimer();}
+ @Override protected void onResume(){super.onResume();screenTimerActive=true;restartScreenTimer();autoBackupForeground=true;scheduleAutomaticBackupCheck(15000L);}
  @Override public void onUserInteraction(){super.onUserInteraction();restartScreenTimer();}
  @Override protected void onPause(){
+  autoBackupForeground=false;autoBackupHandler.removeCallbacks(autoBackupCheck);
   screenTimerActive=false;screenTimerHandler.removeCallbacks(screenTimerEnd);screenTimerEnd.run();
   if(editor==null&&selected!=null)saveReaderPosition(selected);
   if(editor!=null){
