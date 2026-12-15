@@ -8371,7 +8371,7 @@ public class MainActivity extends Activity {
   NoteBoxes.Document document=NoteBoxes.parse(target.getText().toString());
   int[] section=readingSectionAt(target,target.getSelectionStart());
   if(section!=null&&document.at(target.getSelectionStart())==null){
-   new AlertDialog.Builder(this).setTitle("Pengurusan kotak").setItems(new String[]{"Buang Kotak"},(d,i)->{if(editor==target&&document.text.contentEquals(target.getText()))removeReadingSection(target,section);}).show();
+   new AlertDialog.Builder(this).setTitle("Pengurusan kotak").setItems(new String[]{"Buang Kotak","Sisip teks di atas kotak","Sisip teks di bawah kotak"},(d,i)->{if(editor!=target||!document.text.contentEquals(target.getText()))return;if(i==0)removeReadingSection(target,section);else insertOutsideBox(target,i==1?section[0]:section[3],i==1);}).show();
    return true;
   }
   if(document.boxes.isEmpty())return false;
@@ -8388,10 +8388,24 @@ public class MainActivity extends Activity {
   showBoxActions(target,document,box);
   return true;
  }
+ void insertOutsideBox(EditText target,int boundary,boolean above){
+  if(editor!=target)return;
+  Editable value=target.getText();
+  int at=Math.max(0,Math.min(boundary,value.length()));
+  if(!above){if(at<value.length()&&value.charAt(at)=='\r')at++;if(at<value.length()&&value.charAt(at)=='\n'&&at>0&&value.charAt(at-1)!='\n')at++;}
+  String prefix=at>0&&value.charAt(at-1)!='\n'?"\n":"";
+  // Two actual blank paragraphs keep the insertion point away from either hidden marker.
+  value.insert(at,prefix+"\n\n");
+  int cursor=at+prefix.length()+1;
+  refreshEditorBoxes(value);target.requestLayout();target.invalidate();
+  target.requestFocus();target.setSelection(cursor);
+  target.post(()->{if(editor!=target)return;target.setSelection(Math.min(cursor,target.length()));revealEditorCursor(target);android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(ime!=null)ime.showSoftInput(target,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
+ }
  void showBoxActions(EditText target,NoteBoxes.Document document,NoteBoxes.Box box){
-  String[] actions={"Tukar jenis kotak","Buang Kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah"};
+  String[] actions={"Tukar jenis kotak","Buang Kotak","Gandakan kotak","Tambah kotak di atas","Tambah kotak di bawah","Sisip teks di atas kotak","Sisip teks di bawah kotak"};
   new AlertDialog.Builder(this).setTitle(box.kind.label).setItems(actions,(d,choice)->{
    if(editor!=target||!document.text.contentEquals(target.getText()))return;
+   if(choice>=5){if(!box.closed){Toast.makeText(this,"Kotak belum ditutup",Toast.LENGTH_SHORT).show();return;}insertOutsideBox(target,choice==5?box.start:box.end,choice==5);return;}
    if(choice==1){unwrapBox(target,box);return;}
    if(choice==2){
     android.text.SpannableStringBuilder duplicate=new android.text.SpannableStringBuilder();
