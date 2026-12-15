@@ -7464,8 +7464,9 @@ public class MainActivity extends Activity {
    e.setSpan(new BoxMarkerSpan(k.equals("BERKOTAK")?"":label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
    if(k.equals("TAMAT")){
     if(boundedSectionStart>=0){
+     // Editor frames must include every editable blank line before the closing marker.
+     // Trimming here makes a caret inside the box appear to be outside it.
      int finish=readingMarks.start();
-     while(finish>boundedSectionStart&&Character.isWhitespace(e.charAt(finish-1)))finish--;
      if(finish>boundedSectionStart){
       e.setSpan(new EditorSectionFrame(),boundedSectionStart,finish,33);
       e.setSpan(new ReadingSectionInset(),boundedSectionStart,finish,33);
