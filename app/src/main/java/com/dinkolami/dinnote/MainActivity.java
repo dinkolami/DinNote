@@ -2454,7 +2454,7 @@ public class MainActivity extends Activity {
   return Color.alpha(color)>180&&r>=145&&r>g+5&&g>b+12;
  }
  class GoldGlowDrawable extends android.graphics.drawable.GradientDrawable {
-  final int corner;boolean thinHomeBorder=false;boolean ultraThinHomeBorder=false;final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  final int corner;boolean thinHomeBorder=false;boolean ultraThinHomeBorder=false;boolean readerBorder=false;final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
   final Runnable tick=()->invalidateSelf();
   GoldGlowDrawable(int radius){super();corner=radius;}
@@ -2463,7 +2463,11 @@ public class MainActivity extends Activity {
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
    float inset=Math.max(1f,dp(1)/2f),radius=Math.min(dp(corner),Math.min(b.width(),b.height())/2f);
    path.reset();android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);if(getShape()==android.graphics.drawable.GradientDrawable.OVAL)path.addOval(frame,android.graphics.Path.Direction.CW);else path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
-   float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
+   float length=measure.getLength();
+   // Keep the frontpage post's linear travel speed on larger reading frames.
+   float referenceLength=2f*(b.width()+dp(72));
+   long period=readerBorder?Math.max(8500L,Math.round(8500f*length/Math.max(1f,referenceLength))):8500L;
+   float phase=(android.os.SystemClock.uptimeMillis()%period)/(float)period;
    float reach=Math.max(dp(4),Math.min(dp(62),length*0.12f));
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
    for(int i=0;i<4;i++){measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
@@ -2883,9 +2887,12 @@ public class MainActivity extends Activity {
   String[] names={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
   new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
  }
+ android.graphics.drawable.GradientDrawable readerPaperDrawable(int fill,int radius){
+  GoldGlowDrawable d=new GoldGlowDrawable(radius);d.readerBorder=true;d.ultraThinHomeBorder=true;d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc5ae76);return d;
+ }
  android.graphics.drawable.GradientDrawable postingToneDrawable(int radius){
   int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe0f0e4,0xfffbfdfb,0xffe9f3e2},{0xffe4effa,0xfffcfdff,0xffe9f1fa},{0xffeaedf0,0xfffdfdfd,0xffebeef1},{0xfff6ebd9,0xfffffdf9,0xfffaefdb},{0xfff0e8f6,0xfffdfbff,0xfff2eaf9}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
-  android.graphics.drawable.GradientDrawable shade=new PageGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone],radius);shade.setCornerRadius(dp(radius));shade.setStroke(dp(1),0xffcbb77e);return shade;
+  GoldGlowDrawable shade=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone],radius);shade.readerBorder=true;shade.ultraThinHomeBorder=true;shade.setCornerRadius(dp(radius));shade.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc5ae76);return shade;
  }
  void chooseLecturePaper(String key){
   new AlertDialog.Builder(this).setTitle("Warna kertas").setSingleChoiceItems(new String[]{"Putih","Mutiara","Krim","Gelap"},Math.max(0,Math.min(3,prefs.getInt("lecture_paper",0))),(d,w)->{saveReaderPosition(key);prefs.edit().putInt("lecture_paper",w).apply();d.dismiss();read(key);}).setNegativeButton("Tutup",null).show();
@@ -3103,7 +3110,7 @@ public class MainActivity extends Activity {
       page.setIncludeFontPadding(true);
       page.setLineSpacing(extraLine,lineMultiplier);
       page.setPadding(dp(12),dp(10),dp(12),dp(10));
-      page.setBackground(!lecturePages&&prefs.getBoolean("posting_background",true)?postingToneDrawable(5):pageGlow(paper,0xffcbb77e,5));page.setElevation(0);
+      page.setBackground(!lecturePages&&prefs.getBoolean("posting_background",true)?postingToneDrawable(5):readerPaperDrawable(paper,5));page.setElevation(0);
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
       if(i>0)lp.leftMargin=dp(8);
       pageRow.addView(page,lp);
@@ -4718,7 +4725,7 @@ public class MainActivity extends Activity {
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    scroll.setBackground(postingToneDrawable(12));body.setBackgroundColor(Color.TRANSPARENT);
-  }else body.setBackground(pageGlow(paperColor,0xffcbb77e,12));
+  }else {scroll.setBackground(readerPaperDrawable(paperColor,12));body.setBackgroundColor(Color.TRANSPARENT);}
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
   readingFrame.setMargins(dp(4),dp(4),dp(4),dp(2));scroll.addView(body,readingFrame);
