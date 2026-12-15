@@ -1828,6 +1828,12 @@ public class MainActivity extends Activity {
   }
   return surface;
  }
+ android.graphics.drawable.Drawable flatDashboardPinSurface(){
+  android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+  surface.setColor(0xffffffff);surface.setCornerRadius(dp(10));
+  surface.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),0xffd4ddd7);
+  return surface;
+ }
  android.graphics.drawable.Drawable dashboardTileSurface(boolean pearl){
   return homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10);
  }
@@ -1949,7 +1955,7 @@ public class MainActivity extends Activity {
    entry.setSingleLine(true);entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
    entry.setIncludeFontPadding(false);entry.setPadding(0,0,0,0);entry.setMinWidth(0);
    LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setGravity(Gravity.CENTER_VERTICAL);
-   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(postingPinSurface(key,false));line.setMinimumHeight(dp(folded?38:42));
+   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(prefs.getBoolean("pinned_"+key,false)?flatDashboardPinSurface():postingPinSurface(key,false));line.setMinimumHeight(dp(folded?38:42));
    android.widget.ImageView entryIcon=new android.widget.ImageView(this);
    entryIcon.setImageDrawable(new PostingOutline(key.startsWith("m_")));
    entryIcon.setColorFilter(pin?0xff8b6925:0xff536a5c);
@@ -2161,8 +2167,10 @@ public class MainActivity extends Activity {
  void chooseNoteStatusFilter(String filter){new AlertDialog.Builder(this).setTitle(maktabah?"Tapis status kitab":"Tapis status nota").setSingleChoiceItems(new String[]{"Semua status","Sedia disampaikan","Dalam penyediaan","Belum lengkap","Tanpa status"},activeStatusFilter(),(d,i)->{if(maktabah)bookStatusFilter=i;else noteStatusFilter=i;d.dismiss();listPage(filter,true);}).setNegativeButton("Batal",null).show();}
  void list(String filter){listPage(filter,false);}
  void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter+"|"+activeStatusFilter();if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
-   boolean pinA=isMatanBook(a)||prefs.getBoolean("pinned_"+a,false),pinB=isMatanBook(b)||prefs.getBoolean("pinned_"+b,false);
+   boolean pinA=prefs.getBoolean("pinned_"+a,false),pinB=prefs.getBoolean("pinned_"+b,false);
    if(pinA!=pinB)return pinA?-1:1;
+   boolean matanA=isMatanBook(a),matanB=isMatanBook(b);
+   if(!pinA&&matanA!=matanB)return matanA?-1:1;
    if(maktabah&&prefs.getBoolean("book_manual_order",false)&&!"New".equals(sortMode)&&!"Old".equals(sortMode)&&!"Latest Updated".equals(sortMode)){int rank=Integer.compare(prefs.getInt("book_rank_"+a,Integer.MAX_VALUE),prefs.getInt("book_rank_"+b,Integer.MAX_VALUE));if(rank!=0)return rank;}
    if("Tajuk A–Z".equals(sortMode)){int byTitle=prefs.getString("title_"+a,"").trim().compareToIgnoreCase(prefs.getString("title_"+b,"").trim());if(byTitle!=0)return byTitle;}
    if("Kerap dibuka".equals(sortMode)){int byViews=Long.compare(prefs.getLong("viewed_"+b,0),prefs.getLong("viewed_"+a,0));if(byViews!=0)return byViews;}
@@ -2245,8 +2253,13 @@ public class MainActivity extends Activity {
  card.setOnLongClickListener(w->{
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   String label=prefs.getString("title_"+k,"").trim();
+  boolean pinned=prefs.getBoolean("pinned_"+k,false);
+  String pinAction=pinned?"Nyahsemat":"Semat (Pin)";
   new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
-   .setItems(maktabah?new String[]{"Status kitab","Padam / Alih ke Tong Sampah"}:new String[]{"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Padam / Alih ke Tong Sampah"},(d,i)->{if(i==0)chooseNoteStatus(k,pageFilter);else if(!maktabah&&i==1)showDelivery(k,pageFilter);else confirmDelete(k);}).setNegativeButton("Batal",null).show();
+   .setItems(maktabah?new String[]{pinAction,"Status kitab","Padam / Alih ke Tong Sampah"}:new String[]{pinAction,"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Padam / Alih ke Tong Sampah"},(d,i)->{
+    if(i==0){prefs.edit().putBoolean("pinned_"+k,!pinned).putLong("pinned_at_"+k,!pinned?System.currentTimeMillis():0L).apply();postingPage=0;listPage(pageFilter,true);}
+    else if(i==1)chooseNoteStatus(k,pageFilter);else if(!maktabah&&i==2)showDelivery(k,pageFilter);else confirmDelete(k);
+   }).setNegativeButton("Batal",null).show();
   return true;
  });
  card.setOnClickListener(w->{
