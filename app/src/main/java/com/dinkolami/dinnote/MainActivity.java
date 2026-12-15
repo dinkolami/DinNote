@@ -6217,7 +6217,10 @@ public class MainActivity extends Activity {
   }
  }
  boolean restoringEditorCursor=false;
+ // Only the actively opened separator is expanded; the stored note stays plain text.
+ int expandedEditorBoxGap=-1;
  void editContentSafely(String key,int boxIndex){
+  expandedEditorBoxGap=-1;
   if(editor!=null&&pendingAutosaveEditor==editor)save();
   readerDetector=null;restoringEditorCursor=false;final int savedCursor=key==null?0:prefs.getInt("edit_cursor_"+key,0);if(key!=null){
   if(!prefs.contains(key)&&myNoteLocalText(key)==null){
@@ -6253,6 +6256,9 @@ public class MainActivity extends Activity {
    private boolean revealAfterResize;
    private float boxTapDownX,boxTapDownY;
    private boolean boxTapMoved;
+   private long lastBoxGapTapTime=-1;
+   private int lastBoxGapTapOffset=-1;
+   private float lastBoxGapTapX,lastBoxGapTapY;
    private final android.graphics.Paint caretPaint=new android.graphics.Paint(3);
    private final Runnable refreshCursorUi=()->{
     if(editor!=this)return;
@@ -6503,7 +6509,7 @@ public class MainActivity extends Activity {
    }
    // Locate a real separator by marker offsets, even if its layout span is stale.
    // The hit band is at least 20dp high; it does not change paragraph height.
-   private int compactBoxTapOffset(android.text.Layout layout,Editable value,int y){
+   private int compactBoxTapOffset(android.text.Layout layout,Editable value,int y,int radiusDp){
     int best=-1;float bestDistance=Float.MAX_VALUE;
     for(java.util.regex.Pattern pattern:new java.util.regex.Pattern[]{COMPACT_READER_BOX_GAP,ADJACENT_EDITOR_BOXES}){
      java.util.regex.Matcher m=pattern.matcher(value);
@@ -6513,12 +6519,27 @@ public class MainActivity extends Activity {
       int line=layout.getLineForOffset(offset);
       float top=layout.getLineTop(line),bottom=existing?layout.getLineBottom(line):top;
       float center=(top+bottom)/2f;
-      float half=Math.max(dp(10),(bottom-top)/2f);
+      float half=Math.max(dp(radiusDp),(bottom-top)/2f);
       float distance=Math.abs(y-center);
       if(distance<=half&&distance<bestDistance){best=offset;bestDistance=distance;}
      }
     }
     return best;
+   }
+   // Double-tap opens a full-height ordinary editing line, not a compact caret target.
+   private boolean expandBoxParagraph(int offset){
+    Editable value=getText();
+    if(!followsBoxEnd(value,offset))return false;
+    if(!openBoxGap(offset))return false;
+    expandedEditorBoxGap=offset;
+    requestFocus();
+    setSelection(Math.min(offset+1,value.length()));
+    refreshEditorBoxes(value);
+    requestLayout();invalidate();
+    scheduleCursorUi();
+    android.view.inputmethod.InputMethodManager ime=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);
+    if(ime!=null)post(()->{if(editor==this&&hasFocus())ime.showSoftInput(this,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
+    return true;
    }
    @Override public boolean onTouchEvent(android.view.MotionEvent event){
     int action=event.getActionMasked();
@@ -6530,7 +6551,26 @@ public class MainActivity extends Activity {
     android.text.Layout beforeLayout=getLayout();
     int gapTap=-1;
     if(!tafsirEditor&&action==android.view.MotionEvent.ACTION_UP&&!boxTapMoved&&event.getEventTime()-event.getDownTime()<android.view.ViewConfiguration.getLongPressTimeout()&&beforeLayout!=null){
-     gapTap=compactBoxTapOffset(beforeLayout,getText(),(int)(event.getY()-getTotalPaddingTop()+getScrollY()));
+     int y=(int)(event.getY()-getTotalPaddingTop()+getScrollY());
+     gapTap=compactBoxTapOffset(beforeLayout,getText(),y,10);
+     int gestureGap=compactBoxTapOffset(beforeLayout,getText(),y,22);
+     long now=event.getEventTime();
+     boolean doubleGap=gestureGap>=0&&gestureGap==lastBoxGapTapOffset&&lastBoxGapTapTime>=0
+      &&now-lastBoxGapTapTime<=550
+      &&Math.abs(event.getX()-lastBoxGapTapX)<=dp(40)&&Math.abs(event.getY()-lastBoxGapTapY)<=dp(40);
+     if(doubleGap){
+      lastBoxGapTapTime=-1;lastBoxGapTapOffset=-1;
+      // Cancel Android's native double-tap word selection before placing the caret.
+      android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);
+      cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+      super.onTouchEvent(cancel);cancel.recycle();
+      if(expandBoxParagraph(gestureGap))return true;
+     }else{
+      lastBoxGapTapTime=gestureGap>=0?now:-1;lastBoxGapTapOffset=gestureGap;
+      lastBoxGapTapX=event.getX();lastBoxGapTapY=event.getY();
+     }
+    }else if(action==android.view.MotionEvent.ACTION_CANCEL||boxTapMoved){
+     lastBoxGapTapTime=-1;lastBoxGapTapOffset=-1;
     }
     boolean handled=super.onTouchEvent(event);
     if(gapTap>=0&&gapTap<=length()&&getSelectionStart()==getSelectionEnd()){
@@ -7641,6 +7681,8 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher compactGap=COMPACT_READER_BOX_GAP.matcher(e);
   while(compactGap.find()){
    int a=compactGap.start(1),b=compactGap.end(1);
+   // Keep the explicitly opened paragraph at the user's normal font size.
+   if(a==expandedEditorBoxGap&&editor!=null&&editor.getText()==e&&editor.getSelectionStart()>=a&&editor.getSelectionStart()<b)continue;
    e.setSpan(new EditorBoxGapSpan(),a,b,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
    if(a<b&&e.charAt(a)==' ')e.setSpan(new EditorBoxSpaceSpan(),a,a+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
   }
