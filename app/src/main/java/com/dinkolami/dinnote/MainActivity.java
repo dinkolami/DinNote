@@ -4284,7 +4284,7 @@ public class MainActivity extends Activity {
   boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---|---")){hasLists=true;break;}
-  for(String line:displayLines)if(line.matches("^\\s*(?:\\d+\\)\\s+|[•☐☑✓]\\s+).*")){hasLists=true;break;}
+  for(String line:displayLines)if(line.matches("^\\s*(?:[•☐☑✓]\\s+|@#(?:\\s+|$)).*")){hasLists=true;break;}
   // Optional aligned bilingual reading. Each paired line uses Arabic || Malay.
   boolean qurtubiPair=key.equals("m_qurtubi_fatihah_1")&&fullReadingText.contains(" || ");
   boolean bilingualReading=qurtubiPair||(key.startsWith("m_")&&availableReaderWidthDp>=500
@@ -4454,15 +4454,11 @@ public class MainActivity extends Activity {
      while(after<displayLines.length&&displayLines[after].trim().isEmpty())after++;
      if((before>=0&&displayLines[before].trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---"))||
         (after<displayLines.length&&displayLines[after].trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---")))continue;
-     // Multiple source blank lines before a numbered heading should not create
-     // oversized gaps in reading mode. Preserve one small visual pause only.
-     if(after<displayLines.length&&displayLines[after].matches("^\\s*\\d+\\)\\s+.*$")){
-      continue;
-     }
+
     }
     java.util.regex.Matcher numbered=java.util.regex.Pattern.compile("^\\s*(\\d+)\\)\\s+(.*)$").matcher(line);
     java.util.regex.Matcher marked=java.util.regex.Pattern.compile("^\\s*([•☐☑✓])\\s+(.*)$").matcher(line);
-    boolean isNumber=numbered.matches(),isMarked=!isNumber&&marked.matches();
+    boolean isNumber=false,isMarked=marked.matches();
     java.util.regex.Matcher iconHeading=java.util.regex.Pattern.compile("^\\s*@#(?:\\s+(.+))?$").matcher(line);
     boolean isIconHeading=!isNumber&&iconHeading.matches();
     if(line.trim().equals("---")||line.trim().equals("---FLOWER---")||line.trim().equals("---GEOMETRIC---")||line.trim().equals("---CLASSIC---")){
@@ -5319,6 +5315,47 @@ public class MainActivity extends Activity {
    active.requestFocus();active.setSelection(p);active.post(()->revealEditorCursor(active));
   }).setNegativeButton("Tutup",null).show();
  }
+ // Named menu actions avoid index drift whenever an option is added or removed.
+ void showEditorOverflowMenu(String key){
+  java.util.LinkedHashMap<String,Runnable> actions=new java.util.LinkedHashMap<>();
+  actions.put("Masukkan tarikh",()->insertCurrentDateTime(0));
+  actions.put("Masukkan masa",()->insertCurrentDateTime(1));
+  actions.put("Masukkan tarikh dan masa",()->insertCurrentDateTime(2));
+  if(myNoteLocalText(key)==null){
+   actions.put("Simpan versi",()->saveHistoryVersion());
+   actions.put("Sejarah suntingan",()->showHistoryVersions());
+   if(!isTafsirVerseKey(key)){
+    actions.put("Eksport PDF",()->startPdfExport());
+    actions.put("Padam",()->{if(selected!=null&&java.util.Objects.equals(selected,key))confirmDelete(selected);});
+    actions.put("Background Editor: "+(prefs.getBoolean("editor_background",true)?"ON":"OFF"),()->{
+     prefs.edit().putBoolean("editor_background",!prefs.getBoolean("editor_background",true)).apply();
+     if(editor!=null)editor.setBackground(editorPaperBackground(editor.hasFocus()));
+    });
+   }
+  }
+  final Dialog popup=new Dialog(this);
+  popup.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
+  GoldGlowDrawable frame=new GoldGlowDrawable(18);frame.ultraThinHomeBorder=true;
+  frame.setColor(0xfffffdfa);frame.setCornerRadius(dp(18));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.65f)),0xffb8cfc1);
+  scroll.setBackground(frame);scroll.setClipToOutline(true);
+  for(java.util.Map.Entry<String,Runnable> entry:actions.entrySet()){
+   final Runnable run=entry.getValue();
+   TextView row=text(entry.getKey(),16);row.setTextColor(0xff303633);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+   row.setPadding(dp(18),dp(8),dp(18),dp(8));row.setMinHeight(dp(44));
+   panel.addView(row,new LinearLayout.LayoutParams(-1,-2));applyTouchFeedback(row);
+   row.setOnClickListener(v->{popup.dismiss();run.run();});
+  }
+  popup.setContentView(scroll);popup.setCanceledOnTouchOutside(true);popup.show();
+  Window window=popup.getWindow();if(window!=null){
+   window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+   android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+   int width=Math.min(dp(440),Math.round(metrics.widthPixels*0.87f));
+   int height=Math.min(dp(16+44*actions.size()),Math.round(metrics.heightPixels*0.82f));
+   window.setLayout(width,height);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+  }
+ }
  boolean restoringEditorCursor=false;
  void editContentSafely(String key,int boxIndex){
   if(editor!=null&&pendingAutosaveEditor==editor)save();
@@ -5329,7 +5366,7 @@ public class MainActivity extends Activity {
    if(sectionOpen)notesPage();else home();
    return;
   }
-  maktabah=key.startsWith("m_")||isTafsirVerseKey(key);if(myNoteLocalText(key)==null)prefs.edit().putString("last_edited_key",isTafsirVerseKey(key)?tafsirParentKey(key):key).apply();}editor=null;saveIndicator=null;selected=key;cleanBase();LinearLayout bar=new LinearLayout(this);bar.setTag("editor_top_toolbar");bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);Button editorBack=action("←",bar,()->finishEditingSafely());editorBack.setTextSize(23);editorBack.setTextColor(0xff176b47);editorBack.setGravity(Gravity.CENTER);editorBack.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);editorBack.setIncludeFontPadding(false);editorBack.setPadding(0,0,0,0);editorBack.setMinWidth(dp(34));editorBack.setTranslationY(-dp(1));editorBack.setContentDescription("Kembali dan simpan");saveIndicator=text("✓ Disimpan",11);saveIndicator.setTextColor(0xff566a70);saveIndicator.setTypeface(null,android.graphics.Typeface.BOLD);saveIndicator.setGravity(Gravity.CENTER);saveIndicator.setPadding(dp(9),dp(3),dp(9),dp(3));saveIndicator.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));saveIndicator.setMinHeight(dp(34));saveIndicator.setElevation(0);LinearLayout.LayoutParams savedBadgeParams=new LinearLayout.LayoutParams(-2,-2);savedBadgeParams.leftMargin=dp(5);bar.addView(saveIndicator,savedBadgeParams);TextView spacer=text("",12);bar.addView(spacer,new LinearLayout.LayoutParams(0,1,1));final java.util.ArrayDeque<EditorSnapshot> undoHistory=new java.util.ArrayDeque<>();final java.util.ArrayDeque<EditorSnapshot> redoHistory=new java.util.ArrayDeque<>();final boolean[] restoring={false};final TextView[] historyButtons=new TextView[2];historyButtons[0]=action("↶",bar,()->{if(editor==null||undoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot previous=undoHistory.removeLast();redoHistory.addLast(current);previous.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(undoHistory.isEmpty()?0.35f:1f);historyButtons[1].setAlpha(1f);});historyButtons[1]=action("↷",bar,()->{if(editor==null||redoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot next=redoHistory.removeLast();undoHistory.addLast(current);next.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(redoHistory.isEmpty()?0.35f:1f);});historyButtons[0].setContentDescription("Undo perubahan teks");historyButtons[1].setContentDescription("Redo perubahan teks");for(TextView historyButton:historyButtons){historyButton.setTextSize(23);historyButton.setTextColor(0xff146b45);historyButton.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));historyButton.setPadding(dp(9),dp(4),dp(9),dp(4));}historyButtons[0].setAlpha(0.45f);historyButtons[1].setAlpha(0.45f);Button doneButton=action("✓ Selesai",bar,()->finishEditingSafely());doneButton.setTextColor(Color.WHITE);doneButton.setTypeface(null,android.graphics.Typeface.BOLD);doneButton.setBackground(rounded(0xff216e4e,0xff216e4e,8));doneButton.setContentDescription("Selesai menyunting dan simpan nota");action("⋮",bar,()->{if(myNoteLocalText(key)!=null){new AlertDialog.Builder(this).setItems(new String[]{"Masukkan tarikh","Masukkan masa","Masukkan tarikh dan masa"},(d,i)->insertCurrentDateTime(i)).show();return;}if(isTafsirVerseKey(key)){new AlertDialog.Builder(this).setItems(new String[]{"Masukkan tarikh","Masukkan masa","Masukkan tarikh dan masa","Simpan versi","Sejarah suntingan"},(d,i)->{if(i<3)insertCurrentDateTime(i);else if(i==3)saveHistoryVersion();else showHistoryVersions();}).show();return;}String[] options=new String[]{"Masukkan tarikh","Masukkan masa","Masukkan tarikh dan masa","Simpan versi","Sejarah suntingan","Eksport PDF","Edit Tajuk Topik","Padam","Background Editor: "+(prefs.getBoolean("editor_background",true)?"ON":"OFF")};new AlertDialog.Builder(this).setItems(options,(d,i)->{if(i<3)insertCurrentDateTime(i);else if(i==3)saveHistoryVersion();else if(i==4)showHistoryVersions();else if(i==5)startPdfExport();else if(i==6){if(titleEditor==null)return;final EditText field=new EditText(this);field.setSingleLine(true);field.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);field.setText(titleEditor.getText());field.setSelection(field.length());new AlertDialog.Builder(this).setTitle("Edit Tajuk Topik").setView(field).setNegativeButton("Batal",null).setPositiveButton("Simpan",(dialog,which)->{if(titleEditor!=null){titleEditor.setText(field.getText().toString());save();}}).show();}else if(i==8){prefs.edit().putBoolean("editor_background",!prefs.getBoolean("editor_background",true)).apply();if(editor!=null)editor.setBackground(editorPaperBackground(editor.hasFocus()));}else if(selected!=null)confirmDelete(selected);}).show();});categoryPicker=new Spinner(this,Spinner.MODE_DROPDOWN);styleBoardDropdown(categoryPicker);categoryPicker.setContentDescription(maktabah?"Kategori kitab":"Kategori nota");ArrayList<String> choices=new ArrayList<>();choices.add("Tanpa kategori");choices.addAll(categories());categoryPicker.setAdapter(boardDropdownAdapter(choices));String savedCat=key==null?(sectionOpen&&homeWindowWidthDp()>=440&&choices.contains(categoryFilter)?categoryFilter:"Tanpa kategori"):prefs.getString("cat_"+key,"Tanpa kategori");
+  maktabah=key.startsWith("m_")||isTafsirVerseKey(key);if(myNoteLocalText(key)==null)prefs.edit().putString("last_edited_key",isTafsirVerseKey(key)?tafsirParentKey(key):key).apply();}editor=null;saveIndicator=null;selected=key;cleanBase();LinearLayout bar=new LinearLayout(this);bar.setTag("editor_top_toolbar");bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);Button editorBack=action("←",bar,()->finishEditingSafely());editorBack.setTextSize(23);editorBack.setTextColor(0xff176b47);editorBack.setGravity(Gravity.CENTER);editorBack.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);editorBack.setIncludeFontPadding(false);editorBack.setPadding(0,0,0,0);editorBack.setMinWidth(dp(34));editorBack.setTranslationY(-dp(1));editorBack.setContentDescription("Kembali dan simpan");saveIndicator=text("✓ Disimpan",11);saveIndicator.setTextColor(0xff566a70);saveIndicator.setTypeface(null,android.graphics.Typeface.BOLD);saveIndicator.setGravity(Gravity.CENTER);saveIndicator.setPadding(dp(9),dp(3),dp(9),dp(3));saveIndicator.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));saveIndicator.setMinHeight(dp(34));saveIndicator.setElevation(0);LinearLayout.LayoutParams savedBadgeParams=new LinearLayout.LayoutParams(-2,-2);savedBadgeParams.leftMargin=dp(5);bar.addView(saveIndicator,savedBadgeParams);TextView spacer=text("",12);bar.addView(spacer,new LinearLayout.LayoutParams(0,1,1));final java.util.ArrayDeque<EditorSnapshot> undoHistory=new java.util.ArrayDeque<>();final java.util.ArrayDeque<EditorSnapshot> redoHistory=new java.util.ArrayDeque<>();final boolean[] restoring={false};final TextView[] historyButtons=new TextView[2];historyButtons[0]=action("↶",bar,()->{if(editor==null||undoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot previous=undoHistory.removeLast();redoHistory.addLast(current);previous.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(undoHistory.isEmpty()?0.35f:1f);historyButtons[1].setAlpha(1f);});historyButtons[1]=action("↷",bar,()->{if(editor==null||redoHistory.isEmpty())return;restoring[0]=true;EditorSnapshot current=new EditorSnapshot(editor);EditorSnapshot next=redoHistory.removeLast();undoHistory.addLast(current);next.restore(editor);revealEditorCursor(editor);restoring[0]=false;save();historyButtons[0].setAlpha(1f);historyButtons[1].setAlpha(redoHistory.isEmpty()?0.35f:1f);});historyButtons[0].setContentDescription("Undo perubahan teks");historyButtons[1].setContentDescription("Redo perubahan teks");for(TextView historyButton:historyButtons){historyButton.setTextSize(23);historyButton.setTextColor(0xff146b45);historyButton.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));historyButton.setPadding(dp(9),dp(4),dp(9),dp(4));}historyButtons[0].setAlpha(0.45f);historyButtons[1].setAlpha(0.45f);Button doneButton=action("✓ Selesai",bar,()->finishEditingSafely());doneButton.setTextColor(Color.WHITE);doneButton.setTypeface(null,android.graphics.Typeface.BOLD);doneButton.setBackground(rounded(0xff216e4e,0xff216e4e,8));doneButton.setContentDescription("Selesai menyunting dan simpan nota");action("⋮",bar,()->showEditorOverflowMenu(key));categoryPicker=new Spinner(this,Spinner.MODE_DROPDOWN);styleBoardDropdown(categoryPicker);categoryPicker.setContentDescription(maktabah?"Kategori kitab":"Kategori nota");ArrayList<String> choices=new ArrayList<>();choices.add("Tanpa kategori");choices.addAll(categories());categoryPicker.setAdapter(boardDropdownAdapter(choices));String savedCat=key==null?(sectionOpen&&homeWindowWidthDp()>=440&&choices.contains(categoryFilter)?categoryFilter:"Tanpa kategori"):prefs.getString("cat_"+key,"Tanpa kategori");
   // Preserve an existing note category even if it is missing from the category list.
   if(!choices.contains(savedCat)){
    choices.add(savedCat);
@@ -6673,7 +6710,6 @@ public class MainActivity extends Activity {
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key,boolean afterTable,boolean beforeTable){
    if(text.trim().isEmpty())return;
    if(addVocabularySections(body,text,fontSize,key,afterTable,beforeTable))return;
-   if(addCompactNumberSections(body,text,fontSize,key,afterTable,beforeTable))return;
    TextView continuous=text("",fontSize);
    android.text.SpannableStringBuilder rendered=readerLabelText(text);
    // Section closing markers are removed by readerLabelText, leaving a final empty layout line.
@@ -7234,15 +7270,15 @@ public class MainActivity extends Activity {
    java.util.regex.Matcher iconHeading=java.util.regex.Pattern.compile("^\\s*@#(?:\\s+(.+))?$").matcher(line);
    boolean isIconHeading=!numbered.matches()&&iconHeading.matches();
    boolean isBullet=line.trim().startsWith("• ");
-   boolean isNumbered=numbered.matches();
-   boolean isPlainNumber=line.matches("^\\s*\\d+\\.\\s+.*$");
+   boolean isNumbered=false;
+   boolean isPlainNumber=false;
    if(!isBullet&&!isNumbered&&!isPlainNumber)bulletGroup=null;
    if(isPlainNumber){
     addPlainBoxText(body,paragraph.toString(),fontSize);paragraph.setLength(0);
     if(bulletGroup==null){bulletGroup=new LinearLayout(this);bulletGroup.setOrientation(1);bulletGroup.setPadding(dp(5),dp(4),dp(5),dp(4));bulletGroup.setBackground(rounded(Color.TRANSPARENT,QUOTE_BORDER,4));body.addView(bulletGroup,new LinearLayout.LayoutParams(-1,-2));}
     String previous=collectionBlocks.get(bulletGroup);collectionBlocks.put(bulletGroup,previous==null?line:previous+"\n"+line);collectionBlockSources.put(bulletGroup,key);addPlainBoxText(bulletGroup,line,fontSize);continue;
    }
-   if(numbered.matches()||isIconHeading||isBullet){
+   if(isNumbered||isIconHeading||isBullet){
     addPlainBoxText(body,paragraph.toString(),fontSize);paragraph.setLength(0);
     if(!isBullet&&!isIconHeading&&!isNumbered){if(Boolean.TRUE.equals(body.getTag(0x7f0f7ffe)))addNumberSeparator(body);body.setTag(0x7f0f7ffe,Boolean.TRUE);}
     final String commentaryKey="syarahan_"+key+"_"+(baseLine+i);
