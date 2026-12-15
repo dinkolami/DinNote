@@ -3172,7 +3172,7 @@ public class MainActivity extends Activity {
      if(titles.isEmpty()){Toast.makeText(this,"Tiada tajuk bernombor",Toast.LENGTH_SHORT).show();return;}
      new AlertDialog.Builder(this).setTitle("Indeks kuliah").setItems(titles.toArray(new String[0]),(d,w)->{int target=targets.get(w);position[0]=spread?target/2*2:target;render[0].run();}).setNegativeButton("Tutup",null).show();
     };
-    java.util.function.Consumer<org.json.JSONObject> openPageStop=ark->{
+    java.util.function.Consumer<org.json.JSONObject> openPageStop=mark->{
       int target=Math.max(0,Math.min(total-1,(int)Math.round(mark.optDouble("fraction",0)*Math.max(0,total-1))));
       String anchor=mark.optString("anchor");if(!anchor.isEmpty()){String raw=source.toString();int at,from=0,best=-1;long distance=Long.MAX_VALUE;int expected=starts.get(target);while((at=raw.indexOf(anchor,from))>=0){long d=Math.abs((long)at-expected);if(d<distance){distance=d;best=at;}from=at+Math.max(1,anchor.length());}if(best>=0){target=0;for(int j=0;j<starts.size();j++){if(starts.get(j)>best)break;target=j;}}else Toast.makeText(this,"Teks penanda berubah; halaman anggaran dibuka",Toast.LENGTH_SHORT).show();}
       position[0]=spread?target/2*2:target;render[0].run();
