@@ -6309,16 +6309,35 @@ public class MainActivity extends Activity {
      if(cursor<=last)continue;
      int outside=box.end;
      if(outside>0&&value.charAt(outside-1)!='\n'){value.insert(outside,"\n");outside++;}
+     if(openBoxGap(outside))return;
      if(outside==value.length()||value.charAt(outside)!='\n')value.insert(outside,"\n");
      setSelection(outside);return;
     }
    }
+   private int boxSpaceCaret(Editable value,int pos){
+    if(!followsBoxEnd(value,pos)||pos>=value.length()||value.charAt(pos)!=' ')return pos;
+    int next=pos+1;
+    while(next<value.length()&&(value.charAt(next)==' '||value.charAt(next)=='\t'))next++;
+    if(next>=value.length()||(value.charAt(next)!='\n'&&value.charAt(next)!='\r'))return pos;
+    while(next<value.length()&&(value.charAt(next)=='\n'||value.charAt(next)=='\r'||value.charAt(next)==' '||value.charAt(next)=='\t'))next++;
+    return boxOpeningAt(value,next)?pos+1:pos;
+   }
    private boolean openBoxGap(int pos){
     Editable value=getText();
-    if(!followsBoxEnd(value,pos)||!boxOpeningAt(value,pos))return false;
-    value.insert(pos,"\n");setSelection(pos);scheduleDecorations();scheduleCursorUi();return true;
+    if(!followsBoxEnd(value,pos))return false;
+    int caret=boxSpaceCaret(value,pos);
+    if(caret!=pos){setSelection(caret);return true;}
+    if(boxOpeningAt(value,pos))value.insert(pos,EDITOR_BOX_SPACE+"\n");
+    else if(pos<value.length()&&(value.charAt(pos)=='\n'||value.charAt(pos)=='\r')){
+     int next=pos;
+     while(next<value.length()&&(value.charAt(next)=='\n'||value.charAt(next)=='\r'||value.charAt(next)==' '||value.charAt(next)=='\t'))next++;
+     if(!boxOpeningAt(value,next))return false;
+     value.insert(pos,EDITOR_BOX_SPACE);
+    }else return false;
+    setSelection(pos+1);scheduleDecorations();scheduleCursorUi();return true;
    }
    private boolean protectBoxGapBackspace(Editable value,int cursor){
+    if(cursor>0&&boxSpaceCaret(value,cursor-1)==cursor)return true;
     if(!followsBoxEnd(value,cursor))return false;
     int next=cursor;
     while(next<value.length()&&(value.charAt(next)=='\r'||value.charAt(next)=='\n'||value.charAt(next)==' '||value.charAt(next)=='\t'))next++;
@@ -6450,7 +6469,7 @@ public class MainActivity extends Activity {
         int start=Math.max(0,Math.min(getSelectionStart(),getSelectionEnd()));
         int end=Math.max(start,Math.max(getSelectionStart(),getSelectionEnd()));
         start=Math.min(start,length());end=Math.min(end,length());
-        if(start==end&&!tafsirEditor)openBoxGap(start);
+        if(start==end&&!tafsirEditor&&openBoxGap(start)){start=getSelectionStart();end=start;}
         getText().replace(start,end,clean);
         setSelection(Math.max(0,Math.min(length(),start+clean.length())));
         if(!tafsirEditor){post(()->{if(editor==this&&android.view.inputmethod.BaseInputConnection.getComposingSpanStart(getText())<0){refreshEditorBoxes(getText());requestLayout();invalidate();}});}
@@ -6516,7 +6535,7 @@ public class MainActivity extends Activity {
     boolean handled=super.onTouchEvent(event);
     if(gapTap>=0&&gapTap<=length()&&getSelectionStart()==getSelectionEnd()){
      requestFocus();
-     if(!openBoxGap(gapTap))setSelection(gapTap);
+     if(!openBoxGap(gapTap))setSelection(boxSpaceCaret(getText(),gapTap));
      scheduleCursorUi();invalidate();return true;
     }
     if(!tafsirEditor&&action==android.view.MotionEvent.ACTION_UP&&!boxTapMoved&&event.getEventTime()-event.getDownTime()<android.view.ViewConfiguration.getLongPressTimeout()&&getSelectionStart()==getSelectionEnd()){
@@ -6583,6 +6602,7 @@ public class MainActivity extends Activity {
          final int boundary=b;
          post(()->{if(editor==this&&getText()==value&&value.length()==boundary&&getSelectionStart()==getSelectionEnd()&&getSelectionStart()==boundary){value.append('\n');setSelection(value.length());}});
         }
+        outside=boxSpaceCaret(value,outside);
         if(outside!=start){setSelection(outside);return;}
        }
       }
@@ -7077,6 +7097,11 @@ public class MainActivity extends Activity {
   }
  }
  // Editor-only compact blank paragraph; no character style is inherited by typed text.
+ class EditorBoxSpaceSpan extends android.text.style.MetricAffectingSpan {
+  private void size(android.text.TextPaint p){p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,4,getResources().getDisplayMetrics()));}
+  @Override public void updateDrawState(android.text.TextPaint p){size(p);}
+  @Override public void updateMeasureState(android.text.TextPaint p){size(p);}
+ }
  class EditorBoxGapSpan implements android.text.style.LineHeightSpan {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(!(t instanceof android.text.Spanned))return;
@@ -7335,23 +7360,31 @@ public class MainActivity extends Activity {
  // Adjacent boxes need a real editable paragraph, not just a hidden marker's pixels.
  static final String EDITOR_BOX_OPEN="---(?:KOTAK(?:PETIKAN)?(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)|BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \t]*\r?$";
  static final java.util.regex.Pattern ADJACENT_EDITOR_BOXES=java.util.regex.Pattern.compile("(?m)^---(?:KOTAKTAMAT|TAMAT)---[ \\t]*\\r?\\n(?="+EDITOR_BOX_OPEN+")");
- static final java.util.regex.Pattern COMPACT_READER_BOX_GAP=java.util.regex.Pattern.compile("(?m)^---(?:KOTAKTAMAT|TAMAT)---[ \\t]*\\r?\\n(\\r?\\n)(?=(?:[ \\t]*\\r?\\n)*"+EDITOR_BOX_OPEN+")");
+ static final java.util.regex.Pattern COMPACT_READER_BOX_GAP=java.util.regex.Pattern.compile("(?m)^---(?:KOTAKTAMAT|TAMAT)---[ \\t]*\\r?\\n([ \\t]*\\r?\\n)(?=(?:[ \\t]*\\r?\\n)*"+EDITOR_BOX_OPEN+")");
+ static final String EDITOR_BOX_SPACE=" ";
+ static final java.util.regex.Pattern EMPTY_EDITOR_BOX_GAP=java.util.regex.Pattern.compile("(?m)^---(?:KOTAKTAMAT|TAMAT)---[ \\t]*\\r?\\n(?=\\r?\\n(?:[ \\t]*\\r?\\n)*"+EDITOR_BOX_OPEN+")");
  int ensureEditorBoxGaps(android.text.SpannableStringBuilder value,int cursor){
   ArrayList<Integer> gaps=new ArrayList<>();
   java.util.regex.Matcher m=ADJACENT_EDITOR_BOXES.matcher(value);
   while(m.find())gaps.add(m.end());
   int adjusted=cursor;
-  for(int i=gaps.size()-1;i>=0;i--){int pos=gaps.get(i);value.insert(pos,"\n");if(cursor>pos)adjusted++;}
+  for(int i=gaps.size()-1;i>=0;i--){int pos=gaps.get(i);value.insert(pos,EDITOR_BOX_SPACE+"\n");if(cursor>pos)adjusted+=2;}
+  gaps.clear();
+  m=EMPTY_EDITOR_BOX_GAP.matcher(value);while(m.find())gaps.add(m.end());
+  for(int i=gaps.size()-1;i>=0;i--){int pos=gaps.get(i);value.insert(pos,EDITOR_BOX_SPACE);if(adjusted>pos)adjusted++;}
   return adjusted;
  }
  void ensureLiveEditorBoxGaps(Editable value,boolean[] restoring){
   if(restoring[0])return;
   ArrayList<Integer> gaps=new ArrayList<>();
   java.util.regex.Matcher m=ADJACENT_EDITOR_BOXES.matcher(value);while(m.find())gaps.add(m.end());
-  if(gaps.isEmpty())return;
   restoring[0]=true;
-  try{for(int i=gaps.size()-1;i>=0;i--)value.insert(gaps.get(i),"\n");}
-  finally{restoring[0]=false;}
+  try{
+   for(int i=gaps.size()-1;i>=0;i--)value.insert(gaps.get(i),EDITOR_BOX_SPACE+"\n");
+   gaps.clear();
+   m=EMPTY_EDITOR_BOX_GAP.matcher(value);while(m.find())gaps.add(m.end());
+   for(int i=gaps.size()-1;i>=0;i--)value.insert(gaps.get(i),EDITOR_BOX_SPACE);
+  }finally{restoring[0]=false;}
  }
  void repairTypedBoxMarkers(android.text.Editable e,boolean[] restoring,int changeStart,int changeCount){
   int from=changeStart,to=Math.min(e.length(),changeStart+changeCount);
@@ -7604,8 +7637,13 @@ public class MainActivity extends Activity {
   // Only shrink the existing empty separator, not the marker or ordinary text.
   for(EditorBoxGapSpan span:e.getSpans(0,e.length(),EditorBoxGapSpan.class))e.removeSpan(span);
   for(BoxExitGapSpan span:e.getSpans(0,e.length(),BoxExitGapSpan.class))e.removeSpan(span);
+  for(EditorBoxSpaceSpan span:e.getSpans(0,e.length(),EditorBoxSpaceSpan.class))e.removeSpan(span);
   java.util.regex.Matcher compactGap=COMPACT_READER_BOX_GAP.matcher(e);
-  while(compactGap.find())e.setSpan(new EditorBoxGapSpan(),compactGap.start(1),compactGap.end(1),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  while(compactGap.find()){
+   int a=compactGap.start(1),b=compactGap.end(1);
+   e.setSpan(new EditorBoxGapSpan(),a,b,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+   if(a<b&&e.charAt(a)==' ')e.setSpan(new EditorBoxSpaceSpan(),a,a+1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  }
  }
  void clearSelectedFormatting(){
   if(editor==null)return;
