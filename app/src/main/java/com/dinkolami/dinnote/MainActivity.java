@@ -3377,7 +3377,7 @@ public class MainActivity extends Activity {
  android.text.SpannableStringBuilder readerLabelText(String source,boolean keepLastLineDescent){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
   // Text-only fallback (pagination/selection): display the title, not its control markers.
-  java.util.regex.Matcher vocabularyMarkers=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(SYARAHKALIMAH|HURAIAN|TAMATSYARAHKALIMAH)---[ \\t]*(?:\\r?\\n|$)").matcher(out.toString());
+  java.util.regex.Matcher vocabularyMarkers=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH)---[ \\t]*(?:\\r?\\n|$)").matcher(out.toString());
   java.util.ArrayList<int[]> vocabularyRanges=new java.util.ArrayList<>();
   while(vocabularyMarkers.find())vocabularyRanges.add(new int[]{vocabularyMarkers.start(),vocabularyMarkers.end(),vocabularyMarkers.group(1).equalsIgnoreCase("SYARAHKALIMAH")?1:vocabularyMarkers.group(1).equalsIgnoreCase("HURAIAN")?2:0});
   for(int j=vocabularyRanges.size()-1;j>=0;j--){int[] range=vocabularyRanges.get(j);out.replace(range[0],range[1],range[2]==1?"##Syarah Kalimah\n":range[2]==2?"##Huraian\n":"");}
@@ -4334,7 +4334,7 @@ public class MainActivity extends Activity {
   view.setIncludeFontPadding(true);
  }
  String cleanSelectableReadingText(String raw){
-  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
+  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
  }
  void selectLongReadingText(String key){selectLongReadingText(key,"");}
  void selectLongReadingText(String key,String anchor){
@@ -7191,7 +7191,7 @@ public class MainActivity extends Activity {
    if(lines[i].contains(NoteBoxes.PREFIX))lines[i]=NoteBoxes.normalizeMarker(lines[i]);
    else if(lines[i].contains("---")){
     String plain=lines[i].replaceAll("</?[biu]>|\\*","").trim();
-    if(plain.matches("(?i)---(?:FLOWER|GEOMETRIC|CLASSIC|TAMAT|SYARAHKALIMAH|HURAIAN|TAMATSYARAHKALIMAH)---"))lines[i]=plain.toUpperCase(java.util.Locale.ROOT);
+    if(plain.matches("(?i)---(?:FLOWER|GEOMETRIC|CLASSIC|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH)---"))lines[i]=plain.toUpperCase(java.util.Locale.ROOT);
    }
   }
   return String.join("\n",lines);
@@ -7250,7 +7250,7 @@ public class MainActivity extends Activity {
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
  }
- static final String VOCABULARY_START="---HURAIAN---",VOCABULARY_END="---TAMATSYARAHKALIMAH---";
+ static final String VOCABULARY_START="---HURAIAN---",VOCABULARY_END="---HURAIANTAMAT---";
  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:---(?:SYARAHKALIMAH|HURAIAN)---|(?:##(?!#)|\\u2063#?)[ \\t]*(?:<b>)?[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)(?:</b>)?)[ \\t]*\\r?$");
  static final java.util.regex.Pattern VOCABULARY_BOUNDARY=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:##(?!#)|\\u2063|---[A-Z]+---)");
  java.util.ArrayList<String[]> parseVocabularyItems(String section){return parseVocabularyItems(section,true);}
@@ -7284,7 +7284,7 @@ public class MainActivity extends Activity {
   java.util.regex.Matcher next=VOCABULARY_BOUNDARY.matcher(raw);
   if(next.find(heading.end()))end=next.start();
   after=end;
-  java.util.regex.Matcher close=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(?:TAMATSYARAHKALIMAH|TAMAT)---[ \\t]*(?:\\r?\\n|$)").matcher(raw);
+  java.util.regex.Matcher close=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(?:HURAIANTAMAT|TAMATSYARAHKALIMAH|TAMAT)---[ \\t]*(?:\\r?\\n|$)").matcher(raw);
   if(close.find(end)&&close.start()==end)after=close.end();
   String section=raw.substring(heading.end(),end).trim();
   java.util.ArrayList<String[]> pairs=parseVocabularyItems(section,heading.group().trim().equalsIgnoreCase(VOCABULARY_START)||heading.group().trim().equalsIgnoreCase("---SYARAHKALIMAH---"));
@@ -7315,13 +7315,13 @@ public class MainActivity extends Activity {
     LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(4),dp(9),dp(4));GoldGlowDrawable vocabularyFrame=new GoldGlowDrawable(9);vocabularyFrame.ultraThinHomeBorder=true;vocabularyFrame.setColor(Color.TRANSPARENT);vocabularyFrame.setCornerRadius(dp(9));vocabularyFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb9d0c1);row.setBackground(vocabularyFrame);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
     boolean single=pair[1].isEmpty();
     row.setTag("dinnote_vocabulary_row");collectionBlocks.put(row,pair[0]+". "+(single?pair[2]:pair[1]+"\n"+pair[2]));collectionBlockSources.put(row,key);
-    TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(single?pair[0]+".":cards?pair[1]:pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);arabic.setPadding(dp(2),0,dp(2),0);arabic.setIncludeFontPadding(false);boolean titleRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(pair[1],0,pair[1].length());arabic.setTextDirection(titleRtl?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);arabic.setGravity((single?Gravity.CENTER_HORIZONTAL:titleRtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);collectionSelection(arabic,key);
+    boolean titleRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(pair[1],0,pair[1].length());TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(single?pair[0]+".":cards||titleRtl?pair[1]:pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);arabic.setPadding(dp(2),0,dp(2),0);arabic.setIncludeFontPadding(false);arabic.setTextDirection(titleRtl?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);arabic.setGravity((single?Gravity.CENTER_HORIZONTAL:titleRtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);collectionSelection(arabic,key);
     TextView explanation=text("",size);android.text.SpannableStringBuilder explanationText=mixedReaderDirection(readerLabelText(pair[2]));
     int offset=0;while(offset<explanationText.length()){int stop=explanationText.toString().indexOf('\n',offset);if(stop<0)stop=explanationText.length();int spanEnd=Math.min(stop+1,explanationText.length());if(stop>offset){boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(explanationText,offset,stop-offset);explanationText.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_NORMAL),offset,spanEnd,33);}offset=spanEnd;}explanation.setText(explanationText);explanation.setTextColor(0xff303c43);explanation.setGravity(Gravity.TOP);explanation.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);explanation.setTextIsSelectable(true);applySharedTextMetrics(explanation);explanation.setPadding(dp(2),dp(2),dp(2),dp(2));collectionSelection(explanation,key);
     View rule=new View(this);rule.setBackgroundColor(0xffd5e1d8);
     if(cards&&single){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(arabic,new LinearLayout.LayoutParams(-2,-2));header.addView(explanation,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));}
-    else if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);collectionSelectable.put(serial,key==null?"":key);header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
-    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,single?9:7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,single?1:3));}
+    else if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);collectionSelectable.put(serial,key==null?"":key);header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);serial.setTextDirection(View.TEXT_DIRECTION_LTR);if(titleRtl){header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));header.addView(serial,new LinearLayout.LayoutParams(-2,-2));}else{header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));}row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
+    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,single?9:7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);if(titleRtl&&!single){LinearLayout term=new LinearLayout(this);term.setOrientation(0);term.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);term.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size+2);serial.setTextColor(0xff216e4e);serial.setTextDirection(View.TEXT_DIRECTION_LTR);serial.setIncludeFontPadding(false);serial.setPadding(dp(2),0,0,0);applySharedTextMetrics(serial);term.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));term.addView(serial,new LinearLayout.LayoutParams(-2,-2));row.addView(term,new LinearLayout.LayoutParams(0,-2,3));}else row.addView(arabic,new LinearLayout.LayoutParams(0,-2,single?1:3));}
    }
   };draw.run();
   if(panel.getChildCount()>0){
