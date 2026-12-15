@@ -4178,22 +4178,30 @@ public class MainActivity extends Activity {
   if(prefs.getBoolean("matan_scroll_"+entry.key,false))showMatanBook(entry.key,0);
   else{prefs.edit().putInt("reading_filter_"+entry.key,entry.mark.optInt("filter",0)).apply();read(entry.key);}
  }
+ // Display-only cleanup: retain the exact saved anchor for navigation.
+ String readingStopDisplay(String raw){
+  return cleanSelectableReadingText(raw).replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+|MSASAL:[0-9]+)---"," ").replaceAll("</?[biu]>|\\u2063","").replaceAll("\\s+"," ").trim();
+ }
+ String readingStopTitle(org.json.JSONObject mark){
+  String name=readingStopDisplay(mark.optString("name","Penanda"));return name.isEmpty()?"Penanda":name;
+ }
  LinearLayout readingStopCard(ReadingStopEntry entry,int serial,boolean global){
-  LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);card.setPadding(dp(8),dp(5),dp(6),dp(5));card.setBackground(pageGlow(0xfffcfdfa,0xffc2d5c8,9));
-  TextView number=text(String.format(java.util.Locale.US,"%02d",serial),18);number.setTextColor(0xff47745d);number.setGravity(Gravity.CENTER);card.addView(number,new LinearLayout.LayoutParams(dp(32),-2));
-  LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(4),0,dp(4),0);card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-  TextView title=text(entry.mark.optString("name","Penanda"),14);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff216e4e);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);words.addView(title);
-  if(global){TextView source=text(crossType(entry.key)+" · "+crossTitle(entry.key),11);source.setTextColor(0xff68766d);source.setMaxLines(2);words.addView(source);}
-  String anchor=entry.mark.optString("anchor").replaceAll("\\s+"," ").trim();
-  if(!anchor.isEmpty()){TextView excerpt=text(anchor,12);excerpt.setTextColor(0xff68766d);excerpt.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);excerpt.setMaxLines(2);excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(excerpt);}
-  TextView arrow=text("›",19);arrow.setTextColor(0xff47745d);arrow.setGravity(Gravity.CENTER);card.addView(arrow,new LinearLayout.LayoutParams(dp(20),-2));return card;
+  LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);card.setPadding(dp(6),dp(5),dp(5),dp(5));card.setBackground(pageGlow(0xfffcfdfa,0xffc2d5c8,9));
+  TextView number=text(String.format(java.util.Locale.US,"%02d",serial),18);number.setTextColor(0xff47745d);number.setGravity(Gravity.CENTER);number.setPadding(dp(2),0,dp(2),0);number.setIncludeFontPadding(false);number.setSingleLine(true);number.setTextDirection(View.TEXT_DIRECTION_LTR);number.setMinWidth(dp(32));card.addView(number,new LinearLayout.LayoutParams(-2,-2));
+  LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(4),0,dp(3),0);card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+  String displayTitle=readingStopTitle(entry.mark);
+  TextView title=text(displayTitle,14);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff216e4e);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setPadding(0,0,0,dp(2));title.setIncludeFontPadding(false);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(title);
+  if(global){TextView source=text(crossType(entry.key)+" · "+crossTitle(entry.key),11);source.setTextColor(0xff68766d);source.setPadding(0,0,0,dp(2));source.setIncludeFontPadding(false);source.setMaxLines(2);source.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(source);}
+  String anchor=readingStopDisplay(entry.mark.optString("anchor"));
+  if(!anchor.isEmpty()&&!anchor.equals(displayTitle)){TextView excerpt=text(anchor,12);excerpt.setTextColor(0xff68766d);excerpt.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);excerpt.setPadding(0,0,0,0);excerpt.setIncludeFontPadding(false);excerpt.setMaxLines(2);excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(excerpt);}
+  TextView arrow=text("›",19);arrow.setTextColor(0xff47745d);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);arrow.setIncludeFontPadding(false);card.addView(arrow,new LinearLayout.LayoutParams(dp(16),-2));return card;
  }
  void editReadingStop(ReadingStopEntry entry,Runnable refresh){
   String storage="named_stops_"+entry.key;final org.json.JSONArray marks;
   try{marks=new org.json.JSONArray(prefs.getString(storage,"[]"));}catch(Exception e){Toast.makeText(this,"Data penanda tidak dapat dibaca",Toast.LENGTH_SHORT).show();return;}
   org.json.JSONObject current=marks.optJSONObject(entry.position);
   if(current==null||!current.toString().equals(entry.mark.toString())){refresh.run();return;}
-  LinearLayout menu=sidePanel(current.optString("name","Penanda"),"");Dialog actions=sideDialog(menu);
+  LinearLayout menu=sidePanel(readingStopTitle(current),"");Dialog actions=sideDialog(menu);
   sideRow(menu,"✎  Tukar nama",false,()->{
    actions.dismiss();EditText name=new EditText(this);name.setSingleLine(true);name.setText(current.optString("name"));name.selectAll();
    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Tukar nama penanda").setView(name).setPositiveButton("Simpan",null).setNegativeButton("Batal",(d,w)->refresh.run()).create();
@@ -4211,7 +4219,7 @@ public class MainActivity extends Activity {
   sideRow(panel,"＋  Simpan tempat semasa",false,()->{
    if(marks.length()>=100){Toast.makeText(this,"Had 100 penanda setiap posting",Toast.LENGTH_SHORT).show();return;}
    final org.json.JSONObject mark=capture.get();popup.dismiss();
-   EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama penanda");String anchor=mark.optString("anchor").replaceAll("\\s+"," ").trim();
+   EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama penanda");String anchor=readingStopDisplay(mark.optString("anchor"));
    if(!anchor.isEmpty()){int end=Math.min(48,anchor.length());if(end<anchor.length()&&Character.isHighSurrogate(anchor.charAt(end-1)))end--;name.setText(anchor.substring(0,end));name.selectAll();}
    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Simpan penanda").setView(name).setPositiveButton("Simpan",null).setNegativeButton("Batal",(d,w)->refresh.run()).create();
    dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String label=name.getText().toString().trim();if(label.isEmpty()){name.setError("Masukkan nama");return;}try{mark.put("name",label);marks.put(mark);if(!prefs.edit().putString(storage,marks.toString()).commit()){marks.remove(marks.length()-1);Toast.makeText(this,"Gagal menyimpan",Toast.LENGTH_SHORT).show();return;}dialog.dismiss();refresh.run();}catch(org.json.JSONException e){Toast.makeText(this,"Gagal menyimpan",Toast.LENGTH_SHORT).show();}}));dialog.show();
@@ -4233,7 +4241,10 @@ public class MainActivity extends Activity {
    try{org.json.JSONArray marks=new org.json.JSONArray((String)item.getValue());for(int i=0;i<marks.length();i++){org.json.JSONObject mark=marks.optJSONObject(i);if(mark!=null)all.add(new ReadingStopEntry(key,i,mark));}}catch(org.json.JSONException ignored){}
   }
   Collections.sort(all,(a,b)->{int byTitle=crossTitle(a.key).compareToIgnoreCase(crossTitle(b.key));if(byTitle!=0)return byTitle;int byKey=a.key.compareTo(b.key);return byKey==0?Integer.compare(a.position,b.position):byKey;});
-  LinearLayout panel=sidePanel("Indeks Penanda Bacaan","علامة الوقف");
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(7),dp(10),dp(7));
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);header.setPadding(dp(5),dp(4),dp(5),dp(6));panel.addView(header,new LinearLayout.LayoutParams(-1,-2));
+  TextView heading=text("Indeks Penanda Bacaan",16);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(0xff216e4e);heading.setPadding(0,0,dp(5),0);heading.setSingleLine(true);heading.setAutoSizeTextTypeUniformWithConfiguration(9,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);heading.setIncludeFontPadding(false);header.addView(heading,new LinearLayout.LayoutParams(0,dp(28),1));
+  TextView arabic=text("عَلَامَةُ الْوَقْفِ",13);arabic.setTextColor(0xff68766d);arabic.setPadding(0,0,0,0);arabic.setSingleLine(true);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);header.addView(arabic,new LinearLayout.LayoutParams(-2,-2));
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
   EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari penanda, nota atau kitab…");search.setPadding(dp(10),dp(4),dp(10),dp(4));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(38)));
   LinearLayout filters=new LinearLayout(this);filters.setGravity(Gravity.CENTER_VERTICAL);panel.addView(filters,new LinearLayout.LayoutParams(-1,dp(38)));TextView[] tabs=new TextView[3];int[] filter={Math.max(0,Math.min(2,initialFilter))};
