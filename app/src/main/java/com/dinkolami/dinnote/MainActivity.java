@@ -737,7 +737,8 @@ public class MainActivity extends Activity {
  TextView heading=text(prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"Tajuk")),14);heading.setTextColor(0xff216e4e);heading.setGravity(Gravity.CENTER);heading.setPadding(dp(12),dp(5),dp(12),dp(5));heading.setBackground(rounded(0xfff6f9f3,0xffb6c8bc,8));bar.addView(heading);
  View right=new View(this);right.setBackgroundColor(0xffb6c8bc);bar.addView(right,new LinearLayout.LayoutParams(0,dp(1),1));
  TextView indexButton=text("☷",21);indexButton.setGravity(Gravity.CENTER);indexButton.setPadding(0,0,0,0);indexButton.setContentDescription("Indeks Pintar Kitab");indexButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams indexParams=new LinearLayout.LayoutParams(dp(34),dp(32));indexParams.leftMargin=dp(5);bar.addView(indexButton,indexParams);applyTouchFeedback(indexButton);indexButton.setOnClickListener(v->showInteractiveIndex(key));
- TextView crossButton=text("↔",19);crossButton.setGravity(Gravity.CENTER);crossButton.setPadding(0,0,0,0);crossButton.setContentDescription("Pautan Ilmu");crossButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams crossParams=new LinearLayout.LayoutParams(dp(34),dp(32));crossParams.leftMargin=dp(3);bar.addView(crossButton,crossParams);applyTouchFeedback(crossButton);crossButton.setOnClickListener(v->showCrossLinks(key));
+ TextView stopButton=text("♧",18);stopButton.setGravity(Gravity.CENTER);stopButton.setPadding(0,0,0,0);stopButton.setContentDescription("Penanda Bacaan");stopButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams stopParams=new LinearLayout.LayoutParams(dp(30),dp(32));stopParams.leftMargin=dp(3);bar.addView(stopButton,stopParams);applyTouchFeedback(stopButton);stopButton.setOnClickListener(v->showScrollStops(key,sideBookScroll,true));
+  TextView crossButton=text("↔",19);crossButton.setGravity(Gravity.CENTER);crossButton.setPadding(0,0,0,0);crossButton.setContentDescription("Pautan Ilmu");crossButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams crossParams=new LinearLayout.LayoutParams(dp(34),dp(32));crossParams.leftMargin=dp(3);bar.addView(crossButton,crossParams);applyTouchFeedback(crossButton);crossButton.setOnClickListener(v->showCrossLinks(key));
  final long[] titleTap={0};heading.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(titleTap[0]>0&&now-titleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){titleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setText(heading.getText());new AlertDialog.Builder(this).setTitle("Tukar nama tajuk").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{String value=name.getText().toString().trim();prefs.edit().putString("scroll_title_"+key,value.isEmpty()?"Tajuk":value).putString("title_"+key,value.isEmpty()?"Tajuk":value).apply();showMatanBook(key,index);}).show();}else titleTap[0]=now;});
  // Fixed boundary between the kitab header and scrolling content.
  View headerDivider=new View(this);headerDivider.setBackgroundColor(0xffb6c8bc);root.addView(headerDivider,new LinearLayout.LayoutParams(-1,dp(1)));
@@ -2998,7 +2999,7 @@ public class MainActivity extends Activity {
   // Minimal reader controls: bookmark and progress only; swipe changes pages.
   LinearLayout navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);
   navigation.setPadding(dp(8),dp(1),dp(8),dp(1));
-  Button bookmark=new Button(this);bookmark.setText("♧");bookmark.setContentDescription("Simpan penanda halaman; tekan lama untuk pergi ke penanda");
+  Button bookmark=new Button(this);bookmark.setText("♧");bookmark.setContentDescription("Penanda Bacaan");
   TextView indicator=text("",11);indicator.setGravity(Gravity.CENTER);indicator.setPadding(dp(2),0,dp(2),0);
   indicator.setContentDescription("Kemajuan bacaan; tekan untuk pergi ke halaman");
   for(Button control:new Button[]{bookmark}){
@@ -3169,7 +3170,12 @@ public class MainActivity extends Activity {
      if(titles.isEmpty()){Toast.makeText(this,"Tiada tajuk bernombor",Toast.LENGTH_SHORT).show();return;}
      new AlertDialog.Builder(this).setTitle("Indeks kuliah").setItems(titles.toArray(new String[0]),(d,w)->{int target=targets.get(w);position[0]=spread?target/2*2:target;render[0].run();}).setNegativeButton("Tutup",null).show();
     };
-    bookmark.setOnClickListener(v->{prefs.edit().putInt("bookmark_page_"+key,position[0]).apply();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();});
+    Runnable pagedStops=()->showReadingStops(key,()->{org.json.JSONObject mark=new org.json.JSONObject();try{mark.put("mode","page");mark.put("filter",prefs.getInt("reading_filter_"+key,0));mark.put("fraction",(double)position[0]/Math.max(1,total-1));mark.put("anchor",stopAnchor(source,starts.get(position[0])));}catch(org.json.JSONException ignored){}return mark;},mark->{
+      int target=Math.max(0,Math.min(total-1,(int)Math.round(mark.optDouble("fraction",0)*Math.max(0,total-1))));
+      String anchor=mark.optString("anchor");if(!anchor.isEmpty()){String raw=source.toString();int at,from=0,best=-1;long distance=Long.MAX_VALUE;int expected=starts.get(target);while((at=raw.indexOf(anchor,from))>=0){long d=Math.abs((long)at-expected);if(d<distance){distance=d;best=at;}from=at+Math.max(1,anchor.length());}if(best>=0){target=0;for(int j=0;j<starts.size();j++){if(starts.get(j)>best)break;target=j;}}else Toast.makeText(this,"Teks penanda berubah; halaman anggaran dibuka",Toast.LENGTH_SHORT).show();}
+      position[0]=spread?target/2*2:target;render[0].run();
+     },prefs.contains("bookmark_page_"+key)?()->{position[0]=Math.max(0,Math.min(total-1,prefs.getInt("bookmark_page_"+key,0)));if(spread)position[0]=position[0]/2*2;render[0].run();}:null);
+     bookmark.setOnClickListener(v->pagedStops.run());
     jump.setOnClickListener(v->{
      EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);field.setHint("1 – "+total);
      new AlertDialog.Builder(this).setTitle("Pergi ke halaman").setView(field).setPositiveButton("Pergi",(d,w)->{
@@ -3178,7 +3184,7 @@ public class MainActivity extends Activity {
      }).setNeutralButton("Penanda",(d,w)->{position[0]=Math.max(0,Math.min(total-1,prefs.getInt("bookmark_page_"+key,0)));if(spread)position[0]=position[0]/2*2;render[0].run();}).setNegativeButton("Batal",null).show();
     });
     indicator.setOnClickListener(v->jump.performClick());
-    bookmark.setOnLongClickListener(v->{position[0]=Math.max(0,Math.min(total-1,prefs.getInt("bookmark_page_"+key,0)));if(spread)position[0]=position[0]/2*2;render[0].run();return true;});
+    bookmark.setOnLongClickListener(v->{pagedStops.run();return true;});
     render[0].run();
    }catch(Exception error){
     android.util.Log.e("DinNote","Paged reader error",error);
@@ -4059,33 +4065,122 @@ public class MainActivity extends Activity {
    target.scrollBy(0,Math.max(1,dp(speed+1)));target.postDelayed(this,40);
   }},500);
  }
- void showNamedStops(String key){
-  stopAutoReading();
-  final ScrollView target=readerScroll;
-  if(target==null||!target.isAttachedToWindow()){Toast.makeText(this,"Gunakan mod bacaan scroll",Toast.LENGTH_SHORT).show();return;}
-  final String storage="named_stops_"+key;
-  org.json.JSONArray loaded;
-  try{loaded=new org.json.JSONArray(prefs.getString(storage,"[]"));}catch(Exception ex){loaded=new org.json.JSONArray();}
-  final org.json.JSONArray marks=loaded;
-  String[] names=new String[marks.length()+1];names[0]="+ Simpan tempat semasa";
-  for(int i=0;i<marks.length();i++){org.json.JSONObject m=marks.optJSONObject(i);names[i+1]=m==null?"Penanda":m.optString("name");}
-  new AlertDialog.Builder(this).setTitle("علامة الوقف · Penanda kitab").setItems(names,(dlg,index)->{
-   if(index==0){
-    if(marks.length()>=100){Toast.makeText(this,"Had 100 penanda setiap kitab",Toast.LENGTH_SHORT).show();return;}
-    final int y=target.getScrollY(),range=Math.max(1,target.getChildAt(0).getHeight()-target.getHeight());
-    EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Contoh: Kuliah hari Ahad");
-    new AlertDialog.Builder(this).setTitle("Nama penanda").setView(name).setPositiveButton("Simpan",(nd,w)->{
-     String label=name.getText().toString().trim();if(label.isEmpty())return;
-     try{org.json.JSONObject m=new org.json.JSONObject();m.put("name",label);m.put("fraction",Math.min(1.0,(double)y/range));m.put("filter",prefs.getInt("reading_filter_"+key,0));marks.put(m);prefs.edit().putString(storage,marks.toString()).apply();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();}catch(Exception ex){Toast.makeText(this,"Penanda gagal disimpan",Toast.LENGTH_SHORT).show();}
-    }).setNegativeButton("Batal",null).show();return;
+ // Named reading stops retain a text anchor plus a proportional fallback.
+ void showNamedStops(String key){showScrollStops(key,readerScroll,false);}
+ void collectStopTextViews(View node,ArrayList<TextView> out){
+  if(node==null||!node.isShown())return;
+  if(node instanceof TextView&&!(node instanceof EditText)){TextView t=(TextView)node;if(t.isTextSelectable()&&t.getLayout()!=null&&t.length()>0)out.add(t);}
+  if(node instanceof ViewGroup){ViewGroup group=(ViewGroup)node;for(int i=0;i<group.getChildCount();i++)collectStopTextViews(group.getChildAt(i),out);}
+ }
+ int stopTextY(ScrollView scroll,TextView t,int offset){
+  android.text.Layout layout=t.getLayout();int line=layout.getLineForOffset(Math.max(0,Math.min(t.length(),offset)));
+  int y=t.getTotalPaddingTop()+layout.getLineTop(line);
+  android.graphics.Rect rect=new android.graphics.Rect(0,y,1,y+1);
+  scroll.offsetDescendantRectToMyCoords(t,rect);return rect.top;
+ }
+ int stopRange(ScrollView scroll){return scroll.getChildCount()==0?0:Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight());}
+ String stopAnchor(CharSequence value,int start){
+  if(value==null||start<0||start>=value.length())return "";
+  int end=Math.min(value.length(),start+96);if(end<value.length()&&Character.isHighSurrogate(value.charAt(end-1)))end--;
+  return value.subSequence(start,end).toString().trim();
+ }
+ org.json.JSONObject captureScrollStop(String key,ScrollView scroll,boolean matan){
+  org.json.JSONObject mark=new org.json.JSONObject();
+  if(scroll.getChildCount()==0)return mark;
+  int y=scroll.getScrollY(),wanted=y+dp(8);
+  try{
+   mark.put("fraction",Math.max(0,Math.min(1d,(double)y/Math.max(1,stopRange(scroll)))));
+   mark.put("filter",prefs.getInt("reading_filter_"+key,0));mark.put("mode",matan?"matan":"scroll");
+   View scope=scroll.getChildAt(0);
+   if(matan){
+    InteractiveIndexEntry best=null;int distance=Integer.MAX_VALUE;
+    for(InteractiveIndexEntry e:interactiveIndex)if(!e.heading&&e.target.isShown()){
+     int top=matanScrollTop(e.target,scope),bottom=top+e.target.getHeight(),d=wanted<top?top-wanted:wanted>bottom?wanted-bottom:0;
+     if(d<distance){best=e;distance=d;}
+    }
+    if(best!=null){
+     scope=best.target;mark.put("block",best.block);mark.put("expanded",sideBookExpanded.contains(best.block));
+     org.json.JSONObject block=matanEntries(key).optJSONObject(best.block);
+     if(block!=null){String id=block.optString("side_block_id");if(!id.isEmpty())mark.put("blockId",id);mark.put("blockTitle",block.optString("title"));}
+    }
    }
+   ArrayList<TextView> texts=new ArrayList<>();collectStopTextViews(scope,texts);int bestDistance=Integer.MAX_VALUE;String anchor="";
+   for(TextView t:texts){
+    android.text.Layout layout=t.getLayout();int firstY=stopTextY(scroll,t,0);
+    int line=layout.getLineForVertical(Math.max(0,wanted-firstY+layout.getLineTop(0)));
+    int offset=layout.getLineStart(line);String candidate=stopAnchor(t.getText(),offset);
+    if(candidate.isEmpty())continue;int d=Math.abs(stopTextY(scroll,t,offset)-wanted);
+    if(d<bestDistance){bestDistance=d;anchor=candidate;}
+   }
+   mark.put("anchor",anchor);
+  }catch(org.json.JSONException ignored){}
+  return mark;
+ }
+ int resolveStopText(ScrollView scroll,View scope,String anchor,int expected){
+  if(anchor.isEmpty())return -1;
+  ArrayList<TextView> texts=new ArrayList<>();collectStopTextViews(scope,texts);int best=-1;long distance=Long.MAX_VALUE;
+  for(TextView t:texts){String raw=t.getText().toString();int from=0,at;
+   while((at=raw.indexOf(anchor,from))>=0){int y=stopTextY(scroll,t,at);long d=Math.abs((long)y-expected);if(d<distance){distance=d;best=y;}from=at+Math.max(1,anchor.length());}
+  }
+  return best;
+ }
+ void jumpScrollStop(String key,ScrollView scroll,boolean matan,org.json.JSONObject mark){
+  if(scroll==null||!scroll.isAttachedToWindow()||scroll.getChildCount()==0)return;
+  final View content=scroll.getChildAt(0);View scope=content;
+  if(matan&&mark.has("block")){
+   org.json.JSONArray blocks=matanEntries(key);String id=mark.optString("blockId"),title=mark.optString("blockTitle");int index=mark.optInt("block",-1);
+   if(!id.isEmpty())index=sideIndex(blocks,"side_block_id",id);
+   else if(!title.isEmpty()){
+    org.json.JSONObject current=blocks.optJSONObject(index);
+    if(current==null||!title.equals(current.optString("title"))){int found=-1;for(int j=0;j<blocks.length();j++){org.json.JSONObject item=blocks.optJSONObject(j);if(item!=null&&title.equals(item.optString("title"))){if(found>=0){found=-1;break;}found=j;}}index=found;}
+   }
+   for(InteractiveIndexEntry e:interactiveIndex)if(!e.heading&&e.block==index){scope=e.target;if(mark.optBoolean("expanded")){Runnable expand=interactiveExpand.get(index);if(expand!=null)expand.run();}break;}
+  }
+  final View targetScope=scope;
+  Runnable jump=()->{
+   if(!scroll.isAttachedToWindow()||scroll.getChildCount()==0||(matan?scroll!=sideBookScroll||!key.equals(sideBookKey):scroll!=readerScroll||!key.equals(selected)))return;
+   int range=stopRange(scroll),expected=(int)Math.round(range*Math.max(0,Math.min(1d,mark.optDouble("fraction",0))));
+   String anchor=mark.optString("anchor");int y=resolveStopText(scroll,targetScope,anchor,expected);
+   if(y<0&&targetScope!=content)y=resolveStopText(scroll,content,anchor,expected);
+   if(y<0){y=targetScope==content?expected:matanScrollTop(targetScope,content);if(!anchor.isEmpty())Toast.makeText(this,"Teks penanda berubah; kedudukan anggaran dibuka",Toast.LENGTH_SHORT).show();}
+   else y-=dp(8);
+   scroll.scrollTo(0,Math.max(0,Math.min(range,y)));
+  };
+  if(scroll.isLayoutRequested()||targetScope.isLayoutRequested()){
+   scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){public void onGlobalLayout(){if(scroll.getViewTreeObserver().isAlive())scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);scroll.post(jump);}});scroll.requestLayout();
+  }else scroll.post(jump);
+ }
+ void showScrollStops(String key,ScrollView target,boolean matan){
+  stopAutoReading();
+  if(target==null||!target.isAttachedToWindow()||target.getChildCount()==0){Toast.makeText(this,"Buka kandungan bacaan dahulu",Toast.LENGTH_SHORT).show();return;}
+  Runnable legacy=!matan&&prefs.contains("bookmark_scroll_"+key)?()->{if(target.isAttachedToWindow())target.scrollTo(0,Math.max(0,prefs.getInt("bookmark_scroll_"+key,0)));}:null;
+  showReadingStops(key,()->captureScrollStop(key,target,matan),mark->{
+   if(!matan&&prefs.getInt("reading_filter_"+key,0)!=mark.optInt("filter",0)){prefs.edit().putInt("reading_filter_"+key,mark.optInt("filter",0)).apply();read(key);jumpScrollStop(key,readerScroll,false,mark);}
+   else jumpScrollStop(key,target,matan,mark);
+  },legacy);
+ }
+ void showReadingStops(String key,java.util.function.Supplier<org.json.JSONObject> capture,java.util.function.Consumer<org.json.JSONObject> open,Runnable legacy){
+  final String storage="named_stops_"+key;final org.json.JSONArray marks;
+  try{marks=new org.json.JSONArray(prefs.getString(storage,"[]"));}catch(Exception ex){Toast.makeText(this,"Data penanda tidak dapat dibaca; data asal dikekalkan",Toast.LENGTH_LONG).show();return;}
+  String[] names=new String[marks.length()+1+(legacy==null?0:1)];names[0]="＋ Simpan tempat semasa";
+  for(int i=0;i<marks.length();i++){org.json.JSONObject m=marks.optJSONObject(i);names[i+1]=m==null?"Penanda":m.optString("name","Penanda");}
+  if(legacy!=null)names[names.length-1]="Penanda lama";
+  new AlertDialog.Builder(this).setTitle("علامة الوقف · Penanda Bacaan").setItems(names,(dlg,index)->{
+   if(index==0){
+    if(marks.length()>=100){Toast.makeText(this,"Had 100 penanda setiap posting",Toast.LENGTH_SHORT).show();return;}
+    final org.json.JSONObject mark=capture.get();
+    EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama penanda");String anchor=mark.optString("anchor").replaceAll("\\s+"," ").trim();
+    if(!anchor.isEmpty()){int end=Math.min(48,anchor.length());if(end<anchor.length()&&Character.isHighSurrogate(anchor.charAt(end-1)))end--;name.setText(anchor.substring(0,end));name.selectAll();}
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Simpan penanda").setView(name).setPositiveButton("Simpan",null).setNegativeButton("Batal",null).create();
+    dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String label=name.getText().toString().trim();if(label.isEmpty()){name.setError("Masukkan nama");return;}try{mark.put("name",label);marks.put(mark);if(!prefs.edit().putString(storage,marks.toString()).commit()){marks.remove(marks.length()-1);Toast.makeText(this,"Gagal menyimpan",Toast.LENGTH_SHORT).show();return;}dialog.dismiss();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException e){Toast.makeText(this,"Gagal menyimpan",Toast.LENGTH_SHORT).show();}}));dialog.show();return;
+   }
+   if(legacy!=null&&index==names.length-1){legacy.run();return;}
    int pos=index-1;org.json.JSONObject mark=marks.optJSONObject(pos);if(mark==null)return;
-   new AlertDialog.Builder(this).setTitle(mark.optString("name")).setItems(new String[]{"Pergi ke penanda","Padam penanda"},(md,choice)->{
-    if(choice==0){
-     prefs.edit().putInt("reading_filter_"+key,mark.optInt("filter",0)).apply();read(key);
-     ScrollView next=readerScroll;if(next!=null)next.post(()->{if(next.isAttachedToWindow()&&key.equals(selected)&&next.getChildCount()>0)next.scrollTo(0,(int)(Math.max(0,next.getChildAt(0).getHeight()-next.getHeight())*mark.optDouble("fraction",0)));});
-    }else new AlertDialog.Builder(this).setTitle("Padam penanda ini?").setPositiveButton("Padam",(dd,w)->{marks.remove(pos);prefs.edit().putString(storage,marks.toString()).apply();}).setNegativeButton("Batal",null).show();
-   }).show();
+   new AlertDialog.Builder(this).setTitle(mark.optString("name")).setItems(new String[]{"Pergi ke penanda","Tukar nama","Padam penanda"},(md,choice)->{
+    if(choice==0)open.accept(mark);
+    else if(choice==1){EditText name=new EditText(this);name.setSingleLine(true);name.setText(mark.optString("name"));name.selectAll();AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Tukar nama penanda").setView(name).setPositiveButton("Simpan",null).setNegativeButton("Batal",null).create();dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{String label=name.getText().toString().trim();if(label.isEmpty()){name.setError("Masukkan nama");return;}try{mark.put("name",label);if(prefs.edit().putString(storage,marks.toString()).commit()){dialog.dismiss();showReadingStops(key,capture,open,legacy);}else Toast.makeText(this,"Gagal menyimpan",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException ignored){}}));dialog.show();}
+    else new AlertDialog.Builder(this).setTitle("Padam penanda ini?").setPositiveButton("Padam",(dd,w)->{marks.remove(pos);if(prefs.edit().putString(storage,marks.toString()).commit())showReadingStops(key,capture,open,legacy);else Toast.makeText(this,"Gagal memadam penanda",Toast.LENGTH_SHORT).show();}).setNegativeButton("Batal",null).show();
+   }).setNegativeButton("Kembali",(d,w)->showReadingStops(key,capture,open,legacy)).show();
   }).setNegativeButton("Tutup",null).show();
  }
  String hafazanEditKey;
@@ -4178,10 +4273,11 @@ public class MainActivity extends Activity {
    labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
    labels[n-1]="Auto Scroll Pintar";icons[n-1]="↓";descriptions[n-1]="Mula, berhenti dan laraskan kelajuan bacaan";
   }
-  if(book){
+  final int namedStopIndex=labels.length-1;
+  {
    int n=labels.length;labels=java.util.Arrays.copyOf(labels,n+1);icons=java.util.Arrays.copyOf(icons,n+1);descriptions=java.util.Arrays.copyOf(descriptions,n+1);
    labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
-   labels[n-1]="Penanda Tempat Berhenti";icons[n-1]="♧";descriptions[n-1]="Simpan beberapa lokasi bacaan bernama";
+   labels[n-1]="Penanda Bacaan";icons[n-1]="♧";descriptions[n-1]="Simpan beberapa lokasi bacaan bernama";
   }
   int beforePdf=labels.length;
   labels=java.util.Arrays.copyOf(labels,beforePdf+1);icons=java.util.Arrays.copyOf(icons,beforePdf+1);descriptions=java.util.Arrays.copyOf(descriptions,beforePdf+1);
@@ -4280,8 +4376,8 @@ public class MainActivity extends Activity {
     else if(option==(book?(compact?11:9):(compact?7:5)))showSelectedReading(key);
     else if(option==(book?(compact?12:10):(compact?8:6)))showLayeredCommentary(key);
     else if(option==(book?(compact?13:11):(compact?9:7)))showAutoReading(key);
-    else if(book&&option==(compact?14:12))showNamedStops(key);
-    else if(option==(book?(compact?15:13):(compact?10:8)))printReaderAsPdf(key);
+    else if(option==namedStopIndex)showNamedStops(key);
+    else if(option==namedStopIndex+1)printReaderAsPdf(key);
     else confirmDelete(key);
    });
   }
@@ -4709,9 +4805,9 @@ public class MainActivity extends Activity {
   }
   Button readerFont=action("Aa",bar,()->showReaderSettings(key));readerFont.setContentDescription("Ubah saiz tulisan Nota dan Maktabah");
   Button bgShortcut=action("◉",bar,()->choosePostingBackground(key));bgShortcut.setTextSize(21);bgShortcut.setContentDescription("Pilihan warna background");
-  Button bookmarkButton=action("♧",bar,()->{int pos=prefs.getInt("reading_scroll_"+key,0);new AlertDialog.Builder(this).setTitle("Penanda bacaan").setMessage("Kedudukan terakhir: "+pos+" px").setPositiveButton("Simpan penanda",(d,w)->{prefs.edit().putInt("bookmark_scroll_"+key,prefs.getInt("reading_scroll_"+key,0)).apply();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();}).setNeutralButton("Pergi ke penanda",(d,w)->{int target=prefs.getInt("bookmark_scroll_"+key,-1);if(target>=0){read(key);root.post(()->{ScrollView currentScroll=(ScrollView)root.getChildAt(root.getChildCount()-2);currentScroll.post(()->currentScroll.scrollTo(0,target));});}else Toast.makeText(this,"Tiada penanda",Toast.LENGTH_SHORT).show();}).setNegativeButton("Tutup",null).show();});bookmarkButton.setContentDescription("Penanda bacaan");Button readerEdit=action("✎",bar,()->{});readerEdit.setOnClickListener(v->{if(!readerEdit.isEnabled())return;readerEdit.setEnabled(false);readerEdit.setText("…");readerEdit.setContentDescription("Sedang membuka editor");readerEdit.postDelayed(()->{if(!readerEdit.isAttachedToWindow())return;try{edit(key);}finally{readerEdit.setEnabled(true);readerEdit.setText("✎");}},100);});readerEdit.setContentDescription(key.startsWith("m_")?"Sunting kandungan kitab":"Sunting kandungan nota");
+  Button bookmarkButton=action("♧",bar,()->showNamedStops(key));bookmarkButton.setContentDescription("Penanda bacaan");Button readerEdit=action("✎",bar,()->{});readerEdit.setOnClickListener(v->{if(!readerEdit.isEnabled())return;readerEdit.setEnabled(false);readerEdit.setText("…");readerEdit.setContentDescription("Sedang membuka editor");readerEdit.postDelayed(()->{if(!readerEdit.isAttachedToWindow())return;try{edit(key);}finally{readerEdit.setEnabled(true);readerEdit.setText("✎");}},100);});readerEdit.setContentDescription(key.startsWith("m_")?"Sunting kandungan kitab":"Sunting kandungan nota");
   boolean compactReaderToolbar=availableReaderWidthDp<500;
-  if(compactReaderToolbar){bookmarkButton.setText("⋮");bookmarkButton.setContentDescription("Menu tindakan Nota dan Maktabah, termasuk Salin Semua Teks");bookmarkButton.setOnClickListener(v->showReaderActions(key,true));bookmarkButton.setOnLongClickListener(v->{new AlertDialog.Builder(this).setTitle("Penanda bacaan").setItems(new String[]{"Simpan penanda","Pergi ke penanda"},(d,which)->{if(which==0){prefs.edit().putInt("bookmark_scroll_"+key,prefs.getInt("reading_scroll_"+key,0)).apply();Toast.makeText(this,"Penanda disimpan",Toast.LENGTH_SHORT).show();}else{int target=prefs.getInt("bookmark_scroll_"+key,-1);if(target>=0&&readerScroll!=null)readerScroll.post(()->readerScroll.scrollTo(0,target));else Toast.makeText(this,"Tiada penanda",Toast.LENGTH_SHORT).show();}}).show();return true;});}
+  if(compactReaderToolbar){bookmarkButton.setText("⋮");bookmarkButton.setContentDescription("Menu tindakan Nota dan Maktabah, termasuk Salin Semua Teks");bookmarkButton.setOnClickListener(v->showReaderActions(key,true));bookmarkButton.setOnLongClickListener(v->{showNamedStops(key);return true;});}
 
   if(!compactReaderToolbar){
   Button swipeMode=action(prefs.getBoolean("reader_swipe_mode",false)?"⇆ ✓":"⇆",bar,()->{boolean next=!prefs.getBoolean("reader_swipe_mode",false);prefs.edit().putBoolean("reader_swipe_mode",next).apply();read(key);});swipeMode.setContentDescription("Mod swipe halaman untuk skrin terbuka; ulang baris akhir halaman sebelumnya");
