@@ -2272,10 +2272,26 @@ public class MainActivity extends Activity {
      if(readerLastFrame>=0L){double elapsed=Math.min(100L,Math.max(0L,now-readerLastFrame))/1000d;readerPhase=(readerPhase+elapsed*95d*getResources().getDisplayMetrics().density/Math.max(1f,length))%1d;}
      readerLastFrame=now;phase=(float)readerPhase;
     }
-    for(int i=0;i<3;i++){
-     measure.getPosTan(((phase+i/3f)%1f)*length,pos,null);
+    // Dashboard stays at three lights; reading frames add lights at roughly 450dp spacing.
+    int flareCount=readerColors==null?3:Math.max(3,(int)Math.ceil(length/(450f*getResources().getDisplayMetrics().density)));
+    android.graphics.Rect visibleClip=new android.graphics.Rect();
+    boolean drawFlares=canvas.getClipBounds(visibleClip);
+    if(readerColors!=null&&getCallback() instanceof View){
+     View owner=(View)getCallback();
+     android.graphics.Rect visibleView=new android.graphics.Rect();
+     if(owner.getLocalVisibleRect(visibleView)){
+      // Background draw coordinates exclude the view's own scroll offset.
+      visibleView.offset(-owner.getScrollX(),-owner.getScrollY());
+      drawFlares=drawFlares&&visibleClip.intersect(visibleView);
+     }else drawFlares=false;
+    }
+    if(drawFlares)for(int i=0;i<flareCount;i++){
+     if(!measure.getPosTan((float)(((phase+(double)i/flareCount)%1d)*length),pos,null))continue;
      float x=pos[0],y=pos[1];
-     paint.setShader(new android.graphics.RadialGradient(x,y,reach,new int[]{i==2?0xfff8fff9:0xfffefef5,i==0?0xcc39a875:i==1?0xccd6ae48:0x99d8e5df,i==0?0x0039a875:i==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+     // Skip gradient allocation and drawing for lights outside the visible area.
+     if(readerColors!=null&&(x+reach<visibleClip.left||x-reach>visibleClip.right||y+reach<visibleClip.top||y-reach>visibleClip.bottom))continue;
+     int colorIndex=i%3;
+     paint.setShader(new android.graphics.RadialGradient(x,y,reach,new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
