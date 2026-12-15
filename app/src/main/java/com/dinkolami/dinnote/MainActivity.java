@@ -2965,14 +2965,20 @@ public class MainActivity extends Activity {
   if(v instanceof TextView){TextView t=(TextView)v;t.setTextColor(0xffe5ece7);t.setBackgroundColor(0xff202824);if(t instanceof EditText)t.setHintTextColor(0xffaebdb3);}
   else if(v instanceof android.view.ViewGroup){v.setBackgroundColor(0xff202824);android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)applyLectureDark(g.getChildAt(i));}
  }
- String[] postingBackgroundNames(){return new String[]{"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT"};}
+ String[] postingBackgroundNames(){return new String[]{"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
  void choosePostingBackground(String key){
   String[] names=postingBackgroundNames();
   new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
- android.graphics.drawable.Drawable postingToneDrawable(int radius){
-  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
+ android.graphics.drawable.Drawable postingToneDrawable(int radius,String key){
+  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,prefs.getInt("posting_bg_tone",0)));
+  // Automatic pastel pair stays stable per note, including paginated reading and reopening.
+  if(tone==tones.length){
+   int[][] pairs={{0xffe7f3ea,0xfffff3df},{0xffeaf3fb,0xfff3edf8},{0xfff4dada,0xfffff3df},{0xffeff1f3,0xffe7f3ea},{0xfff3edf8,0xfff4e7df},{0xffeaf3fb,0xffe7f3ea}};
+   int[] pair=pairs[(key==null?0:(key.hashCode()&Integer.MAX_VALUE)%pairs.length)];
+   return homeSectionGlow(false,new int[]{pair[0],0xffffffff,0xffffffff,0xffffffff,pair[1]},radius);
+  }
   return homeSectionGlow(false,tones[tone],radius);
  }
  void chooseLecturePaper(String key){
@@ -3209,7 +3215,7 @@ public class MainActivity extends Activity {
       page.setIncludeFontPadding(true);
       page.setLineSpacing(extraLine,lineMultiplier);
       page.setPadding(dp(12),dp(10),dp(12),dp(10));
-      page.setBackground(!lecturePages&&prefs.getBoolean("posting_background",true)?postingToneDrawable(5):readerPaperDrawable(paper,5));page.setElevation(0);
+      page.setBackground(!lecturePages&&prefs.getBoolean("posting_background",true)?postingToneDrawable(5,key):readerPaperDrawable(paper,5));page.setElevation(0);
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
       if(i>0)lp.leftMargin=dp(8);
       pageRow.addView(page,lp);
@@ -5011,7 +5017,7 @@ public class MainActivity extends Activity {
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
-   scroll.setBackground(postingToneDrawable(12));body.setBackgroundColor(Color.TRANSPARENT);
+   scroll.setBackground(postingToneDrawable(12,key));body.setBackgroundColor(Color.TRANSPARENT);
   }else {scroll.setBackground(readerPaperDrawable(paperColor,12));body.setBackgroundColor(Color.TRANSPARENT);}
   body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
