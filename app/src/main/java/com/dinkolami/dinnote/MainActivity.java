@@ -443,7 +443,7 @@ public class MainActivity extends Activity {
    CharSequence t=vocabularySelectionViews.get(i).getText();
    int a=i==vocabularyStartView?vocabularyStartOffset:0,b=i==vocabularyEndView?vocabularyEndOffset:t.length();
    a=Math.max(0,Math.min(a,t.length()));b=Math.max(a,Math.min(b,t.length()));
-   if(b>a){if(out.length()>0)out.append('\n');out.append(t,a,b);}
+   if(b>a){if(out.length()>0)out.append('\n');String prefix=numberedCopyPrefixes.get(vocabularySelectionViews.get(i));if(a==0&&prefix!=null)out.append(prefix);out.append(t,a,b);}
   }
   return cleanSelectableReadingText(out.toString());
  }
@@ -2321,6 +2321,7 @@ public class MainActivity extends Activity {
   return pageGlow(android.graphics.Color.TRANSPARENT,border,12);
  }
  void cleanBase(){
+  if(vocabularyScope!=null)vocabularyClearSelection();
   readerDetector=null;lectureScale=null;lectureHighlighted=null;root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());
   final LinearLayout activeRoot=root;
   final int[] lastWidth={0};
@@ -4443,7 +4444,7 @@ public class MainActivity extends Activity {
    LinearLayout readingRows=new LinearLayout(this);readingRows.setOrientation(1);
    readingRows.setPadding(readingSide,dp(8),readingSide,dp(12));
    body.addView(readingRows);
-   boolean previousNumber=false;
+   if(java.util.regex.Pattern.compile("(?m)^[ \\t]*\\d+\\)\\s+").matcher(fullReadingText).find())vocabularySelectionScopes.put(readingRows,key);
    for(int rowIndex=0;rowIndex<displayLines.length;rowIndex++){
     String line=displayLines[rowIndex];
     if(line.trim().isEmpty()){
@@ -4455,10 +4456,6 @@ public class MainActivity extends Activity {
      // Multiple source blank lines before a numbered heading should not create
      // oversized gaps in reading mode. Preserve one small visual pause only.
      if(after<displayLines.length&&displayLines[after].matches("^\\s*\\d+\\)\\s+.*$")){
-      if(rowIndex==before+1){
-       View headingGap=new View(this);
-       readingRows.addView(headingGap,new LinearLayout.LayoutParams(-1,dp(4)));
-      }
       continue;
      }
     }
@@ -4470,9 +4467,9 @@ public class MainActivity extends Activity {
     if(line.trim().equals("---")||line.trim().equals("---FLOWER---")||line.trim().equals("---GEOMETRIC---")||line.trim().equals("---CLASSIC---")){
      readingRows.addView(islamicOrnamentView(line.trim().equals("---")?"GEOMETRIC":line.trim().replace("---","")),new LinearLayout.LayoutParams(-1,dp(34)));
     }else if(isNumber||isMarked||isIconHeading){
-     if(isNumber){if(previousNumber)addNumberSeparator(readingRows);previousNumber=true;}
      LinearLayout itemRow=new LinearLayout(this);itemRow.setOrientation(LinearLayout.HORIZONTAL);
-     itemRow.setGravity(Gravity.TOP);itemRow.setPadding(dp(6),dp(2),dp(6),dp(2));
+     itemRow.setGravity(isNumber?Gravity.CENTER_VERTICAL:Gravity.TOP);itemRow.setPadding(dp(isNumber?8:6),dp(2),dp(isNumber?8:6),dp(2));
+     if(isNumber){itemRow.setBackground(compactNumberFrame());itemRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);collectionBlocks.put(itemRow,line);collectionBlockSources.put(itemRow,key);}
      String marker=isNumber?numbered.group(1):(isIconHeading?"❖":marked.group(1));
      String value=isNumber?numbered.group(2):(isIconHeading?(iconHeading.group(1)==null?"Huraian":iconHeading.group(1)):marked.group(2));
      boolean arabicHeading=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,0,value.length());
@@ -4497,7 +4494,7 @@ public class MainActivity extends Activity {
      // Centre the glyph within the two rings without changing the 17sp size.
      if(arabicHeading&&isNumber){
       markerView.setTypeface(android.graphics.Typeface.create("serif",android.graphics.Typeface.NORMAL));
-      markerView.setTranslationY(-dp(1));
+      markerView.setTranslationY(0);
      }
      android.graphics.drawable.GradientDrawable medal=new GoldGlowDrawable(0);
      medal.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -4517,8 +4514,9 @@ public class MainActivity extends Activity {
      innerCircleParams.setMargins(dp(1),dp(1),dp(1),dp(1));
      medallion.addView(markerView,innerCircleParams);
      LinearLayout.LayoutParams medalParams=new LinearLayout.LayoutParams(dp(isNumber?18:20),dp(isNumber?18:20));
-     medalParams.topMargin=dp(isNumber?6:4);
-     if(arabicHeading)medalParams.leftMargin=dp(2);else medalParams.rightMargin=dp(1);
+     medalParams.topMargin=isNumber?0:dp(4);
+     if(isNumber)medalParams.gravity=Gravity.CENTER_VERTICAL;
+     if(arabicHeading)medalParams.leftMargin=dp(isNumber?6:2);else medalParams.rightMargin=dp(isNumber?6:1);
      if(marker.equals("•")){
       android.graphics.drawable.GradientDrawable bulletRing=new android.graphics.drawable.GradientDrawable();
       bulletRing.setShape(android.graphics.drawable.GradientDrawable.OVAL);bulletRing.setColor(android.graphics.Color.TRANSPARENT);bulletRing.setStroke(dp(1),0xff397c60);medallion.setBackground(bulletRing);
@@ -4532,6 +4530,7 @@ public class MainActivity extends Activity {
      valueView.setGravity((arabicHeading?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);
      valueView.setPadding(dp(1),0,dp(1),0);
      valueView.setLineSpacing(readerLineExtra(),readerLineMultiplier());
+     if(isNumber){compactNumberText(valueView);numberedCopyPrefixes.put(valueView,marker+") ");}
      itemRow.addView(valueView,new LinearLayout.LayoutParams(0,-2,1));
      if(arabicHeading)itemRow.addView(medallion,medalParams);
      if(marker.equals("•")){ final TextView bulletText=valueView; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(layout.getLineCount()-1))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f-(arabicHeading?dp(8):0));}); }
@@ -4607,7 +4606,7 @@ public class MainActivity extends Activity {
       medallion.setOnClickListener(toggleCommentary);
       medallion.setContentDescription(isIconHeading?"Buka atau tutup huraian":("Buka atau tutup syarahan nombor "+marker));
       }
-      readingRows.addView(itemRow);
+      if(isNumber)readingRows.addView(itemRow,compactNumberParams());else readingRows.addView(itemRow);
       if(isIconHeading||commentaryEditor.length()>0)readingRows.addView(commentaryPanel,commentaryParams);
      }else readingRows.addView(itemRow);
 
@@ -6663,6 +6662,7 @@ public class MainActivity extends Activity {
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key,boolean afterTable,boolean beforeTable){
    if(text.trim().isEmpty())return;
    if(addVocabularySections(body,text,fontSize,key,afterTable,beforeTable))return;
+   if(addCompactNumberSections(body,text,fontSize,key,afterTable,beforeTable))return;
    TextView continuous=text("",fontSize);
    android.text.SpannableStringBuilder rendered=readerLabelText(text);
    // Section closing markers are removed by readerLabelText, leaving a final empty layout line.
@@ -6748,6 +6748,37 @@ public class MainActivity extends Activity {
    if(afterLines>0){View gap=new View(this);body.addView(gap,new LinearLayout.LayoutParams(-1,vocabularyBlankHeight(afterLines,size)));}
    addContinuousBoxReading(body,suffix.substring(blankEnd),size,key,true,beforeTable);
   }
+  return true;
+ }
+ boolean addCompactNumberSections(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
+  // Keep structured quote and other special boxes intact.
+  if(!NoteBoxes.parse(raw).boxes.isEmpty()||raw.contains("DINPHOTO:")||MERMAID_FENCE.matcher(raw).find())return false;
+  java.util.regex.Matcher items=java.util.regex.Pattern.compile("(?m)^[ \\t]*(\\d+)\\)[ \\t]+([^\\r\\n]+)").matcher(raw);
+  if(!items.find())return false;
+  vocabularySelectionScopes.put(body,key);
+  int previous=0;
+  do{
+   String between=raw.substring(previous,items.start());
+   if(!between.trim().isEmpty())addContinuousBoxReading(body,between.replaceFirst("[ \\t\\r\\n]+$",""),size,key,previous>0||afterTable,true);
+   String number=items.group(1),value=items.group(2);
+   boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,0,value.length());
+   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setBackground(compactNumberFrame());
+   LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(2),dp(8),dp(2));
+   card.addView(row,new LinearLayout.LayoutParams(-1,-2));
+   TextView title=text("",size);title.setText(readerLabelText(value));applySharedTextMetrics(title);compactNumberText(title);title.setTextColor(0xff303c43);title.setGravity((rtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);title.setTextIsSelectable(true);collectionSelection(title,key);numberedCopyPrefixes.put(title,number+") ");
+   StringBuilder digits=new StringBuilder();for(char c:number.toCharArray())digits.append(rtl&&c>='0'&&c<='9'?(char)('٠'+c-'0'):c);
+   TextView badge=text(digits.toString(),12);badge.setGravity(Gravity.CENTER);badge.setTextColor(0xff176b47);badge.setIncludeFontPadding(false);badge.setPadding(0,0,0,0);
+   android.graphics.drawable.GradientDrawable ring=new GoldGlowDrawable(0);ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);ring.setColor(0xfffcf8ed);ring.setStroke(dp(1),0xffc3a35a);badge.setBackground(ring);
+   LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(18),dp(18));bp.gravity=Gravity.CENTER_VERTICAL;bp.setMargins(rtl?dp(6):0,0,rtl?0:dp(6),0);
+   if(!rtl)row.addView(badge,bp);row.addView(title,new LinearLayout.LayoutParams(0,-2,1));if(rtl)row.addView(badge,bp);
+   collectionBlocks.put(card,items.group());collectionBlockSources.put(card,key);body.addView(card,compactNumberParams());
+   String original=key==null?"":myNoteLocalText(key);if(original==null)original=prefs.getString(key,"");
+   int index=-1;String[] sourceLines=original.split("\\n",-1);
+   for(int j=0;j<sourceLines.length;j++)if(sourceLines[j].trim().equals(items.group().trim())){if(index>=0){index=-1;break;}index=j;}
+   if(index>=0){String stored=prefs.getString("syarahan_"+key+"_"+index,"");if(!stored.isEmpty()){TextView explanation=text("",size);explanation.setText(mixedReaderDirection(readerLabelText(stored)));applySharedTextMetrics(explanation);explanation.setTextColor(0xff303c43);explanation.setTextIsSelectable(true);collectionSelection(explanation,key);explanation.setPadding(dp(8),dp(2),dp(8),dp(4));card.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}}
+   previous=items.end();
+  }while(items.find());
+  if(previous<raw.length()){String rest=raw.substring(previous);if(!rest.trim().isEmpty())addContinuousBoxReading(body,rest.replaceFirst("^\\r?\\n",""),size,key,true,beforeTable);}
   return true;
  }
  int trailingVocabularyBlankLines(String value){
@@ -7145,6 +7176,20 @@ public class MainActivity extends Activity {
   }
   addPlainBoxParagraph(body,value.substring(start),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
  }
+ android.graphics.drawable.GradientDrawable compactNumberFrame(){
+  GoldGlowDrawable frame=new GoldGlowDrawable(8);frame.ultraThinHomeBorder=true;
+  frame.setColor(0x28ffffff);frame.setCornerRadius(dp(8));
+  frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb8cfc1);
+  return frame;
+ }
+ LinearLayout.LayoutParams compactNumberParams(){
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);return lp;
+ }
+ void compactNumberText(TextView value){
+  value.setIncludeFontPadding(false);value.setPadding(dp(2),0,dp(2),0);
+  value.setLineSpacing(0,Math.max(1f,readerLineMultiplier()));
+ }
+ final WeakHashMap<TextView,String> numberedCopyPrefixes=new WeakHashMap<>();
  void addNumberSeparator(LinearLayout body){View divider=new View(this);divider.setBackgroundColor(0xffc5e7cb);body.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));}
  void addPlainBoxParagraph(LinearLayout body,String value,int fontSize,String key,int baseLine){
   // Mixed numbered headings and decorative boxes must retain expandable
@@ -7170,7 +7215,8 @@ public class MainActivity extends Activity {
     if(!isBullet&&!isIconHeading&&!isNumbered){if(Boolean.TRUE.equals(body.getTag(0x7f0f7ffe)))addNumberSeparator(body);body.setTag(0x7f0f7ffe,Boolean.TRUE);}
     final String commentaryKey="syarahan_"+key+"_"+(baseLine+i);
     LinearLayout wrapper=new LinearLayout(this);wrapper.setOrientation(1);
-    LinearLayout heading=new LinearLayout(this);heading.setOrientation(0);heading.setGravity(Gravity.TOP);
+    LinearLayout heading=new LinearLayout(this);heading.setOrientation(0);heading.setGravity(isNumbered?Gravity.CENTER_VERTICAL:Gravity.TOP);
+    if(isNumbered){wrapper.setBackground(compactNumberFrame());heading.setPadding(dp(8),dp(2),dp(8),dp(2));heading.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);vocabularySelectionScopes.put(body,key);}
     // Match the original pearl-and-gold numbered medallion in the normal reader.
     FrameLayout medallion=new FrameLayout(this);
     android.graphics.drawable.GradientDrawable ring=new GoldGlowDrawable(0);
@@ -7186,6 +7232,13 @@ public class MainActivity extends Activity {
      medalParams.width=dp(10);medalParams.height=dp(10);medalParams.setMargins(dp(4),dp(2)+Math.max(0,((int)android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,fontSize,getResources().getDisplayMetrics())-dp(10))/2),dp(4),0);medallion.setLayoutParams(medalParams);
     }
     TextView title=text("",fontSize);title.setText(formattedReadingText(isBullet?line.trim().substring(2):isIconHeading?(iconHeading.group(1)==null?"Huraian":iconHeading.group(1)):numbered.group(2)));title.setTextColor(0xff303c43);title.setPadding(0,dp(2),dp(3),dp(2));heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    if(isNumbered){
+     applySharedTextMetrics(title);compactNumberText(title);title.setTextIsSelectable(true);collectionSelection(title,key);numberedCopyPrefixes.put(title,numbered.group(1)+") ");
+     boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(numbered.group(2),0,numbered.group(2).length());
+     title.setGravity((rtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);
+     medalParams.width=dp(18);medalParams.height=dp(18);medalParams.gravity=Gravity.CENTER_VERTICAL;medalParams.setMargins(rtl?dp(6):0,0,rtl?0:dp(6),0);medallion.setLayoutParams(medalParams);
+     if(rtl){StringBuilder digits=new StringBuilder();for(char c:numbered.group(1).toCharArray())digits.append(c>='0'&&c<='9'?(char)('٠'+c-'0'):c);numeral.setText(digits);heading.removeView(medallion);heading.addView(medallion,medalParams);}
+    }
     if(isBullet){ final TextView bulletText=title; bulletText.addOnLayoutChangeListener((view,l,t,r,bottom,ol,ot,or,ob)->{android.text.Layout layout=bulletText.getLayout();if(layout==null||layout.getLineCount()==0)return;float center=bulletText.getTop()+bulletText.getTotalPaddingTop()+(layout.getLineTop(0)+layout.getLineBottom(layout.getLineCount()-1))/2f;medallion.setTranslationY(center-medallion.getTop()-medallion.getHeight()/2f);}); }
     if(isIconHeading)medallion.setContentDescription("Buka atau tutup huraian");
     wrapper.addView(heading);
@@ -7196,7 +7249,9 @@ public class MainActivity extends Activity {
     if(isIconHeading||(!isBullet&&note.length()>0)){wrapper.addView(details);if(!isIconHeading)details.setVisibility(View.VISIBLE);}
     View.OnClickListener toggle=v->{boolean open=details.getVisibility()!=View.VISIBLE;details.setVisibility(open?View.VISIBLE:View.GONE);};
     if(isIconHeading){heading.setOnClickListener(toggle);medallion.setOnClickListener(toggle);}
-    if(isBullet||isNumbered){
+    if(isNumbered){
+     bulletGroup=null;collectionBlocks.put(wrapper,line);collectionBlockSources.put(wrapper,key);body.addView(wrapper,compactNumberParams());
+    }else if(isBullet){
      if(bulletGroup==null){
       bulletGroup=new LinearLayout(this);bulletGroup.setOrientation(1);
       android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(4));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),QUOTE_BORDER);bulletGroup.setBackground(frame);bulletGroup.setPadding(dp(5),dp(4),dp(5),dp(4));body.addView(bulletGroup,new LinearLayout.LayoutParams(-1,-2));
