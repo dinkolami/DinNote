@@ -1817,6 +1817,17 @@ public class MainActivity extends Activity {
   android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{surface,inner});
   return layers;
  }
+ // Only explicitly pinned postings receive the thin animated gold/green outline.
+ android.graphics.drawable.Drawable postingPinSurface(String key,boolean opened){
+  int fill=opened?0xfff2faf5:0xffffffff;
+  boolean pinned=prefs.getBoolean("pinned_"+key,false);
+  android.graphics.drawable.Drawable surface=homeInsetSurface(fill,fill,pinned?0xffc5ae76:opened?0xffb7d8c2:0xffd4ddd7,10);
+  if(pinned&&surface instanceof android.graphics.drawable.LayerDrawable){
+   android.graphics.drawable.Drawable frame=((android.graphics.drawable.LayerDrawable)surface).getDrawable(0);
+   if(frame instanceof GoldGlowDrawable)((GoldGlowDrawable)frame).ultraThinHomeBorder=true;
+  }
+  return surface;
+ }
  android.graphics.drawable.Drawable dashboardTileSurface(boolean pearl){
   return homeInsetSurface(0xfffdfefe,0xfffdfefe,0xffc1ccc8,10);
  }
@@ -1938,7 +1949,7 @@ public class MainActivity extends Activity {
    entry.setSingleLine(true);entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
    entry.setIncludeFontPadding(false);entry.setPadding(0,0,0,0);entry.setMinWidth(0);
    LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setGravity(Gravity.CENTER_VERTICAL);
-   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));line.setMinimumHeight(dp(folded?38:42));
+   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(postingPinSurface(key,false));line.setMinimumHeight(dp(folded?38:42));
    android.widget.ImageView entryIcon=new android.widget.ImageView(this);
    entryIcon.setImageDrawable(new PostingOutline(key.startsWith("m_")));
    entryIcon.setColorFilter(pin?0xff8b6925:0xff536a5c);
@@ -2202,7 +2213,7 @@ public class MainActivity extends Activity {
  for(String k:displayKeys){String v=prefs.getString(k,"");String heading=prefs.getString("title_"+k,"");String shown=(heading.trim().isEmpty()?(cleanCardPreview(v).isEmpty()?"Tanpa tajuk":cleanCardPreview(v)):heading.trim());shown=plainDisplayTitle(shown);if(shown.length()>70)shown=shown.substring(0,70)+"…";if(shown.trim().isEmpty())shown="Tanpa tajuk";if(!matchesSearch(heading+" "+v+" "+prefs.getString("cat_"+k,"Tanpa kategori")+deliverySearch(k),terms))continue;if(!categoryFilter.equals("Semua")&&!categoryFilter.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;String preview=cleanCardPreview(v);if(preview.isEmpty())preview="Belum ada kandungan";String cat=prefs.getString("cat_"+k,"Tanpa kategori").trim();if(cat.isEmpty())cat="Tanpa kategori";long stamp=prefs.getLong("updated_"+k,0);String date=stamp>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(stamp)):"Belum dikemas kini";String previewText=preview;
  String cardTitle=(prefs.getBoolean("pinned_"+k,false)?"📌  ":"")+shown;
  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
- card.setBackground(homeInsetSurface(k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xfff2faf5:0xffffffff,k.equals(lastOpenedCard)?0xffb7d8c2:0xffd4ddd7,10));
+ card.setBackground(postingPinSurface(k,k.equals(lastOpenedCard)));
  card.setElevation(0);card.setPadding(dp(twoColumnList?12:16),dp(showPreview?3:2),dp(twoColumnList?12:16),dp(showPreview?3:2));
  TextView headingView=dashboardText(cardTitle,14,false);headingView.setTypeface(null,android.graphics.Typeface.NORMAL);
  headingView.setIncludeFontPadding(false);headingView.setSingleLine(true);headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);headingView.setTextColor(0xff30343b);
