@@ -3007,7 +3007,7 @@ public class MainActivity extends Activity {
     @Override protected void onDraw(android.graphics.Canvas c){
      super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,d=getResources().getDisplayMetrics().density;
      float sign=first?-1f:1f;
-     pen.setColor(0xff216e4e);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(1.8f*d);pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);pen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+     pen.setColor(0xff216e4e);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(1.4f*d);pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);pen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
      c.drawLine(x-6*d,y+sign*8*d,x+6*d,y+sign*8*d,pen);
      c.drawLine(x,y-sign*6*d,x,y+sign*4*d,pen);
      android.graphics.Path tip=new android.graphics.Path();tip.moveTo(x-4*d,y);tip.lineTo(x,y+sign*4*d);tip.lineTo(x+4*d,y);c.drawPath(tip,pen);
