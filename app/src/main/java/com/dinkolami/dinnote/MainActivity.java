@@ -6730,20 +6730,25 @@ public class MainActivity extends Activity {
  static final java.util.regex.Pattern VOCABULARY_BOUNDARY=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:##(?!#)|\\u2063|---[A-Z]+---)");
  java.util.ArrayList<String[]> parseVocabularyItems(String section){return parseVocabularyItems(section,true);}
  java.util.ArrayList<String[]> parseVocabularyItems(String section,boolean universal){
-  java.util.regex.Matcher item=java.util.regex.Pattern.compile("(?m)^[ \\t\\u200e\\u200f]*(\\p{Nd}+)[.)][ \\t]+([^\\r\\n]+)\\r?\\n").matcher(section);
+  java.util.regex.Matcher item=java.util.regex.Pattern.compile("(?m)^[ \\t\\u200e\\u200f]*(\\p{Nd}+)[.)][ \\t]+([^\\r\\n]+)(?:\\r?\\n|$)").matcher(section);
   java.util.ArrayList<String[]> pairs=new java.util.ArrayList<>();
   int previous=-1;String word=null,number=null;
   while(item.find()){
    if(previous<0&&!section.substring(0,item.start()).trim().isEmpty())return null;
-   if(previous>=0){String meaning=section.substring(previous,item.start()).trim();if(meaning.isEmpty())return null;pairs.add(new String[]{number,word,meaning});}
+   if(previous>=0){
+    String meaning=section.substring(previous,item.start()).trim();
+    if(meaning.isEmpty()&&!universal)return null;
+    pairs.add(meaning.isEmpty()?new String[]{number,"",word}:new String[]{number,word,meaning});
+   }
    word=item.group(2).trim();number=item.group(1);previous=item.end();
    String plain=formattedReadingText(word).toString();
    if(!universal&&(!plain.matches("(?s).*\\p{InArabic}.*")||plain.matches("(?s).*[A-Za-z].*")))return null;
    if(plain.trim().isEmpty()||plain.contains("DINPHOTO:"))return null;
   }
   if(previous<0)return null;
-  String meaning=section.substring(previous).trim();if(meaning.isEmpty())return null;
-  pairs.add(new String[]{number,word,meaning});
+  String meaning=section.substring(previous).trim();
+  if(meaning.isEmpty()&&!universal)return null;
+  pairs.add(meaning.isEmpty()?new String[]{number,"",word}:new String[]{number,word,meaning});
   for(String[] pair:pairs)if((!universal&&!pair[2].matches("(?s).*[A-Za-z].*"))||pair[2].contains("DINPHOTO:")||pair[2].contains("\u2063"))return null;
   return pairs;
  }
@@ -6782,14 +6787,16 @@ public class MainActivity extends Activity {
   String preference="vocabulary_card_layout_section_"+key+"_"+sectionIdentity;
   Runnable draw=()->{boolean cards=prefs.getBoolean(preference,prefs.getBoolean("vocabulary_card_layout",defaultCards));rows.removeAllViews();
    for(String[] pair:pairs){
-    LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(4),dp(9),dp(4));row.setBackground(rounded(0x00000000,0xffb9d0c1,9));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
-    row.setTag("dinnote_vocabulary_row");collectionBlocks.put(row,pair[0]+". "+pair[1]+"\n"+pair[2]);collectionBlockSources.put(row,key);
-    TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(cards?pair[1]:pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);arabic.setPadding(dp(2),0,dp(2),0);arabic.setIncludeFontPadding(false);boolean titleRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(pair[1],0,pair[1].length());arabic.setTextDirection(titleRtl?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);arabic.setGravity((titleRtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);collectionSelection(arabic,key);
+    LinearLayout row=new LinearLayout(this);row.setOrientation(cards?1:0);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(4),dp(9),dp(4));GoldGlowDrawable vocabularyFrame=new GoldGlowDrawable(9);vocabularyFrame.ultraThinHomeBorder=true;vocabularyFrame.setColor(Color.TRANSPARENT);vocabularyFrame.setCornerRadius(dp(9));vocabularyFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb9d0c1);row.setBackground(vocabularyFrame);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);
+    boolean single=pair[1].isEmpty();
+    row.setTag("dinnote_vocabulary_row");collectionBlocks.put(row,pair[0]+". "+(single?pair[2]:pair[1]+"\n"+pair[2]));collectionBlockSources.put(row,key);
+    TextView arabic=text("",size+2);arabic.setText(mixedReaderDirection(readerLabelText(single?pair[0]+".":cards?pair[1]:pair[0]+". "+pair[1])));arabic.setTextColor(0xff216e4e);arabic.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);arabic.setTextDirection(View.TEXT_DIRECTION_RTL);arabic.setTextIsSelectable(true);applySharedTextMetrics(arabic);arabic.setPadding(dp(2),0,dp(2),0);arabic.setIncludeFontPadding(false);boolean titleRtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(pair[1],0,pair[1].length());arabic.setTextDirection(titleRtl?View.TEXT_DIRECTION_RTL:View.TEXT_DIRECTION_LTR);arabic.setGravity((single?Gravity.CENTER_HORIZONTAL:titleRtl?Gravity.RIGHT:Gravity.LEFT)|Gravity.CENTER_VERTICAL);collectionSelection(arabic,key);
     TextView explanation=text("",size);android.text.SpannableStringBuilder explanationText=mixedReaderDirection(readerLabelText(pair[2]));
     int offset=0;while(offset<explanationText.length()){int stop=explanationText.toString().indexOf('\n',offset);if(stop<0)stop=explanationText.length();int spanEnd=Math.min(stop+1,explanationText.length());if(stop>offset){boolean rtl=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(explanationText,offset,stop-offset);explanationText.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_NORMAL),offset,spanEnd,33);}offset=spanEnd;}explanation.setText(explanationText);explanation.setTextColor(0xff303c43);explanation.setGravity(Gravity.TOP);explanation.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);explanation.setTextIsSelectable(true);applySharedTextMetrics(explanation);explanation.setPadding(dp(2),dp(2),dp(2),dp(2));collectionSelection(explanation,key);
     View rule=new View(this);rule.setBackgroundColor(0xffd5e1d8);
-    if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
-    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,3));}
+    if(cards&&single){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(arabic,new LinearLayout.LayoutParams(-2,-2));header.addView(explanation,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));}
+    else if(cards){LinearLayout header=new LinearLayout(this);header.setOrientation(0);header.setGravity(Gravity.CENTER_VERTICAL);TextView serial=text(pair[0]+".",size);serial.setTextColor(0xff216e4e);serial.setTypeface(null,android.graphics.Typeface.BOLD);serial.setPadding(dp(3),0,dp(6),0);header.addView(serial,new LinearLayout.LayoutParams(-2,-2));header.addView(arabic,new LinearLayout.LayoutParams(0,-2,1));row.addView(header,new LinearLayout.LayoutParams(-1,-2));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(1));line.topMargin=dp(2);line.bottomMargin=dp(3);row.addView(rule,line);row.addView(explanation,new LinearLayout.LayoutParams(-1,-2));}
+    else{row.addView(explanation,new LinearLayout.LayoutParams(0,-2,single?9:7));LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(1),-1);line.leftMargin=dp(8);line.rightMargin=dp(8);row.addView(rule,line);row.addView(arabic,new LinearLayout.LayoutParams(0,-2,single?1:3));}
    }
   };draw.run();
   if(panel.getChildCount()>0){
@@ -6963,19 +6970,22 @@ public class MainActivity extends Activity {
   while(hi>lo&&Character.isWhitespace(value.charAt(hi-1)))hi--;
   if(lo>=hi)return;
   String chosen=value.subSequence(lo,hi).toString();
+  java.util.regex.Pattern selectedHeading=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:##(?!#)|\\u2063#?)[ \\t]*(?:<b>)?[ \\t]*Huraian(?:</b>)?[ \\t]*\\r?$");
   java.util.regex.Matcher title=VOCABULARY_HEADING.matcher(chosen);
+  java.util.regex.Matcher genericTitle=selectedHeading.matcher(chosen);
   int contentStart=lo;
-  if(title.find()&&title.start()==0){
-   contentStart=lo+title.end();
+  if((title.find()&&title.start()==0)||(genericTitle.find()&&genericTitle.start()==0)){
+   java.util.regex.Matcher explicitTitle=selectedHeading.matcher(chosen);contentStart=lo+(explicitTitle.find()&&explicitTitle.start()==0?explicitTitle.end():title.end());
    while(contentStart<hi&&Character.isWhitespace(value.charAt(contentStart)))contentStart++;
   }else{
    // Reuse a legacy title immediately above the selection instead of duplicating it.
    String prefix=value.subSequence(0,lo).toString();
    java.util.regex.Matcher prior=VOCABULARY_HEADING.matcher(prefix);
    while(prior.find())if(prefix.substring(prior.end()).trim().isEmpty())lo=prior.start();
+   java.util.regex.Matcher priorGeneric=selectedHeading.matcher(prefix);while(priorGeneric.find())if(prefix.substring(priorGeneric.end()).trim().isEmpty())lo=priorGeneric.start();
   }
   if(contentStart>=hi||parseVocabularyItems(value.subSequence(contentStart,hi).toString())==null){
-   Toast.makeText(this,"Pilih senarai bernombor: tajuk diikuti huraian pada baris berikutnya.",Toast.LENGTH_LONG).show();return;
+   Toast.makeText(this,"Pilih senarai bernombor seperti 1) Isi pertama atau tajuk diikuti huraian.",Toast.LENGTH_LONG).show();return;
   }
   String before=lo>0&&value.charAt(lo-1)!='\n'?"\n":"";
   String after=hi<value.length()&&value.charAt(hi)!='\n'?"\n":"";
