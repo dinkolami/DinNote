@@ -6508,16 +6508,16 @@ public class MainActivity extends Activity {
    boolean head=start<=a,tail=end>=b;
    boolean custom=sp.subSequence(a,Math.min(b,a+14)).toString().startsWith("---BERKOTAK---");
    if(custom&&head)return;
-   if(custom&&start>a){int firstBreak=t.toString().indexOf('\n',a);if(start==firstBreak+1){head=true;android.graphics.Paint hp=new android.graphics.Paint(p);hp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);hp.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);top=Math.round(baseline+(hp.ascent()+hp.descent())/2f);}}
+   if(custom&&start>a){int firstBreak=t.toString().indexOf('\n',a);if(start==firstBreak+1){head=true;boolean heading=sp.getSpans(start,end,PagedLectureHeadingSpan.class).length>0;if(heading){android.graphics.Paint hp=new android.graphics.Paint(p);hp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);hp.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);top=Math.round(baseline+(hp.ascent()+hp.descent())/2f-getResources().getDisplayMetrics().density*0.5f);}else top+=dp(1);}}
    if(head&&!custom)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=dp(marker.exitGap);}}}if(bottom<=top)return;
-   float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(5),(bottom-top)/2f);
+   float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(custom?8:5),Math.min((bottom-top)/2f,(r-l)/2f));
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
    path.moveTo(l,head?top+rad:top);
-   if(head&&!custom){path.quadTo(l,top,l+rad,top);path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);}else path.moveTo(r,top);
+   if(head){path.quadTo(l,top,l+rad,top);path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);}else path.moveTo(r,top);
    path.lineTo(r,tail?bottom-rad:bottom);
    if(tail){path.quadTo(r,bottom,r-rad,bottom);path.lineTo(l+rad,bottom);path.quadTo(l,bottom,l,bottom-rad);}else path.moveTo(l,bottom);
-   path.lineTo(l,head&&!custom?top+rad:top);c.drawPath(path,pen);
+   path.lineTo(l,head?top+rad:top);if(head&&tail)path.close();c.drawPath(path,pen);
    if(head&&!tail&&!custom)c.drawLine(l+dp(6),bottom-dp(3),r-dp(6),bottom-dp(3),pen);
   }
  }
