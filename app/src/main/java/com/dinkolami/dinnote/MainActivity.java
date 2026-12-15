@@ -2237,7 +2237,9 @@ public class MainActivity extends Activity {
   return out;
  }
  android.graphics.drawable.Drawable homeSectionGlow(){return homeSectionGlow(false);}
- android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen){
+ android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen){return homeSectionGlow(softPearlGreen,null,10);}
+ // Reading frames share the dashboard section border and its three soft flares.
+ android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen,int[] readerColors,int cornerDp){
   return new android.graphics.drawable.Drawable(){
    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path path=new android.graphics.Path();
@@ -2248,9 +2250,10 @@ public class MainActivity extends Activity {
     android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
     android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
-    float radius=dp(10);
-    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(0xfffdfefe);
-    if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
+    float radius=Math.min(dp(cornerDp),Math.min(frame.width(),frame.height())/2f);
+    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(readerColors==null?0xfffdfefe:readerColors[0]);
+    if(readerColors!=null&&readerColors.length>1)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,readerColors,null,android.graphics.Shader.TileMode.CLAMP));
+    else if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
     paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,0xffc4d8cb,0xffcbb075},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
@@ -2258,7 +2261,10 @@ public class MainActivity extends Activity {
     paint.setStrokeWidth(w*1.5f);
     float reach=dp(24);
     path.reset();path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
-    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%10000L)/10000f;
+    float length=measure.getLength();
+    // Scale the cycle on taller reader frames to match the dashboard's gentle travel speed.
+    long period=readerColors==null?10000L:Math.max(10000L,Math.round(10000f*length/Math.max(1f,2f*(frame.width()+dp(160)))));
+    float phase=(android.os.SystemClock.uptimeMillis()%period)/(float)period;
     for(int i=0;i<3;i++){
      measure.getPosTan(((phase+i/3f)%1f)*length,pos,null);
      float x=pos[0],y=pos[1];
@@ -2454,7 +2460,7 @@ public class MainActivity extends Activity {
   return Color.alpha(color)>180&&r>=145&&r>g+5&&g>b+12;
  }
  class GoldGlowDrawable extends android.graphics.drawable.GradientDrawable {
-  final int corner;boolean thinHomeBorder=false;boolean ultraThinHomeBorder=false;boolean readerBorder=false;final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  final int corner;boolean thinHomeBorder=false;boolean ultraThinHomeBorder=false;final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
   final Runnable tick=()->invalidateSelf();
   GoldGlowDrawable(int radius){super();corner=radius;}
@@ -2463,11 +2469,7 @@ public class MainActivity extends Activity {
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
    float inset=Math.max(1f,dp(1)/2f),radius=Math.min(dp(corner),Math.min(b.width(),b.height())/2f);
    path.reset();android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);if(getShape()==android.graphics.drawable.GradientDrawable.OVAL)path.addOval(frame,android.graphics.Path.Direction.CW);else path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
-   float length=measure.getLength();
-   // Keep the frontpage post's linear travel speed on larger reading frames.
-   float referenceLength=2f*(b.width()+dp(72));
-   long period=readerBorder?Math.max(8500L,Math.round(8500f*length/Math.max(1f,referenceLength))):8500L;
-   float phase=(android.os.SystemClock.uptimeMillis()%period)/(float)period;
+   float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
    float reach=Math.max(dp(4),Math.min(dp(62),length*0.12f));
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
    for(int i=0;i<4;i++){measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
@@ -2887,12 +2889,10 @@ public class MainActivity extends Activity {
   String[] names={"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut"};
   new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
  }
- android.graphics.drawable.GradientDrawable readerPaperDrawable(int fill,int radius){
-  GoldGlowDrawable d=new GoldGlowDrawable(radius);d.readerBorder=true;d.ultraThinHomeBorder=true;d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc5ae76);return d;
- }
- android.graphics.drawable.GradientDrawable postingToneDrawable(int radius){
+ android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
+ android.graphics.drawable.Drawable postingToneDrawable(int radius){
   int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe0f0e4,0xfffbfdfb,0xffe9f3e2},{0xffe4effa,0xfffcfdff,0xffe9f1fa},{0xffeaedf0,0xfffdfdfd,0xffebeef1},{0xfff6ebd9,0xfffffdf9,0xfffaefdb},{0xfff0e8f6,0xfffdfbff,0xfff2eaf9}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
-  GoldGlowDrawable shade=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,tones[tone],radius);shade.readerBorder=true;shade.ultraThinHomeBorder=true;shade.setCornerRadius(dp(radius));shade.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc5ae76);return shade;
+  return homeSectionGlow(false,tones[tone],radius);
  }
  void chooseLecturePaper(String key){
   new AlertDialog.Builder(this).setTitle("Warna kertas").setSingleChoiceItems(new String[]{"Putih","Mutiara","Krim","Gelap"},Math.max(0,Math.min(3,prefs.getInt("lecture_paper",0))),(d,w)->{saveReaderPosition(key);prefs.edit().putInt("lecture_paper",w).apply();d.dismiss();read(key);}).setNegativeButton("Tutup",null).show();
