@@ -2619,7 +2619,7 @@ public class MainActivity extends Activity {
   cleaned=lectureHeadingPattern().matcher(cleaned).replaceAll("");
   cleaned=cleaned.replaceAll("(?m)^[\\t ]*##(?!#)[^\\r\\n]*","");
   cleaned=cleaned.replaceAll("(?i)"+NoteBoxes.MARKER," ");
-  cleaned=cleaned.replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC)---"," ");
+  cleaned=cleaned.replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---"," ");
   cleaned=cleaned.replaceAll("(?i)</?[biu]>","");
   cleaned=formattedReadingText(cleaned).toString();
   cleaned=cleaned.replaceAll("(?<!\\S)---(?!\\S)"," ").replaceAll("\\s+"," ").trim();
@@ -3285,7 +3285,7 @@ public class MainActivity extends Activity {
  void copyReaderWithReference(String key){
   String source=prefs.getString(key,"");
   String clean=NoteBoxes.removeMarkers(normalizeStructuralMarkers(source));
-  clean=clean.replaceAll("(?m)^---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$","").trim();
+  clean=clean.replaceAll("(?m)^---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---[ \\t]*$","").trim();
   android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
   if(clipboard!=null){
    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",clean));
@@ -3460,7 +3460,7 @@ public class MainActivity extends Activity {
   }
   // Blank lines around ornament markers are presentation spacing, not content.
   // Collapse them only in the reading copy; the saved editor text stays intact.
-  java.util.regex.Matcher ornamentGaps=java.util.regex.Pattern.compile("(?m)(?:^[ \\t]*\\n)*^[ \\t]*---(FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*(?:\\n[ \\t]*(?=\\n))*").matcher(out.toString());
+  java.util.regex.Matcher ornamentGaps=java.util.regex.Pattern.compile("(?m)(?:^[ \\t]*\\n)*^[ \\t]*---(FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---[ \\t]*(?:\\n[ \\t]*(?=\\n))*").matcher(out.toString());
   java.util.ArrayList<int[]> ornamentTrim=new java.util.ArrayList<>();
   while(ornamentGaps.find()){
    int marker=out.toString().indexOf("---"+ornamentGaps.group(1)+"---",ornamentGaps.start());
@@ -3469,16 +3469,16 @@ public class MainActivity extends Activity {
   for(int j=ornamentTrim.size()-1;j>=0;j--){int[] v=ornamentTrim.get(j);out.delete(v[2],v[3]);out.delete(v[0],v[1]);}
   // Use a visible ornament in text-only readers; do not depend on a replacement span
   // surviving pagination, line-height adjustments or selection.
-  java.util.regex.Matcher dividers=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(out.toString());
+  java.util.regex.Matcher dividers=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---[ \\t]*$").matcher(out.toString());
   java.util.ArrayList<int[]> dividerRanges=new java.util.ArrayList<>();
-  while(dividers.find())dividerRanges.add(new int[]{dividers.start(),dividers.end(),dividers.group(1).equals("FLOWER")?0:dividers.group(1).equals("GEOMETRIC")?1:2});
+  while(dividers.find())dividerRanges.add(new int[]{dividers.start(),dividers.end(),dividers.group(1).equals("FLOWER")?0:dividers.group(1).equals("GEOMETRIC")?1:dividers.group(1).equals("CLASSIC")?2:3});
   for(int i=dividerRanges.size()-1;i>=0;i--){
    int[] range=dividerRanges.get(i);
-   String ornament="──────  "+new String[]{"✿","❖","❧"}[range[2]]+"  ──────";
+   String ornament="──────  "+new String[]{"✿","❖","❧","♦ ◆ ♦"}[range[2]]+"  ──────";
    out.replace(range[0],range[1],ornament);
    int finish=range[0]+ornament.length();
    out.setSpan(new android.text.style.ForegroundColorSpan(0xff176b47),range[0],finish,33);
-   out.setSpan(new ReaderOrnamentSpan(new String[]{"FLOWER","GEOMETRIC","CLASSIC"}[range[2]]),range[0],finish,33);
+   out.setSpan(new ReaderOrnamentSpan(new String[]{"FLOWER","GEOMETRIC","CLASSIC","DIAMONDS"}[range[2]]),range[0],finish,33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),range[0],finish,33);
   }
   // Closing markers are structural only; remove their entire line from the display copy.
@@ -4233,7 +4233,7 @@ public class MainActivity extends Activity {
  }
  // Display-only cleanup: retain the exact saved anchor for navigation.
  String readingStopDisplay(String raw){
-  return cleanSelectableReadingText(raw).replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+|MSASAL:[0-9]+)---"," ").replaceAll("</?[biu]>|\\u2063","").replaceAll("\\s+"," ").trim();
+  return cleanSelectableReadingText(raw).replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|KOTAK[A-Z]+|MSASAL:[0-9]+)---"," ").replaceAll("</?[biu]>|\\u2063","").replaceAll("\\s+"," ").trim();
  }
  String readingStopTitle(org.json.JSONObject mark){
   String name=readingStopDisplay(mark.optString("name","Penanda"));return name.isEmpty()?"Penanda":name;
@@ -4578,7 +4578,7 @@ public class MainActivity extends Activity {
   view.setIncludeFontPadding(true);
  }
  String cleanSelectableReadingText(String raw){
-  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
+  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
  }
  void selectLongReadingText(String key){selectLongReadingText(key,"");}
  void selectLongReadingText(String key,String anchor){
@@ -5052,7 +5052,7 @@ public class MainActivity extends Activity {
   boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
   if(hasBoxes||isLectureTemplate(fullReadingText))vocabularySelectionScopes.put(body,key);
   boolean hasLists=hasBoxes;
-  for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---|---")){hasLists=true;break;}
+  for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---|---")){hasLists=true;break;}
   for(String line:displayLines)if(line.matches("^\\s*(?:[•☐☑✓]\\s+|@#(?:\\s+|$)).*")){hasLists=true;break;}
   // Optional aligned bilingual reading. Each paired line uses Arabic || Malay.
   boolean qurtubiPair=key.equals("m_qurtubi_fatihah_1")&&fullReadingText.contains(" || ");
@@ -5221,8 +5221,8 @@ public class MainActivity extends Activity {
      int before=rowIndex-1,after=rowIndex+1;
      while(before>=0&&displayLines[before].trim().isEmpty())before--;
      while(after<displayLines.length&&displayLines[after].trim().isEmpty())after++;
-     if((before>=0&&displayLines[before].trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---"))||
-        (after<displayLines.length&&displayLines[after].trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC)?---")))continue;
+     if((before>=0&&displayLines[before].trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---"))||
+        (after<displayLines.length&&displayLines[after].trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---")))continue;
 
     }
     java.util.regex.Matcher numbered=java.util.regex.Pattern.compile("^\\s*(\\d+)\\)\\s+(.*)$").matcher(line);
@@ -5230,7 +5230,7 @@ public class MainActivity extends Activity {
     boolean isNumber=false,isMarked=marked.matches();
     java.util.regex.Matcher iconHeading=java.util.regex.Pattern.compile("^\\s*@#(?:\\s+(.+))?$").matcher(line);
     boolean isIconHeading=!isNumber&&iconHeading.matches();
-    if(line.trim().equals("---")||line.trim().equals("---FLOWER---")||line.trim().equals("---GEOMETRIC---")||line.trim().equals("---CLASSIC---")){
+    if(line.trim().equals("---")||line.trim().equals("---FLOWER---")||line.trim().equals("---GEOMETRIC---")||line.trim().equals("---CLASSIC---")||line.trim().equals("---DIAMONDS---")){
      readingRows.addView(islamicOrnamentView(line.trim().equals("---")?"GEOMETRIC":line.trim().replace("---","")),new LinearLayout.LayoutParams(-1,dp(34)));
     }else if(isNumber||isMarked||isIconHeading){
      LinearLayout itemRow=new LinearLayout(this);itemRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -5386,7 +5386,7 @@ public class MainActivity extends Activity {
    }
   }
   String readingText=prefs.getString(key,"").trim();
-  String countable=NoteBoxes.removeMarkers(normalizeStructuralMarkers(readingText)).replaceAll("(?m)^---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$","").replaceAll("</?[biu]>","").trim();
+  String countable=NoteBoxes.removeMarkers(normalizeStructuralMarkers(readingText)).replaceAll("(?m)^---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---[ \\t]*$","").replaceAll("</?[biu]>","").trim();
   int wordCount=0;java.util.regex.Matcher words=java.util.regex.Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*").matcher(countable);while(words.find())wordCount++;
   if(!cleanReading)appendInfoFooter(body,key,wordCount+" perkataan");
   if(cleanReading){
@@ -6333,7 +6333,7 @@ public class MainActivity extends Activity {
       setSelection(Math.max(box.start,Math.min(target,e.length())));return true;
      }
     }
-    java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC)---[ \\t]*$").matcher(e);
+    java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---[ \\t]*$").matcher(e);
     while(m.find()){
      int end=m.end();
      if(cursor>=m.start()&&cursor<=end+1&&cursor>m.start()){
@@ -7095,7 +7095,9 @@ public class MainActivity extends Activity {
   };v.setContentDescription("Pemisah "+kind);return v;
  }
  void drawIslamicOrnament(android.graphics.Canvas c,float x,float y,float w,String kind){
-  if(w<=0)return;c.save();c.translate(x+w/2f,y);
+  if(w<=0)return;
+  if("DIAMONDS".equals(kind)){drawTitleDiamonds(c,new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),x,x+w,y);return;}
+  c.save();c.translate(x+w/2f,y);
   float scale=Math.min(w/270f,(float)dp(1));c.scale(scale,scale);
   android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(0xffb3a16a);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(0.8f);
   c.drawLine(-135,0,-15,0,p);c.drawLine(15,0,135,0,p);
@@ -7333,7 +7335,7 @@ public class MainActivity extends Activity {
   refreshEditorTables(e);
   for(DividerCenterSpan span:e.getSpans(0,e.length(),DividerCenterSpan.class))e.removeSpan(span);
   for(EditorDividerSpan span:e.getSpans(0,e.length(),EditorDividerSpan.class))e.removeSpan(span);
-  java.util.regex.Matcher div=java.util.regex.Pattern.compile("(?m)^---(FLOWER|GEOMETRIC|CLASSIC)---$").matcher(e.toString());
+  java.util.regex.Matcher div=java.util.regex.Pattern.compile("(?m)^---(FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---$").matcher(e.toString());
   while(div.find()){e.setSpan(new EditorDividerSpan(div.group(1)),div.start(),div.end(),33);e.setSpan(new DividerCenterSpan(),div.start(),div.end(),33);}
 
   for(BoxMarkerSpan span:e.getSpans(0,e.length(),BoxMarkerSpan.class))e.removeSpan(span);
@@ -7505,7 +7507,7 @@ public class MainActivity extends Activity {
    if(lines[i].contains(NoteBoxes.PREFIX))lines[i]=NoteBoxes.normalizeMarker(lines[i]);
    else if(lines[i].contains("---")){
     String plain=lines[i].replaceAll("</?[biu]>|\\*","").trim();
-    if(plain.matches("(?i)---(?:FLOWER|GEOMETRIC|CLASSIC|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH)---"))lines[i]=plain.toUpperCase(java.util.Locale.ROOT);
+    if(plain.matches("(?i)---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH)---"))lines[i]=plain.toUpperCase(java.util.Locale.ROOT);
    }
   }
   return String.join("\n",lines);
@@ -8080,7 +8082,7 @@ public class MainActivity extends Activity {
   panel.addView(value,new LinearLayout.LayoutParams(-1,-2));
  }
  void addBoxParagraph(LinearLayout body,String value,int fontSize,String key,int baseLine){
-  java.util.regex.Matcher ornaments=java.util.regex.Pattern.compile("(?m)^[ \\t]*\\*{0,2}---(FLOWER|GEOMETRIC|CLASSIC)---\\*{0,2}[ \\t]*$").matcher(value);
+  java.util.regex.Matcher ornaments=java.util.regex.Pattern.compile("(?m)^[ \\t]*\\*{0,2}---(FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---\\*{0,2}[ \\t]*$").matcher(value);
   int start=0;
   while(ornaments.find()){
    addPlainBoxParagraph(body,value.substring(start,ornaments.start()).replaceFirst("[ \\t\\r\\n]+$",""),fontSize,key,baseLine+value.substring(0,start).split("\\n",-1).length-1);
@@ -8362,8 +8364,8 @@ public class MainActivity extends Activity {
   }).show();
  }
  void showDividerPicker(){
-  final String[] labels={"Bunga","Simpulan","Hiasan"};
-  final String[] kinds={"FLOWER","GEOMETRIC","CLASSIC"};
+  final String[] labels={"Bunga","Simpulan","Hiasan","Tiga Berlian"};
+  final String[] kinds={"FLOWER","GEOMETRIC","CLASSIC","DIAMONDS"};
   LinearLayout choices=new LinearLayout(this);choices.setOrientation(1);choices.setPadding(dp(16),dp(8),dp(16),dp(8));
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Pemisah Perenggan (Divider)").setView(choices).setNegativeButton("Batal",null).create();
   for(int i=0;i<kinds.length;i++){
