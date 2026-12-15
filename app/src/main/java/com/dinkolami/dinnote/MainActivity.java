@@ -3624,6 +3624,18 @@ public class MainActivity extends Activity {
   });
   if(scrollY>0)scroll.post(()->scroll.scrollTo(0,scrollY));
  }
+ // Floating menu uses the same outer frame as the Board dropdown, without dimming the host.
+ void styleFloatingActionWindow(Window window){
+  if(window==null)return;
+  window.setDimAmount(0f);window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(0xfffcfdf9,0xffcbb77e,12),dp(3)));
+  View decor=window.getDecorView();decor.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);decor.setElevation(dp(8));
+ }
+ android.graphics.drawable.GradientDrawable floatingActionItem(boolean danger){
+  android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+  bg.setColor(danger?0xfffff1f0:0xfff9fbf9);bg.setCornerRadius(dp(8));
+  bg.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),danger?0xffe8bcb8:0xffcbdcd2);return bg;
+ }
  void showReaderActions(String key,boolean compact){
   boolean book=key.startsWith("m_");
   String noun=book?"kitab":"nota";
@@ -3727,7 +3739,7 @@ public class MainActivity extends Activity {
    boolean danger=option==labels.length-1;
    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
    row.setPadding(dp(12),dp(5),dp(12),dp(5));
-   row.setBackground(rounded(danger?0xfffff1f0:0xfff9fbf9,danger?0xffe8bcb8:0xffcbdcd2,10));
+   row.setBackground(floatingActionItem(danger));
    LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,dp(46));
    rowParams.bottomMargin=dp(3);actionRows[option]=row;
    TextView symbol=text(icons[option],17);symbol.setGravity(Gravity.CENTER);
@@ -3773,8 +3785,8 @@ public class MainActivity extends Activity {
     else confirmDelete(key);
    });
   }
-  panel.addView(actionRows[0],new LinearLayout.LayoutParams(-1,dp(46)));
-  panel.addView(actionRows[1],new LinearLayout.LayoutParams(-1,dp(46)));
+  panel.addView(actionRows[0],new LinearLayout.LayoutParams(-1,dp(42)));
+  LinearLayout.LayoutParams pinRowParams=new LinearLayout.LayoutParams(-1,dp(42));pinRowParams.topMargin=dp(2);panel.addView(actionRows[1],pinRowParams);
   String[] groupNames={"Tetapan Bacaan","Carian & Indeks","Catatan & Hafazan","Paparan & Background","Salin & Duplikasi","Pindah & Eksport"};
   String[] groupIcons={"▤","⌕","❖","◐","▢","⇄"};
   java.util.ArrayList<java.util.ArrayList<Integer>> groups=new java.util.ArrayList<>();
@@ -3792,19 +3804,19 @@ public class MainActivity extends Activity {
   for(int g=0;g<groupNames.length;g++){
    final int group=g;final java.util.ArrayList<Integer> ids=groups.get(g);if(ids.isEmpty())continue;
    LinearLayout groupRow=new LinearLayout(this);groupRow.setGravity(Gravity.CENTER_VERTICAL);groupRow.setPadding(dp(12),0,dp(12),0);
-   groupRow.setBackground(rounded(0xfff9fbf9,0xffcbdcd2,10));
+   groupRow.setBackground(floatingActionItem(false));
    TextView groupIcon=text(groupIcons[g],17);groupIcon.setGravity(Gravity.CENTER);groupRow.addView(groupIcon,new LinearLayout.LayoutParams(dp(30),dp(30)));
    TextView groupLabel=text(groupNames[g],14);groupLabel.setPadding(dp(12),0,0,0);groupRow.addView(groupLabel,new LinearLayout.LayoutParams(0,-2,1));groupRow.addView(text("›",20));
-   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(46));gp.topMargin=dp(3);panel.addView(groupRow,gp);
+   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(42));gp.topMargin=dp(2);panel.addView(groupRow,gp);
    applyTouchFeedback(groupRow);
    groupRow.setOnClickListener(v->{String[] choices=new String[ids.size()];for(int k=0;k<choices.length;k++)choices[k]=actionLabels[ids.get(k)];new AlertDialog.Builder(this).setTitle(groupNames[group]).setItems(choices,(sub,choice)->{sub.dismiss();actionRows[ids.get(choice)].performClick();}).setNegativeButton("Kembali",null).show();});
   }
-  panel.addView(actionRows[labels.length-1],new LinearLayout.LayoutParams(-1,dp(46)));
+  LinearLayout.LayoutParams deleteRowParams=new LinearLayout.LayoutParams(-1,dp(42));deleteRowParams.topMargin=dp(2);panel.addView(actionRows[labels.length-1],deleteRowParams);
   dialog[0]=new AlertDialog.Builder(this).setView(scroll).setNegativeButton("Tutup",null).create();
   dialog[0].show();
   android.view.Window window=dialog[0].getWindow();
   if(window!=null){
-   window.setBackgroundDrawable(rounded(0xffffffff,0xffc5d9ce,12));
+   styleFloatingActionWindow(window);
    window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(32),dp(430)),-2);
   }
  }
@@ -5368,23 +5380,22 @@ public class MainActivity extends Activity {
   popup.requestWindowFeature(Window.FEATURE_NO_TITLE);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(8));scroll.addView(panel,new ScrollView.LayoutParams(-1,-2));
-  scroll.setBackground(rounded(0xfffcfdf9,0xffcbb77e,12));scroll.setClipToOutline(true);
-  // Same PageGlowDrawable as Board List; foreground remains visible above scrolling content.
-  scroll.setForeground(pageGlow(Color.TRANSPARENT,0xffcbb77e,12));
+  scroll.setClipToPadding(false);
   for(java.util.Map.Entry<String,Runnable> entry:actions.entrySet()){
    final Runnable run=entry.getValue();
-   TextView row=text(entry.getKey(),16);row.setTextColor(0xff303633);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-   row.setPadding(dp(18),dp(8),dp(18),dp(8));row.setMinHeight(dp(44));
-   panel.addView(row,new LinearLayout.LayoutParams(-1,-2));applyTouchFeedback(row);
+   boolean danger="Padam".equals(entry.getKey());
+   TextView row=text(entry.getKey(),16);row.setTextColor(danger?0xffa42e2e:0xff303633);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+   row.setBackground(floatingActionItem(danger));row.setPadding(dp(14),dp(5),dp(14),dp(5));row.setMinHeight(dp(42));
+   LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);panel.addView(row,rowParams);applyTouchFeedback(row);
    row.setOnClickListener(v->{popup.dismiss();run.run();});
   }
   popup.setContentView(scroll);popup.setCanceledOnTouchOutside(true);popup.show();
   Window window=popup.getWindow();if(window!=null){
-   window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+   styleFloatingActionWindow(window);
    android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
    int width=Math.min(dp(440),Math.round(metrics.widthPixels*0.87f));
-   int height=Math.min(dp(16+44*actions.size()),Math.round(metrics.heightPixels*0.82f));
-   window.setLayout(width,height);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+   int height=Math.min(dp(22+44*actions.size()),Math.round(metrics.heightPixels*0.82f));
+   window.setLayout(width,height);
   }
  }
  boolean restoringEditorCursor=false;
