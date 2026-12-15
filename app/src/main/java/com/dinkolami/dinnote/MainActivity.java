@@ -2970,7 +2970,7 @@ public class MainActivity extends Activity {
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius){
-  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe0f0e4,0xfffbfdfb,0xffe9f3e2},{0xffe4effa,0xfffcfdff,0xffe9f1fa},{0xffeaedf0,0xfffdfdfd,0xffebeef1},{0xfff6ebd9,0xfffffdf9,0xfffaefdb},{0xfff0e8f6,0xfffdfbff,0xfff2eaf9}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
+  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa}};int tone=Math.max(0,Math.min(tones.length-1,prefs.getInt("posting_bg_tone",0)));
   return homeSectionGlow(false,tones[tone],radius);
  }
  void chooseLecturePaper(String key){
