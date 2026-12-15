@@ -363,8 +363,8 @@ public class MainActivity extends Activity {
   }
  }
  LinearLayout sidePanel(String title,String subtitle){
-  LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(12),dp(9),dp(12),dp(9));TextView h=text(title,17);h.setTextColor(0xff216e4e);h.setTypeface(null,android.graphics.Typeface.BOLD);p.addView(h);
-  if(!subtitle.isEmpty()){TextView s=text(subtitle,12);s.setTextColor(0xff68766d);p.addView(s);}return p;
+  LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(10),dp(7),dp(10),dp(7));TextView h=text(title,17);h.setTextColor(0xff216e4e);h.setTypeface(null,android.graphics.Typeface.BOLD);h.setPadding(dp(5),dp(5),dp(5),dp(4));p.addView(h);
+  if(!subtitle.isEmpty()){TextView s=text(subtitle,12);s.setTextColor(0xff68766d);s.setPadding(dp(5),dp(1),dp(5),dp(6));p.addView(s);}return p;
  }
  Dialog sideDialog(LinearLayout p){
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);SideSwipe f=new SideSwipe(false,d::dismiss);f.setOrientation(1);
@@ -387,9 +387,9 @@ public class MainActivity extends Activity {
   ArrayList<org.json.JSONObject> ordered=new ArrayList<>();for(int i=0;i<n.length();i++){org.json.JSONObject item=n.optJSONObject(i);if(item!=null&&scope.equals(item.optString("scope","")))ordered.add(item);}
   Collections.sort(ordered,(x,y)->Boolean.compare(y.optBoolean("pinned"),x.optBoolean("pinned")));
   for(org.json.JSONObject item:ordered){SideRef ref=new SideRef(book,id,item.optString("id"),scope);TextView row=sideRow(p,(item.optBoolean("pinned")?"📌  ":"")+item.optString("title","Tanpa tajuk")+"  ›",false,()->{d.dismiss();sideRead(ref,refresh);});row.setOnLongClickListener(v->{d.dismiss();sideActions(ref,refresh);return true;});}
-  if(ordered.isEmpty())p.addView(text("Belum ada catatan untuk bahagian ini.",13));
+  if(ordered.isEmpty()){TextView empty=text("Belum ada catatan untuk bahagian ini.",13);empty.setPadding(dp(5),dp(4),dp(5),dp(7));p.addView(empty);}
   if(scope.isEmpty()){org.json.JSONArray meta=sideSectionMeta(block);for(int j=0;j<meta.length();j++){org.json.JSONObject s=meta.optJSONObject(j);if(s==null||s.optBoolean("active",true)||sideScopeCount(block,s.optString("id"))==0)continue;String archive=s.optString("id");sideRow(p,"Arkib · "+s.optString("title"),false,()->{d.dismiss();sideOpen(book,id,archive,refresh);});}}
-  sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,scope,refresh);});sideRow(p,"Tutup",false,d::dismiss);sideShow(d);
+  TextView add=sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,scope,refresh);});add.setMinHeight(dp(36));add.setGravity(Gravity.CENTER);sideShow(d);
  }
  void sideName(String book,String blockId,String noteId,String scope,Runnable refresh){
   LinearLayout p=sidePanel(noteId==null?"Tambah Nota Sampingan":"Tukar nama nota","");EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Tajuk nota");
@@ -407,7 +407,18 @@ public class MainActivity extends Activity {
   LinearLayout p=sidePanel(item.optString("title","Nota Sampingan"),"Nota Sampingan");
   String before=collectionSource;collectionSource=ref.book;try{renderBoxReading(p,value,16,sideEditorKey(ref));}finally{collectionSource=before;}
   if(value.trim().isEmpty())p.addView(text("Belum ada kandungan.",13));
-  Dialog d=sideDialog(p);sideRow(p,"Edit",false,()->{d.dismiss();editSide(ref);});sideRow(p,"Salin ke MyNote",false,()->{if(!value.trim().isEmpty())collectionAddFormatted(ref.book,value,true);});sideRow(p,"Kembali",false,()->{d.dismiss();sideOpen(ref.book,ref.block,ref.scope,refresh);});sideShow(d);
+  Dialog d=sideDialog(p);
+  View title=p.getChildAt(0);p.removeViewAt(0);
+  LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);p.addView(heading,0,new LinearLayout.LayoutParams(-1,-2));
+  TextView back=text("‹",23);back.setGravity(Gravity.CENTER);back.setPadding(0,0,0,0);back.setTextColor(0xff216e4e);back.setContentDescription("Kembali ke senarai Nota Sampingan");back.setBackground(floatingActionItem(false));heading.addView(back,new LinearLayout.LayoutParams(dp(36),dp(36)));applyTouchFeedback(back);back.setOnClickListener(v->{d.dismiss();sideOpen(ref.book,ref.block,ref.scope,refresh);});
+  heading.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);p.addView(footer,new LinearLayout.LayoutParams(-1,-2));
+  TextView edit=sideRow(footer,"✎  Edit",false,()->{d.dismiss();editSide(ref);});
+  TextView copy=sideRow(footer,"Salin ke MyNote",false,()->{if(!value.trim().isEmpty())collectionAddFormatted(ref.book,value,true);});
+  LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.rightMargin=dp(4);edit.setLayoutParams(ep);
+  copy.setLayoutParams(new LinearLayout.LayoutParams(0,-2,2));
+  for(TextView button:new TextView[]{edit,copy}){button.setGravity(Gravity.CENTER);button.setPadding(dp(4),dp(4),dp(4),dp(4));button.setMinHeight(dp(36));}
+  sideShow(d);
  }
  void sideActions(SideRef ref,Runnable refresh){
   org.json.JSONObject item=sideRecord(ref);if(item==null)return;LinearLayout p=sidePanel(item.optString("title","Nota Sampingan"),"");Dialog d=sideDialog(p);
