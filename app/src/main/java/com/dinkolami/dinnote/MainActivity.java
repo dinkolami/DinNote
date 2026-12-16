@@ -2903,6 +2903,7 @@ public class MainActivity extends Activity {
   return pageGlow(android.graphics.Color.TRANSPARENT,border,12);
  }
  void cleanBase(){
+  exitReadingFocus=null;
   cancelVocabularyHeadingTap();
   if(vocabularyScope!=null)vocabularyClearSelection();
   readerDetector=null;lectureScale=null;lectureHighlighted=null;root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());
@@ -4394,6 +4395,39 @@ public class MainActivity extends Activity {
   bg.setColor(danger?0xfffff1f0:0xfff9fbf9);bg.setCornerRadius(dp(8));
   bg.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),danger?0xffe8bcb8:0xffcbdcd2);return bg;
  }
+ // Focus reading is a temporary view-only state, independent of the lecture mode.
+ private Runnable exitReadingFocus;
+ void enterReadingFocus(String key){
+  if(root==null||readerScroll==null||editor!=null||!key.equals(selected)||prefs.getBoolean("reader_clean_mode",false))return;
+  final LinearLayout focusRoot=root;
+  View surface=focusRoot.findViewWithTag("normal_reader_surface");
+  if(surface==null||surface.getParent()!=focusRoot)return;
+  if("reader_focus".equals(focusRoot.getTag()))return;
+  final Object oldTag=focusRoot.getTag();
+  final ArrayList<View> hidden=new ArrayList<>();
+  stopAutoReading();
+  for(int i=0;i<focusRoot.getChildCount();i++){
+   View child=focusRoot.getChildAt(i);
+   if(child!=surface&&child.getVisibility()==View.VISIBLE){hidden.add(child);child.setVisibility(View.GONE);}
+  }
+  final LinearLayout exitBar=new LinearLayout(this);
+  exitBar.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+  exitBar.setPadding(dp(4),0,dp(4),0);
+  exitBar.setBackgroundColor(0xfffffefd);
+  focusRoot.addView(exitBar,focusRoot.indexOfChild(surface),new LinearLayout.LayoutParams(-1,-2));
+  focusRoot.setTag("reader_focus");
+  exitReadingFocus=()->{
+   if(root!=focusRoot)return;
+   focusRoot.removeView(exitBar);
+   for(View child:hidden)if(child.getParent()==focusRoot)child.setVisibility(View.VISIBLE);
+   focusRoot.setTag(oldTag);
+   exitReadingFocus=null;
+  };
+  Button exit=action("‹  Keluar Fokus",exitBar,()->{if(exitReadingFocus!=null)exitReadingFocus.run();});
+  exit.setContentDescription("Keluar Mod Bacaan Fokus");
+  exit.setLayoutParams(new LinearLayout.LayoutParams(-2,dp(38)));
+  exit.setPadding(dp(12),0,dp(12),0);
+ }
  void showReaderActions(String key,boolean compact){
   boolean book=key.startsWith("m_");
   String noun=book?"kitab":"nota";
@@ -4493,6 +4527,12 @@ public class MainActivity extends Activity {
    labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
    labels[convertIndex]="Tukar ke Kitab Interaktif";icons[convertIndex]="▤";descriptions[convertIndex]="Cipta kitab baharu tanpa mengubah nota asal";
   }
+  final int focusIndex=readerScroll!=null&&root!=null&&root.findViewWithTag("normal_reader_surface")!=null?labels.length-1:-1;
+  if(focusIndex>=0){
+   int n=labels.length;labels=java.util.Arrays.copyOf(labels,n+1);icons=java.util.Arrays.copyOf(icons,n+1);descriptions=java.util.Arrays.copyOf(descriptions,n+1);
+   labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
+   labels[focusIndex]="Mod Bacaan Fokus";icons[focusIndex]="▢";descriptions[focusIndex]="Luaskan bacaan tanpa menyembunyikan bar Android";
+  }
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
   panel.setPadding(dp(12),dp(8),dp(12),dp(10));scroll.addView(panel);
@@ -4523,7 +4563,8 @@ public class MainActivity extends Activity {
    applyTouchFeedback(row);
    row.setOnClickListener(v->{
     dialog[0].dismiss();
-    if(option==crossIndex){showCrossLinks(key);}
+    if(option==focusIndex){enterReadingFocus(key);}
+    else if(option==crossIndex){showCrossLinks(key);}
     else if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Huraian").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==convertIndex)showNoteToInteractiveBook(key);
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
@@ -5465,6 +5506,7 @@ public class MainActivity extends Activity {
    root.addView(lectureSurface,new LinearLayout.LayoutParams(-1,0,1));
   }
    FrameLayout normalReaderSurface=new FrameLayout(this);
+   normalReaderSurface.setTag("normal_reader_surface");
    if(!cleanReading){
     normalReaderSurface.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
     root.addView(normalReaderSurface,new LinearLayout.LayoutParams(-1,0,1));
@@ -11701,5 +11743,5 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ public void onBackPressed(){if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
