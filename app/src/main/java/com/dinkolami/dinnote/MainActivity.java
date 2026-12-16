@@ -3238,6 +3238,22 @@ public class MainActivity extends Activity {
      indicator.setText((position[0]+1)+(spread&&position[0]+1<total?"–"+(position[0]+2):"")+" / "+total+" · "+Math.min(100,Math.round((position[0]+(spread?2:1))*100f/total))+"%");
      prefs.edit().putInt("reading_page_"+key,position[0]).putInt("reading_page_offset_"+key,starts.get(position[0])).apply();
     };
+    pagedSearchJump=(raw,needle,matches,index)->{
+     if(!key.equals(selected)||!pageRow.isAttachedToWindow())return false;
+     String rendered=source.toString();ArrayList<ReaderSearchTarget> targets=new ArrayList<>();
+     for(int[] range:readerSearchMatches(rendered,needle))targets.add(new ReaderSearchTarget(null,rendered,range));
+     int found=resolveReaderSearchTarget(raw,matches,index,targets);if(found<0)return false;
+     int[] range=targets.get(found).range;
+     int target=0;for(int j=0;j<starts.size();j++){if(starts.get(j)>range[0])break;target=j;}
+     position[0]=spread?target/2*2:target;render[0].run();
+     for(int i=0;i<pageRow.getChildCount();i++){
+      int page=position[0]+i;if(page>=total)break;
+      int start=starts.get(page),end=start+parts.get(page).length();
+      if(range[0]<end&&range[1]>start&&pageRow.getChildAt(i) instanceof TextView)
+       flashReaderSearchMatch((TextView)pageRow.getChildAt(i),Math.max(0,range[0]-start),Math.min(end-start,range[1]-start));
+     }
+     return true;
+    };
     pageIndex[0]=()->{
      ArrayList<String> titles=new ArrayList<>();
      ArrayList<Integer> targets=new ArrayList<>();
@@ -3336,13 +3352,94 @@ public class MainActivity extends Activity {
   list.setOnItemClickListener((parent,v,pos,id)->{dialog.dismiss();showReaderSearchResult(key,source,term,matches,pos);});
   dialog.show();
  }
+ interface ReaderSearchJump {boolean jump(String raw,String needle,ArrayList<int[]> matches,int index);}
+ ReaderSearchJump pagedSearchJump;
+ static class ReaderSearchTarget {
+  final TextView view;final String text;final int[] range;
+  ReaderSearchTarget(TextView v,String t,int[] r){view=v;text=t;range=r;}
+ }
+ void collectReaderSearchTargets(View node,String needle,ArrayList<ReaderSearchTarget> out){
+  if(node.getVisibility()!=View.VISIBLE)return;
+  if(node instanceof TextView&&!(node instanceof Button)&&!(node instanceof EditText)){
+   TextView tv=(TextView)node;String body=tv.getText().toString();
+   for(int[] range:readerSearchMatches(body,needle))out.add(new ReaderSearchTarget(tv,body,range));
+  }else if(node instanceof ViewGroup){
+   ViewGroup group=(ViewGroup)node;
+   for(int i=0;i<group.getChildCount();i++)collectReaderSearchTargets(group.getChildAt(i),needle,out);
+  }
+ }
+ int readerSearchContextScore(String raw,int[] a,String rendered,int[] b){
+  String left=normalizeCompareText(raw.substring(Math.max(0,a[0]-64),a[0]));
+  String right=normalizeCompareText(raw.substring(a[1],Math.min(raw.length(),a[1]+64)));
+  String otherLeft=normalizeCompareText(rendered.substring(Math.max(0,b[0]-64),b[0]));
+  String otherRight=normalizeCompareText(rendered.substring(b[1],Math.min(rendered.length(),b[1]+64)));
+  int l=0,r=0;
+  while(l<left.length()&&l<otherLeft.length()&&left.charAt(left.length()-1-l)==otherLeft.charAt(otherLeft.length()-1-l))l++;
+  while(r<right.length()&&r<otherRight.length()&&right.charAt(r)==otherRight.charAt(r))r++;
+  return l+r;
+ }
+ int resolveReaderSearchTarget(String raw,ArrayList<int[]> matches,int index,ArrayList<ReaderSearchTarget> targets){
+  if(targets.isEmpty()||index<0||index>=matches.size())return -1;
+  if(matches.size()==1&&targets.size()==1)return 0;
+  int best=-1,score=-1,ties=0,ordinalScore=-1;
+  for(int i=0;i<targets.size();i++){
+   ReaderSearchTarget target=targets.get(i);
+   int value=readerSearchContextScore(raw,matches.get(index),target.text,target.range);
+   if(i==index)ordinalScore=value;
+   if(value>score){score=value;best=i;ties=1;}else if(value==score)ties++;
+  }
+  if(score<4)return -1;
+  if(ties==1)return best;
+  // Only use occurrence order if no matches were lost or added by the rendered view.
+  return targets.size()==matches.size()&&ordinalScore==score?index:-1;
+ }
+ void flashReaderSearchMatch(TextView target,int start,int end){
+  CharSequence current=target.getText();
+  if(start<0||end>current.length()||end<=start)return;
+  android.text.SpannableString marked=new android.text.SpannableString(current);
+  android.text.style.BackgroundColorSpan highlight=new android.text.style.BackgroundColorSpan(0xffffdf82);
+  marked.setSpan(highlight,start,end,33);target.setText(marked,TextView.BufferType.SPANNABLE);
+  target.postDelayed(()->{
+   CharSequence now=target.getText();
+   if(now instanceof android.text.Spannable)((android.text.Spannable)now).removeSpan(highlight);
+  },6000);
+ }
+ boolean jumpReaderSearchResult(String key,String raw,String term,ArrayList<int[]> matches,int index){
+  if(!key.equals(selected)||editor!=null||!raw.equals(prefs.getString(key,"")))return false;
+  String needle=normalizeCompareText(term);if(needle.isEmpty())return false;
+  if(readerScroll==null)return pagedSearchJump!=null&&pagedSearchJump.jump(raw,needle,matches,index);
+  final ScrollView scroll=readerScroll;
+  ArrayList<ReaderSearchTarget> targets=new ArrayList<>();
+  collectReaderSearchTargets(scroll,needle,targets);
+  int found=resolveReaderSearchTarget(raw,matches,index,targets);
+  if(found<0)return false;
+  ReaderSearchTarget match=targets.get(found);
+  flashReaderSearchMatch(match.view,match.range[0],match.range[1]);
+  match.view.post(()->{
+   if(readerScroll!=scroll||!key.equals(selected)||!match.view.isAttachedToWindow())return;
+   android.text.Layout layout=match.view.getLayout();if(layout==null)return;
+   int y=match.view.getTotalPaddingTop()+layout.getLineTop(layout.getLineForOffset(match.range[0]));
+   int[] loc=new int[2],sloc=new int[2];match.view.getLocationOnScreen(loc);scroll.getLocationOnScreen(sloc);
+   scroll.smoothScrollTo(0,Math.max(0,scroll.getScrollY()+loc[1]-sloc[1]+y-scroll.getHeight()/3));
+  });
+  return true;
+ }
  void showReaderSearchResult(String key,String source,String term,java.util.ArrayList<int[]> matches,int selectedMatch){
   CharSequence marked=readerSearchExcerpt(source,matches.get(selectedMatch),90,120);
-  new AlertDialog.Builder(this).setTitle("Padanan "+(selectedMatch+1)+" / "+matches.size())
-   .setMessage(marked)
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(8),dp(16),dp(4));
+  TextView excerpt=text("",16);excerpt.setText(marked);excerpt.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+  ScrollView excerptScroll=new ScrollView(this);excerptScroll.addView(excerpt);panel.addView(excerptScroll,new LinearLayout.LayoutParams(-1,dp(150)));
+  Button go=new Button(this);go.setText("Lompat ke Bacaan");panel.addView(go,new LinearLayout.LayoutParams(-1,-2));
+  AlertDialog detail=new AlertDialog.Builder(this).setTitle("Padanan "+(selectedMatch+1)+" / "+matches.size())
+   .setView(panel)
    .setNegativeButton("Sebelumnya",(d,w)->showReaderSearchResult(key,source,term,matches,(selectedMatch+matches.size()-1)%matches.size()))
    .setNeutralButton("Senarai",(d,w)->showReaderSearchResults(key,source,term,matches))
-   .setPositiveButton("Seterusnya",(d,w)->showReaderSearchResult(key,source,term,matches,(selectedMatch+1)%matches.size())).show();
+   .setPositiveButton("Seterusnya",(d,w)->showReaderSearchResult(key,source,term,matches,(selectedMatch+1)%matches.size())).create();
+  go.setOnClickListener(v->{
+   if(jumpReaderSearchResult(key,source,term,matches,selectedMatch))detail.dismiss();
+   else Toast.makeText(this,"Padanan tidak dapat dipastikan dalam paparan ini. Cuba buka semua bahagian atau tukar mod bacaan.",Toast.LENGTH_LONG).show();
+  });
+  detail.show();
  }
  void copyReaderWithReference(String key){
   String source=prefs.getString(key,"");
@@ -5006,6 +5103,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
+  pagedSearchJump=null;
   collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
