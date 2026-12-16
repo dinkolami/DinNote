@@ -336,30 +336,41 @@ public class MainActivity extends Activity {
   TextView title=text("☷  Indeks Kitab",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(5),dp(4),dp(5),dp(4));panel.addView(title);
   addIndexCompletionSummary(panel,book);
   final org.json.JSONArray completionEntries=matanEntries(book);
+  final int[] mode={Math.max(0,Math.min(2,prefs.getInt("interactive_index_completion_filter_"+book,0)))};
+  final int currentBlock=prefs.getInt("matan_last_"+book,0);
+  LinearLayout modes=new LinearLayout(this);modes.setPadding(0,0,0,dp(5));panel.addView(modes);
+  String[] modeNames={"Semua","Selesai","Belum Selesai"};TextView[] tabs=new TextView[3];
+  for(int i=0;i<3;i++){TextView tab=studyLabel(modeNames[i],12,0xff216e4e,false);tab.setGravity(Gravity.CENTER);tab.setPadding(dp(3),dp(7),dp(3),dp(7));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=i<2?dp(4):0;modes.addView(tab,lp);tabs[i]=tab;applyTouchFeedback(tab);}
   TextView info=text("",12);info.setTextColor(0xff68766d);info.setPadding(dp(5),0,dp(5),dp(5));panel.addView(info);
   EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik…");search.setPadding(dp(10),dp(5),dp(10),dp(5));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
   ScrollView listScroll=studyScroll();LinearLayout results=new LinearLayout(this);results.setOrientation(1);results.setPadding(0,dp(5),0,0);listScroll.addView(results,new ScrollView.LayoutParams(-1,-2));
   panel.addView(listScroll,new LinearLayout.LayoutParams(-1,-2));
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
   Runnable render=()->{
-   results.removeAllViews();String query=normalizeCompareText(search.getText().toString()).toLowerCase(java.util.Locale.ROOT);int count=0;
+   results.removeAllViews();String query=normalizeCompareText(search.getText().toString()).toLowerCase(java.util.Locale.ROOT);int count=0,total=0;View currentRow=null;
+   for(int i=0;i<3;i++){boolean active=mode[0]==i;tabs[i].setSelected(active);tabs[i].setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);tabs[i].setBackground(rounded(active?0xffe5f1e8:0xfffafcf9,0xffcbdcd2,7));}
    for(InteractiveIndexEntry entry:snapshot){
+    org.json.JSONObject parentItem=completionEntries.optJSONObject(entry.block);
+    boolean completed=parentItem!=null&&parentItem.optBoolean("reading_completed",false);
+    if((mode[0]==1&&!completed)||(mode[0]==2&&completed))continue;
+    total++;
     String hay=normalizeCompareText(entry.title+" "+entry.context+(entry.detail?" Huraian":"")).toLowerCase(java.util.Locale.ROOT);
     if(!query.isEmpty()&&!hay.contains(query))continue;count++;
-    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(5),dp(6),dp(5));row.setBackground(floatingActionItem(false));
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(5),dp(6),dp(5));boolean current=!entry.heading&&entry.block==currentBlock;row.setBackground(current?rounded(0xffe8f3eb,0xff9bbda9,7):floatingActionItem(false));if(current){currentRow=row;row.setSelected(true);}
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(entry.heading?dp(12):0,0,0,dp(3));results.addView(row,lp);
     TextView number=text(entry.heading?(entry.detail?"↳":"·"):String.format(java.util.Locale.US,"%02d",entry.block+1),13);number.setPadding(0,0,0,0);number.setGravity(Gravity.CENTER);row.addView(number,new LinearLayout.LayoutParams(dp(28),-2));
     LinearLayout words=new LinearLayout(this);words.setOrientation(1);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
     TextView label=text(entry.title,14);label.setPadding(dp(4),0,dp(3),0);label.setTextColor(0xff216e4e);if(!entry.heading)label.setTypeface(null,android.graphics.Typeface.BOLD);words.addView(label);
     if(entry.heading&&(!query.isEmpty()||entry.detail)){TextView context=text(entry.context+(entry.detail?" · Huraian":""),11);context.setTextColor(0xff68766d);context.setPadding(dp(4),dp(2),0,0);words.addView(context);}
     if(!entry.heading){org.json.JSONObject item=completionEntries.optJSONObject(entry.block);boolean done=item!=null&&item.optBoolean("reading_completed",false);TextView mark=new TextView(this);mark.setGravity(Gravity.CENTER);mark.setTextSize(13);styleMatanCompletion(mark,done);mark.setContentDescription(done?"Selesai dibaca":"Belum selesai");row.addView(mark,new LinearLayout.LayoutParams(dp(18),dp(18)));}
-    TextView arrow=text("›",18);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);row.addView(arrow,new LinearLayout.LayoutParams(dp(22),-2));row.setMinimumHeight(dp(40));applyTouchFeedback(row);
+    TextView arrow=text("›",18);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);row.addView(arrow,new LinearLayout.LayoutParams(dp(22),-2));row.setMinimumHeight(dp(40));applyTouchFeedback(row);if(current)row.setContentDescription("Sedang dibaca, "+entry.title);
     row.setOnClickListener(v->{android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(imm!=null)imm.hideSoftInputFromWindow(search.getWindowToken(),0);dialog.dismiss();jumpInteractiveIndex(book,entry);});
    }
-   info.setText(count+" daripada "+snapshot.size()+" tajuk");
-   if(count==0){TextView empty=text("Tiada tajuk sepadan.",13);results.addView(empty);}listScroll.scrollTo(0,0);
+   info.setText(count+" daripada "+total+" tajuk");
+   if(count==0){TextView empty=text("Tiada tajuk sepadan.",13);results.addView(empty);}listScroll.scrollTo(0,0);final View focusRow=currentRow;if(query.isEmpty()&&focusRow!=null)listScroll.post(()->{if(focusRow.getParent()==results)listScroll.scrollTo(0,focusRow.getTop());});
   };
   search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int n,int after){}public void onTextChanged(CharSequence s,int a,int before,int n){render.run();}public void afterTextChanged(Editable e){}});
+  for(int i=0;i<3;i++){final int choice=i;tabs[i].setOnClickListener(v->{mode[0]=choice;prefs.edit().putInt("interactive_index_completion_filter_"+book,choice).apply();render.run();});}
   panel.setFocusableInTouchMode(true);panel.requestFocus();render.run();dialog.show();Window w=dialog.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);}
  }
  void renderSideSections(LinearLayout parent,String book,int pos,boolean detail,String raw,String local){
