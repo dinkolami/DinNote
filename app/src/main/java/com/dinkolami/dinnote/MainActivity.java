@@ -4930,7 +4930,7 @@ public class MainActivity extends Activity {
   collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
-  final boolean restoreReading=resumeNextReading||(key!=null&&key.equals(selected)&&readerScroll!=null&&editor==null);resumeNextReading=false;
+  final boolean restoreReading=resumeNextReading||(key!=null&&(prefs.contains("reading_scroll_"+key)||prefs.contains("reading_progress_permille_"+key)||(key.equals(selected)&&readerScroll!=null&&editor==null)));resumeNextReading=false;
   if("m_qurtubi_fatihah_1".equals(key))appendQurtubiLecture();
   if(key!=null&&prefs.contains("pdf_original_"+key)){showOriginalPdf(key);return;}
   stopAutoReading();
@@ -5550,9 +5550,11 @@ public class MainActivity extends Activity {
    final boolean[] positionRestored={false};
    scroll.getViewTreeObserver().addOnScrollChangedListener(()->{updateReadingProgress.run();if(positionRestored[0]&&readerScroll==scroll&&key.equals(selected)&&editor==null)saveReaderPosition(key);});
    scroll.post(()->{
+    if(readerScroll!=scroll||!key.equals(selected)||scroll.getChildCount()==0)return;
     int maxScroll=Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight());
     int savedFraction=prefs.getInt("reading_progress_permille_"+key,-1);
-    int target=!restoreReading?0:(savedFraction>=0?Math.round(maxScroll*Math.max(0,Math.min(1000,savedFraction))/1000f):prefs.getInt("reading_scroll_"+key,0));
+    int savedRange=prefs.getInt("reading_range_"+key,-1);
+    int target=!restoreReading?0:(savedFraction>=0&&savedRange!=maxScroll?Math.round(maxScroll*Math.max(0,Math.min(1000,savedFraction))/1000f):prefs.getInt("reading_scroll_"+key,0));
     scroll.scrollTo(0,Math.max(0,Math.min(maxScroll,target)));
     positionRestored[0]=true;
     org.json.JSONObject pending=takePendingStop(key);if(pending!=null)jumpScrollStop(key,scroll,false,pending);
@@ -5562,9 +5564,7 @@ public class MainActivity extends Activity {
     if(e.getAction()==android.view.MotionEvent.ACTION_UP||e.getAction()==android.view.MotionEvent.ACTION_CANCEL)
      scroll.postDelayed(()->{
       if(selected==null||!selected.equals(key)||readerScroll!=scroll||!positionRestored[0]||scroll.getChildCount()==0)return;
-      int maxScroll=Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight());
-      int permille=maxScroll==0?0:Math.max(0,Math.min(1000,Math.round(scroll.getScrollY()*1000f/maxScroll)));
-      prefs.edit().putInt("reading_scroll_"+key,scroll.getScrollY()).putInt("reading_progress_permille_"+key,permille).apply();
+      saveReaderPosition(key);
      },200);
     return false;
    });
@@ -9696,7 +9696,7 @@ public class MainActivity extends Activity {
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setBackgroundColor(0xffffffff);page.setPadding(dp(16),0,dp(16),dp(8));
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);page.addView(top);
   TextView heading=text("Daftar Isi · "+entries.length()+" matan",14);heading.setTextColor(0xff777777);top.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-  matanAction("⚙","Tetapan bacaan",top,()->new AlertDialog.Builder(this).setTitle("Tetapan bacaan").setMultiChoiceItems(new String[]{"Open Last Read"},new boolean[]{prefs.getBoolean("matan_resume_"+key,false)},(d,w,checked)->prefs.edit().putBoolean("matan_resume_"+key,checked).apply()).setPositiveButton("Selesai",null).show());
+  matanAction("⚙","Tetapan bacaan",top,()->new AlertDialog.Builder(this).setTitle("Tetapan bacaan").setMultiChoiceItems(new String[]{"Open Last Read"},new boolean[]{prefs.getBoolean("matan_resume_"+key,true)},(d,w,checked)->prefs.edit().putBoolean("matan_resume_"+key,checked).apply()).setPositiveButton("Selesai",null).show());
   matanAction("+","Tambah matan",top,()->editMatanEntry(key,entries.length()));
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari matan");search.setTextSize(14);page.addView(search,new LinearLayout.LayoutParams(-1,-2));
   ScrollView scroll=new ScrollView(this);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
@@ -9705,7 +9705,7 @@ public class MainActivity extends Activity {
   page.setFocusableInTouchMode(true);page.requestFocus();
   page.setTag("dut_frame");mountTafsirPage(prefs.getString("title_"+key,"Matan"),page,()->leaveMatanIndex());
  }
- void openMatanLastRead(String key){showMatanBook(key,prefs.getBoolean("matan_resume_"+key,false)?prefs.getInt("matan_last_"+key,0):0);}
+ void openMatanLastRead(String key){showMatanBook(key,prefs.getBoolean("matan_resume_"+key,true)?prefs.getInt("matan_last_"+key,0):0);}
  String publicationDates(String key){
   java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault());
   long created=prefs.getLong("created_"+key,0L),updated=prefs.getLong("updated_"+key,0L);
@@ -9844,7 +9844,7 @@ public class MainActivity extends Activity {
    final long[] lastTap={0};
    zoom.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(lastTap[0]!=0&&now-lastTap[0]<=android.view.ViewConfiguration.getDoubleTapTimeout()){zoomHandler.removeCallbacks(enlarge);lastTap[0]=0;changeDutReadingSize(body,-1);}else{lastTap[0]=now;zoomHandler.postDelayed(enlarge,android.view.ViewConfiguration.getDoubleTapTimeout());}});
    zoom.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){zoomHandler.removeCallbacks(enlarge);}});
-   matanAction("⚙","Tetapan bacaan",navigation,()->new AlertDialog.Builder(this).setTitle("Tetapan DUT").setItems(new String[]{"Penamaan Subjek","Tetapan bacaan","Open Last Read","Latar belakang (BG)"},(d,w)->{if(w==0)showDutLabels(key,visibleIndex[0]);else if(w==1)showReaderSettings(key);else if(w==3)new AlertDialog.Builder(this).setTitle("Latar belakang DUT").setSingleChoiceItems(new String[]{"BG 1 — Putih (Default)","BG 2 — Nota"},prefs.getBoolean("dut_note_bg",false)?1:0,(dg,i)->{prefs.edit().putBoolean("dut_note_bg",i==1).apply();dg.dismiss();showMatanBook(key,visibleIndex[0]);}).setNegativeButton("Batal",null).show();else new AlertDialog.Builder(this).setTitle("Open Last Read").setMultiChoiceItems(new String[]{"Open Last Read"},new boolean[]{prefs.getBoolean("matan_resume_"+key,false)},(dg,i,checked)->prefs.edit().putBoolean("matan_resume_"+key,checked).apply()).setPositiveButton("Selesai",null).show();}).show());
+   matanAction("⚙","Tetapan bacaan",navigation,()->new AlertDialog.Builder(this).setTitle("Tetapan DUT").setItems(new String[]{"Penamaan Subjek","Tetapan bacaan","Open Last Read","Latar belakang (BG)"},(d,w)->{if(w==0)showDutLabels(key,visibleIndex[0]);else if(w==1)showReaderSettings(key);else if(w==3)new AlertDialog.Builder(this).setTitle("Latar belakang DUT").setSingleChoiceItems(new String[]{"BG 1 — Putih (Default)","BG 2 — Nota"},prefs.getBoolean("dut_note_bg",false)?1:0,(dg,i)->{prefs.edit().putBoolean("dut_note_bg",i==1).apply();dg.dismiss();showMatanBook(key,visibleIndex[0]);}).setNegativeButton("Batal",null).show();else new AlertDialog.Builder(this).setTitle("Open Last Read").setMultiChoiceItems(new String[]{"Open Last Read"},new boolean[]{prefs.getBoolean("matan_resume_"+key,true)},(dg,i,checked)->prefs.edit().putBoolean("matan_resume_"+key,checked).apply()).setPositiveButton("Selesai",null).show();}).show());
    matanAction("☰",dutLabels(key)[6],navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
    matanAction("+","Tambah "+dutLabels(key)[7],navigation,()->dutAddPage(key,visibleIndex[0],count));
   }
@@ -11687,7 +11687,7 @@ public class MainActivity extends Activity {
   int max=Math.max(0,readerScroll.getChildAt(0).getHeight()-readerScroll.getHeight());
   int y=Math.max(0,Math.min(max,readerScroll.getScrollY()));
   int permille=max==0?0:Math.max(0,Math.min(1000,Math.round(y*1000f/max)));
-  prefs.edit().putInt("reading_scroll_"+key,y).putInt("reading_progress_permille_"+key,permille).apply();
+  prefs.edit().putInt("reading_scroll_"+key,y).putInt("reading_progress_permille_"+key,permille).putInt("reading_range_"+key,max).apply();
  }
  private final String[] screenTimerLabels={"Ikut tetapan telefon","5 minit","10 minit","15 minit","30 minit","60 minit","Sentiasa hidup"};
  private final int[] screenTimerMinutes={0,5,10,15,30,60,-1};
