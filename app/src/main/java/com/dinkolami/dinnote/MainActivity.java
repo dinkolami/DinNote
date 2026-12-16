@@ -7059,7 +7059,7 @@ public class MainActivity extends Activity {
   }
  }
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
-  final String title;int maxWidth=Integer.MAX_VALUE;boolean translationLabel=false;
+  final String title;int maxWidth=Integer.MAX_VALUE;
   PagedLectureHeadingSpan(String title){this.title=title;}
   PagedLectureHeadingSpan(String title,int width){this.title=title;maxWidth=width;}
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
@@ -7081,10 +7081,10 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
-   frame.setColor(translationLabel?0xffeaf3ed:android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(6));
+   frame.setColor(android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(6));
    frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);
    frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));frame.draw(c);
-   if(!translationLabel)drawInlineBoxFlare(c,x+dp(1),upper,right,lower);
+   drawInlineBoxFlare(c,x+dp(1),upper,right,lower);
    c.save();c.translate(x+dp(9),y-l.getLineBaseline(0));l.draw(c);c.restore();
   }
  }
@@ -7158,7 +7158,11 @@ public class MainActivity extends Activity {
      android.text.Layout layout=getLayout();
      int first=layout.getLineStart(layout.getLineForVertical(Math.max(0,visible.top-getTotalPaddingTop())));
      int last=layout.getLineEnd(layout.getLineForVertical(Math.max(0,visible.bottom-getTotalPaddingTop())));
-     if(sp.getSpans(first,last,PagedLectureHeadingSpan.class).length>0)postInvalidateDelayed(80L);
+     boolean animated=sp.getSpans(first,last,PagedLectureHeadingSpan.class).length>0;
+     if(!animated)for(QuoteDividerSpan divider:sp.getSpans(first,last,QuoteDividerSpan.class)){
+      if(!divider.diamonds&&(divider.explicit||sp.getSpanStart(divider)>=first)){animated=true;break;}
+     }
+     if(animated)postInvalidateDelayed(80L);
     }
    }
   }
@@ -7442,17 +7446,23 @@ public class MainActivity extends Activity {
   }
  }
  void drawAutomaticTranslation(android.graphics.Canvas c,android.graphics.Paint p,float left,float right,float center){
-  PagedLectureHeadingSpan heading=new PagedLectureHeadingSpan("Terjemahan");heading.translationLabel=true;
+  PagedLectureHeadingSpan heading=new PagedLectureHeadingSpan("Terjemahan");
   android.graphics.Paint q=heading.headingPaint(p);
   float width=heading.getSize(p,"Terjemahan",0,10,null);
   float x=(left+right-width)/2f;
   android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(0xffafc1b6);float density=getResources().getDisplayMetrics().density;rule.setStrokeWidth(density);
-  c.drawLine(left,center,right,center,rule);rule.setColor(0xffffffff);c.drawLine(left,center+density,right,center+density,rule);
+  // Leave a clear gap behind the transparent label, including its frame.
+  float gapLeft=x+dp(1),gapRight=x+width-dp(1);
+  if(gapLeft>left)c.drawLine(left,center,gapLeft,center,rule);
+  if(gapRight<right)c.drawLine(gapRight,center,right,center,rule);
+  rule.setColor(0xffffffff);
+  if(gapLeft>left)c.drawLine(left,center+density,gapLeft,center+density,rule);
+  if(gapRight<right)c.drawLine(gapRight,center+density,right,center+density,rule);
   int baseline=Math.round(center-(q.ascent()+q.descent())/2f);
   heading.draw(c,"Terjemahan",0,10,x,0,baseline,0,p);
  }
  View automaticTranslationView(){
-  return new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);@Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);drawAutomaticTranslation(c,p,0,getWidth(),getHeight()/2f);}};
+  return new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);final android.graphics.Rect visible=new android.graphics.Rect();@Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);drawAutomaticTranslation(c,p,0,getWidth(),getHeight()/2f);if(isShown()&&getLocalVisibleRect(visible))postInvalidateDelayed(80L);}};
  }
  void applyBoxSpans(android.text.Spannable value){
   NoteBoxes.Document document=NoteBoxes.parse(value.toString());
