@@ -414,8 +414,18 @@ public class MainActivity extends Activity {
    if(vocabulary)renderBoxReading(section,raw.substring(s.start,s.end),16,local);
    else{
     renderBoxReading(section,raw.substring(s.start,s.headEnd),16,local);
+    int headingChildren=section.getChildCount();
     String body=raw.substring(s.headEnd,s.end);if(body.startsWith("\r\n"))body=body.substring(2);else if(body.startsWith("\n"))body=body.substring(1);
     renderBoxReading(section,body,16,local);
+    if(headingChildren>0&&section.getChildCount()>headingChildren){
+     View head=section.getChildAt(headingChildren-1),firstBody=section.getChildAt(headingChildren);
+     if(head instanceof TextView){
+      TextView h=(TextView)head;h.setPadding(h.getPaddingLeft(),h.getPaddingTop(),h.getPaddingRight(),0);h.setIncludeFontPadding(false);h.setLineSpacing(0f,1f);
+      CharSequence shown=h.getText();int end=shown.length();while(end>0&&(shown.charAt(end-1)=='\n'||shown.charAt(end-1)=='\r'))end--;
+      if(end<shown.length())h.setText(new android.text.SpannableStringBuilder(shown.subSequence(0,end)));
+     }
+     if(firstBody instanceof TextView){TextView t=(TextView)firstBody;t.setPadding(t.getPaddingLeft(),0,t.getPaddingRight(),t.getPaddingBottom());}
+    }
    }
   }
  }
