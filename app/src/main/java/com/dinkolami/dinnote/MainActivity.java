@@ -6950,6 +6950,7 @@ public class MainActivity extends Activity {
    if(text instanceof android.text.Spanned){
     android.text.Spanned sp=(android.text.Spanned)text;
     for(PagedLectureHeadingSpan span:sp.getSpans(start,end,PagedLectureHeadingSpan.class)){
+     if(span.useDiamond(paint))return;
      android.text.StaticLayout layout=span.titleLayout(paint);
      center=baseline-layout.getLineBaseline(0)+layout.getHeight()/2f;
      break;
@@ -6966,6 +6967,9 @@ public class MainActivity extends Activity {
   PagedLectureHeadingSpan(String title){this.title=title;}
   PagedLectureHeadingSpan(String title,int width){this.title=title;maxWidth=width;}
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
+  boolean useDiamond(android.graphics.Paint p){
+   return maxWidth!=Integer.MAX_VALUE&&android.text.Layout.getDesiredWidth(title,new android.text.TextPaint(headingPaint(p)))>Math.max(dp(12),maxWidth-dp(18));
+  }
   android.text.StaticLayout titleLayout(android.graphics.Paint p){
    android.text.TextPaint q=new android.text.TextPaint(headingPaint(p));q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.LEFT);
    int limit=Math.max(dp(12),maxWidth-dp(18));
@@ -6977,12 +6981,20 @@ public class MainActivity extends Activity {
   }
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    android.text.StaticLayout l=titleLayout(p);int baseline=l.getLineBaseline(0);
-   int pad=dp(2);
+   int pad=dp(useDiamond(p)?12:2);
    if(fm!=null){fm.ascent=-baseline-pad;fm.descent=l.getHeight()-baseline+pad;fm.top=fm.ascent;fm.bottom=fm.descent;}
    return l.getWidth()+dp(18);
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
+   if(useDiamond(p)){
+    float left=x+dp(9),rightEdge=left+l.getWidth(),titleTop=y-l.getLineBaseline(0);
+    android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    drawTitleDiamonds(c,ink,left,rightEdge,titleTop-dp(6));
+    c.save();c.translate(left,titleTop);l.draw(c);c.restore();
+    drawTitleDiamonds(c,ink,left,rightEdge,titleTop+l.getHeight()+dp(6));
+    return;
+   }
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
    frame.setColor(0xffeaf3ed);frame.setCornerRadius(dp(6));
    frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);
