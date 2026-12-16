@@ -7401,7 +7401,15 @@ public class MainActivity extends Activity {
      android.graphics.Paint hp=new android.graphics.Paint(view.getPaint());hp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);hp.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
      top=layout.getLineBaseline(head)+(hp.ascent()+hp.descent())/2f-getResources().getDisplayMetrics().density*0.5f;
     }
-    drawInlineBoxFlare(c,-leftRoom+dp(1),top,layout.getWidth()+rightRoom-dp(1),bottom);customFlare=true;
+    int frameSave=c.save();
+    PagedLectureHeadingSpan[] floating=sp.getSpans(layout.getLineStart(head),layout.getLineEnd(head),PagedLectureHeadingSpan.class);
+    if(floating.length>0){
+     int offset=sp.getSpanStart(floating[0]);
+     float width=floating[0].getSize(view.getPaint(),sp,offset,sp.getSpanEnd(floating[0]),null);
+     float center=layout.getWidth()/2f;
+     c.clipOutRect(center-width/2f,top-dp(2),center+width/2f,top+dp(2));
+    }
+    drawInlineBoxFlare(c,-leftRoom+dp(1),top,layout.getWidth()+rightRoom-dp(1),bottom);c.restoreToCount(frameSave);customFlare=true;
    }
    if((visibleBoxes.length>0||customFlare)&&view.isShown())view.postInvalidateDelayed(80L);
   }
@@ -7460,10 +7468,20 @@ public class MainActivity extends Activity {
    pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
    path.moveTo(l,head?top+rad:top);
-   if(head){path.quadTo(l,top,l+rad,top);path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);}else path.moveTo(r,top);
+   if(head){
+    path.quadTo(l,top,l+rad,top);
+    PagedLectureHeadingSpan[] headings=custom&&!editing?sp.getSpans(start,end,PagedLectureHeadingSpan.class):new PagedLectureHeadingSpan[0];
+    if(headings.length>0){
+     float half=(headings[0].getSize(p,t,start,end,null))/2f;
+     float center=(left+right)/2f;
+     float gapLeft=Math.max(l+rad,center-half),gapRight=Math.min(r-rad,center+half);
+     if(gapLeft<gapRight){path.lineTo(gapLeft,top);path.moveTo(gapRight,top);}
+    }
+    path.lineTo(r-rad,top);path.quadTo(r,top,r,top+rad);
+   }else path.moveTo(r,top);
    path.lineTo(r,tail?bottom-rad:bottom);
    if(tail){path.quadTo(r,bottom,r-rad,bottom);path.lineTo(l+rad,bottom);path.quadTo(l,bottom,l,bottom-rad);}else path.moveTo(l,bottom);
-   path.lineTo(l,head?top+rad:top);if(head&&tail)path.close();c.drawPath(path,pen);
+   path.lineTo(l,head?top+rad:top);if(head&&tail&&!(custom&&!editing&&sp.getSpans(start,end,PagedLectureHeadingSpan.class).length>0))path.close();c.drawPath(path,pen);
    if(head&&!tail&&!custom)c.drawLine(l+dp(6),bottom-dp(3),r-dp(6),bottom-dp(3),pen);
   }
  }
