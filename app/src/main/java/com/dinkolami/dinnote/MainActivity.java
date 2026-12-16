@@ -2721,9 +2721,10 @@ public class MainActivity extends Activity {
  void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter+"|"+activeStatusFilter();if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
    boolean pinA=prefs.getBoolean("pinned_"+a,false),pinB=prefs.getBoolean("pinned_"+b,false);
    if(pinA!=pinB)return pinA?-1:1;
-   boolean matanA=isMatanBook(a),matanB=isMatanBook(b);
-   if(!pinA&&matanA!=matanB)return matanA?-1:1;
-   if(maktabah&&prefs.getBoolean("book_manual_order",false)&&!"New".equals(sortMode)&&!"Old".equals(sortMode)&&!"Latest Updated".equals(sortMode)){int rank=Integer.compare(prefs.getInt("book_rank_"+a,Integer.MAX_VALUE),prefs.getInt("book_rank_"+b,Integer.MAX_VALUE));if(rank!=0)return rank;}
+   // Chronological sorts must compare all unpinned books equally, including interactive books.
+   boolean chronological="New".equals(sortMode)||"Old".equals(sortMode)||"Latest Updated".equals(sortMode);
+   if(!chronological&&!pinA&&isMatanBook(a)!=isMatanBook(b))return isMatanBook(a)?-1:1;
+   if(maktabah&&prefs.getBoolean("book_manual_order",false)&&!chronological){int rank=Integer.compare(prefs.getInt("book_rank_"+a,Integer.MAX_VALUE),prefs.getInt("book_rank_"+b,Integer.MAX_VALUE));if(rank!=0)return rank;}
    if("Tajuk A–Z".equals(sortMode)){int byTitle=prefs.getString("title_"+a,"").trim().compareToIgnoreCase(prefs.getString("title_"+b,"").trim());if(byTitle!=0)return byTitle;}
    if("Kerap dibuka".equals(sortMode)){int byViews=Long.compare(prefs.getLong("viewed_"+b,0),prefs.getLong("viewed_"+a,0));if(byViews!=0)return byViews;}
    String datePrefix="Latest Updated".equals(sortMode)?"updated_":"created_";long ta=prefs.getLong(datePrefix+a,0),tb=prefs.getLong(datePrefix+b,0);
