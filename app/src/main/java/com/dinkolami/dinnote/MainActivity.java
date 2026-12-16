@@ -323,15 +323,23 @@ public class MainActivity extends Activity {
    });scroll.requestLayout();
   }else scroll.post(jump);
  }
+ void addIndexCompletionSummary(LinearLayout panel,String key){
+  int[] counts=matanReadingCompletion(key);
+  LinearLayout summary=new LinearLayout(this);summary.setOrientation(1);summary.setPadding(dp(8),dp(6),dp(8),dp(6));summary.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(5);panel.addView(summary,lp);
+  TextView title=studyLabel("Kemajuan Bacaan",12,0xff216e4e,true);summary.addView(title);studyProgress(summary,counts);
+  TextView info=studyLabel(counts[0]+" / "+counts[1]+" matan selesai dibaca",11,0xff566a70,false);summary.addView(info);
+ }
  void showInteractiveIndex(String book){
   if(!book.equals(sideBookKey)||sideBookScroll==null||!sideBookScroll.isAttachedToWindow())return;
   final ArrayList<InteractiveIndexEntry> snapshot=new ArrayList<>(interactiveIndex);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));
   TextView title=text("☷  Indeks Kitab",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(5),dp(4),dp(5),dp(4));panel.addView(title);
+  addIndexCompletionSummary(panel,book);
+  final org.json.JSONArray completionEntries=matanEntries(book);
   TextView info=text("",12);info.setTextColor(0xff68766d);info.setPadding(dp(5),0,dp(5),dp(5));panel.addView(info);
   EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik…");search.setPadding(dp(10),dp(5),dp(10),dp(5));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
-  ScrollView listScroll=new ScrollView(this);LinearLayout results=new LinearLayout(this);results.setOrientation(1);results.setPadding(0,dp(5),0,0);listScroll.addView(results,new ScrollView.LayoutParams(-1,-2));
-  int height=Math.min(dp(420),Math.round(getResources().getDisplayMetrics().heightPixels*0.48f));panel.addView(listScroll,new LinearLayout.LayoutParams(-1,height));
+  ScrollView listScroll=studyScroll();LinearLayout results=new LinearLayout(this);results.setOrientation(1);results.setPadding(0,dp(5),0,0);listScroll.addView(results,new ScrollView.LayoutParams(-1,-2));
+  panel.addView(listScroll,new LinearLayout.LayoutParams(-1,-2));
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
   Runnable render=()->{
    results.removeAllViews();String query=normalizeCompareText(search.getText().toString()).toLowerCase(java.util.Locale.ROOT);int count=0;
@@ -344,6 +352,7 @@ public class MainActivity extends Activity {
     LinearLayout words=new LinearLayout(this);words.setOrientation(1);row.addView(words,new LinearLayout.LayoutParams(0,-2,1));
     TextView label=text(entry.title,14);label.setPadding(dp(4),0,dp(3),0);label.setTextColor(0xff216e4e);if(!entry.heading)label.setTypeface(null,android.graphics.Typeface.BOLD);words.addView(label);
     if(entry.heading&&(!query.isEmpty()||entry.detail)){TextView context=text(entry.context+(entry.detail?" · Huraian":""),11);context.setTextColor(0xff68766d);context.setPadding(dp(4),dp(2),0,0);words.addView(context);}
+    if(!entry.heading){org.json.JSONObject item=completionEntries.optJSONObject(entry.block);boolean done=item!=null&&item.optBoolean("reading_completed",false);TextView mark=new TextView(this);mark.setGravity(Gravity.CENTER);mark.setTextSize(13);styleMatanCompletion(mark,done);mark.setContentDescription(done?"Selesai dibaca":"Belum selesai");row.addView(mark,new LinearLayout.LayoutParams(dp(18),dp(18)));}
     TextView arrow=text("›",18);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);row.addView(arrow,new LinearLayout.LayoutParams(dp(22),-2));row.setMinimumHeight(dp(40));applyTouchFeedback(row);
     row.setOnClickListener(v->{android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(imm!=null)imm.hideSoftInputFromWindow(search.getWindowToken(),0);dialog.dismiss();jumpInteractiveIndex(book,entry);});
    }
@@ -797,7 +806,7 @@ public class MainActivity extends Activity {
   touch.setOnClickListener(v->{try{
    org.json.JSONArray fresh=matanEntries(key);org.json.JSONObject target=fresh.optJSONObject(position);if(target==null)return;
    boolean done=!target.optBoolean("reading_completed",false);target.put("reading_completed",done);
-   if(prefs.edit().putString(key,fresh.toString()).commit()){item.put("reading_completed",done);styleMatanCompletion(icon,done);touch.setContentDescription(icon.getContentDescription());refreshMatanCompletion(report,key);}
+   if(prefs.edit().putString(key,fresh.toString()).commit()){item.put("reading_completed",done);styleMatanCompletion(icon,done);touch.setContentDescription(icon.getContentDescription());if(report!=null)refreshMatanCompletion(report,key);}
    else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
   }catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}});
  }
@@ -828,7 +837,7 @@ public class MainActivity extends Activity {
  TextView stopButton=readingStopIcon();stopButton.setGravity(Gravity.CENTER);stopButton.setPadding(0,0,0,0);stopButton.setContentDescription("Penanda Bacaan");stopButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams stopParams=new LinearLayout.LayoutParams(dp(30),dp(32));stopParams.leftMargin=dp(3);bar.addView(stopButton,stopParams);applyTouchFeedback(stopButton);stopButton.setOnClickListener(v->showScrollStops(key,sideBookScroll,true));
   TextView crossButton=text("↔",19);crossButton.setGravity(Gravity.CENTER);crossButton.setPadding(0,0,0,0);crossButton.setContentDescription("Pautan Ilmu");crossButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams crossParams=new LinearLayout.LayoutParams(dp(34),dp(32));crossParams.leftMargin=dp(3);bar.addView(crossButton,crossParams);applyTouchFeedback(crossButton);crossButton.setOnClickListener(v->showCrossLinks(key));
  final long[] titleTap={0};heading.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(titleTap[0]>0&&now-titleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){titleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setText(heading.getText());new AlertDialog.Builder(this).setTitle("Tukar nama tajuk").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{String value=name.getText().toString().trim();prefs.edit().putString("scroll_title_"+key,value.isEmpty()?"Tajuk":value).putString("title_"+key,value.isEmpty()?"Tajuk":value).apply();showMatanBook(key,index);}).show();}else titleTap[0]=now;});
- final TextView completionReport=matanCompletionReport(root,key);
+ final TextView completionReport=null;
  // Fixed boundary between the kitab header and scrolling content.
  View headerDivider=new View(this);headerDivider.setBackgroundColor(0xffb6c8bc);root.addView(headerDivider,new LinearLayout.LayoutParams(-1,dp(1)));
  ScrollView scroll=new ScrollView(this);sideBookScroll=scroll;sideBookKey=key;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);
@@ -10332,6 +10341,7 @@ public class MainActivity extends Activity {
   android.widget.PopupWindow popup=new android.widget.PopupWindow(dropdown,-1,-2,true);popup.setBackgroundDrawable(popupBg);popup.setOutsideTouchable(true);popup.setElevation(dp(5));popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NEEDED);
   
   LinearLayout indexBar=new LinearLayout(this);dropdown.addView(indexBar);TextView indexLabel=text((dutLabels(key)[6])+" ("+count+")",14);indexBar.addView(indexLabel,new LinearLayout.LayoutParams(0,-2,1));matanAction("⚙","Tetapan indeks",indexBar,()->{popup.dismiss();dutIndexSettings(key,index);});matanAction("↕","Susun Halaman",indexBar,()->{popup.dismiss();manageDutPages(key,index);});matanAction("+","Tambah "+dutLabels(key)[7],indexBar,()->{popup.dismiss();dutAddPage(key,index,count);});
+  addIndexCompletionSummary(dropdown,key);
   EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Cari "+dutLabels(key)[7]);android.graphics.drawable.GradientDrawable searchBg=new android.graphics.drawable.GradientDrawable();searchBg.setColor(0xfff3f4f1);searchBg.setCornerRadius(dp(12));searchBg.setStroke(dp(1),0xffe5e8e3);search.setBackground(searchBg);search.setPadding(dp(12),dp(8),dp(12),dp(8));dropdown.addView(search);
   ScrollView indexScroll=new ScrollView(this);indexScroll.setVerticalScrollBarEnabled(false);dropdown.addView(indexScroll,new LinearLayout.LayoutParams(-1,dp(220)));LinearLayout list=new LinearLayout(this);list.setOrientation(1);indexScroll.addView(list);
   if(prefs.getBoolean("dut_tree_"+key,isQuranDut(key))){
@@ -10356,7 +10366,7 @@ public class MainActivity extends Activity {
    tab.setOnClickListener(v->{prefs.edit().putBoolean("matan_reading_"+key,read).apply();showMatanBook(key,index);});
   }
   page.addView(indexTitle,new LinearLayout.LayoutParams(-1,-2));
-  final TextView completionReport=editing<0?matanCompletionReport(page,key):null;
+  final TextView completionReport=null;
   LinearLayout fixedToolbar=new LinearLayout(this);if(editing>=0){page.addView(fixedToolbar,new LinearLayout.LayoutParams(-1,-2));View toolbarLine=new View(this);toolbarLine.setBackgroundColor(0xffeeeeee);page.addView(toolbarLine,new LinearLayout.LayoutParams(-1,dp(1)));}
   ScrollView scroll=new ScrollView(this){
    float startX,startY;long startTime;boolean eligible;
@@ -10387,7 +10397,7 @@ public class MainActivity extends Activity {
    if(n==index)target=block;
    if(n==editing){inlineMatanEditor(key,n,block,fixedToolbar);continue;}
    LinearLayout header=reading?new LinearLayout(this):bottomActions;header.setGravity(Gravity.CENTER_VERTICAL);
-   if(reading&&!continuous){LinearLayout completionHeader=new LinearLayout(this);completionHeader.setGravity(Gravity.CENTER_VERTICAL);block.addView(completionHeader,0,new LinearLayout.LayoutParams(-1,-2));TextView title=text((n+1)+". "+item.optString("title"),14);title.setTextColor(0xff222222);title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);completionHeader.addView(title,new LinearLayout.LayoutParams(0,-2,1));if(completionReport!=null)addMatanCompletionIcon(completionHeader,key,position,item,completionReport);}else if(!reading&&completionReport!=null){LinearLayout completionHeader=new LinearLayout(this);completionHeader.setGravity(Gravity.END);block.addView(completionHeader);addMatanCompletionIcon(completionHeader,key,position,item,completionReport);}
+   if(reading&&!continuous){LinearLayout completionHeader=new LinearLayout(this);completionHeader.setGravity(Gravity.CENTER_VERTICAL);block.addView(completionHeader,0,new LinearLayout.LayoutParams(-1,-2));TextView title=text((n+1)+". "+item.optString("title"),14);title.setTextColor(0xff222222);title.setTypeface(title.getTypeface(),android.graphics.Typeface.BOLD);completionHeader.addView(title,new LinearLayout.LayoutParams(0,-2,1));if(editing<0)addMatanCompletionIcon(completionHeader,key,position,item,completionReport);}else if(!reading&&editing<0){LinearLayout completionHeader=new LinearLayout(this);completionHeader.setGravity(Gravity.END);block.addView(completionHeader);addMatanCompletionIcon(completionHeader,key,position,item,completionReport);}
    if(continuous&&editing<0){boolean green=n%2==0;LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);block.addView(tools);TextView serial=text(String.format(java.util.Locale.US,"%02d",n+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(green?0xff47745d:0xff92743b);serial.setPadding(0,0,dp(6),0);tools.addView(serial,new LinearLayout.LayoutParams(-2,-2));TextView label=text(item.optString("title"),12);label.setTextColor(0xff748078);tools.addView(label,new LinearLayout.LayoutParams(0,-2,1));TextView mastery=text("",18);mastery.setGravity(Gravity.CENTER);mastery.setIncludeFontPadding(false);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{try{int next=(item.optInt("mastery",0)+1)%3;item.put("mastery",next);prefs.edit().putString(key,entries.toString()).apply();updateMyNoteMastery(mastery,next);}catch(org.json.JSONException ignored){}});View more=action("⋮",tools,()->new AlertDialog.Builder(this).setItems(new String[]{"Edit matan","Edit syarah Melayu","Edit syarah Arab","Edit nota","Susun / padam matan"},(d,w)->{if(w==4)manageDutPages(key,position);else{prefs.edit().putInt("matan_edit_field_"+key,w).apply();editMatanEntry(key,position);}}).show());more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);View accent=new View(this);accent.setBackgroundColor(green?0xfffd8c73:0xff00b0ff);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));block.addView(accent,ap);}
    LinearLayout content=new LinearLayout(this);content.setOrientation(1);block.addView(content);
    LinearLayout original=new LinearLayout(this);original.setOrientation(1);content.addView(original);
