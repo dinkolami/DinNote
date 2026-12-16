@@ -2533,10 +2533,12 @@ public class MainActivity extends Activity {
   for(int i=0;i<recent.length();i++){org.json.JSONObject e=recent.optJSONObject(i);if(e==null)continue;String key=e.optString("book");if(!prefs.contains(key)||!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)||matan.containsKey(key)||resolveMatanHistory(e,matanEntries(key))<0)continue;keys.add(key);matan.put(key,e);times.put(key,e.optLong("time"));}
   Collections.sort(keys,(a,b)->Long.compare(times.get(b),times.get(a)));
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(10),dp(12),dp(10));
-  TextView title=text("Sejarah Bacaan",18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(4),dp(2),dp(4),dp(7));panel.addView(title);
+  LinearLayout historyHeader=new LinearLayout(this);historyHeader.setGravity(Gravity.CENTER_VERTICAL);panel.addView(historyHeader);
+  TextView title=text("Sejarah Bacaan",18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(4),dp(2),dp(4),dp(7));historyHeader.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView reportLink=new TextView(this);reportLink.setText("Laporan ›");reportLink.setTextSize(12);reportLink.setTextColor(0xff216e4e);reportLink.setGravity(Gravity.CENTER);reportLink.setPadding(dp(7),dp(6),dp(7),dp(6));reportLink.setBackground(floatingActionItem(false));historyHeader.addView(reportLink);applyTouchFeedback(reportLink);
   LinearLayout modes=new LinearLayout(this);panel.addView(modes);String[] names={"Semua","Nota","Maktabah"};TextView[] tabs=new TextView[3];final int[] mode={0};
   for(int i=0;i<3;i++){TextView t=new TextView(this);t.setText(names[i]);t.setTextSize(13);t.setGravity(Gravity.CENTER);t.setPadding(dp(4),dp(8),dp(4),dp(8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=i<2?dp(4):0;modes.addView(t,lp);tabs[i]=t;applyTouchFeedback(t);}
-  ScrollView historyScroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(560),Math.round(getResources().getDisplayMetrics().heightPixels*0.60f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};panel.addView(historyScroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);historyScroll.addView(rows,new ScrollView.LayoutParams(-1,-2));Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+  ScrollView historyScroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(560),Math.round(getResources().getDisplayMetrics().heightPixels*0.60f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};panel.addView(historyScroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);historyScroll.addView(rows,new ScrollView.LayoutParams(-1,-2));Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);reportLink.setOnClickListener(v->{dialog.dismiss();showStudyReport();});
   Runnable render=()->{
    for(int i=0;i<3;i++){tabs[i].setTextColor(mode[0]==i?0xff18583e:0xff566a70);tabs[i].setBackground(rounded(mode[0]==i?0xffe5f1e8:0xfffafcf9,0xffcbdcd2,7));}
    rows.removeAllViews();String previous="";int count=0;
@@ -2554,6 +2556,67 @@ public class MainActivity extends Activity {
    if(count==0){TextView empty=text("Belum ada sejarah bacaan.",14);rows.addView(empty);}historyScroll.scrollTo(0,0);
   };
   for(int i=0;i<3;i++){final int choice=i;tabs[i].setOnClickListener(v->{mode[0]=choice;render.run();});}render.run();sideShow(dialog);
+ }
+ TextView studyLabel(String value,int size,int color,boolean bold){
+  TextView label=new TextView(this);label.setText(value);label.setTextSize(size);label.setTextColor(color);if(bold)label.setTypeface(null,android.graphics.Typeface.BOLD);return label;
+ }
+ void studyProgress(LinearLayout parent,int[] counts){
+  LinearLayout line=new LinearLayout(this);line.setGravity(Gravity.CENTER_VERTICAL);parent.addView(line,new LinearLayout.LayoutParams(-1,-2));
+  final float fraction=counts[1]==0?0:Math.min(1f,(float)counts[0]/counts[1]);
+  View bar=new View(this){final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float radius=getHeight()/2f;paint.setColor(0xffe0e8e2);canvas.drawRoundRect(0,0,getWidth(),getHeight(),radius,radius,paint);if(fraction>0){paint.setColor(0xff40866a);canvas.drawRoundRect(0,0,getWidth()*fraction,getHeight(),radius,radius,paint);}}};
+  bar.setContentDescription("Kemajuan "+matanCompletionPercent(counts));line.addView(bar,new LinearLayout.LayoutParams(0,dp(5),1));TextView pct=studyLabel(matanCompletionPercent(counts),14,0xff216e4e,true);pct.setPadding(dp(8),0,0,0);line.addView(pct);
+ }
+ ScrollView studyScroll(){
+  return new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(560),Math.round(getResources().getDisplayMetrics().heightPixels*0.50f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
+ }
+ Dialog studyDialog(LinearLayout panel){
+  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);return dialog;
+ }
+ void studyBackHeader(LinearLayout panel,String title,Runnable back){
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);panel.addView(header);
+  TextView arrow=studyLabel("‹",24,0xff216e4e,true);arrow.setGravity(Gravity.CENTER);arrow.setContentDescription("Kembali");header.addView(arrow,new LinearLayout.LayoutParams(dp(32),dp(36)));applyTouchFeedback(arrow);arrow.setOnClickListener(v->back.run());
+  TextView name=studyLabel(title,18,0xff18583e,true);header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+ }
+ void showStudyReport(){
+  ArrayList<String> keys=new ArrayList<>();HashMap<String,int[]> results=new HashMap<>();int done=0,total=0;
+  for(Map.Entry<String,?> e:prefs.getAll().entrySet()){
+   String key=e.getKey();if(!(e.getValue() instanceof String)||!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false))continue;
+   int[] counts=matanReadingCompletion(key);keys.add(key);results.put(key,counts);done+=counts[0];total+=counts[1];
+  }
+  Collections.sort(keys,(a,b)->prefs.getString("title_"+a,"").compareToIgnoreCase(prefs.getString("title_"+b,"")));
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));Dialog dialog=studyDialog(panel);
+  studyBackHeader(panel,"Laporan Pengajian",()->{dialog.dismiss();showSmartReadingHistory();});
+  dialog.setOnKeyListener((d,k,event)->{if(k==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){dialog.dismiss();showSmartReadingHistory();return true;}return false;});
+  LinearLayout stats=new LinearLayout(this);stats.setPadding(0,dp(6),0,dp(6));panel.addView(stats);
+  String[] numbers={String.valueOf(keys.size()),String.valueOf(done),String.valueOf(total)};String[] titles={"Kitab","Selesai","Jumlah Matan"};
+  for(int i=0;i<3;i++){LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);cell.setGravity(Gravity.CENTER);cell.setPadding(dp(3),dp(6),dp(3),dp(6));cell.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=i<2?dp(4):0;stats.addView(cell,lp);TextView number=studyLabel(numbers[i],20,0xff216e4e,true);cell.addView(number);TextView caption=studyLabel(titles[i],10,0xff566a70,false);caption.setGravity(Gravity.CENTER);cell.addView(caption);}
+  TextView overall=studyLabel("Kemajuan keseluruhan",12,0xff566a70,false);panel.addView(overall);studyProgress(panel,new int[]{done,total});
+  TextView detail=studyLabel(done+" / "+total+" matan selesai dibaca",11,0xff566a70,false);detail.setPadding(0,dp(2),0,dp(6));panel.addView(detail);
+  ScrollView scroll=studyScroll();panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows);
+  for(String key:keys){int[] counts=results.get(key);LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(8),dp(7),dp(8),dp(7));card.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);rows.addView(card,lp);
+   LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);card.addView(heading);ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);heading.addView(icon,new LinearLayout.LayoutParams(dp(18),dp(18)));TextView label=studyLabel(prefs.getString("title_"+key,"Tanpa tajuk"),14,0xff18583e,true);label.setPadding(dp(6),0,0,dp(3));heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));studyProgress(card,counts);TextView sub=studyLabel(counts[0]+" / "+counts[1]+" matan selesai dibaca  ›",11,0xff566a70,false);card.addView(sub);applyTouchFeedback(card);card.setOnClickListener(v->{dialog.dismiss();showStudyBookReport(key);});
+  }
+  if(keys.isEmpty())rows.addView(studyLabel("Belum ada Kitab Interaktif.",13,0xff566a70,false));
+  sideShow(dialog);
+ }
+ void showStudyBookReport(String key){
+  if(!isMatanBook(key)||prefs.getBoolean("deleted_"+key,false)){showStudyReport();return;}
+  org.json.JSONArray entries=matanEntries(key);int[] counts=matanReadingCompletion(key);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));Dialog dialog=studyDialog(panel);
+  studyBackHeader(panel,prefs.getString("title_"+key,"Laporan Kitab"),()->{dialog.dismiss();showStudyReport();});
+  dialog.setOnKeyListener((d,k,event)->{if(k==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){dialog.dismiss();showStudyReport();return true;}return false;});
+  TextView summary=studyLabel(counts[0]+" / "+counts[1]+" matan selesai dibaca",12,0xff566a70,false);panel.addView(summary);studyProgress(panel,counts);
+  LinearLayout modes=new LinearLayout(this);modes.setPadding(0,dp(6),0,dp(6));panel.addView(modes);String[] titles={"Semua","Selesai","Belum Selesai"};TextView[] tabs=new TextView[3];final int[] selectedMode={0};
+  for(int i=0;i<3;i++){TextView tab=studyLabel(titles[i],12,0xff216e4e,false);tab.setGravity(Gravity.CENTER);tab.setPadding(dp(3),dp(7),dp(3),dp(7));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.rightMargin=i<2?dp(4):0;modes.addView(tab,lp);tabs[i]=tab;applyTouchFeedback(tab);}
+  ScrollView scroll=studyScroll();panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows);
+  Runnable render=()->{rows.removeAllViews();for(int i=0;i<3;i++){boolean active=selectedMode[0]==i;tabs[i].setSelected(active);tabs[i].setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);tabs[i].setBackground(rounded(active?0xffe5f1e8:0xfffafcf9,0xffcbdcd2,7));}
+   int shown=0;for(int i=0;i<entries.length();i++){org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean finished=item.optBoolean("reading_completed",false);if(selectedMode[0]==1&&!finished||selectedMode[0]==2&&finished)continue;shown++;final int position=i;
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(7),dp(7),dp(7));row.setMinimumHeight(dp(40));row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(3);rows.addView(row,lp);
+    TextView number=studyLabel(String.format(java.util.Locale.ROOT,"%02d",i+1),13,0xff216e4e,true);row.addView(number,new LinearLayout.LayoutParams(dp(32),-2));String label=item.optString("title").trim();TextView name=studyLabel(label.isEmpty()?"Matan "+(i+1):label,14,0xff25332b,false);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));TextView mark=new TextView(this);mark.setTextSize(13);mark.setGravity(Gravity.CENTER);styleMatanCompletion(mark,finished);mark.setContentDescription(finished?"Selesai dibaca":"Belum selesai");row.addView(mark,new LinearLayout.LayoutParams(dp(19),dp(19)));applyTouchFeedback(row);row.setOnClickListener(v->{dialog.dismiss();maktabah=true;showMatanBook(key,position);});
+   }
+   if(shown==0)rows.addView(studyLabel("Tiada matan dalam pilihan ini.",13,0xff566a70,false));scroll.scrollTo(0,0);
+  };
+  for(int i=0;i<3;i++){final int choice=i;tabs[i].setOnClickListener(v->{selectedMode[0]=choice;render.run();});}render.run();sideShow(dialog);
  }
  void dashboardMatanHistory(LinearLayout parent){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);card.setBackground(homeSectionGlow());
