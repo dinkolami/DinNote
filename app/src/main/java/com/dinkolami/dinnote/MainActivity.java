@@ -3074,23 +3074,6 @@ public class MainActivity extends Activity {
   root.addView(readingFrame,new LinearLayout.LayoutParams(-1,0,1));
   readingFrame.addView(pageRow,new FrameLayout.LayoutParams(-1,-1));
   if(!prefs.getBoolean("reader_clean_mode",false))addLectureModeBar(root,key,2,false);
-  // The divider belongs to the fixed reading frame, never to the changing page views.
-  if(spread){
-   FrameLayout fixedDivider=new FrameLayout(this);
-   fixedDivider.setClickable(false);
-   android.graphics.drawable.GradientDrawable line=new android.graphics.drawable.GradientDrawable(
-    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-    new int[]{0xffdce7e0,0xffa4bfb0,0xffcbdcd2,0xffa4bfb0,0xffdce7e0});
-   line.setCornerRadius(dp(1));
-   View centralLine=new View(this);centralLine.setBackground(line);
-   fixedDivider.addView(centralLine,new FrameLayout.LayoutParams(dp(1),-1,Gravity.CENTER));
-   android.widget.ImageView motif=new android.widget.ImageView(this);
-   motif.setImageResource(com.dinkolami.dinnote.R.drawable.reader_center_ornament);
-   motif.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-   fixedDivider.addView(motif,new FrameLayout.LayoutParams(dp(28),dp(64),Gravity.CENTER));
-   FrameLayout.LayoutParams dividerParams=new FrameLayout.LayoutParams(dp(24),-1,Gravity.CENTER_HORIZONTAL|Gravity.TOP);
-   readingFrame.addView(fixedDivider,dividerParams);
-  }
   // Minimal reader controls: bookmark and progress only; swipe changes pages.
   LinearLayout navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);
   navigation.setPadding(dp(8),dp(1),dp(8),dp(1));
@@ -5264,14 +5247,8 @@ public class MainActivity extends Activity {
      LinearLayout left=new LinearLayout(this);left.setOrientation(LinearLayout.VERTICAL);
      LinearLayout right=new LinearLayout(this);right.setOrientation(LinearLayout.VERTICAL);
      columns.addView(left,new LinearLayout.LayoutParams(0,-2,1));
-     android.widget.ImageView ornament=new android.widget.ImageView(this);
-     ornament.setImageResource(R.drawable.reader_center_ornament);
-     ornament.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-     FrameLayout lectureDivider=new FrameLayout(this);
-     View dividerLine=new View(this);dividerLine.setBackgroundColor(0xffd4e2da);
-     lectureDivider.addView(dividerLine,new FrameLayout.LayoutParams(dp(1),-1,Gravity.CENTER));
-     lectureDivider.addView(ornament,new FrameLayout.LayoutParams(dp(16),dp(40),Gravity.CENTER));
-     columns.addView(lectureDivider,new LinearLayout.LayoutParams(dp(24),-1));
+     // Keep the existing gutter width without a decorative divider.
+     columns.addView(new View(this),new LinearLayout.LayoutParams(dp(24),1));
      columns.addView(right,new LinearLayout.LayoutParams(0,-2,1));
      // Measure rendered blocks at column width, preserving rich spans and whole boxes.
      ArrayList<View> blocks=new ArrayList<>();
@@ -5368,7 +5345,7 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
     if(i==1)lp.leftMargin=dp(4);
     columns.addView(page,lp);
-    if(i==0){android.widget.ImageView islamicDivider=new android.widget.ImageView(this);islamicDivider.setImageResource(R.drawable.reader_center_ornament);islamicDivider.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);islamicDivider.setPadding(dp(1),dp(8),dp(1),dp(8));columns.addView(islamicDivider,new LinearLayout.LayoutParams(dp(24),-1));}
+    if(i==0)columns.addView(new View(this),new LinearLayout.LayoutParams(dp(24),1));
    }
    body.addView(columns);
   }
