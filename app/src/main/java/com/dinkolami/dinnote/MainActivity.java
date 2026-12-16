@@ -6295,7 +6295,20 @@ public class MainActivity extends Activity {
   ArrayList<String> destinations=new ArrayList<>();
   for(Map.Entry<String,?> entry:prefs.getAll().entrySet()){String key=entry.getKey();if(entry.getValue() instanceof String&&isMatanBook(key)&&prefs.getBoolean("matan_scroll_"+key,false)&&!prefs.getBoolean("deleted_"+key,false)&&!source.equals(key))destinations.add(key);}
   Collections.sort(destinations,(a,b)->prefs.getString("title_"+a,"").compareToIgnoreCase(prefs.getString("title_"+b,"")));
-  if(destinations.isEmpty()){new AlertDialog.Builder(this).setTitle("Salin ke Kitab Interaktif").setMessage("Belum ada Kitab Interaktif. Cipta kitab destinasi dahulu. Kitab asal kekal.").setPositiveButton("Tutup",null).show();return;}
+  new AlertDialog.Builder(this).setTitle("Salin ke Kitab Interaktif").setItems(new String[]{"Kitab Sedia Ada","Cipta Kitab Interaktif Baharu"},(dialog,choice)->{
+   if(choice==0){chooseExistingInteractiveBook(source,raw,copied,destinations);return;}
+   EditText name=new EditText(this);name.setSingleLine(true);name.setText(title);name.setSelectAllOnFocus(true);
+   AlertDialog naming=new AlertDialog.Builder(this).setTitle("Nama Kitab Interaktif Baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Seterusnya",null).create();
+   naming.setOnShowListener(v->naming.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+    String newTitle=name.getText().toString().trim();
+    if(newTitle.isEmpty()){name.setError("Masukkan nama kitab");return;}
+    naming.dismiss();chooseConvertedBookBoard(source,raw,newTitle,copied);
+   }));
+   naming.show();
+  }).setNegativeButton("Batal",null).show();
+ }
+ void chooseExistingInteractiveBook(String source,String raw,org.json.JSONArray copied,ArrayList<String> destinations){
+  if(destinations.isEmpty()){new AlertDialog.Builder(this).setTitle("Kitab Sedia Ada").setMessage("Belum ada Kitab Interaktif. Pilih Cipta Kitab Interaktif Baharu.").setPositiveButton("Kembali",(d,w)->showBookCopyToInteractive(source)).setNegativeButton("Batal",null).show();return;}
   String[] names=new String[destinations.size()];
   for(int i=0;i<names.length;i++){String key=destinations.get(i);names[i]=prefs.getString("title_"+key,"Tanpa tajuk")+" · "+prefs.getString("cat_"+key,"Tanpa kategori");}
   new AlertDialog.Builder(this).setTitle("Pilih Kitab Interaktif").setItems(names,(d,i)->{
