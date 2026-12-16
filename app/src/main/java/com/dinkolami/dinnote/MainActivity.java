@@ -6940,14 +6940,21 @@ public class MainActivity extends Activity {
     android.text.Spanned sp=(android.text.Spanned)text;
     int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
     if(a<0||start>=b||end<=a)return;
-    for(PagedLectureHeadingSpan heading:sp.getSpans(a,b,PagedLectureHeadingSpan.class))
-     if(heading.useDiamond(paint))return;
+
    }
    android.graphics.Paint rule=new android.graphics.Paint(paint);
    rule.setAntiAlias(true);rule.setColor(0xff9bbda9);rule.setStyle(android.graphics.Paint.Style.STROKE);
    rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
    android.graphics.Paint heading=new android.graphics.Paint(paint);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
    float center=baseline+(heading.ascent()+heading.descent())/2f;
+   if(text instanceof android.text.Spanned){
+    android.text.Spanned sp=(android.text.Spanned)text;
+    for(PagedLectureHeadingSpan span:sp.getSpans(start,end,PagedLectureHeadingSpan.class)){
+     android.text.StaticLayout layout=span.titleLayout(paint);
+     center=baseline-layout.getLineBaseline(0)+layout.getHeight()/2f;
+     break;
+    }
+   }
    float halfStep=getResources().getDisplayMetrics().density*0.5f;
    canvas.drawLine(left,center-halfStep,right,center-halfStep,rule);
    rule.setColor(0xCCFFFFFF);
@@ -6959,49 +6966,28 @@ public class MainActivity extends Activity {
   PagedLectureHeadingSpan(String title){this.title=title;}
   PagedLectureHeadingSpan(String title,int width){this.title=title;maxWidth=width;}
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
-  // Switch on measured text width rather than character count, including Arabic shaping.
-  boolean useDiamond(android.graphics.Paint p){
-   return maxWidth!=Integer.MAX_VALUE&&android.text.Layout.getDesiredWidth(title,new android.text.TextPaint(headingPaint(p)))>Math.max(dp(12),maxWidth-dp(18));
-  }
   android.text.StaticLayout titleLayout(android.graphics.Paint p){
    android.text.TextPaint q=new android.text.TextPaint(headingPaint(p));q.setColor(0xff216e4e);q.setTextAlign(android.graphics.Paint.Align.LEFT);
    int limit=Math.max(dp(12),maxWidth-dp(18));
    float desired=android.text.Layout.getDesiredWidth(title,q);
-   int width=useDiamond(p)?limit:Math.max(1,Math.min(limit,(int)Math.ceil(desired)+1));
+   int width=Math.max(1,Math.min(limit,(int)Math.ceil(desired)+1));
    return android.text.StaticLayout.Builder.obtain(title,0,title.length(),q,width)
     .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR)
     .setIncludePad(false).setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE).build();
   }
   @Override public int getSize(android.graphics.Paint p,CharSequence t,int a,int b,android.graphics.Paint.FontMetricsInt fm){
    android.text.StaticLayout l=titleLayout(p);int baseline=l.getLineBaseline(0);
-   int pad=dp(useDiamond(p)?12:2);
+   int pad=dp(2);
    if(fm!=null){fm.ascent=-baseline-pad;fm.descent=l.getHeight()-baseline+pad;fm.top=fm.ascent;fm.bottom=fm.descent;}
    return l.getWidth()+dp(18);
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
-   if(useDiamond(p)){
-    float left=x+dp(9),rightEdge=left+l.getWidth(),center=(left+rightEdge)/2f;
-    float titleTop=y-l.getLineBaseline(0);
-    drawDiamondRule(c,left,rightEdge,center,titleTop-dp(6));
-    c.save();c.translate(left,titleTop);l.draw(c);c.restore();
-    drawDiamondRule(c,left,rightEdge,center,titleTop+l.getHeight()+dp(6));
-    return;
-   }
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
    frame.setColor(0xffeaf3ed);frame.setCornerRadius(dp(6));
    frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);
    frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));frame.draw(c);
    c.save();c.translate(x+dp(9),y-l.getLineBaseline(0));l.draw(c);c.restore();
-  }
-  void drawDiamondRule(android.graphics.Canvas c,float left,float right,float center,float y){
-   android.graphics.Paint rule=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-   rule.setColor(0xffb9a16a);rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
-   float radius=dp(3),gap=dp(9);
-   if(center-gap>left)c.drawLine(left,y,center-gap,y,rule);
-   if(center+gap<right)c.drawLine(center+gap,y,right,y,rule);
-   android.graphics.Path diamond=new android.graphics.Path();diamond.moveTo(center,y-radius);diamond.lineTo(center+radius,y);diamond.lineTo(center,y+radius);diamond.lineTo(center-radius,y);diamond.close();
-   rule.setColor(0xff216e4e);rule.setStyle(android.graphics.Paint.Style.STROKE);c.drawPath(diamond,rule);
   }
  }
  void applyReadingSectionFrame(android.text.Spannable out,int start,int end){
