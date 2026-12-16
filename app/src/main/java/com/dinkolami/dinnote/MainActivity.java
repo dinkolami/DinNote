@@ -3725,42 +3725,86 @@ public class MainActivity extends Activity {
    .setView(scroll).setNegativeButton("Tutup",null).create();
   popup[0].show();
  }
+ String smartIndexLabel(String value){
+  return plainDisplayTitle(value).replaceAll("\\p{Cf}","").replaceFirst("^@#\\s*","").replaceFirst("^#+\\s*","").trim();
+ }
+ String smartIndexCompare(String value){
+  return smartIndexLabel(value).replaceAll("\\s+"," ").toLowerCase(java.util.Locale.ROOT);
+ }
+ boolean smartIndexHeading(String raw){
+  String line=raw.trim();
+  return line.startsWith("\u2063")||line.matches("^(?:<b>)?##(?!#).+")
+   ||line.matches("^@#\\s+.+")||lectureHeadingPattern().matcher(line).matches()
+   ||smartIndexCompare(line).matches("^(bab|fasal|chapter|section|juz|باب|فصل|جزء)(\\s+.*)?");
+ }
  void showAutomaticContents(String key){
   String[] codes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR","SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN","DOA"};
   String[] names={"Matan","Syarahan","Dalil","Terjemahan","Khulasah","Pengajaran & Iktibar","Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran","Do'a"};
-  java.util.ArrayList<String> labels=new java.util.ArrayList<>(),terms=new java.util.ArrayList<>();
+  ArrayList<String> labels=new ArrayList<>(),terms=new ArrayList<>();
+  ArrayList<Boolean> markers=new ArrayList<>();
+  ArrayList<Integer> occurrences=new ArrayList<>();
   java.util.HashMap<String,Integer> counts=new java.util.HashMap<>();
-  for(String raw:prefs.getString(key,"").split("\\n")){
-   String line=raw.trim();
-   for(int i=0;i<codes.length;i++)if(line.equals("---"+codes[i]+"---")){
-    int n=counts.containsKey(line)?counts.get(line)+1:1;counts.put(line,n);
-    labels.add(names[i]+(n>1?" ("+n+")":""));terms.add(line);break;
+  for(String raw:selectedReadingText(key).split("\\r?\\n")){
+   String line=raw.trim(),label=null,term=null;boolean marker=false;
+   for(int i=0;i<codes.length;i++)if(line.equals("---"+codes[i]+"---")){label=names[i];term=line;marker=true;break;}
+   if(label==null&&smartIndexHeading(line)){label=smartIndexLabel(line);term=label;}
+   if(label==null||label.isEmpty())continue;
+   String identity=(marker?"section:":"heading:")+smartIndexCompare(term);
+   int n=counts.containsKey(identity)?counts.get(identity):0;counts.put(identity,n+1);
+   labels.add(label+(n>0?" ("+(n+1)+")":""));terms.add(term);markers.add(marker);occurrences.add(n);
+  }
+  if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Indeks Pintar").setMessage("Belum ada tajuk. Gunakan ## Tajuk, Bab, Fasal atau label bahagian.").setPositiveButton("Tutup",null).show();return;}
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(4),dp(12),dp(6));
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik");panel.addView(search,new LinearLayout.LayoutParams(-1,-2));
+  TextView summary=text("",12);summary.setTextColor(0xff566a70);panel.addView(summary);
+  ListView list=new ListView(this);list.setDividerHeight(dp(1));
+  panel.addView(list,new LinearLayout.LayoutParams(-1,dp(340)));
+  ArrayList<Integer> visible=new ArrayList<>();
+  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<String>());
+  list.setAdapter(adapter);
+  Runnable filter=()->{
+   String query=smartIndexCompare(search.getText().toString());
+   visible.clear();adapter.setNotifyOnChange(false);adapter.clear();
+   for(int i=0;i<labels.size();i++)if(smartIndexCompare(labels.get(i)).contains(query)){visible.add(i);adapter.add(String.format(java.util.Locale.ROOT,"%02d  %s",i+1,labels.get(i)));}
+   adapter.notifyDataSetChanged();summary.setText(visible.size()+" / "+labels.size()+" tajuk dan bahagian");
+  };
+  search.addTextChangedListener(new TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int st,int count,int after){}
+   public void onTextChanged(CharSequence s,int st,int before,int count){filter.run();}
+   public void afterTextChanged(Editable e){}
+  });
+  filter.run();
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Indeks Pintar").setView(panel).setNegativeButton("Tutup",null).create();
+  list.setOnItemClickListener((parent,v,pos,id)->{
+   if(pos<0||pos>=visible.size())return;
+   int which=visible.get(pos);dialog.dismiss();
+   if(readerScroll==null){Toast.makeText(this,"Gunakan mod bacaan skrol",Toast.LENGTH_SHORT).show();return;}
+   final ScrollView scroll=readerScroll;String term=terms.get(which);int wanted=occurrences.get(which);
+   scroll.post(()->{
+    if(readerScroll!=scroll||!key.equals(selected))return;
+    boolean found=markers.get(which)?jumpToContents(scroll,scroll,term,wanted,new int[]{0}):jumpSmartIndexHeading(scroll,scroll,smartIndexCompare(term),wanted,new int[]{0});
+    if(!found)Toast.makeText(this,"Tajuk tidak ditemui dalam paparan ini",Toast.LENGTH_SHORT).show();
+   });
+  });
+  dialog.show();
+  if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+  panel.setFocusableInTouchMode(true);panel.requestFocus();
+ }
+ boolean jumpSmartIndexHeading(ScrollView scroll,View node,String term,int wanted,int[] seen){
+  if(node.getVisibility()!=View.VISIBLE)return false;
+  if(node instanceof TextView&&!(node instanceof EditText)){
+   TextView tv=(TextView)node;String raw=tv.getText().toString();int offset=0;
+   for(String line:raw.split("\\n",-1)){
+    if(smartIndexCompare(line).equals(term)&&seen[0]++==wanted&&tv.getLayout()!=null){
+     int y=tv.getTotalPaddingTop()+tv.getLayout().getLineTop(tv.getLayout().getLineForOffset(offset));
+     android.graphics.Rect rect=new android.graphics.Rect(0,y,1,y+1);
+     scroll.offsetDescendantRectToMyCoords(tv,rect);scroll.smoothScrollTo(0,Math.max(0,rect.top-dp(16)));return true;
+    }
+    offset+=line.length()+1;
    }
   }
-  if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Isi Kandungan").setMessage("Belum ada label bahagian dalam posting ini.").setPositiveButton("Tutup",null).show();return;}
-  ScrollView list=new ScrollView(this);
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(4),dp(12),dp(6));list.addView(panel);
-  int[] colors={0xff386b55,0xff42698b,0xff92732f,0xff795a90,0xff976b42,0xffa2556c,0xff386b55,0xff42698b,0xff92732f,0xff795a90,0xff386b55,0xff347d75};
-  final AlertDialog[] dialog=new AlertDialog[1];
-  for(int j=0;j<labels.size();j++){
-   final int which=j;int color=0xff386b55;
-   for(int k=0;k<codes.length;k++)if(terms.get(j).equals("---"+codes[k]+"---")){color=colors[k];break;}
-   int bg=android.graphics.Color.rgb((android.graphics.Color.red(color)+255*9)/10,(android.graphics.Color.green(color)+255*9)/10,(android.graphics.Color.blue(color)+255*9)/10);
-   int edge=android.graphics.Color.rgb((android.graphics.Color.red(color)+255*2)/3,(android.graphics.Color.green(color)+255*2)/3,(android.graphics.Color.blue(color)+255*2)/3);
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(7),dp(10),dp(7));row.setBackground(rounded(bg,edge,10));
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);panel.addView(row,lp);
-   TextView icon=text("◎",16);icon.setTextColor(color);row.addView(icon,new LinearLayout.LayoutParams(dp(28),-2));
-   TextView label=text(labels.get(j),14);label.setTextColor(color);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   TextView arrow=text("›",20);arrow.setTextColor(color);row.addView(arrow);
-   applyTouchFeedback(row);row.setOnClickListener(v->{dialog[0].dismiss();
-   String term=terms.get(which);int occurrence=0;for(int i=0;i<which;i++)if(terms.get(i).equals(term))occurrence++;
-   final int wanted=occurrence;
-   if(readerScroll==null){Toast.makeText(this,"Gunakan mod bacaan skrol",Toast.LENGTH_SHORT).show();return;}
-   final ScrollView scroll=readerScroll;
-   scroll.post(()->{if(!jumpToContents(scroll,scroll,term,wanted,new int[]{0}))Toast.makeText(this,"Bahagian tidak ditemui dalam paparan ini",Toast.LENGTH_SHORT).show();});
-   });
-  }
-  dialog[0]=new AlertDialog.Builder(this).setTitle("Isi Kandungan").setView(list).setNegativeButton("Tutup",null).create();dialog[0].show();
+  if(node instanceof ViewGroup){ViewGroup group=(ViewGroup)node;for(int i=0;i<group.getChildCount();i++)if(jumpSmartIndexHeading(scroll,group.getChildAt(i),term,wanted,seen))return true;}
+  return false;
  }
  boolean jumpToContents(ScrollView scroll,View node,String term,int wanted,int[] seen){
   if(node instanceof TextView){
@@ -4501,7 +4545,7 @@ public class MainActivity extends Activity {
   int contentsIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[contentsIndex+1]=labels[contentsIndex];icons[contentsIndex+1]=icons[contentsIndex];descriptions[contentsIndex+1]=descriptions[contentsIndex];
-  labels[contentsIndex]="Isi Kandungan";icons[contentsIndex]="☷";descriptions[contentsIndex]="Lompat ke label bahagian dalam posting";
+  labels[contentsIndex]="Indeks Pintar";icons[contentsIndex]="☷";descriptions[contentsIndex]="Cari dan lompat ke tajuk atau bahagian";
   final int restartIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[restartIndex+1]=labels[restartIndex];icons[restartIndex+1]=icons[restartIndex];descriptions[restartIndex+1]=descriptions[restartIndex];
