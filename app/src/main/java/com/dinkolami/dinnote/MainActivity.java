@@ -2842,6 +2842,20 @@ public class MainActivity extends Activity {
  android.view.ScaleGestureDetector lectureScale;
  View lectureHighlighted;
  int readerBuiltWidthPx=0;
+ static final int READER_TWO_COLUMN_MIN_DP=500;
+ static boolean readerColumnsFit(int widthDp){return widthDp>=READER_TWO_COLUMN_MIN_DP;}
+ boolean useReaderTwoColumns(int widthDp){return readerColumnsFit(widthDp)&&prefs.getBoolean("reader_two_columns",true);}
+ void chooseReaderColumns(String key){
+  int current=!prefs.contains("reader_two_columns")?0:prefs.getBoolean("reader_two_columns",true)?2:1;
+  new AlertDialog.Builder(this).setTitle("Susunan Bacaan")
+   .setSingleChoiceItems(new String[]{"Automatik — ikut lebar skrin","Satu Kolum","Dua Kolum — jika ruang mencukupi"},current,(d,choice)->{
+    if(!key.equals(selected)){d.dismiss();return;}
+    saveReaderPosition(key);
+    android.content.SharedPreferences.Editor settings=prefs.edit();
+    if(choice==0)settings.remove("reader_two_columns");else settings.putBoolean("reader_two_columns",choice==2);
+    settings.apply();d.dismiss();read(key);
+   }).setNegativeButton("Batal",null).show();
+ }
  void enableLectureZoom(String key){
   final View activeRoot=root;
   lectureScale=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
@@ -3041,8 +3055,8 @@ public class MainActivity extends Activity {
     source.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),start,end,33);
    }
   }
-  final int availableWidthDp=Math.round(readerBuiltWidthPx/getResources().getDisplayMetrics().density);
-  final boolean spread=availableWidthDp>=500&&prefs.getBoolean("reader_two_columns",true);
+  final int availableWidthDp=readerBuiltWidthPx>0?Math.round(readerBuiltWidthPx/getResources().getDisplayMetrics().density):getResources().getConfiguration().screenWidthDp;
+  final boolean spread=useReaderTwoColumns(availableWidthDp);
   final int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   final int fontSize=new int[]{14,16,18,22}[fontLevel];
   final int paper=lecturePaper();
@@ -4431,7 +4445,7 @@ public class MainActivity extends Activity {
  void showReaderActions(String key,boolean compact){
   boolean book=key.startsWith("m_");
   String noun=book?"kitab":"nota";
-  String[] labels=compact?new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Mod swipe halaman","Tukar satu / dua kolum","Padam"}:new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Padam"};
+  String[] labels=compact?new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Mod swipe halaman","Susunan Bacaan","Padam"}:new String[]{"Edit","Semat / Buka sematan","Duplikasi","Cari dalam teks","Salin semua teks","Padam"};
   String[] icons=compact?new String[]{"✎","♧","▢","⌕","▤","⇆","▥","⌫"}:new String[]{"✎","♧","▢","⌕","▤","⌫"};
   String[] descriptions=compact?new String[]{"Sunting kandungan","Kekalkan di bahagian atas","Buat salinan "+noun,"Cari perkataan","Salin kandungan semua kotak tanpa tajuk hiasan","Ubah cara menukar halaman","Pilih susunan bacaan","Padam "+noun+" ini"}:new String[]{"Sunting kandungan","Kekalkan di bahagian atas","Buat salinan "+noun,"Cari perkataan","Salin kandungan semua kotak tanpa tajuk hiasan","Padam "+noun+" ini"};
   if(book){
@@ -4579,7 +4593,7 @@ public class MainActivity extends Activity {
     else if(option==3)searchInsideReader(key);
     else if(option==4)copyReaderWithReference(key);
     else if(compact&&option==5){boolean next=!prefs.getBoolean("reader_swipe_mode",false);prefs.edit().putBoolean("reader_swipe_mode",next).apply();read(key);}
-    else if(compact&&option==6){boolean now=prefs.getBoolean("reader_two_columns",true);prefs.edit().putBoolean("reader_two_columns",!now).apply();read(key);}
+    else if(compact&&option==6){chooseReaderColumns(key);}
     else if(book&&option==(compact?7:5))showBookMarginNote(key);
     else if(book&&option==(compact?8:6))showBookIndex(key);
     else if(book&&option==(compact?9:7)){
@@ -4975,7 +4989,7 @@ public class MainActivity extends Activity {
    }else getWindow().getDecorView().setSystemUiVisibility(5894);
   }else restartScreenTimer();
   if(!cleanReading){
-  if(availableReaderWidthDp<500||!prefs.getBoolean("reader_swipe_mode",false)){
+  if(!readerColumnsFit(availableReaderWidthDp)||!prefs.getBoolean("reader_swipe_mode",false)){
    final Button[] autoButton={null};
    final boolean[] autoRunning={false};
    final float[] remainder={0f};
@@ -5021,12 +5035,12 @@ public class MainActivity extends Activity {
   Button readerFont=action("Aa",bar,()->showReaderSettings(key));readerFont.setContentDescription("Ubah saiz tulisan Nota dan Maktabah");
   Button bgShortcut=action("◉",bar,()->choosePostingBackground(key));bgShortcut.setTextSize(21);bgShortcut.setContentDescription("Pilihan warna background");
   Button bookmarkButton=action("♧",bar,()->showNamedStops(key));bookmarkButton.setContentDescription("Penanda bacaan");Button readerEdit=action("✎",bar,()->{});readerEdit.setOnClickListener(v->{if(!readerEdit.isEnabled())return;readerEdit.setEnabled(false);readerEdit.setText("…");readerEdit.setContentDescription("Sedang membuka editor");readerEdit.postDelayed(()->{if(!readerEdit.isAttachedToWindow())return;try{edit(key);}finally{readerEdit.setEnabled(true);readerEdit.setText("✎");}},100);});readerEdit.setContentDescription(key.startsWith("m_")?"Sunting kandungan kitab":"Sunting kandungan nota");
-  boolean compactReaderToolbar=availableReaderWidthDp<500;
+  boolean compactReaderToolbar=!readerColumnsFit(availableReaderWidthDp);
   if(compactReaderToolbar){bookmarkButton.setText("⋮");bookmarkButton.setContentDescription("Menu tindakan Nota dan Maktabah, termasuk Salin Semua Teks");bookmarkButton.setOnClickListener(v->showReaderActions(key,true));bookmarkButton.setOnLongClickListener(v->{showNamedStops(key);return true;});}
 
   if(!compactReaderToolbar){
   Button swipeMode=action(prefs.getBoolean("reader_swipe_mode",false)?"⇆ ✓":"⇆",bar,()->{boolean next=!prefs.getBoolean("reader_swipe_mode",false);prefs.edit().putBoolean("reader_swipe_mode",next).apply();read(key);});swipeMode.setContentDescription("Mod swipe halaman untuk skrin terbuka; ulang baris akhir halaman sebelumnya");
-  if(availableReaderWidthDp>=500){
+  if(readerColumnsFit(availableReaderWidthDp)){
    Button verticalScroll=action(prefs.getBoolean("reader_swipe_mode",false)?"↕":"↕ ✓",bar,()->{
     prefs.edit().putBoolean("reader_swipe_mode",false).apply();
     read(key);
@@ -5036,12 +5050,12 @@ public class MainActivity extends Activity {
   }
   }
   if(!compactReaderToolbar){
-  Button layoutButton=action("▥",bar,()->{boolean now=prefs.getBoolean("reader_two_columns",availableReaderWidthDp>=600);prefs.edit().putBoolean("reader_two_columns",!now).apply();read(key);});layoutButton.setContentDescription("Tukar paparan satu atau dua kolum");layoutButton.setTextColor(0xff216e4e); Button readerOptions=action("⋮",bar,()->showReaderActions(key,compactReaderToolbar));readerOptions.setContentDescription(key.startsWith("m_")?"Menu tindakan kitab":"Menu tindakan nota");
+  Button layoutButton=action("▥",bar,()->chooseReaderColumns(key));layoutButton.setContentDescription("Susunan Bacaan: Automatik, Satu Kolum atau Dua Kolum");layoutButton.setTextColor(0xff216e4e); Button readerOptions=action("⋮",bar,()->showReaderActions(key,compactReaderToolbar));readerOptions.setContentDescription(key.startsWith("m_")?"Menu tindakan kitab":"Menu tindakan nota");
   }
   }
   if(isLectureTemplate(selectedReadingText(key))&&prefs.getInt("lecture_view_"+key,0)==3){prefs.edit().putInt("lecture_view_"+key,0).apply();}
   // Page-by-page reader for long Nota and Maktabah content.
-  if(selectedReadingText(key).length()>=100 && availableReaderWidthDp>=500 && prefs.getBoolean("reader_swipe_mode",false) && (!isLectureTemplate(selectedReadingText(key)) || prefs.getInt("lecture_view_"+key,0)==2)){ // Optional unfolded swipe reader.
+  if(selectedReadingText(key).length()>=100 && readerColumnsFit(availableReaderWidthDp) && prefs.getBoolean("reader_swipe_mode",false) && (!isLectureTemplate(selectedReadingText(key)) || prefs.getInt("lecture_view_"+key,0)==2)){ // Optional unfolded swipe reader.
    try{showPagedReader(key);return;}
    catch(RuntimeException problem){
     android.util.Log.e("DinNote","Paged reader failed; using safe scrolling",problem);
@@ -5146,7 +5160,7 @@ public class MainActivity extends Activity {
    }
    body.addView(bilingual);
   }
-  boolean twoColumnReading=availableReaderWidthDp>=500&&prefs.getBoolean("reader_two_columns",true)&&fullReadingText.length()>=100;
+  boolean twoColumnReading=useReaderTwoColumns(availableReaderWidthDp)&&fullReadingText.length()>=100;
   if(isLectureTemplate(fullReadingText)&&!bilingualReading){
    int lectureStart=body.getChildCount();
    renderLectureTemplate(body,fullReadingText,readingSizes[fontLevel],key);
