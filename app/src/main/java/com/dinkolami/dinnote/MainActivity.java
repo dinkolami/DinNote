@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   // Keep Android's real clock, battery and network status bar visible.
   getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
   getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-  getWindow().setStatusBarColor(0xfff6f8fa);
+  getWindow().setStatusBarColor(0xffe6f2e9);
   if(android.os.Build.VERSION.SDK_INT>=30){
    android.view.WindowInsetsController controller=getWindow().getInsetsController();
    if(controller!=null){
@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
   }else{
    getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
   }
-  getWindow().setNavigationBarColor(0xfffafaf7);
+  getWindow().setNavigationBarColor(0xfffff5e2);
   if(android.os.Build.VERSION.SDK_INT>=30){
    getWindow().setDecorFitsSystemWindows(false);
   }
@@ -890,7 +890,7 @@ public class MainActivity extends Activity {
  LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);card.addView(detail);String explanation=scrollMatanValue(item,true);if(!explanation.trim().isEmpty()){detail.setPadding(0,dp(6),0,0);renderSideSections(detail,key,pos,true,explanation,scrollMatanKey(key,pos,true));compactScrollMatanEdges(detail);}boolean expanded=sideBookExpanded.contains(pos);detail.setVisibility(expanded?View.VISIBLE:View.GONE);toggle.setSelected(expanded);toggle.setContentDescription(expanded?"Tutup huraian":"Buka huraian");interactiveExpand.put(pos,()->{if(detail.getVisibility()!=View.VISIBLE)toggle.performClick();});toggle.setOnClickListener(v->{boolean open=detail.getVisibility()!=View.VISIBLE;if(open)sideBookExpanded.add(pos);else sideBookExpanded.remove(pos);detail.setVisibility(open?View.VISIBLE:View.GONE);toggle.setSelected(open);toggle.invalidate();toggle.setContentDescription(open?"Tutup huraian":"Buka huraian");});
  }
  final int[] visible={opened};scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(cards.isEmpty())return;int pos=0;for(int n=0;n<cards.size();n++){if(matanScrollTop(cards.get(n),list)>y+dp(12))break;pos=n;}if(pos!=visible[0]){visible[0]=pos;prefs.edit().putInt("matan_last_"+key,pos).apply();recordMatanRead(key,pos,entries.optJSONObject(pos),0);}});
- final boolean[] reopened={false},sourceOpened={false};final int[] cols={0};list.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int c=r-l>=dp(440)?2:1;if(c==cols[0])return;cols[0]=c;list.post(()->{if(!list.isAttachedToWindow())return;for(View card:cards){if(card.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)card.getParent()).removeView(card);}list.removeAllViews();LinearLayout row=null;for(int i=0;i<cards.size();i++){View card=cards.get(i);if(c==1){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);list.addView(card,lp);}else{if(i%2==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);list.addView(row);}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),dp(8));row.addView(card,lp);if(i==cards.size()-1&&i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));}}if(returnCross!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll)return;if(returnCross.width>0&&Math.abs(scroll.getWidth()-returnCross.width)<dp(16))scroll.scrollTo(0,returnCross.y);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));}});list.requestLayout();}else if(reopen!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;if(restoreWidth>0&&Math.abs(scroll.getWidth()-restoreWidth)<dp(16))scroll.scrollTo(0,restoreY);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));scroll.post(()->{if(scroll.isAttachedToWindow()&&sideBookScroll==scroll&&editor==null&&sideRecord(reopen)!=null)sideRead(reopen,()->refreshSideBookIndicators(key));});}});list.requestLayout();}else if(sourceJump!=null&&!sourceOpened[0]){sourceOpened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;InteractiveIndexEntry target=sideScopeIndexTargets.get(index+"|"+sourceJump.scope);if(target==null){for(InteractiveIndexEntry e:interactiveIndex)if(e.block==index&&!e.heading){target=e;break;}if(!sourceJump.scope.isEmpty())Toast.makeText(MainActivity.this,"Subtopik diarkibkan atau tidak dijumpai. Matan asal dibuka.",Toast.LENGTH_SHORT).show();}if(target!=null)jumpInteractiveIndex(key,target);}});list.requestLayout();}else if(index>0&&index<cards.size())scroll.post(()->scroll.scrollTo(0,matanScrollTop(cards.get(index),list)));org.json.JSONObject pending=takePendingStop(key);if(pending!=null)jumpScrollStop(key,scroll,true,pending);});});
+ final boolean[] reopened={false},sourceOpened={false};final int[] cols={0};list.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int c=r-l>=dp(440)?2:1;if(c==cols[0])return;cols[0]=c;list.post(()->{if(!list.isAttachedToWindow())return;for(View card:cards){if(card.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)card.getParent()).removeView(card);}list.removeAllViews();LinearLayout row=null;for(int i=0;i<cards.size();i++){View card=cards.get(i);if(c==1){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(5);list.addView(card,lp);}else{if(i%2==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);list.addView(row);}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),dp(5));row.addView(card,lp);if(i==cards.size()-1&&i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));}}if(returnCross!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll)return;if(returnCross.width>0&&Math.abs(scroll.getWidth()-returnCross.width)<dp(16))scroll.scrollTo(0,returnCross.y);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));}});list.requestLayout();}else if(reopen!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;if(restoreWidth>0&&Math.abs(scroll.getWidth()-restoreWidth)<dp(16))scroll.scrollTo(0,restoreY);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));scroll.post(()->{if(scroll.isAttachedToWindow()&&sideBookScroll==scroll&&editor==null&&sideRecord(reopen)!=null)sideRead(reopen,()->refreshSideBookIndicators(key));});}});list.requestLayout();}else if(sourceJump!=null&&!sourceOpened[0]){sourceOpened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;InteractiveIndexEntry target=sideScopeIndexTargets.get(index+"|"+sourceJump.scope);if(target==null){for(InteractiveIndexEntry e:interactiveIndex)if(e.block==index&&!e.heading){target=e;break;}if(!sourceJump.scope.isEmpty())Toast.makeText(MainActivity.this,"Subtopik diarkibkan atau tidak dijumpai. Matan asal dibuka.",Toast.LENGTH_SHORT).show();}if(target!=null)jumpInteractiveIndex(key,target);}});list.requestLayout();}else if(index>0&&index<cards.size())scroll.post(()->scroll.scrollTo(0,matanScrollTop(cards.get(index),list)));org.json.JSONObject pending=takePendingStop(key);if(pending!=null)jumpScrollStop(key,scroll,true,pending);});});
  }
  
  String myNoteLocalText(String key){if(sideEditors.containsKey(key)){org.json.JSONObject n=sideRecord(sideEditors.get(key));return n==null?null:n.optString("text");}if(scrollMatanBooks.containsKey(key))return scrollMatanValue(matanEntries(scrollMatanBooks.get(key)).optJSONObject(scrollMatanPositions.get(key)),scrollMatanDetails.get(key));String id=myNoteEditGroups.get(key);Integer pos=myNoteEditPositions.get(key);if(id==null||pos==null)return null;org.json.JSONObject item=collectionItems(id).optJSONObject(pos);return item==null?null:item.optString("text");}
@@ -1813,20 +1813,26 @@ public class MainActivity extends Activity {
   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  class LivingGradient extends android.graphics.drawable.Drawable {
+  final boolean mosque;
+  LivingGradient(){this(true);}
+  LivingGradient(boolean mosque){this.mosque=mosque;}
+  final Runnable tick=()->invalidateSelf();
   float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(0xfff7f8f4);} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();float w=b.width(),h=b.height();if(w<=0||h<=0)return;
    canvas.drawRect(b,basePaint);
    // V2: visible, slow-moving emerald and gold orbs; content remains above the background.
    float radius=Math.max(w*0.82f,h*0.48f);
-   float theta=phase*(float)Math.PI*2f;
+   float theta=(android.os.SystemClock.uptimeMillis()%15000L)/15000f*(float)Math.PI*2f;
    float x=w*(0.45f+0.48f*(float)Math.sin(theta));
    float y=h*(0.28f+0.24f*(float)Math.cos(theta));
    paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,new int[]{0xd973cba2,0x7875cda9,0x2275cda9,0x0075cda9},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
    float goldX=w*(0.55f-0.45f*(float)Math.sin(theta));
    float goldY=h*(0.64f+0.24f*(float)Math.cos(theta));
    paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,new int[]{0xd9ffe59a,0x78fff2c8,0x00fff2c8},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
-   // Static, subtle mosque silhouette in the shared lower background.
+   if(isVisible()&&getCallback()!=null){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+80L);}
+   if(!mosque)return;
+   // Static, subtle mosque silhouette on the home background.
    canvas.save();canvas.translate(w*0.72f,h*0.99f);float u=Math.min(w,h)*0.12f;paint.setColor(0x23619b80);canvas.drawRect(-u,-u*0.55f,u,0,paint);android.graphics.Path dome=new android.graphics.Path();dome.moveTo(-u,-u*0.55f);dome.cubicTo(-u,-u*1.12f,-u*0.32f,-u*1.12f,0,-u*1.45f);dome.cubicTo(u*0.32f,-u*1.12f,u,-u*1.12f,u,-u*0.55f);dome.close();canvas.drawPath(dome,paint);for(int side:new int[]{-1,1}){float cx=side*u*1.45f;canvas.drawRect(cx-u*0.12f,-u*1.4f,cx+u*0.12f,0,paint);android.graphics.Path tip=new android.graphics.Path();tip.moveTo(cx-u*0.17f,-u*1.4f);tip.lineTo(cx,-u*1.75f);tip.lineTo(cx+u*0.17f,-u*1.4f);tip.close();canvas.drawPath(tip,paint);}canvas.restore();
   }
   @Override public void setAlpha(int alpha){} @Override public void setColorFilter(android.graphics.ColorFilter filter){} @Override public int getOpacity(){return android.graphics.PixelFormat.OPAQUE;}
@@ -1902,7 +1908,7 @@ public class MainActivity extends Activity {
   dashboardHost.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);
   page.setPadding(dp(splitHome?2:6),0,dp(6),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");
-  android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
+  // The shared drawable schedules its own animation while attached.
   // Use the actual measured dashboard height. Avoid scaleY, synthetic spacer
   // and fixed-height wrapper: all three created a scrollable empty tail.
   scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
@@ -3138,10 +3144,9 @@ public class MainActivity extends Activity {
   lectureHighlighted=paragraph;paragraph.setBackgroundColor(lectureDark()?0xff365746:0xffe3f2e7);
  }
 
- // Shared quiet pearl shade for secondary screens; home retains its animated aura.
- android.graphics.drawable.GradientDrawable pageShade(){
-  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9});
- }
+ // Shared moving pearl, emerald and gold shade; absolute phase survives navigation.
+ android.graphics.drawable.Drawable pageShade(){return new LivingGradient(false);}
+
  class PageGlowDrawable extends android.graphics.drawable.GradientDrawable {
   final int radius;final android.graphics.Paint glow=new android.graphics.Paint(3);
   final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
@@ -10539,7 +10544,7 @@ public class MainActivity extends Activity {
   }
   final View jump=target;if(jump!=null&&index>0)scroll.post(()->scroll.scrollTo(0,matanScrollTop(jump,body)));
   if(continuous&&editing<0){page.setPadding(dp(12),0,dp(12),dp(12));indexTitle.setVisibility(View.GONE);page.setBackgroundColor(android.graphics.Color.TRANSPARENT);mountTafsirPage(bookTitle,page,()->leaveMatanIndex());return;}
-  tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else leaveMatanIndex();};root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xffffffff);root.addView(dutPageFrame(page,editing<0&&prefs.getBoolean("dut_note_bg",false)),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
+  tafsirPageActive=true;tafsirPageBack=()->{if(editing>=0)showMatanBook(key,index);else leaveMatanIndex();};root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());root.addView(dutPageFrame(page,editing<0&&prefs.getBoolean("dut_note_bg",false)),new LinearLayout.LayoutParams(-1,0,1));setContentView(root);applySystemBarInsets(root);
  }
  int matanScrollTop(View child,View ancestor){int top=0;View current=child;while(current!=ancestor){top+=current.getTop();if(!(current.getParent() instanceof View))break;current=(View)current.getParent();}return top;}
  LinearLayout dutPageFrame(LinearLayout page){return dutPageFrame(page,false);}
@@ -10625,7 +10630,7 @@ public class MainActivity extends Activity {
  private int tafsirPageSurah=0;
  void mountTafsirPage(String title,LinearLayout content,Runnable back){
   tafsirPageActive=true;tafsirPageBack=back;
-  root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xfffaf9f4);
+  root=new LinearLayout(this);root.setOrientation(1);root.setBackground(pageShade());
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(12),dp(8),dp(12),dp(8));
   TextView backButton=text("‹",28);backButton.setContentDescription("Kembali");backButton.setPadding(dp(12),dp(4),dp(16),dp(4));backButton.setOnClickListener(v->back.run());bar.addView(backButton);
   TextView heading=text(title,19);heading.setTextColor(0xff176b47);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));root.addView(bar);
