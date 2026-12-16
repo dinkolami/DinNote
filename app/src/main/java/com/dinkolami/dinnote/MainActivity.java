@@ -1752,12 +1752,36 @@ public class MainActivity extends Activity {
   }
   @Override public void setAlpha(int alpha){} @Override public void setColorFilter(android.graphics.ColorFilter filter){} @Override public int getOpacity(){return android.graphics.PixelFormat.OPAQUE;}
  }
+ String homeHijriDate(){
+  android.icu.util.IslamicCalendar date=new android.icu.util.IslamicCalendar();
+  date.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+  date.setTimeInMillis(System.currentTimeMillis());
+  String[] months={"Muharam","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijah"};
+  return date.get(android.icu.util.Calendar.DAY_OF_MONTH)+" "+months[date.get(android.icu.util.Calendar.MONTH)]+" "+date.get(android.icu.util.Calendar.YEAR)+"H";
+ }
+ void addHomeHijriDate(LinearLayout header){
+  // Only on Home: reuse the existing title slot, without increasing header height.
+  if(header.getChildCount()<3||!(header.getChildAt(2) instanceof TextView))return;
+  TextView name=(TextView)header.getChildAt(2);
+  ViewGroup.LayoutParams original=name.getLayoutParams();header.removeViewAt(2);
+  LinearLayout identity=new LinearLayout(this);identity.setOrientation(LinearLayout.VERTICAL);identity.setGravity(Gravity.CENTER_VERTICAL);
+  header.addView(identity,2,original);
+  name.setPadding(dp(3),0,0,0);name.setIncludeFontPadding(false);identity.addView(name,new LinearLayout.LayoutParams(-1,dp(22)));
+  TextView hijri=new TextView(this);hijri.setText(homeHijriDate());hijri.setTextColor(0xff39644e);hijri.setTextSize(10);hijri.setSingleLine(true);hijri.setIncludeFontPadding(false);hijri.setPadding(dp(3),0,0,0);hijri.setGravity(Gravity.CENTER_VERTICAL);
+  hijri.setAutoSizeTextTypeUniformWithConfiguration(7,10,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  hijri.setContentDescription("Tarikh Hijri, kalendar Umm al-Qura");
+  identity.addView(hijri,new LinearLayout.LayoutParams(-1,dp(15)));
+  Runnable refresh=new Runnable(){@Override public void run(){if(!hijri.isAttachedToWindow())return;String value=homeHijriDate();if(!value.contentEquals(hijri.getText()))hijri.setText(value);hijri.postDelayed(this,60000L);}};
+  hijri.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){hijri.removeCallbacks(refresh);refresh.run();}public void onViewDetachedFromWindow(View v){hijri.removeCallbacks(refresh);}});
+  if(hijri.isAttachedToWindow())refresh.run();
+ }
  void home(){
   crossVisits.clear();crossRestore=null;
   items=null;sectionOpen=false;editor=null;titleEditor=null;categoryPicker=null;selected=null;maktabah=false;
   base("DinNote");
   // V4: extend the animated emerald aura behind the home header only.
   final View homeHeader=root.getChildAt(0);
+  if(homeHeader instanceof LinearLayout)addHomeHijriDate((LinearLayout)homeHeader);
   final LivingGradient homeBackground=new LivingGradient();
   root.setBackground(homeBackground);
   homeHeader.setBackgroundColor(Color.TRANSPARENT);
