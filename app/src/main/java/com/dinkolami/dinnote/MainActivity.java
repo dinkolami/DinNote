@@ -3276,6 +3276,26 @@ public class MainActivity extends Activity {
      }
      return true;
     };
+    pagedIndexJump=(term,marker,wanted)->{
+     if(!key.equals(selected)||!pageRow.isAttachedToWindow())return false;
+     String needle=smartIndexCompare(term);int occurrence=0,offset=0;
+     String rendered=source.toString();
+     for(String line:rendered.split("\n",-1)){
+      int end=offset+line.length();
+      boolean match=marker?line.trim().equals(term):smartIndexCompare(line).equals(needle);
+      if(!marker&&!match){
+       for(PagedLectureHeadingSpan span:source.getSpans(offset,end,PagedLectureHeadingSpan.class)){
+        if(source.getSpanStart(span)>=offset&&source.getSpanStart(span)<end&&smartIndexCompare(span.title).equals(needle)){match=true;break;}
+       }
+      }
+      if(match&&occurrence++==wanted){
+       int target=0;for(int j=0;j<starts.size();j++){if(starts.get(j)>offset)break;target=j;}
+       position[0]=spread?target/2*2:target;render[0].run();return true;
+      }
+      offset=end+1;
+     }
+     return false;
+    };
     pageIndex[0]=()->{
      ArrayList<String> titles=new ArrayList<>();
      ArrayList<Integer> targets=new ArrayList<>();
@@ -3376,6 +3396,8 @@ public class MainActivity extends Activity {
  }
  interface ReaderSearchJump {boolean jump(String raw,String needle,ArrayList<int[]> matches,int index);}
  ReaderSearchJump pagedSearchJump;
+ interface ReaderIndexJump {boolean jump(String term,boolean marker,int occurrence);}
+ ReaderIndexJump pagedIndexJump;
  static class ReaderSearchTarget {
   final TextView view;final String text;final int[] range;
   ReaderSearchTarget(TextView v,String t,int[] r){view=v;text=t;range=r;}
@@ -3918,8 +3940,13 @@ public class MainActivity extends Activity {
   list.setOnItemClickListener((parent,v,pos,id)->{
    if(pos<0||pos>=visible.size())return;
    int which=visible.get(pos);dialog.dismiss();
-   if(readerScroll==null){Toast.makeText(this,"Gunakan mod bacaan skrol",Toast.LENGTH_SHORT).show();return;}
-   final ScrollView scroll=readerScroll;String term=terms.get(which);int wanted=occurrences.get(which);
+   String term=terms.get(which);int wanted=occurrences.get(which);
+   if(readerScroll==null){
+    if(!key.equals(selected)||pagedIndexJump==null||!pagedIndexJump.jump(term,markers.get(which),wanted))
+     Toast.makeText(this,"Tajuk tidak ditemui dalam paparan ini",Toast.LENGTH_SHORT).show();
+    return;
+   }
+   final ScrollView scroll=readerScroll;
    scroll.post(()->{
     if(readerScroll!=scroll||!key.equals(selected))return;
     boolean found=markers.get(which)?jumpToContents(scroll,scroll,term,wanted,new int[]{0}):jumpSmartIndexHeading(scroll,scroll,smartIndexCompare(term),wanted,new int[]{0});
@@ -5125,7 +5152,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
-  pagedSearchJump=null;
+  pagedSearchJump=null;pagedIndexJump=null;
   collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
   if(isTafsirBook(key)){showTafsirIndex(key);return;}
