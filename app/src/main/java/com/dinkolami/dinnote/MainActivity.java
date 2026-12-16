@@ -9949,10 +9949,11 @@ public class MainActivity extends Activity {
   }).show()).setNeutralButton("Susunan asal",(dg,w)->{prefs.edit().putBoolean("book_manual_order",false).apply();notesPage();}).setNegativeButton("Selesai",(dg,w)->notesPage()).show();
  }
  void showHomeBookTemplates(){
-  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab Interaktif","Import / urus kitab")),i->{
+  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab Interaktif","Import / urus kitab","Template Kosong")),i->{
    maktabah=true;
    if(i==0)createMatanBook(true);
-   else showBookAddMenu();
+   else if(i==1)showBookAddMenu();
+   else if(i==2)edit(null);
   });
  }
  void showBookAddMenu(){
