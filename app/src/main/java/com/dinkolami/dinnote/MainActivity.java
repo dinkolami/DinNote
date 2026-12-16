@@ -1752,12 +1752,34 @@ public class MainActivity extends Activity {
   }
   @Override public void setAlpha(int alpha){} @Override public void setColorFilter(android.graphics.ColorFilter filter){} @Override public int getOpacity(){return android.graphics.PixelFormat.OPAQUE;}
  }
+ // JAKIM e-Solat: Takwim Hijri Miladi Malaysia 2026 and 2027.
+ // Each entry is the Gregorian civil date of 1 Hijri, starting Rejab 1447.
+ // https://www.e-solat.gov.my/portalassets/files/Takwim_Hijri_Miladi_2026.pdf
+ // https://www.e-solat.gov.my/portalassets/files/Takwim%20Hijri%20Miladi%202027.pdf
+ private static final int[] HOME_JAKIM_MONTH_STARTS={20251222,20260120,20260219,20260321,20260419,20260518,20260617,20260716,20260814,20260913,20261012,20261111,20261211,20270110,20270208,20270310,20270409,20270508,20270606,20270706,20270804,20270902,20271002,20271031,20271130,20271229};
+ private static long homeCivilDay(int ymd){
+  java.util.Calendar utc=new java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC"));
+  utc.clear();utc.set(ymd/10000,(ymd/100)%100-1,ymd%100);
+  return utc.getTimeInMillis()/86400000L;
+ }
  String homeHijriDate(){
-  android.icu.util.IslamicCalendar date=new android.icu.util.IslamicCalendar();
-  date.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
-  date.setTimeInMillis(System.currentTimeMillis());
   String[] months={"Muharam","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijah"};
-  return date.get(android.icu.util.Calendar.DAY_OF_MONTH)+" "+months[date.get(android.icu.util.Calendar.MONTH)]+" "+date.get(android.icu.util.Calendar.YEAR)+"H";
+  long now=System.currentTimeMillis();
+  java.util.Calendar malaysia=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kuala_Lumpur"));
+  malaysia.setTimeInMillis(now);
+  int ymd=malaysia.get(java.util.Calendar.YEAR)*10000+(malaysia.get(java.util.Calendar.MONTH)+1)*100+malaysia.get(java.util.Calendar.DAY_OF_MONTH);
+  if(ymd>=20260101&&ymd<=20271231){
+   for(int i=HOME_JAKIM_MONTH_STARTS.length-1;i>=0;i--)if(ymd>=HOME_JAKIM_MONTH_STARTS[i]){
+    int month=6+i,day=(int)(homeCivilDay(ymd)-homeCivilDay(HOME_JAKIM_MONTH_STARTS[i]))+1;
+    return day+" "+months[month%12]+" "+(1447+month/12)+"H";
+   }
+  }
+  // Outside the published tables, label the offline Umm al-Qura estimate.
+  android.icu.util.IslamicCalendar date=new android.icu.util.IslamicCalendar();
+  date.setTimeZone(android.icu.util.TimeZone.getTimeZone("Asia/Kuala_Lumpur"));
+  date.setCalculationType(android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA);
+  date.setTimeInMillis(now);
+  return "~"+date.get(android.icu.util.Calendar.DAY_OF_MONTH)+" "+months[date.get(android.icu.util.Calendar.MONTH)]+" "+date.get(android.icu.util.Calendar.YEAR)+"H";
  }
  void addHomeHijriDate(LinearLayout header){
   // Only on Home: reuse the existing title slot, without increasing header height.
@@ -1769,7 +1791,7 @@ public class MainActivity extends Activity {
   name.setPadding(dp(3),0,0,0);name.setIncludeFontPadding(false);identity.addView(name,new LinearLayout.LayoutParams(-1,dp(22)));
   TextView hijri=new TextView(this);hijri.setText(homeHijriDate());hijri.setTextColor(0xff39644e);hijri.setTextSize(10);hijri.setSingleLine(true);hijri.setIncludeFontPadding(false);hijri.setPadding(dp(3),0,0,0);hijri.setGravity(Gravity.CENTER_VERTICAL);
   hijri.setAutoSizeTextTypeUniformWithConfiguration(7,10,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-  hijri.setContentDescription("Tarikh Hijri, kalendar Umm al-Qura");
+  hijri.setContentDescription("Tarikh Hijri, takwim JAKIM 2026–2027; tanda ~ bermaksud anggaran Umm al-Qura");
   identity.addView(hijri,new LinearLayout.LayoutParams(-1,dp(15)));
   Runnable refresh=new Runnable(){@Override public void run(){if(!hijri.isAttachedToWindow())return;String value=homeHijriDate();if(!value.contentEquals(hijri.getText()))hijri.setText(value);hijri.postDelayed(this,60000L);}};
   hijri.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){hijri.removeCallbacks(refresh);refresh.run();}public void onViewDetachedFromWindow(View v){hijri.removeCallbacks(refresh);}});
