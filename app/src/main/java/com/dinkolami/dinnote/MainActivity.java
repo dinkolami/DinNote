@@ -3144,10 +3144,10 @@ public class MainActivity extends Activity {
    try{
     // Measure actual rendered lines, not an estimated character count.
     // Keep a small bottom reserve so the final line is never clipped.
-    int width=Math.max(dp(80),(pageRow.getWidth()-dp(16)-(spread?dp(8):0))/(spread?2:1));
-    int textWidth=Math.max(dp(40),width-dp(32)); // Measure narrower than the actual page to avoid unexpected wraps.
+    int width=Math.max(dp(80),(pageRow.getWidth()-pageRow.getPaddingLeft()-pageRow.getPaddingRight()-(spread?dp(8):0))/(spread?2:1));
+    int textWidth=Math.max(dp(40),width-2*dp(12)-dp(2)); // Match the page text padding with a small rounding allowance.
     for(PagedLectureHeadingSpan headingSpan:source.getSpans(0,source.length(),PagedLectureHeadingSpan.class))headingSpan.maxWidth=Math.max(dp(36),textWidth-dp(12));
-    int usableHeight=Math.max(dp(40),pageRow.getHeight()-dp(20)-dp(96)); // Reserve an extra full text line and font-descent safety margin.
+    int usableHeight=Math.max(dp(40),pageRow.getHeight()-pageRow.getPaddingTop()-pageRow.getPaddingBottom()-2*dp(10)-dp(26)); // Reserve only the progress label and a small safety margin.
     // Use identical line spacing in the measuring layout and visible pages.
     final boolean arabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(source).find();
     final int extraLine=readerLineExtra();
