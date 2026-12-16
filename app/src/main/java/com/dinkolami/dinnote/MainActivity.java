@@ -2518,7 +2518,8 @@ public class MainActivity extends Activity {
   try{
    org.json.JSONArray old=matanHistory(),next=new org.json.JSONArray();
    org.json.JSONObject entry=new org.json.JSONObject();entry.put("book",key);entry.put("index",index);entry.put("title",item.optString("title"));entry.put("section",section);entry.put("time",System.currentTimeMillis());next.put(entry);
-   for(int i=0;i<old.length()&&next.length()<3;i++){org.json.JSONObject x=old.optJSONObject(i);if(x!=null&&!(key.equals(x.optString("book"))&&index==x.optInt("index",-1)))next.put(x);}
+   java.util.HashSet<String> seen=new java.util.HashSet<>();seen.add(key);
+   for(int i=0;i<old.length()&&next.length()<3;i++){org.json.JSONObject x=old.optJSONObject(i);if(x==null)continue;String previous=x.optString("book");if(!isMatanBook(previous)||!prefs.contains(previous)||prefs.getBoolean("deleted_"+previous,false)||seen.contains(previous)||resolveMatanHistory(x,matanEntries(previous))<0)continue;seen.add(previous);next.put(x);}
    prefs.edit().putString("dut_recent_reads",next.toString()).apply();
   }catch(org.json.JSONException ignored){}
  }
@@ -2661,9 +2662,11 @@ public class MainActivity extends Activity {
    try{org.json.JSONObject entry=new org.json.JSONObject();entry.put("book",key);entry.put("time",opened);entry.put("ordinary",true);recent.add(entry);}catch(org.json.JSONException ignored){}
   }
   Collections.sort(recent,(a,b)->Long.compare(b.optLong("time"),a.optLong("time")));
+  java.util.HashSet<String> shownBooks=new java.util.HashSet<>();
   for(org.json.JSONObject entry:recent){
    if(count>=3)break;
    String key=entry.optString("book");if(!key.startsWith("m_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))continue;
+   if(shownBooks.contains(key))continue;
    boolean ordinary=entry.optBoolean("ordinary",false);
    final int index;
    String name;
@@ -2674,9 +2677,9 @@ public class MainActivity extends Activity {
     if(!isMatanBook(key))continue;
     org.json.JSONArray items=matanEntries(key);index=resolveMatanHistory(entry,items);if(index<0)continue;
     org.json.JSONObject item=items.optJSONObject(index);if(item==null)continue;
-    name=item.optString("title").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"")).trim();if(name.isEmpty())name="Matan "+(index+1);
+    name=prefs.getString("title_"+key,"").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,"").trim();if(name.isEmpty())name="Tanpa tajuk";
    }
-   count++;
+   shownBooks.add(key);count++;
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(new PostingOutline(true));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
