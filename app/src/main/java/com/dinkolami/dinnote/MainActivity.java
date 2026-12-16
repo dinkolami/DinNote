@@ -2433,14 +2433,36 @@ public class MainActivity extends Activity {
   boolean collapsed=prefs.getBoolean("home_matan_collapsed",false);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);rows.setVisibility(collapsed?View.GONE:View.VISIBLE);
   org.json.JSONArray history=matanHistory();int count=0;
-  for(int i=0;i<history.length()&&count<3;i++){
-   org.json.JSONObject entry=history.optJSONObject(i);if(entry==null)continue;String key=entry.optString("book");if(!isMatanBook(key)||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))continue;
-   org.json.JSONArray items=matanEntries(key);int index=resolveMatanHistory(entry,items);if(index<0)continue;org.json.JSONObject item=items.optJSONObject(index);if(item==null)continue;count++;
-   String name=item.optString("title").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"")).trim();if(name.isEmpty())name="Matan "+(index+1);
+  // Merge existing interactive-topic history with the saved open times of ordinary books.
+  ArrayList<org.json.JSONObject> recent=new ArrayList<>();
+  for(int i=0;i<history.length();i++){org.json.JSONObject entry=history.optJSONObject(i);if(entry!=null)recent.add(entry);}
+  java.util.Map<String,?> snapshot=prefs.getAll();
+  for(String key:snapshot.keySet()){
+   if(!key.startsWith("m_")||!(snapshot.get(key) instanceof String)||isMatanBook(key)||prefs.getBoolean("deleted_"+key,false))continue;
+   long opened=prefs.getLong("viewed_"+key,0L);if(opened<=0)continue;
+   try{org.json.JSONObject entry=new org.json.JSONObject();entry.put("book",key);entry.put("time",opened);entry.put("ordinary",true);recent.add(entry);}catch(org.json.JSONException ignored){}
+  }
+  Collections.sort(recent,(a,b)->Long.compare(b.optLong("time"),a.optLong("time")));
+  for(org.json.JSONObject entry:recent){
+   if(count>=3)break;
+   String key=entry.optString("book");if(!key.startsWith("m_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))continue;
+   boolean ordinary=entry.optBoolean("ordinary",false);
+   final int index;
+   String name;
+   if(ordinary){
+    if(isMatanBook(key))continue;
+    index=-1;name=prefs.getString("title_"+key,"").trim();if(name.isEmpty())name="Tanpa tajuk";
+   }else{
+    if(!isMatanBook(key))continue;
+    org.json.JSONArray items=matanEntries(key);index=resolveMatanHistory(entry,items);if(index<0)continue;
+    org.json.JSONObject item=items.optJSONObject(index);if(item==null)continue;
+    name=item.optString("title").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"")).trim();if(name.isEmpty())name="Matan "+(index+1);
+   }
+   count++;
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(new PostingOutline(true));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
-   applyTouchFeedback(row);row.setOnClickListener(v->{maktabah=true;prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);});
+   applyTouchFeedback(row);row.setOnClickListener(v->{maktabah=true;if(ordinary){resumeReading(key);}else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});
    row.setOnLongClickListener(v->{showDashboardActions(key);return true;});
   }
   if(count==0){TextView empty=dashboardText("Belum ada topik dibaca",13,false);empty.setTextColor(0xff68756c);empty.setPadding(dp(10),dp(6),dp(10),dp(8));rows.addView(empty);}
