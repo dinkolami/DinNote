@@ -5083,11 +5083,11 @@ public class MainActivity extends Activity {
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[vocabularyIndex+1]=labels[vocabularyIndex];icons[vocabularyIndex+1]=icons[vocabularyIndex];descriptions[vocabularyIndex+1]=descriptions[vocabularyIndex];
   labels[vocabularyIndex]="Huraian";icons[vocabularyIndex]="▥";descriptions[vocabularyIndex]="Dua kolum atau kad";
-  final int convertIndex=!book?labels.length-1:-1;
+  final int convertIndex=labels.length-1;
   if(convertIndex>=0){
    int n=labels.length;labels=java.util.Arrays.copyOf(labels,n+1);icons=java.util.Arrays.copyOf(icons,n+1);descriptions=java.util.Arrays.copyOf(descriptions,n+1);
    labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
-   labels[convertIndex]="Tukar ke Kitab Interaktif";icons[convertIndex]="▤";descriptions[convertIndex]="Cipta kitab baharu tanpa mengubah nota asal";
+   labels[convertIndex]=book?"Salin ke Kitab Interaktif":"Tukar ke Kitab Interaktif";icons[convertIndex]="▤";descriptions[convertIndex]=book?"Salin matan mengikut tajuk ## tanpa mengubah kitab asal":"Cipta kitab baharu tanpa mengubah nota asal";
   }
   final int focusIndex=readerScroll!=null&&root!=null&&root.findViewWithTag("normal_reader_surface")!=null?labels.length-1:-1;
   if(focusIndex>=0){
@@ -5128,7 +5128,7 @@ public class MainActivity extends Activity {
     if(option==focusIndex){enterReadingFocus(key);}
     else if(option==crossIndex){showCrossLinks(key);}
     else if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Huraian").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
-    else if(option==convertIndex)showNoteToInteractiveBook(key);
+    else if(option==convertIndex){if(book)showBookCopyToInteractive(key);else showNoteToInteractiveBook(key);}
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
     else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
     else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
@@ -6282,6 +6282,34 @@ public class MainActivity extends Activity {
   for(int i=0;i<result.length();i++)restored.append(result.getJSONObject(i).getString("scroll_main"));
   if(!raw.contentEquals(restored)){result=new org.json.JSONArray();result.put(convertedMatan(title,raw));}
   return result;
+ }
+ void showBookCopyToInteractive(String source){
+  if(source==null||!source.startsWith("m_")||!prefs.contains(source)||isMatanBook(source)||isTafsirBook(source)||prefs.getBoolean("deleted_"+source,false))return;
+  final String raw=prefs.getString(source,"");final String title=prefs.getString("title_"+source,"Tanpa tajuk");
+  if(raw.trim().isEmpty()){Toast.makeText(this,"Kitab masih kosong",Toast.LENGTH_SHORT).show();return;}
+  final org.json.JSONArray copied;
+  try{copied=noteConversionEntries(raw,title,true);}catch(org.json.JSONException e){Toast.makeText(this,"Gagal menyediakan salinan",Toast.LENGTH_LONG).show();return;}
+  ArrayList<String> destinations=new ArrayList<>();
+  for(Map.Entry<String,?> entry:prefs.getAll().entrySet()){String key=entry.getKey();if(entry.getValue() instanceof String&&isMatanBook(key)&&prefs.getBoolean("matan_scroll_"+key,false)&&!prefs.getBoolean("deleted_"+key,false)&&!source.equals(key))destinations.add(key);}
+  Collections.sort(destinations,(a,b)->prefs.getString("title_"+a,"").compareToIgnoreCase(prefs.getString("title_"+b,"")));
+  if(destinations.isEmpty()){new AlertDialog.Builder(this).setTitle("Salin ke Kitab Interaktif").setMessage("Belum ada Kitab Interaktif. Cipta kitab destinasi dahulu. Kitab asal kekal.").setPositiveButton("Tutup",null).show();return;}
+  String[] names=new String[destinations.size()];
+  for(int i=0;i<names.length;i++){String key=destinations.get(i);names[i]=prefs.getString("title_"+key,"Tanpa tajuk")+" · "+prefs.getString("cat_"+key,"Tanpa kategori");}
+  new AlertDialog.Builder(this).setTitle("Pilih Kitab Interaktif").setItems(names,(d,i)->{
+   String target=destinations.get(i);
+   new AlertDialog.Builder(this).setTitle("Sahkan salinan").setMessage(names[i]+"\n"+copied.length()+" matan baharu akan ditambah di akhir kitab.\n\nKitab asal kekal. Tajuk dalam kotak berformat kekal sebagai subtopik.").setNegativeButton("Batal",null).setPositiveButton("Salin",(confirm,w)->{
+    if(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)||!raw.equals(prefs.getString(source,""))||!isMatanBook(target)||!prefs.getBoolean("matan_scroll_"+target,false)||prefs.getBoolean("deleted_"+target,false)||!prefs.contains(target)){Toast.makeText(this,"Sumber atau destinasi berubah. Sila cuba semula.",Toast.LENGTH_LONG).show();return;}
+    try{
+     org.json.JSONArray existing=new org.json.JSONArray(prefs.getString(target,"[]"));
+     int start=existing.length();
+     for(int n=0;n<copied.length();n++){org.json.JSONObject item=copied.getJSONObject(n);item.put("reading_completed",false);item.put("mastery",0);existing.put(item);}
+     if(prefs.edit().putString(target,existing.toString()).putLong("updated_"+target,System.currentTimeMillis()).commit()){
+      Toast.makeText(this,copied.length()+" matan berjaya disalin",Toast.LENGTH_SHORT).show();
+      stopAutoReading();saveReaderPosition(source);selected=null;readerScroll=null;maktabah=true;sectionOpen=true;showMatanBook(target,start);
+     }else Toast.makeText(this,"Gagal menyimpan salinan",Toast.LENGTH_LONG).show();
+    }catch(org.json.JSONException e){Toast.makeText(this,"Data kitab destinasi tidak dapat dibaca. Tiada kandungan ditindih.",Toast.LENGTH_LONG).show();}
+   }).show();
+  }).setNegativeButton("Batal",null).show();
  }
  void showNoteToInteractiveBook(String key){
   if(key==null||!key.startsWith("n_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
