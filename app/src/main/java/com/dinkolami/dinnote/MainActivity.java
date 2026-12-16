@@ -3293,35 +3293,72 @@ public class MainActivity extends Activity {
 
  void searchInsideReader(String key){searchInsideReader(key,"");}
  void searchInsideReader(String key,String preset){
-  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Cari perkataan Arab atau Rumi");field.setText(preset);
+  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Cari perkataan Arab atau Rumi");field.setText(preset);field.setSelection(field.length());
   new AlertDialog.Builder(this).setTitle("Cari dalam nota / kitab").setView(field)
    .setPositiveButton("Cari",(d,w)->{
     String term=field.getText().toString().trim();
     if(term.isEmpty())return;
+    // Search the complete saved text, including sections currently collapsed in the reader.
     String source=prefs.getString(key,"");
     String needle=normalizeCompareText(term);if(needle.isEmpty())return;
-    StringBuilder haystack=new StringBuilder();int[] offsets=new int[source.length()];int count=0;
-    for(int j=0;j<source.length();j++){String c=normalizeCompareText(source.substring(j,j+1));if(c.isEmpty())continue;haystack.append(c.charAt(0));offsets[count++]=j;}
-    java.util.ArrayList<int[]> matches=new java.util.ArrayList<>();
-    int index=0;
-    while((index=haystack.indexOf(needle,index))>=0){int end=offsets[index+needle.length()-1]+1;while(end<source.length()&&normalizeCompareText(source.substring(end,end+1)).isEmpty())end++;matches.add(new int[]{offsets[index],end});index+=needle.length();}
-    if(matches.isEmpty()){Toast.makeText(this,"Tiada padanan",Toast.LENGTH_SHORT).show();return;}
-    showReaderSearchResult(source,term,matches,0);
+    java.util.ArrayList<int[]> matches=readerSearchMatches(source,needle);
+    showReaderSearchResults(key,source,term,matches);
    }).setNegativeButton("Batal",null).show();
  }
- void showReaderSearchResult(String source,String term,java.util.ArrayList<int[]> matches,int selectedMatch){
-  int index=matches.get(selectedMatch)[0],end=matches.get(selectedMatch)[1],from=Math.max(0,index-90),to=Math.min(source.length(),end+120);
+ java.util.ArrayList<int[]> readerSearchMatches(String source,String needle){
+  java.util.ArrayList<int[]> matches=new java.util.ArrayList<>();
+  if(needle.isEmpty())return matches;
+  StringBuilder haystack=new StringBuilder(source.length());int[] offsets=new int[source.length()];
+  for(int j=0;j<source.length();j++){
+   char ch=normalizeSearchChar(source.charAt(j));
+   if(ch!=0){offsets[haystack.length()]=j;haystack.append(ch);}
+  }
+  for(int index=haystack.indexOf(needle);index>=0;index=haystack.indexOf(needle,index+needle.length())){
+   int end=offsets[index+needle.length()-1]+1;
+   while(end<source.length()&&normalizeSearchChar(source.charAt(end))==0)end++;
+   matches.add(new int[]{offsets[index],end});
+  }
+  return matches;
+ }
+ CharSequence readerSearchExcerpt(String source,int[] match,int before,int after){
+  int index=match[0],end=match[1],from=Math.max(0,index-before),to=Math.min(source.length(),end+after);
+  if(from>0&&Character.isLowSurrogate(source.charAt(from)))from--;
+  if(to<source.length()&&Character.isLowSurrogate(source.charAt(to)))to++;
   String excerpt=(from>0?"…":"")+source.substring(from,to)+(to<source.length()?"…":"");
   int prefix=from>0?1:0;
   android.text.SpannableString marked=new android.text.SpannableString(excerpt);
-  int begin=index-from+prefix;
-  marked.setSpan(new android.text.style.BackgroundColorSpan(0xffffe6a0),begin,Math.min(marked.length(),begin+end-index),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-  marked.setSpan(new android.text.style.UnderlineSpan(),begin,Math.min(marked.length(),begin+end-index),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  int begin=index-from+prefix,finish=Math.min(marked.length(),begin+end-index);
+  marked.setSpan(new android.text.style.BackgroundColorSpan(0xffffe6a0),begin,finish,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  marked.setSpan(new android.text.style.UnderlineSpan(),begin,finish,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  return marked;
+ }
+ void showReaderSearchResults(String key,String source,String term,java.util.ArrayList<int[]> matches){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(4),dp(12),dp(6));
+  TextView summary=text(matches.size()+" padanan · "+term,14);summary.setTextColor(0xff216e4e);summary.setPadding(dp(4),dp(8),dp(4),dp(8));panel.addView(summary);
+  ListView list=new ListView(this);list.setDividerHeight(dp(1));
+  panel.addView(list,new LinearLayout.LayoutParams(-1,dp(Math.min(360,Math.max(80,homeWindowWidthDp()<500?320:360)))));
+  list.setAdapter(new android.widget.BaseAdapter(){
+   public int getCount(){return matches.size();}
+   public Object getItem(int position){return matches.get(position);}
+   public long getItemId(int position){return position;}
+   public View getView(int position,View convertView,ViewGroup parent){
+    LinearLayout row=new LinearLayout(MainActivity.this);row.setOrientation(LinearLayout.VERTICAL);row.setPadding(dp(8),dp(9),dp(8),dp(9));
+    TextView number=text(String.format(java.util.Locale.ROOT,"%02d",position+1),12);number.setTextColor(0xff216e4e);row.addView(number);
+    TextView excerpt=text("",15);excerpt.setText(readerSearchExcerpt(source,matches.get(position),45,70));excerpt.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);excerpt.setMaxLines(5);row.addView(excerpt);return row;
+   }
+  });
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Hasil Carian").setView(panel)
+   .setNeutralButton("Cari lagi",(d,w)->searchInsideReader(key,term)).setNegativeButton("Tutup",null).create();
+  list.setOnItemClickListener((parent,v,pos,id)->{dialog.dismiss();showReaderSearchResult(key,source,term,matches,pos);});
+  dialog.show();
+ }
+ void showReaderSearchResult(String key,String source,String term,java.util.ArrayList<int[]> matches,int selectedMatch){
+  CharSequence marked=readerSearchExcerpt(source,matches.get(selectedMatch),90,120);
   new AlertDialog.Builder(this).setTitle("Padanan "+(selectedMatch+1)+" / "+matches.size())
    .setMessage(marked)
-   .setNegativeButton("Sebelumnya",(d,w)->showReaderSearchResult(source,term,matches,(selectedMatch+matches.size()-1)%matches.size()))
-   .setNeutralButton("Tutup",null)
-   .setPositiveButton("Seterusnya",(d,w)->showReaderSearchResult(source,term,matches,(selectedMatch+1)%matches.size())).show();
+   .setNegativeButton("Sebelumnya",(d,w)->showReaderSearchResult(key,source,term,matches,(selectedMatch+matches.size()-1)%matches.size()))
+   .setNeutralButton("Senarai",(d,w)->showReaderSearchResults(key,source,term,matches))
+   .setPositiveButton("Seterusnya",(d,w)->showReaderSearchResult(key,source,term,matches,(selectedMatch+1)%matches.size())).show();
  }
  void copyReaderWithReference(String key){
   String source=prefs.getString(key,"");
