@@ -6974,22 +6974,28 @@ public class MainActivity extends Activity {
    rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
    android.graphics.Paint heading=new android.graphics.Paint(paint);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
    float center=baseline+(heading.ascent()+heading.descent())/2f;
+   float gapLeft=right,gapRight=right;
    if(text instanceof android.text.Spanned){
     android.text.Spanned sp=(android.text.Spanned)text;
     for(PagedLectureHeadingSpan span:sp.getSpans(start,end,PagedLectureHeadingSpan.class)){
      android.text.StaticLayout layout=span.titleLayout(paint);
      center=baseline-layout.getLineBaseline(0)+layout.getHeight()/2f;
+     float halfWidth=(layout.getWidth()+dp(18))/2f;
+     gapLeft=Math.max(left,(left+right)/2f-halfWidth);
+     gapRight=Math.min(right,(left+right)/2f+halfWidth);
      break;
     }
    }
    float halfStep=getResources().getDisplayMetrics().density*0.5f;
-   canvas.drawLine(left,center-halfStep,right,center-halfStep,rule);
+   if(gapLeft>left)canvas.drawLine(left,center-halfStep,gapLeft,center-halfStep,rule);
+   if(gapRight<right)canvas.drawLine(gapRight,center-halfStep,right,center-halfStep,rule);
    rule.setColor(0xCCFFFFFF);
-   canvas.drawLine(left,center+halfStep,right,center+halfStep,rule);
+   if(gapLeft>left)canvas.drawLine(left,center+halfStep,gapLeft,center+halfStep,rule);
+   if(gapRight<right)canvas.drawLine(gapRight,center+halfStep,right,center+halfStep,rule);
   }
  }
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
-  final String title;int maxWidth=Integer.MAX_VALUE;
+  final String title;int maxWidth=Integer.MAX_VALUE;boolean translationLabel=false;
   PagedLectureHeadingSpan(String title){this.title=title;}
   PagedLectureHeadingSpan(String title,int width){this.title=title;maxWidth=width;}
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
@@ -7011,9 +7017,10 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
    android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
-   frame.setColor(0xffeaf3ed);frame.setCornerRadius(dp(6));
+   frame.setColor(translationLabel?0xffeaf3ed:android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(6));
    frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);
    frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));frame.draw(c);
+   if(!translationLabel)drawInlineBoxFlare(c,x+dp(1),upper,right,lower);
    c.save();c.translate(x+dp(9),y-l.getLineBaseline(0));l.draw(c);c.restore();
   }
  }
@@ -7081,6 +7088,15 @@ public class MainActivity extends Activity {
    boolean previous=drawingPaddedBoxFrames;
    drawingPaddedBoxFrames=drawPaddedBoxFrames(this,c);
    try{super.onDraw(c);}finally{drawingPaddedBoxFrames=previous;}
+   if(isShown()&&getText() instanceof Spanned&&getLayout()!=null){
+    Spanned sp=(Spanned)getText();android.graphics.Rect visible=new android.graphics.Rect();
+    if(getLocalVisibleRect(visible)){
+     android.text.Layout layout=getLayout();
+     int first=layout.getLineStart(layout.getLineForVertical(Math.max(0,visible.top-getTotalPaddingTop())));
+     int last=layout.getLineEnd(layout.getLineForVertical(Math.max(0,visible.bottom-getTotalPaddingTop())));
+     if(sp.getSpans(first,last,PagedLectureHeadingSpan.class).length>0)postInvalidateDelayed(80L);
+    }
+   }
   }
  }
  boolean drawPaddedBoxFrames(TextView view,android.graphics.Canvas c){
@@ -7362,7 +7378,7 @@ public class MainActivity extends Activity {
   }
  }
  void drawAutomaticTranslation(android.graphics.Canvas c,android.graphics.Paint p,float left,float right,float center){
-  PagedLectureHeadingSpan heading=new PagedLectureHeadingSpan("Terjemahan");
+  PagedLectureHeadingSpan heading=new PagedLectureHeadingSpan("Terjemahan");heading.translationLabel=true;
   android.graphics.Paint q=heading.headingPaint(p);
   float width=heading.getSize(p,"Terjemahan",0,10,null);
   float x=(left+right-width)/2f;
