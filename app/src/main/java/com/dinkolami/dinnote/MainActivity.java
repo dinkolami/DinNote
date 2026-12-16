@@ -3916,19 +3916,38 @@ public class MainActivity extends Activity {
    labels.add(label+(n>0?" ("+(n+1)+")":""));terms.add(term);markers.add(marker);occurrences.add(n);
   }
   if(labels.isEmpty()){new AlertDialog.Builder(this).setTitle("Indeks Pintar").setMessage("Belum ada tajuk. Gunakan ## Tajuk, Bab, Fasal atau label bahagian.").setPositiveButton("Tutup",null).show();return;}
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(4),dp(12),dp(6));
-  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik");panel.addView(search,new LinearLayout.LayoutParams(-1,-2));
-  TextView summary=text("",12);summary.setTextColor(0xff566a70);panel.addView(summary);
-  ListView list=new ListView(this);list.setDividerHeight(dp(1));
-  panel.addView(list,new LinearLayout.LayoutParams(-1,dp(340)));
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(10),dp(12),dp(10));
+  TextView title=new TextView(this);title.setText("Indeks Pintar");title.setTextSize(18);title.setTextColor(0xff173f2b);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(4),dp(2),dp(4),dp(8));panel.addView(title);
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik");search.setPadding(dp(10),dp(6),dp(10),dp(6));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
+  TextView summary=new TextView(this);summary.setTextSize(12);summary.setTextColor(0xff566a70);summary.setPadding(dp(4),dp(6),dp(4),dp(4));panel.addView(summary);
+  ListView list=new ListView(this){
+   @Override protected void onMeasure(int widthSpec,int heightSpec){
+    int limit=Math.min(dp(420),Math.round(getResources().getDisplayMetrics().heightPixels*0.48f));
+    if(View.MeasureSpec.getMode(heightSpec)!=View.MeasureSpec.UNSPECIFIED)limit=Math.min(limit,View.MeasureSpec.getSize(heightSpec));
+    super.onMeasure(widthSpec,View.MeasureSpec.makeMeasureSpec(Math.max(0,limit),View.MeasureSpec.AT_MOST));
+   }
+  };list.setDivider(new android.graphics.drawable.ColorDrawable(0xffdbe5de));list.setDividerHeight(dp(1));
+  panel.addView(list,new LinearLayout.LayoutParams(-1,-2));
   ArrayList<Integer> visible=new ArrayList<>();
-  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<String>());
+  ArrayAdapter<Integer> adapter=new ArrayAdapter<Integer>(this,android.R.layout.simple_list_item_1,new ArrayList<Integer>()){
+   @Override public View getView(int position,View convertView,ViewGroup parent){
+    LinearLayout row;
+    if(convertView instanceof LinearLayout)row=(LinearLayout)convertView;
+    else{
+     row=new LinearLayout(MainActivity.this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.TOP);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setPadding(dp(5),dp(7),dp(5),dp(7));row.setMinimumHeight(dp(40));
+     TextView number=new TextView(MainActivity.this);number.setTextSize(14);number.setTextColor(0xff216e4e);number.setTypeface(null,android.graphics.Typeface.BOLD);number.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);row.addView(number,new LinearLayout.LayoutParams(dp(32),-2));
+     TextView label=new TextView(MainActivity.this);label.setTextSize(14);label.setTextColor(0xff25332b);label.setGravity(Gravity.TOP|Gravity.START);label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);label.setPadding(dp(5),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+    }
+    Integer index=getItem(position);if(index!=null){((TextView)row.getChildAt(0)).setText(String.format(java.util.Locale.ROOT,"%02d",index+1));((TextView)row.getChildAt(1)).setText(labels.get(index));}
+    return row;
+   }
+  };
   list.setAdapter(adapter);
   Runnable filter=()->{
    String query=smartIndexCompare(search.getText().toString());
    visible.clear();adapter.setNotifyOnChange(false);adapter.clear();
-   for(int i=0;i<labels.size();i++)if(smartIndexCompare(labels.get(i)).contains(query)){visible.add(i);adapter.add(String.format(java.util.Locale.ROOT,"%02d  %s",i+1,labels.get(i)));}
-   adapter.notifyDataSetChanged();summary.setText(visible.size()+" / "+labels.size()+" tajuk dan bahagian");
+   for(int i=0;i<labels.size();i++)if(smartIndexCompare(labels.get(i)).contains(query)){visible.add(i);adapter.add(i);}
+   adapter.notifyDataSetChanged();summary.setText(visible.size()+" / "+labels.size()+" tajuk dan bahagian");list.requestLayout();
   };
   search.addTextChangedListener(new TextWatcher(){
    public void beforeTextChanged(CharSequence s,int st,int count,int after){}
@@ -3936,7 +3955,7 @@ public class MainActivity extends Activity {
    public void afterTextChanged(Editable e){}
   });
   filter.run();
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Indeks Pintar").setView(panel).setNegativeButton("Tutup",null).create();
+  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
   list.setOnItemClickListener((parent,v,pos,id)->{
    if(pos<0||pos>=visible.size())return;
    int which=visible.get(pos);dialog.dismiss();
@@ -3953,9 +3972,8 @@ public class MainActivity extends Activity {
     if(!found)Toast.makeText(this,"Tajuk tidak ditemui dalam paparan ini",Toast.LENGTH_SHORT).show();
    });
   });
-  dialog.show();
-  if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
   panel.setFocusableInTouchMode(true);panel.requestFocus();
+  dialog.show();Window w=dialog.getWindow();if(w!=null){styleFloatingActionWindow(w);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(0.32f);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);}
  }
  boolean jumpSmartIndexHeading(ScrollView scroll,View node,String term,int wanted,int[] seen){
   if(node.getVisibility()!=View.VISIBLE)return false;
