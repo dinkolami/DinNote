@@ -9671,7 +9671,7 @@ public class MainActivity extends Activity {
   TextView tag=text(current?"Aktif":"Lihat ›",12);tag.setPadding(0,0,0,0);tag.setTextColor(0xff92743b);bar.addView(tag);
   if(!current){TextView date=text(historyDate(item.optLong("time")),12);date.setTextColor(0xff68766d);date.setPadding(0,dp(3),0,0);card.addView(date);}
   TextView name=text(item.optString("title","Tanpa tajuk"),13);name.setTextColor(0xff303c43);name.setPadding(0,dp(3),0,0);name.setMaxLines(2);card.addView(name);
-  applyTouchFeedback(card);applyOuterFlare(card,8);card.setOnClickListener(v->showHistoryPreview(item,current,key,active,parent));
+  applyTouchFeedback(card);card.setOnClickListener(v->showHistoryPreview(item,current,key,active,parent));
  }
  void showHistoryPreview(org.json.JSONObject item,boolean current,String key,EditText active,Dialog parent){
   Dialog detail=new Dialog(this);detail.requestWindowFeature(Window.FEATURE_NO_TITLE);detail.setCanceledOnTouchOutside(true);
@@ -9685,8 +9685,9 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(510),Math.round(getResources().getDisplayMetrics().heightPixels*0.52f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
   panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
   TextView content=text("",16);content.setText(raw.trim().isEmpty()?"(Tiada kandungan)":formattedReadingText(cleanSelectableReadingText(raw)));applySharedTextMetrics(content);content.setTextColor(0xff303c43);content.setPadding(dp(2),dp(3),dp(2),dp(6));content.setTextIsSelectable(true);scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+  TextView copyHint=text("Tekan lama pada teks untuk menyalin bahagian tertentu.",11);copyHint.setTextColor(0xff68766d);copyHint.setPadding(dp(2),dp(3),dp(2),dp(5));panel.addView(copyHint,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout buttons=new LinearLayout(this);buttons.setGravity(Gravity.CENTER_VERTICAL);panel.addView(buttons,new LinearLayout.LayoutParams(-1,dp(38)));
-  TextView copy=dalilFilterChip("Salin semua");copy.setText("Salin semua");copy.setGravity(Gravity.CENTER);buttons.addView(copy,new LinearLayout.LayoutParams(0,-1,1));copy.setOnClickListener(v->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Versi DinNote",raw));Toast.makeText(this,"Teks asal disalin",Toast.LENGTH_SHORT).show();}});
+  TextView copy=dalilFilterChip("Salin semua");copy.setText("Salin semua");copy.setContentDescription("Salin semua kandungan asal termasuk format");copy.setGravity(Gravity.CENTER);buttons.addView(copy,new LinearLayout.LayoutParams(0,-1,1));copy.setOnClickListener(v->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Versi DinNote",raw));Toast.makeText(this,"Teks asal disalin",Toast.LENGTH_SHORT).show();}});
   if(!current){
    TextView restore=dalilFilterChip("Pulihkan");restore.setText("Pulihkan");restore.setGravity(Gravity.CENTER);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-1,1);rp.leftMargin=dp(5);buttons.addView(restore,rp);
    restore.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Pulihkan versi ini?").setMessage("Kandungan semasa akan disandarkan dahulu. Versi ini menggantikan kandungan editor semasa.").setNegativeButton("Batal",null).setPositiveButton("Pulihkan",(d,w)->{
