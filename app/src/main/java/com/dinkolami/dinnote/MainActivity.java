@@ -1778,7 +1778,7 @@ public class MainActivity extends Activity {
   EditText title=lectureDiaryField(fields,"Tajuk kuliah",name,false);
   final ArrayList<String> places=lectureDiaryPlaces();final String[] chosenPlace={old==null?"":old.optString("place")};addLectureDiaryPlace(places,chosenPlace[0]);
   LinearLayout placeRow=new LinearLayout(this);placeRow.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams pr=new LinearLayout.LayoutParams(-1,dp(38));pr.topMargin=dp(5);fields.addView(placeRow,pr);
-  TextView place=dalilFilterChip((chosenPlace[0].isEmpty()?"Tempat (pilihan)":chosenPlace[0])+"  ▾");LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,-1,1);pp.rightMargin=dp(4);placeRow.addView(place,pp);
+  TextView place=dalilFilterChip(chosenPlace[0].isEmpty()?"Tempat (pilihan)":chosenPlace[0]);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,-1,1);pp.rightMargin=dp(4);placeRow.addView(place,pp);
   TextView addPlace=lectureDiaryButton("+");addPlace.setContentDescription("Tambah tempat baharu");placeRow.addView(addPlace,new LinearLayout.LayoutParams(dp(40),-1));
   Runnable updatePlace=()->place.setText((chosenPlace[0].isEmpty()?"Tempat (pilihan)":chosenPlace[0])+"  ▾");
   place.setOnClickListener(v->{ArrayList<String> options=new ArrayList<>();options.add("Tiada tempat");options.addAll(places);int current=chosenPlace[0].isEmpty()?0:options.indexOf(chosenPlace[0]);showDalilFilterDropdown(place,options.toArray(new String[0]),current,n->{chosenPlace[0]=n==0?"":options.get(n);updatePlace.run();});});
