@@ -792,18 +792,35 @@ public class MainActivity extends Activity {
   popup.showAsDropDown(anchor,0,dp(3),Gravity.RIGHT);
  }
  void insertScrollMatan(String key,int position){org.json.JSONArray old=matanEntries(key),next=new org.json.JSONArray();int pos=Math.max(0,Math.min(position,old.length()));for(int i=0;i<=old.length();i++){if(i==pos)next.put(new org.json.JSONObject());if(i<old.length())next.put(old.opt(i));}if(prefs.edit().putString(key,next.toString()).commit())editScrollMatan(key,pos,false);}
- void chooseScrollMatanBoard(String key,int index){
+ void chooseScrollMatanBoard(View anchor,String key,int index){
   ArrayList<String> destinations=new ArrayList<>();destinations.add("Tanpa kategori");
   String current=prefs.getString("cat_"+key,"Kitab-Kitab");
   for(String raw:prefs.getString("categories_m","").split("\\|")){String cat=raw.trim();if(!cat.isEmpty()&&!cat.equals("Semua")&&!destinations.contains(cat))destinations.add(cat);}
   if(!destinations.contains("Kitab-Kitab"))destinations.add("Kitab-Kitab");
-  new AlertDialog.Builder(this).setTitle("Pindah Kitab Interaktif ke Board").setSingleChoiceItems(destinations.toArray(new String[0]),destinations.indexOf(current),(d,w)->{
-   String target=destinations.get(w);d.dismiss();if(target.equals(current))return;
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(4),dp(4),dp(4),dp(4));
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.addView(panel);
+  int windowWidth=root!=null&&root.getWidth()>0?root.getWidth():getResources().getDisplayMetrics().widthPixels;
+  android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,Math.min(dp(220),Math.max(dp(80),windowWidth-dp(16))),-2,true);
+  android.graphics.drawable.GradientDrawable frame=pageGlow(0xfffcfdf9,0xffcbb77e,12);
+  frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*1.5f)),0xffcbb77e);
+  popup.setBackgroundDrawable(frame);popup.setElevation(dp(12));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
+  TextView selectedTile=null;
+  for(String target:destinations){
+   boolean selected=target.equals(current);
+   TextView tile=text(target,13);tile.setTextColor(0xff216e4e);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(8),dp(5),dp(8),dp(5));tile.setSingleLine(false);tile.setMinHeight(dp(32));
+   tile.setBackground(rounded(selected?0xffe4f0e8:0xfffcfdfa,selected?0xff80aa94:0xffc5d5cc,7));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(2);panel.addView(tile,lp);applyTouchFeedback(tile);if(selected)selectedTile=tile;
+   tile.setOnClickListener(v->{popup.dismiss();if(target.equals(current))return;
    new AlertDialog.Builder(this).setMessage("Pindah keseluruhan Kitab Interaktif ke "+target+"?").setNegativeButton("Batal",null).setPositiveButton("Pindah",(a,b)->{
     if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
     if(prefs.edit().putString("cat_"+key,target).commit()){Toast.makeText(this,"Kitab Interaktif dipindahkan ke "+target,Toast.LENGTH_SHORT).show();showMatanBook(key,index);}else Toast.makeText(this,"Gagal menyimpan pemindahan",Toast.LENGTH_LONG).show();
    }).show();
-  }).setNegativeButton("Batal",null).show();
+   });
+  }
+  int available=popup.getMaxAvailableHeight(anchor,dp(3));panel.measure(View.MeasureSpec.makeMeasureSpec(popup.getWidth(),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+  popup.setHeight(Math.min(panel.getMeasuredHeight(),Math.min(dp(340),Math.max(dp(40),available))));
+  popup.showAsDropDown(anchor,0,dp(3),Gravity.RIGHT);
+  final TextView selectedView=selectedTile;if(selectedView!=null)scroll.post(()->scroll.scrollTo(0,Math.max(0,selectedView.getTop()-dp(4))));
  }
  int[] matanReadingCompletion(String key){
   org.json.JSONArray entries=matanEntries(key);int total=0,done=0;
@@ -885,7 +902,7 @@ public class MainActivity extends Activity {
  // Reverse the three existing controls without changing their handlers or sizes.
  int firstControl=tools.indexOfChild(sideBadge);android.view.ViewGroup.LayoutParams masteryParams=mastery.getLayoutParams(),badgeParams=sideBadge.getLayoutParams();tools.removeView(mastery);tools.removeView(sideBadge);tools.addView(mastery,firstControl,masteryParams);tools.addView(sideBadge,firstControl+2,badgeParams);
  View toggle=new View(this){final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);paint.setColor(0xff47745d);paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(getResources().getDisplayMetrics().density*1.7f);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,w=dp(5),h=dp(3);float sign=isSelected()?-1:1;android.graphics.Path path=new android.graphics.Path();path.moveTo(cx-w,cy-sign*h);path.lineTo(cx,cy+sign*h);path.lineTo(cx+w,cy-sign*h);canvas.drawPath(path,paint);}};toggle.setContentDescription("Buka huraian");tools.addView(toggle,new LinearLayout.LayoutParams(dp(24),dp(33)));
- View more=action("⋮",tools,()->{});more.setOnClickListener(anchor->scrollMatanMenu(anchor,new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board"},w->{if(w==6){chooseScrollMatanBoard(key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian dan Nota Sampingan?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(25),dp(30)));myNoteFlatIcon(more,20);
+ View more=action("⋮",tools,()->{});more.setOnClickListener(anchor->scrollMatanMenu(anchor,new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board"},w->{if(w==6){chooseScrollMatanBoard(anchor,key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian dan Nota Sampingan?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(25),dp(30)));myNoteFlatIcon(more,20);
  View accent=new View(this);accent.setBackgroundColor(green?0xfffd8c73:0xff00b0ff);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));card.addView(accent,ap);
  LinearLayout main=new LinearLayout(this);main.setOrientation(1);card.addView(main);collectionSource=key;renderSideSections(main,key,pos,false,scrollMatanValue(item,false),scrollMatanKey(key,pos,false));
  compactScrollMatanEdges(main);
