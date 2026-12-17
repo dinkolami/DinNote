@@ -2506,7 +2506,7 @@ public class MainActivity extends Activity {
  void homeCalendarCard(LinearLayout card){
   // A very shallow, low-opacity shadow restores depth without a dark band between cards.
   final int corner=uiPreset()==1?10:12;
-  card.setBackground(uiPreset()==1?homeSectionGlow():softPresetFrame(corner));
+  card.setBackground(uiPreset()==1?homeSectionGlow(false,null,10,0xfff5faf4):softPresetFrame(corner));
   card.setStateListAnimator(null);card.setElevation(0.75f*getResources().getDisplayMetrics().density);card.setTranslationZ(0);card.setClipToPadding(false);
   if(android.os.Build.VERSION.SDK_INT>=28){card.setOutlineAmbientShadowColor(0xffc5c3b9);card.setOutlineSpotShadowColor(0xffaaa99f);}
   // Clip child fills to the rounded card, independently of the animated border drawable.
@@ -2521,7 +2521,8 @@ public class MainActivity extends Activity {
   card.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(9)));
  }
  android.graphics.drawable.GradientDrawable homeCalendarField(){
-  return uiPreset()==1?floatingActionItem(false):uiField(uiPreset(),8);
+  if(uiPreset()!=1)return uiField(uiPreset(),8);
+  android.graphics.drawable.GradientDrawable field=floatingActionItem(false);field.setColor(0xfff3f8f3);return field;
  }
  void home(){
   crossVisits.clear();crossRestore=null;
@@ -2587,7 +2588,7 @@ public class MainActivity extends Activity {
    tile.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    TextView count=dashboardText(String.valueOf(isBook?bookCount:noteCount),14,true);
    count.setTextColor(0xff52725e);count.setGravity(Gravity.CENTER);count.setPadding(dp(3),0,dp(3),0);
-   count.setBackground(homeCalendarField());
+   count.setBackground(uiPreset()==1?floatingActionItem(false):homeCalendarField());
    tile.addView(count,new LinearLayout.LayoutParams(-2,dp(24)));
    LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(38),1);
    tp.rightMargin=dp(4);
@@ -3076,6 +3077,10 @@ public class MainActivity extends Activity {
  android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen){return homeSectionGlow(softPearlGreen,null,10);}
  // Reading frames share the dashboard section border and its three soft flares.
  android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen,int[] readerColors,int cornerDp){
+  return homeSectionGlow(softPearlGreen,readerColors,cornerDp,UI_PEARL);
+ }
+ // Optional dashboard fill does not change the frame, flare speed, or reading paper.
+ android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen,int[] readerColors,int cornerDp,int dashboardFill){
   return new android.graphics.drawable.Drawable(){
    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path path=new android.graphics.Path();
@@ -3089,7 +3094,7 @@ public class MainActivity extends Activity {
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
     android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
     float radius=Math.min(dp(cornerDp),Math.min(frame.width(),frame.height())/2f);
-    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(readerColors==null?UI_PEARL:readerColors[0]);
+    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(readerColors==null?dashboardFill:readerColors[0]);
     if(readerColors!=null&&readerColors.length>1)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,readerColors,null,android.graphics.Shader.TileMode.CLAMP));
     else if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
