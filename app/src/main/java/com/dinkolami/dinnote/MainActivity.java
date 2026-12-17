@@ -822,7 +822,7 @@ public class MainActivity extends Activity {
   android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,dp(140),-2,true);
   popup.setBackgroundDrawable(pageGlow(ui(0),ui(2),12));popup.setElevation(dp(12));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
   int[] order={0,1,2,3,4,6,5};
-  for(int choice:order){boolean danger=labels[choice].equals("Padam");TextView tile=text(labels[choice],13);tile.setTextColor(danger?0xffb34b40:0xff216e4e);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(6),0,dp(6),0);tile.setSingleLine(true);tile.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);tile.setBackground(rounded(danger?0xfffbefed:uiPreset()==1?0xfffcfdfa:ui(1),danger?0xffd8b6b0:uiPreset()==1?0xffc5d5cc:ui(3),7));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));if(choice!=5)lp.bottomMargin=dp(2);panel.addView(tile,lp);applyTouchFeedback(tile);tile.setOnClickListener(v->{popup.dismiss();callback.accept(choice);});}
+  for(int choice:order){boolean danger=labels[choice].equals("Padam");TextView tile=text(labels[choice],13);tile.setTextColor(danger?0xffb34b40:ui(4));tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(6),0,dp(6),0);tile.setSingleLine(true);tile.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);tile.setBackground(rounded(danger?0xfffbefed:uiPreset()==1?0xfffcfdfa:ui(1),danger?0xffd8b6b0:uiPreset()==1?0xffc5d5cc:ui(3),7));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));if(choice!=5)lp.bottomMargin=dp(2);panel.addView(tile,lp);applyTouchFeedback(tile);tile.setOnClickListener(v->{popup.dismiss();callback.accept(choice);});}
   int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(248),Math.max(dp(40),available)));
   popup.showAsDropDown(anchor,0,dp(3),Gravity.RIGHT);
  }
@@ -843,7 +843,7 @@ public class MainActivity extends Activity {
   TextView selectedTile=null;
   for(String target:destinations){
    boolean selected=target.equals(current);
-   TextView tile=text(target,13);tile.setTextColor(0xff216e4e);tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(8),dp(5),dp(8),dp(5));tile.setSingleLine(false);tile.setMinHeight(dp(32));
+   TextView tile=text(target,13);tile.setTextColor(ui(4));tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(8),dp(5),dp(8),dp(5));tile.setSingleLine(false);tile.setMinHeight(dp(32));
    tile.setBackground(rounded(selected?(uiPreset()==1?0xffe4f0e8:ui(5)):(uiPreset()==1?0xfffcfdfa:ui(1)),selected?(uiPreset()==1?0xff80aa94:ui(2)):(uiPreset()==1?0xffc5d5cc:ui(3)),7));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(2);panel.addView(tile,lp);applyTouchFeedback(tile);if(selected)selectedTile=tile;
    tile.setOnClickListener(v->{popup.dismiss();if(target.equals(current))return;
@@ -1592,7 +1592,7 @@ public class MainActivity extends Activity {
   }).start();
  }
  TextView dalilFilterChip(String label){
-  TextView chip=text(label+"  ▾",13);chip.setTextColor(0xff176b47);chip.setPadding(dp(7),0,dp(7),0);chip.setSingleLine(true);chip.setEllipsize(android.text.TextUtils.TruncateAt.END);chip.setGravity(Gravity.CENTER_VERTICAL);chip.setBackground(floatingActionItem(false));applyTouchFeedback(chip);return chip;
+  TextView chip=text(label+"  ▾",13);chip.setTextColor(ui(4));chip.setPadding(dp(7),0,dp(7),0);chip.setSingleLine(true);chip.setEllipsize(android.text.TextUtils.TruncateAt.END);chip.setGravity(Gravity.CENTER_VERTICAL);chip.setBackground(floatingActionItem(false));applyTouchFeedback(chip);return chip;
  }
  void showDalilFilterDropdown(View anchor,String[] options,int selected,java.util.function.IntConsumer choose){
   LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(4),dp(4),dp(4),dp(4));
@@ -1600,7 +1600,7 @@ public class MainActivity extends Activity {
   int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(20),Math.max(anchor.getWidth(),dp(188)));
   android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,width,-2,true);popup.setBackgroundDrawable(pageGlow(ui(0),ui(2),9));popup.setElevation(dp(7));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
   for(int i=0;i<options.length;i++){
-   final int pos=i;TextView row=text(options[i]+(i==selected?"  ✓":""),13);row.setTextColor(0xff176b47);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),0,dp(6),0);row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(34));if(i+1<options.length)lp.bottomMargin=dp(2);content.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{popup.dismiss();choose.accept(pos);});
+   final int pos=i;TextView row=text(options[i]+(i==selected?"  ✓":""),13);row.setTextColor(ui(4));row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),0,dp(6),0);row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(34));if(i+1<options.length)lp.bottomMargin=dp(2);content.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{popup.dismiss();choose.accept(pos);});
   }
   int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(8+36*options.length),Math.max(dp(40),available)));popup.showAsDropDown(anchor,0,dp(3),Gravity.END);
  }
@@ -1759,8 +1759,8 @@ public class MainActivity extends Activity {
  LinearLayout lectureDiaryPanel(Dialog d,String heading){
   d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(10),dp(6),dp(10),dp(8));LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);p.addView(bar,new LinearLayout.LayoutParams(-1,dp(36)));
-  TextView label=text(heading,17);label.setTextColor(0xff176b47);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(0,0,0,0);bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-  TextView close=text("×",23);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);close.setContentDescription("Tutup");bar.addView(close,new LinearLayout.LayoutParams(dp(34),-1));applyTouchFeedback(close);close.setOnClickListener(v->d.dismiss());
+  TextView label=text(heading,17);label.setTextColor(ui(4));label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(0,0,0,0);bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",23);close.setTextColor(ui(4));close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);close.setContentDescription("Tutup");bar.addView(close,new LinearLayout.LayoutParams(dp(34),-1));applyTouchFeedback(close);close.setOnClickListener(v->d.dismiss());
   p.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));return p;
  }
  void displayLectureDiaryDialog(Dialog d,LinearLayout p){
@@ -2942,7 +2942,7 @@ public class MainActivity extends Activity {
     TextView row=(TextView)super.getView(position,convertView,parent);
     android.graphics.drawable.Drawable icon;
     if(position==1){icon=postingStatusDot(noteStatus(key));icon.setBounds(0,0,dp(12),dp(12));}
-    else{icon=getResources().getDrawable(icons[position],getTheme()).mutate();icon.setTint(position==4?0xffb64545:0xff398264);icon.setBounds(0,0,dp(20),dp(20));}
+    else{icon=getResources().getDrawable(icons[position],getTheme()).mutate();icon.setTint(position==4?0xffb64545:ui(4));icon.setBounds(0,0,dp(20),dp(20));}
     row.setCompoundDrawablesRelative(icon,null,null,null);
     row.setCompoundDrawablePadding(dp(12));row.setPadding(dp(16),dp(5),dp(16),dp(5));row.setMinHeight(dp(38));row.setTextSize(15);
     return row;
@@ -2965,8 +2965,8 @@ public class MainActivity extends Activity {
     TextView row=(TextView)super.getView(position,convertView,parent);
     android.graphics.drawable.Drawable dot=postingStatusDot(position);dot.setBounds(0,0,dp(12),dp(12));
     row.setCompoundDrawablesRelative(dot,null,null,null);row.setCompoundDrawablePadding(dp(12));row.setPadding(dp(16),dp(4),dp(16),dp(4));row.setMinHeight(dp(36));row.setTextSize(15);
-    row.setText(noteStatusLabels[position]+(position==noteStatus(key)?"  ✓":""));row.setTextColor(0xff365c48);
-    row.setBackground(position==noteStatus(key)?rounded(0xffeaf3ed,0xffdce9df,6):null);return row;
+    row.setText(noteStatusLabels[position]+(position==noteStatus(key)?"  ✓":""));row.setTextColor(uiPreset()==1?0xff365c48:ui(4));
+    row.setBackground(position==noteStatus(key)?rounded(uiPreset()==1?0xffeaf3ed:ui(5),uiPreset()==1?0xffdce9df:ui(3),6):null);return row;
    }
   };
   AlertDialog status=new AlertDialog.Builder(this).setTitle(key.startsWith("m_")?"Status kitab":"Status nota").setAdapter(adapter,(d,i)->{prefs.edit().putInt("note_status_"+key,i).apply();d.dismiss();refresh.run();}).setNegativeButton("Batal",null).show();
@@ -7547,7 +7547,7 @@ public class MainActivity extends Activity {
   for(java.util.Map.Entry<String,Runnable> entry:actions.entrySet()){
    final Runnable run=entry.getValue();
    boolean danger="Padam".equals(entry.getKey());
-   TextView row=text(entry.getKey(),16);row.setTextColor(danger?0xffa42e2e:0xff303633);row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+   TextView row=text(entry.getKey(),16);row.setTextColor(danger?0xffa42e2e:uiPreset()==1?0xff303633:ui(4));row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
    row.setBackground(floatingActionItem(danger));row.setPadding(dp(14),dp(5),dp(14),dp(5));row.setMinHeight(dp(42));
    LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);panel.addView(row,rowParams);applyTouchFeedback(row);
    row.setOnClickListener(v->{popup.dismiss();run.run();});
@@ -10373,7 +10373,7 @@ public class MainActivity extends Activity {
   return new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,names){
    @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
     TextView label=new TextView(MainActivity.this);
-    label.setText(getItem(position));label.setTextSize(14);label.setTextColor(0xff365c48);
+    label.setText(getItem(position));label.setTextSize(14);label.setTextColor(uiPreset()==1?0xff365c48:ui(4));
     label.setGravity(Gravity.CENTER_VERTICAL);label.setPadding(dp(8),dp(3),dp(4),dp(3));
     label.setMinHeight(dp(34));label.setMaxLines(1);label.setEllipsize(android.text.TextUtils.TruncateAt.END);
     return label;
@@ -10387,7 +10387,7 @@ public class MainActivity extends Activity {
     label.setText((top?"▣  ":"↳  ")+boardLeaf(name));label.setContentDescription(name);
     label.setTextSize(14);label.setGravity(Gravity.CENTER_VERTICAL);label.setMinHeight(dp(top?30:28));
     label.setPadding(dp(10+Math.min(depth,4)*12),dp(1),dp(8),dp(1));
-    label.setTextColor(top?0xff216e4e:0xff34483e);
+    label.setTextColor(top?ui(4):uiPreset()==1?0xff34483e:ui(4));
     if(top){label.setTypeface(null,android.graphics.Typeface.BOLD);label.setBackground(rounded(uiPreset()==1?0xffeaf3ed:ui(5),uiPreset()==1?0xffdce9df:ui(3),6));}
     row.addView(label,new LinearLayout.LayoutParams(-1,-2));return row;
    }
