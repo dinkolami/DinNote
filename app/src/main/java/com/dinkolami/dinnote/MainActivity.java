@@ -1502,8 +1502,6 @@ public class MainActivity extends Activity {
     TextView heading=text(item.label+" · "+(item.key.startsWith("m_")?"Maktabah":"Nota"),12);heading.setTextColor(0xff176b47);serialBar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
     TextView serial=text(String.format(java.util.Locale.US,"%02d",p+1),20);serial.setTextColor(0xff92743b);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);serial.setIncludeFontPadding(false);serial.setPadding(dp(5),0,0,0);serial.setContentDescription("Petikan "+(p+1));serialBar.addView(serial,new LinearLayout.LayoutParams(-2,-2));
     TextView body=text("",16);body.setText(formattedReadingText(item.excerpt));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);if(!archive){body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);}card.addView(body);
-    String date=item.updated>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(item.updated)):"";
-    TextView source=text(item.title+(date.isEmpty()?"":" · "+date)+" ›",12);source.setTextColor(0xff66776c);card.addView(source);
     LinearLayout outer=new LinearLayout(MainActivity.this);outer.setOrientation(1);outer.setPadding(0,0,0,dp(4));outer.addView(card);return outer;
    }
   };
@@ -1537,7 +1535,7 @@ public class MainActivity extends Activity {
   if(archive)root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));else dialog.setContentView(panel);
   list.setOnItemClickListener((parent,view,position,id)->{
    if(position<0||position>=filtered.size())return;DalilIndexItem item=filtered.get(position);
-   new AlertDialog.Builder(this).setTitle(item.label).setMessage(formattedReadingText(item.excerpt+"\n\n"+item.title)).setNegativeButton("Kembali",null).setPositiveButton("Buka sumber",(d,w)->{
+   new AlertDialog.Builder(this).setTitle(item.label).setMessage(formattedReadingText(item.excerpt)).setNegativeButton("Kembali",null).setPositiveButton("Buka sumber",(d,w)->{
     if(!prefs.contains(item.key)||prefs.getBoolean("deleted_"+item.key,false)){Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}
     if(dialog!=null)dialog.dismiss();maktabah=item.key.startsWith("m_");
     if(item.page>=0&&isMatanBook(item.key))openDalilMatanSource(item.key,item.page,item.section,item.excerpt);
