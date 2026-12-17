@@ -717,7 +717,7 @@ public class MainActivity extends Activity {
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
   BaseAdapter adapter=new BaseAdapter(){
    public int getCount(){return visible.size();}public Object getItem(int pos){return visible.get(pos);}public long getItemId(int pos){return pos;}
-   public View getView(int pos,View old,android.view.ViewGroup parent){String other=visible.get(pos);TextView row=text(crossType(other)+" · "+crossTitle(other)+"  ›",14);row.setTextColor(0xff216e4e);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setMinimumHeight(dp(42));row.setBackground(floatingActionItem(false));return row;}
+   public View getView(int pos,View old,android.view.ViewGroup parent){String other=visible.get(pos);TextView row=text(crossType(other)+" · "+crossTitle(other)+"  ›",14);row.setTextColor(ui(4));row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setMinimumHeight(dp(42));row.setBackground(floatingActionItem(false));return row;}
   };list.setAdapter(adapter);
   Runnable render=()->{visible.clear();String q=normalizeCompareText(search.getText().toString()).trim();for(String other:candidates)if(normalizeCompareText(crossTitle(other)+" "+crossType(other)).contains(q))visible.add(other);count.setText(visible.size()+" pilihan");adapter.notifyDataSetChanged();};
   search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int b,int n){}public void onTextChanged(CharSequence s,int a,int b,int n){render.run();}public void afterTextChanged(Editable e){}});
@@ -3804,7 +3804,7 @@ public class MainActivity extends Activity {
  void markLectureParagraph(View paragraph){
   if(lectureHighlighted!=null)lectureHighlighted.setBackgroundColor(lectureDark()?0xff202824:Color.TRANSPARENT);
   if(lectureHighlighted==paragraph){lectureHighlighted=null;return;}
-  lectureHighlighted=paragraph;paragraph.setBackgroundColor(lectureDark()?0xff365746:0xffe3f2e7);
+  lectureHighlighted=paragraph;paragraph.setBackgroundColor(lectureDark()?0xff365746:(uiPreset()==1?0xffe3f2e7:ui(5)));
  }
 
  // Shared quiet pearl shade for secondary screens; home retains its animated aura.
@@ -3843,12 +3843,12 @@ public class MainActivity extends Activity {
   PageGlowDrawable d=new PageGlowDrawable(radius);d.softPreset=true;d.setColor(ui(0));d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),ui(2));return d;
  }
  void applyOuterFlare(View view,int radius){
-  android.graphics.drawable.Drawable flare=pageGlow(android.graphics.Color.TRANSPARENT,UI_GOLD,radius);
+  android.graphics.drawable.Drawable flare=pageGlow(android.graphics.Color.TRANSPARENT,ui(2),radius);
   android.graphics.drawable.Drawable existing=view.getForeground();
   view.setForeground(existing==null?flare:new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{existing,flare}));
  }
  android.graphics.drawable.GradientDrawable editorPaperBackground(boolean focused){
-  int border=UI_GOLD;
+  int border=ui(2);
   return pageGlow(android.graphics.Color.TRANSPARENT,border,12);
  }
  void cleanBase(){
@@ -9799,12 +9799,12 @@ public class MainActivity extends Activity {
   for(int i=0;i<labels.size();i++){
    final int choice=i;String label=labels.get(i);boolean remove=label.equals("Buang Kotak");
    if(remove||count%2==0){row=new LinearLayout(this);row.setOrientation(0);panel.addView(row,new LinearLayout.LayoutParams(-1,-2));}
-   TextView tile=text(label,13);tile.setGravity(Gravity.CENTER);tile.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);tile.setTextColor(remove?0xff59665e:0xff246447);tile.setPadding(dp(6),dp(5),dp(6),dp(5));tile.setMinHeight(dp(42));tile.setBackground(rounded(remove?0xfffafbf9:0xffedf4ef,0xffb6c8bc,8));
+   TextView tile=text(label,13);tile.setGravity(Gravity.CENTER);tile.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);tile.setTextColor(remove?0xff59665e:ui(4));tile.setPadding(dp(6),dp(5),dp(6),dp(5));tile.setMinHeight(dp(42));tile.setBackground(rounded(remove?ui(0):(uiPreset()==1?0xffedf4ef:ui(5)),uiPreset()==1?0xffb6c8bc:ui(3),8));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1f);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(tile,lp);
    tile.setOnClickListener(v->{dialog.dismiss();chooseFormat.accept(choice);});
    if(!remove){count++;if(count%2==1&&(i+1==labels.size()||labels.get(i+1).equals("Buang Kotak"))){View spacer=new View(this);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1f));}}
   }
-  dialog.show();
+  dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(ui(0),ui(2),12),dp(3)));
  }
  void insertBox(EditText target,NoteBoxes.Document document,int from,int to,NoteBoxes.Kind kind,boolean quote){
   if(!document.canWrap(from,to)){
