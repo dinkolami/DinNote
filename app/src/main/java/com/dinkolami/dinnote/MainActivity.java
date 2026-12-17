@@ -1245,32 +1245,106 @@ public class MainActivity extends Activity {
   if(columns==2&&index%2==1&&line!=null)line.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
  }
  void openMyNoteSource(String source,String quote){
+  if(isMatanBook(source)){
+   String needle=sourceJumpText(quote);
+   org.json.JSONArray pages=matanEntries(source);
+   String[] fields={"scroll_main","arabic","translation","scroll_detail","syarah","syarah_arab","notes"};
+   int[] sections={0,0,0,1,1,2,3};
+   if(!needle.isEmpty()){
+    for(int p=0;p<pages.length();p++){
+     org.json.JSONObject item=pages.optJSONObject(p);if(item==null)continue;
+     for(int j=0;j<fields.length;j++){
+      String body=sourceJumpText(item.optString(fields[j]));
+      int line=needle.indexOf('\n');String prefix=(line>=0?needle.substring(0,line):needle).trim();
+      if(body.contains(needle)||(prefix.length()>=18&&body.contains(prefix))){
+       openDalilMatanSource(source,p,sections[j],quote);return;
+      }
+     }
+    }
+   }
+  }
   read(source);
-  final ScrollView scroll=readerScroll;
-  if(scroll==null)return;
-  final String needle=cleanSelectableReadingText(quote).trim();
-  if(needle.isEmpty())return;
-  scroll.postDelayed(()->{
-   if(readerScroll!=scroll||!scroll.isAttachedToWindow())return;
-   TextView target=findMyNoteSourceText(scroll,needle);
-   if(target==null){Toast.makeText(this,"Petikan asal tidak ditemui",Toast.LENGTH_SHORT).show();return;}
-   android.graphics.Rect rect=new android.graphics.Rect();target.getDrawingRect(rect);
-   scroll.offsetDescendantRectToMyCoords(target,rect);
-   scroll.smoothScrollTo(0,Math.max(0,rect.top-dp(48)));
-   CharSequence original=target.getText();
-   android.text.SpannableString highlighted=new android.text.SpannableString(original);
-   int start=original.toString().indexOf(needle);
-   if(start<0)start=0;
-   int end=original.toString().contains(needle)?start+needle.length():original.length();
-   if(end>start)highlighted.setSpan(new android.text.style.BackgroundColorSpan(0xffffedaa),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-   target.setText(highlighted);
-   target.postDelayed(()->{if(target.isAttachedToWindow()&&target.getText().toString().equals(original.toString()))target.setText(original);},3000);
-  },250);
+  if(readerScroll!=null)jumpSourceHighlight(root,readerScroll,readerScroll,quote,0);
  }
- TextView findMyNoteSourceText(View view,String needle){
-  if(view instanceof TextView){TextView t=(TextView)view;String v=t.getText().toString().trim();if(!v.isEmpty()&&(v.contains(needle)||(v.length()>=20&&needle.contains(v))))return t;}
-  if(view instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)view;for(int i=0;i<g.getChildCount();i++){TextView found=findMyNoteSourceText(g.getChildAt(i),needle);if(found!=null)return found;}}
+ String sourceJumpText(String quote){
+  return normalizeCompareText(formattedReadingText(cleanSelectableReadingText(quote)).toString()).trim();
+ }
+ void openDalilMatanSource(String key,int page,int section,String quote){
+  prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,section).apply();
+  showMatanBook(key,page);
+  final LinearLayout openedRoot=root;
+  final boolean interactive=prefs.getBoolean("matan_scroll_"+key,false);
+  if(interactive&&section>0){Runnable expand=interactiveExpand.get(page);if(expand!=null)expand.run();}
+  final ScrollView scroll=interactive?sideBookScroll:findSourceScroll(openedRoot);
+  if(scroll==null)return;
+  scroll.postDelayed(()->{
+   if(root!=openedRoot||!scroll.isAttachedToWindow())return;
+   View scope=scroll;
+   if(interactive)for(InteractiveIndexEntry entry:interactiveIndex)if(entry.block==page&&!entry.heading&&entry.target!=null){scope=entry.target;break;}
+   jumpSourceHighlight(openedRoot,scroll,scope,quote,0);
+  },180);
+ }
+ ScrollView findSourceScroll(View node){
+  if(node==null||node.getVisibility()!=View.VISIBLE)return null;
+  if(node instanceof ScrollView)return (ScrollView)node;
+  if(node instanceof ViewGroup){ViewGroup group=(ViewGroup)node;for(int i=0;i<group.getChildCount();i++){ScrollView result=findSourceScroll(group.getChildAt(i));if(result!=null)return result;}}
   return null;
+ }
+ void jumpSourceHighlight(LinearLayout openedRoot,ScrollView scroll,View scope,String quote,int attempt){
+  scroll.postDelayed(()->{
+   if(root!=openedRoot||!scroll.isAttachedToWindow())return;
+   String needle=sourceJumpText(quote);
+   if(needle.isEmpty())return;
+   ArrayList<ReaderSearchTarget> matches=new ArrayList<>();
+   collectReaderSearchTargets(scope,needle,matches);
+   if(matches.isEmpty()){
+    // Boxed quotes may be split into Arabic, translation and source TextViews.
+    for(String line:needle.split("\\r?\\n")){
+     String fragment=line.trim();if(fragment.length()<8)continue;
+     collectReaderSearchTargets(scope,fragment,matches);
+     if(!matches.isEmpty())break;
+    }
+   }
+   if(matches.isEmpty()){
+    if(attempt<2){jumpSourceHighlight(openedRoot,scroll,scope,quote,attempt+1);return;}
+    Toast.makeText(this,"Petikan asal tidak ditemui",Toast.LENGTH_SHORT).show();return;
+   }
+   ReaderSearchTarget match=matches.get(0);TextView target=match.view;
+   if(target.getLayout()==null||scroll.getHeight()==0){
+    if(attempt<3)jumpSourceHighlight(openedRoot,scroll,scope,quote,attempt+1);return;
+   }
+   android.text.SpannableString marked=new android.text.SpannableString(target.getText());
+   android.text.style.BackgroundColorSpan yellow=new android.text.style.BackgroundColorSpan(0xffffdf82);
+   marked.setSpan(yellow,match.range[0],match.range[1],android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);target.setText(marked,TextView.BufferType.SPANNABLE);
+   target.post(()->{
+    if(root!=openedRoot||!target.isAttachedToWindow()||target.getLayout()==null)return;
+    android.text.Layout layout=target.getLayout();int line=layout.getLineForOffset(match.range[0]);
+    int lineTop=target.getTotalPaddingTop()+layout.getLineTop(line);
+    int[] location=new int[2],viewport=new int[2];target.getLocationOnScreen(location);scroll.getLocationOnScreen(viewport);
+    int desired=Math.max(0,scroll.getScrollY()+location[1]-viewport[1]+lineTop-Math.max(dp(20),scroll.getHeight()/5));
+    // Permit the final paragraph to reach the upper reading area.
+    if(scroll.getChildCount()>0){
+     int range=Math.max(0,scroll.getChildAt(0).getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());
+     if(desired>range){
+      scroll.setClipToPadding(false);
+      scroll.setPadding(scroll.getPaddingLeft(),scroll.getPaddingTop(),scroll.getPaddingRight(),scroll.getPaddingBottom()+desired-range+dp(8));
+     }
+    }
+    scroll.post(()->{if(root==openedRoot&&scroll.isAttachedToWindow())scroll.smoothScrollTo(0,desired);});
+   });
+   target.postDelayed(()->{
+    if(!target.isAttachedToWindow()||!(target.getText() instanceof android.text.Spannable))return;
+    android.text.Spannable current=(android.text.Spannable)target.getText();if(current.getSpanStart(yellow)<0)return;
+    android.animation.ValueAnimator fade=android.animation.ValueAnimator.ofInt(255,0);fade.setDuration(400);
+    final android.text.style.BackgroundColorSpan[] active={yellow};
+    fade.addUpdateListener(anim->{
+     if(!target.isAttachedToWindow()||target.getText()!=current){anim.cancel();return;}
+     current.removeSpan(active[0]);int alpha=(Integer)anim.getAnimatedValue();
+     if(alpha>0){active[0]=new android.text.style.BackgroundColorSpan((alpha<<24)|0x00ffdf82);current.setSpan(active[0],match.range[0],match.range[1],33);}
+     target.invalidate();
+    });fade.start();
+   },4000);
+  },attempt==0?250:120);
  }
  void showCollection(String id){showCollection(id,-1);}
  void showCollection(String id,int focusPosition){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("MyNote");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);bar.setGravity(Gravity.CENTER_VERTICAL);View backMyNote=action("‹",bar,()->showCollections());myNoteFlatIcon(backMyNote,22);LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(44),dp(44));backParams.leftMargin=dp(5);backParams.rightMargin=dp(3);backMyNote.setLayoutParams(backParams);backMyNote.setContentDescription("Kembali ke MyNote");TextView title=text(prefs.getString("smart_collection_name_"+id,"MyNote"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));View rename=action("⋮",bar,()->renameCollection(id,()->showCollection(id)));myNoteFlatIcon(rename,20);LinearLayout.LayoutParams renameParams=new LinearLayout.LayoutParams(dp(36),dp(36));renameParams.rightMargin=dp(10);rename.setLayoutParams(renameParams);rename.setContentDescription("Edit nama MyNote");ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);int itemCount=collectionItems(id).length();for(int j=0;j<itemCount;j++)myNoteEditKey(id,j);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout quoteCard=new LinearLayout(this);quoteCard.setOrientation(1);quoteCard.setPadding(dp(5),dp(3),dp(5),dp(6));boolean green=i%2==0;quoteCard.setBackground(rounded(0xfffcfdfa,0xffcbb77e,10));applyOuterFlare(quoteCard,10);LinearLayout.LayoutParams quoteParams=new LinearLayout.LayoutParams(-1,-2);quoteParams.bottomMargin=dp(8);list.addView(quoteCard,quoteParams);if(pos==focusPosition){quoteCard.setBackground(rounded(0xfffff5dc,0xffcbb77e,10));scroll.post(()->scroll.smoothScrollTo(0,quoteCard.getTop()));}LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);quoteCard.addView(tools,new LinearLayout.LayoutParams(-1,-2));TextView serial=text(String.format(java.util.Locale.US,"%02d",i+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(green?0xff47745d:0xff92743b);serial.setPadding(0,0,dp(6),0);tools.addView(serial,new LinearLayout.LayoutParams(-2,-2));TextView number=text(item.optString("title"),12);number.setTextColor(0xff748078);tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));TextView mastery=text("",20);mastery.setGravity(Gravity.CENTER);mastery.setPadding(0,0,0,0);mastery.setIncludeFontPadding(false);mastery.setMinHeight(0);mastery.setTextSize(18);mastery.setBackgroundColor(android.graphics.Color.TRANSPARENT);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{int next=(Math.max(0,Math.min(2,item.optInt("mastery",0)))+1)%3;try{item.put("mastery",next);collectionSave(id,items);updateMyNoteMastery(mastery,next);}catch(org.json.JSONException ignored){}});action("⋮",tools,()->showMyNoteActionGrid(w->{if(w==5){editMyNoteExcerpt(id,pos);return;}if(w==0){collectionAddFormatted(source,value,item.optBoolean("formatted"));return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))openMyNoteSource(source,value);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada MyNote sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}));View more=tools.getChildAt(tools.getChildCount()-1);more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);View accentLine=new View(this);accentLine.setBackgroundColor(green?0xfffd8c73:0xff00b0ff);LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));accentParams.setMargins(dp(4),0,dp(4),dp(3));quoteCard.addView(accentLine,accentParams);if(item.optBoolean("formatted")){LinearLayout formattedBody=new LinearLayout(this);formattedBody.setOrientation(1);quoteCard.addView(formattedBody);collectionSource=source;renderBoxReading(formattedBody,value.replaceFirst("[\\s\\u00a0\\u2063]+$",""),16,myNoteEditKey(id,pos));if(formattedBody.getChildCount()>0){View first=formattedBody.getChildAt(0);if(first instanceof TextView)first.setPadding(first.getPaddingLeft(),Math.max(0,first.getPaddingTop()-dp(6)),first.getPaddingRight(),first.getPaddingBottom());View last=formattedBody.getChildAt(formattedBody.getChildCount()-1);if(last instanceof TextView)last.setPadding(last.getPaddingLeft(),last.getPaddingTop(),last.getPaddingRight(),Math.max(0,last.getPaddingBottom()-dp(8)));View firstExcerptView=formattedBody.getChildAt(0);if(firstExcerptView instanceof TextView)firstExcerptView.setPadding(firstExcerptView.getPaddingLeft(),Math.min(firstExcerptView.getPaddingTop(),dp(4)),firstExcerptView.getPaddingRight(),firstExcerptView.getPaddingBottom());}collectionAttach(formattedBody,source);}else{TextView body=text("",16);body.setText(mixedReaderDirection(readerLabelText(value)));body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),0);quoteCard.addView(body);}}}
@@ -1447,7 +1521,7 @@ public class MainActivity extends Activity {
    new AlertDialog.Builder(this).setTitle(item.label).setMessage(formattedReadingText(item.excerpt+"\n\n"+item.title)).setNegativeButton("Kembali",null).setPositiveButton("Buka sumber",(d,w)->{
     if(!prefs.contains(item.key)||prefs.getBoolean("deleted_"+item.key,false)){Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}
     if(dialog!=null)dialog.dismiss();maktabah=item.key.startsWith("m_");
-    if(item.page>=0&&isMatanBook(item.key)){prefs.edit().putBoolean("matan_reading_"+item.key,false).putInt("matan_active_section_"+item.key,item.section).apply();showMatanBook(item.key,item.page);}
+    if(item.page>=0&&isMatanBook(item.key))openDalilMatanSource(item.key,item.page,item.section,item.excerpt);
     else openMyNoteSource(item.key,formattedReadingText(item.excerpt).toString());
    }).show();
   });
