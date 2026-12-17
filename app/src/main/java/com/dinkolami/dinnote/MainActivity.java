@@ -3951,7 +3951,7 @@ public class MainActivity extends Activity {
   boolean template=isLectureTemplate(editing?prefs.getString(key,""):selectedReadingText(key));
   String[] labels=template?new String[]{"▤ Paparan Siap","✎ Editor","☷ Expand"}:new String[]{"▤ Paparan Siap","✎ Editor"};
   for(int i=0;i<labels.length;i++){
-   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(0xff216e4e);boolean active=editing?i==1:(!template||mode==2?i==0:i==2);item.setTypeface(android.graphics.Typeface.create(active?"sans-serif-medium":"sans-serif",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);item.setBackground(active?pageGlow(0xffdcefe4,0xffcbb77e,12):homeGlossy(0,12));
+   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(ui(4));boolean active=editing?i==1:(!template||mode==2?i==0:i==2);item.setTypeface(android.graphics.Typeface.create(active?"sans-serif-medium":"sans-serif",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);item.setBackground(active?listTabSurface():homeGlossy(0,12));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0){if(template&&mode!=2)switchLectureView(key,2);}else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
@@ -3967,7 +3967,7 @@ public class MainActivity extends Activity {
     @Override protected void onDraw(android.graphics.Canvas c){
      super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f,d=getResources().getDisplayMetrics().density;
      float sign=first?-1f:1f;
-     pen.setColor(0xff216e4e);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(1.4f*d);pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);pen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+     pen.setColor(ui(4));pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(1.4f*d);pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);pen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
      c.drawLine(x-6*d,y+sign*8*d,x+6*d,y+sign*8*d,pen);
      c.drawLine(x,y-sign*6*d,x,y+sign*4*d,pen);
      android.graphics.Path tip=new android.graphics.Path();tip.moveTo(x-4*d,y);tip.lineTo(x,y+sign*4*d);tip.lineTo(x+4*d,y);c.drawPath(tip,pen);
