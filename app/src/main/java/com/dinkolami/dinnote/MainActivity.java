@@ -3969,7 +3969,7 @@ public class MainActivity extends Activity {
   boolean template=isLectureTemplate(editing?prefs.getString(key,""):selectedReadingText(key));
   String[] labels=template?new String[]{"▤ Paparan Siap","✎ Editor","☷ Expand"}:new String[]{"▤ Paparan Siap","✎ Editor"};
   for(int i=0;i<labels.length;i++){
-   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(themeTextInk(ui(4)));boolean active=editing?i==1:(!template||mode==2?i==0:i==2);item.setTypeface(android.graphics.Typeface.create(active?"sans-serif-medium":"sans-serif",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);item.setBackground(editing?editorFlatFrame(active?ui(5):editorLightPaper(),ui(3),7):(active?listTabSurface():homeGlossy(0,12)));
+   final int choice=i;TextView item=text(labels[i],12);item.setGravity(Gravity.CENTER);item.setSingleLine(true);item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);item.setTextColor(themeTextInk(ui(4)));boolean active=editing?i==1:(!template||mode==2?i==0:i==2);item.setTypeface(android.graphics.Typeface.create(active?"sans-serif-medium":"sans-serif",android.graphics.Typeface.NORMAL));item.setIncludeFontPadding(false);item.setPadding(dp(2),0,dp(2),0);item.setBackground(editorFlatFrame(active?ui(5):editorLightPaper(),ui(3),7));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0){if(template&&mode!=2)switchLectureView(key,2);}else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
@@ -3991,7 +3991,7 @@ public class MainActivity extends Activity {
      android.graphics.Path tip=new android.graphics.Path();tip.moveTo(x-4*d,y);tip.lineTo(x,y+sign*4*d);tip.lineTo(x+4*d,y);c.drawPath(tip,pen);
     }
    };
-   arrow.setBackground(editor!=null?editorFlatFrame(editorLightPaper(),ui(3),7):homeGlossy(0,12));arrow.setContentDescription(first?"Ke awal kandungan":"Ke akhir kandungan");arrow.setFocusable(true);
+   arrow.setBackground(editorFlatFrame(editorLightPaper(),ui(3),7));arrow.setContentDescription(first?"Ke awal kandungan":"Ke akhir kandungan");arrow.setFocusable(true);
    LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(34),dp(34));ap.setMargins(dp(2),dp(2),dp(2),dp(2));footer.addView(arrow,ap);
    arrow.setOnClickListener(v->{if(first)top.run();else bottom.run();});applyTouchFeedback(arrow);
   }
