@@ -12,15 +12,15 @@ public class MainActivity extends Activity {
  private static final String[] UI_PRESET_NAMES={"Soft Gold (Kalendar)","Emerald (Asal)","Red Pearl Soft"};
  // pearl, field, border, field line, accent, tint, page top, page bottom
  private static final int[][] UI_PRESETS={
-  {0xfffffcf4,0xfffff5e0,0xffcbb77e,0xffe3d4ac,0xff176b47,0xfff5e8c7,0xffffefd1,0xfff9e6ba},
+  {0xfffffefa,0xfffffcf5,0xffcbb77e,0xffe8dfc7,0xff176b47,0xfffaf1db,0xfffff5de,0xfff9eccd},
   {UI_PEARL,UI_FIELD,UI_GOLD,UI_FIELD_LINE,UI_EMERALD,UI_MINT,UI_PAGE_TOP,UI_PAGE_BOTTOM},
-  {0xfffff9f9,0xfffbecee,0xffd5a2a5,0xffe6c5c6,0xff913f49,0xfff4d9db,0xfff8dcdf,0xfffbe7e9}
+  {0xfffffcfc,0xfffff8f8,0xffd5a2a5,0xffecdada,0xff913f49,0xfff9e9eb,0xfffbe9eb,0xffffeff1}
  };
  int uiPreset(){try{return Math.max(0,Math.min(2,prefs.getInt("ui_scheme_preset",0)));}catch(ClassCastException ex){return 0;}}
  int ui(int slot){return UI_PRESETS[uiPreset()][slot];}
  int uiAlpha(int color,int alpha){return (color&0x00ffffff)|(alpha<<24);}
  android.graphics.drawable.GradientDrawable uiField(int preset,int radius){
-  int[] p=UI_PRESETS[preset];android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(p[1]);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),p[3]);return d;
+  int[] p=UI_PRESETS[preset];android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(p[1]);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(preset==1?0.7f:0.5f))),p[3]);return d;
  }
  void chooseUiPreset(){
   Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,"Skema DinNote");
@@ -2439,7 +2439,7 @@ public class MainActivity extends Activity {
   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  class LivingGradient extends android.graphics.drawable.Drawable {
-  float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(ui(0));} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(uiPreset()==1?0xfff7f8f4:ui(0));} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();float w=b.width(),h=b.height();if(w<=0||h<=0)return;
    canvas.drawRect(b,basePaint);
@@ -2448,10 +2448,10 @@ public class MainActivity extends Activity {
    float theta=phase*(float)Math.PI*2f;
    float x=w*(0.45f+0.48f*(float)Math.sin(theta));
    float y=h*(0.28f+0.24f*(float)Math.cos(theta));
-   paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,uiPreset()==1?new int[]{0x65b8dfc6,0x42d4eadd,0x16d4eadd,0x00d4eadd}:new int[]{uiAlpha(ui(6),225),uiAlpha(ui(5),140),uiAlpha(ui(5),30),uiAlpha(ui(5),0)},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
+   paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,uiPreset()==1?new int[]{0xd973cba2,0x7875cda9,0x2275cda9,0x0075cda9}:new int[]{uiAlpha(ui(6),160),uiAlpha(ui(5),90),uiAlpha(ui(5),20),uiAlpha(ui(5),0)},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
    float goldX=w*(0.55f-0.45f*(float)Math.sin(theta));
    float goldY=h*(0.64f+0.24f*(float)Math.cos(theta));
-   paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,uiPreset()==1?new int[]{0x77f5e3b6,0x44fbf0d7,0x00fff2c8}:new int[]{uiAlpha(ui(7),220),uiAlpha(ui(5),110),uiAlpha(ui(7),0)},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
+   paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,uiPreset()==1?new int[]{0xd9ffe59a,0x78fff2c8,0x00fff2c8}:new int[]{uiAlpha(ui(7),155),uiAlpha(ui(5),80),uiAlpha(ui(7),0)},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
    // Static, subtle mosque silhouette in the shared lower background.
    canvas.save();canvas.translate(w*0.72f,h*0.99f);float u=Math.min(w,h)*0.12f;paint.setColor(uiPreset()==1?0x23619b80:uiAlpha(ui(4),35));canvas.drawRect(-u,-u*0.55f,u,0,paint);android.graphics.Path dome=new android.graphics.Path();dome.moveTo(-u,-u*0.55f);dome.cubicTo(-u,-u*1.12f,-u*0.32f,-u*1.12f,0,-u*1.45f);dome.cubicTo(u*0.32f,-u*1.12f,u,-u*1.12f,u,-u*0.55f);dome.close();canvas.drawPath(dome,paint);for(int side:new int[]{-1,1}){float cx=side*u*1.45f;canvas.drawRect(cx-u*0.12f,-u*1.4f,cx+u*0.12f,0,paint);android.graphics.Path tip=new android.graphics.Path();tip.moveTo(cx-u*0.17f,-u*1.4f);tip.lineTo(cx,-u*1.75f);tip.lineTo(cx+u*0.17f,-u*1.4f);tip.close();canvas.drawPath(tip,paint);}canvas.restore();
   }
@@ -2504,7 +2504,7 @@ public class MainActivity extends Activity {
  }
  // Frontpage surfaces follow the approved lecture calendar, without restyling reader content.
  void homeCalendarCard(LinearLayout card){
-  card.setBackground(pageGlow(ui(0),ui(2),12));card.setElevation(dp(uiPreset()==1?2:3));card.setClipToPadding(false);
+  card.setBackground(uiPreset()==1?pageGlow(ui(0),ui(2),12):softPresetFrame(12));card.setElevation(dp(uiPreset()==1?2:1.5f));card.setClipToPadding(false);
  }
  void homeCalendarDivider(LinearLayout card){
   card.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(9)));
@@ -3782,10 +3782,10 @@ public class MainActivity extends Activity {
 
  // Shared quiet pearl shade for secondary screens; home retains its animated aura.
  android.graphics.drawable.GradientDrawable pageShade(){
-  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{ui(6),ui(0),ui(7)});
+  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,uiPreset()==1?new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9}:new int[]{ui(6),ui(0),ui(7)});
  }
  class PageGlowDrawable extends android.graphics.drawable.GradientDrawable {
-  final int radius;final android.graphics.Paint glow=new android.graphics.Paint(3);
+  final int radius;boolean softPreset=false;final android.graphics.Paint glow=new android.graphics.Paint(3);
   final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
   final Runnable tick=()->invalidateSelf();
   PageGlowDrawable(int radius){this.radius=radius;}
@@ -3797,7 +3797,7 @@ public class MainActivity extends Activity {
    float rad=Math.min(dp(radius),Math.min(frame.width(),frame.height())/2f);
    path.reset();path.addRoundRect(frame,rad,rad,android.graphics.Path.Direction.CW);measure.setPath(path,true);
    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%15000L)/15000f;
-   glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(w*1.5f);
+   glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(w*(softPreset?1.05f:1.5f));
    for(int i=0;i<6;i++){
     int colorIndex=i%3;
     measure.getPosTan(((phase+i/6f)%1f)*length,pos,null);
@@ -3811,6 +3811,9 @@ public class MainActivity extends Activity {
  }
  android.graphics.drawable.GradientDrawable pageGlow(int fill,int stroke,int radius){
   PageGlowDrawable d=new PageGlowDrawable(radius);d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
+ }
+ android.graphics.drawable.GradientDrawable softPresetFrame(int radius){
+  PageGlowDrawable d=new PageGlowDrawable(radius);d.softPreset=true;d.setColor(ui(0));d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),ui(2));return d;
  }
  void applyOuterFlare(View view,int radius){
   android.graphics.drawable.Drawable flare=pageGlow(android.graphics.Color.TRANSPARENT,UI_GOLD,radius);
@@ -3885,14 +3888,14 @@ public class MainActivity extends Activity {
   if(v instanceof TextView){TextView t=(TextView)v;t.setTextColor(0xffe5ece7);t.setBackgroundColor(0xff202824);if(t instanceof EditText)t.setHintTextColor(0xffaebdb3);}
   else if(v instanceof android.view.ViewGroup){v.setBackgroundColor(0xff202824);android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)applyLectureDark(g.getChildAt(i));}
  }
- String[] postingBackgroundNames(){return new String[]{UI_SCHEME_NAME,"Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
+ String[] postingBackgroundNames(){return new String[]{"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
  void choosePostingBackground(String key){
   String[] names=postingBackgroundNames();
   new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius,String key){
-  int[][] tones={{UI_PAGE_TOP,UI_PEARL,UI_PAGE_BOTTOM},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,prefs.getInt("posting_bg_tone",0)));
+  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,prefs.getInt("posting_bg_tone",0)));
   // Automatic pastel pair stays stable per note, including paginated reading and reopening.
   if(tone==tones.length){
    int[][] pairs={{0xffe7f3ea,0xfffff3df},{0xffeaf3fb,0xfff3edf8},{0xfff4dada,0xfffff3df},{0xffeff1f3,0xffe7f3ea},{0xfff3edf8,0xfff4e7df},{0xffeaf3fb,0xffe7f3ea}};
