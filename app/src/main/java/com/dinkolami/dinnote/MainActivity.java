@@ -107,6 +107,7 @@ public class MainActivity extends Activity {
   header.setPadding(dp(8),dp(3),dp(8),dp(3));header.setBackgroundColor(Color.TRANSPARENT);
   ImageView menu=headerIcon("⌂",0xff9daeb9,"Halaman utama DinNote");header.addView(menu);
   menu.setOnClickListener(v->home());
+  menu.setOnLongClickListener(v->{showMainMenu();return true;});
   ImageView settingsMenu=headerIcon("⚙",0xff216e4e,"Tetapan DinNote");
   settingsMenu.setOnClickListener(v->showSettings());
   ImageView logo=new ImageView(this);logo.setImageBitmap(transparentHeaderLogo());logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setContentDescription("Logo DinNote");logo.setClickable(true);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(rounded(0xfffdfefe,0xffb89543,50));logo.setClipToOutline(true);
@@ -1297,13 +1298,128 @@ public class MainActivity extends Activity {
   int n=Math.max(0,Math.min(2,stage));
   view.setText(new String[]{"○","◉","✓"}[n]);view.setTextColor(new int[]{0xffa1a1aa,0xffb49545,0xff278454}[n]);view.setContentDescription(new String[]{"Belum dikuasai","Sedang dikuasai","Telah dikuasai"}[n]);
  }
+
+ // Read-only index: derive entries from existing NoteBoxes markers, never write posting bodies.
+ static final class DalilIndexItem {
+  final String key,title,excerpt,search,label;final int page,section,category;
+  DalilIndexItem(String key,String title,String excerpt,String search,String label,int page,int section,int category){
+   this.key=key;this.title=title;this.excerpt=excerpt;this.search=search;this.label=label;this.page=page;this.section=section;this.category=category;
+  }
+ }
+ int dalilCategory(NoteBoxes.Kind kind){
+  switch(kind){
+   case FIRMAN:return 1;
+   case SABDA:return 2;
+   case SAHABAT:return 3;
+   case TABII:return 4;
+   case ULAMA:case HIKMAH:return 5;
+   case DALIL:return 0;
+   default:return -1;
+  }
+ }
+ void collectDalilIndex(ArrayList<DalilIndexItem> out,String key,String title,String raw,int page,int section){
+  if(raw==null||!raw.contains(NoteBoxes.PREFIX))return;
+  NoteBoxes.Document doc=NoteBoxes.parse(normalizeStructuralMarkers(raw));
+  for(NoteBoxes.Box box:doc.boxes){
+   int category=dalilCategory(box.kind);if(category<0)continue;
+   String excerpt=cleanSelectableReadingText(doc.text.substring(box.bodyStart,Math.max(box.bodyStart,box.bodyEnd))).trim();
+   if(excerpt.isEmpty())continue;
+   String label=box.kind.label;
+   out.add(new DalilIndexItem(key,title,excerpt,normalizeCompareText(title+"\n"+label+"\n"+excerpt),label,page,section,category));
+  }
+ }
+ void showDalilIndex(){
+  final java.util.Map<String,?> snapshot=prefs.getAll();
+  final AlertDialog progress=new AlertDialog.Builder(this).setMessage("Menghimpun dalil daripada Nota dan Maktabah…").setCancelable(true).create();progress.show();
+  new Thread(()->{
+   final ArrayList<DalilIndexItem> items=new ArrayList<>();
+   try{
+    for(String key:new java.util.TreeSet<String>(snapshot.keySet())){
+     Object raw=snapshot.get(key);
+     if(!(key.startsWith("n_")||key.startsWith("m_"))||!(raw instanceof String)||Boolean.TRUE.equals(snapshot.get("deleted_"+key)))continue;
+     String title=String.valueOf(snapshot.containsKey("title_"+key)?snapshot.get("title_"+key):"Tanpa tajuk");
+     if("matan-v1".equals(snapshot.get("book_template_"+key))){
+      try{
+       org.json.JSONArray pages=new org.json.JSONArray((String)raw);
+       for(int p=0;p<pages.length();p++){
+        org.json.JSONObject item=pages.optJSONObject(p);if(item==null)continue;
+        String sub=item.optString("title").trim();String name=title+(sub.isEmpty()?"":" · "+sub);
+        if(item.has("scroll_main"))collectDalilIndex(items,key,name,item.optString("scroll_main"),p,0);
+        else{collectDalilIndex(items,key,name,item.optString("arabic"),p,0);collectDalilIndex(items,key,name,item.optString("translation"),p,0);}
+        if(item.has("scroll_detail"))collectDalilIndex(items,key,name,item.optString("scroll_detail"),p,1);
+        else{collectDalilIndex(items,key,name,item.optString("syarah"),p,1);collectDalilIndex(items,key,name,item.optString("syarah_arab"),p,2);collectDalilIndex(items,key,name,item.optString("notes"),p,3);}
+       }
+      }catch(org.json.JSONException ignored){}
+     }else collectDalilIndex(items,key,title,(String)raw,-1,0);
+    }
+   }catch(Exception failure){
+    runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&progress.isShowing()){progress.dismiss();Toast.makeText(this,"Indeks dalil tidak dapat dibuka",Toast.LENGTH_SHORT).show();}});return;
+   }
+   runOnUiThread(()->{if(isFinishing()||isDestroyed()||!progress.isShowing())return;progress.dismiss();showDalilIndexResults(items);});
+  }).start();
+ }
+ void showDalilIndexResults(ArrayList<DalilIndexItem> items){
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));
+  panel.setBackground(pageGlow(0xfffdfefa,0xffcbb77e,12));
+  TextView title=text("Himpunan Dalil Pintar",18);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(title);
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari Arab, Melayu atau tajuk");panel.addView(search);
+  String[] labels={"Semua kategori","Firman Allah","Sabda Nabi","Kata Sahabat","Kata Tabi'in","Kata Ulama / Kalam Hikmah"};
+  android.widget.Spinner category=new android.widget.Spinner(this);
+  android.widget.ArrayAdapter<String> choices=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
+  choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);category.setAdapter(choices);panel.addView(category);
+  TextView count=text("",12);panel.addView(count);
+  android.widget.ListView list=new android.widget.ListView(this);
+  list.setDivider(null);list.setDividerHeight(0);list.setPadding(0,dp(3),0,dp(3));panel.addView(list,new LinearLayout.LayoutParams(-1,Math.min(dp(420),Math.max(dp(100),getResources().getDisplayMetrics().heightPixels/2))));
+  final ArrayList<DalilIndexItem> filtered=new ArrayList<>();
+  android.widget.BaseAdapter adapter=new android.widget.BaseAdapter(){
+   public int getCount(){return filtered.size();}
+   public Object getItem(int p){return filtered.get(p);}
+   public long getItemId(int p){return p;}
+   public View getView(int p,View recycled,android.view.ViewGroup parent){
+    DalilIndexItem item=filtered.get(p);
+    LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(dp(7),dp(5),dp(7),dp(6));card.setBackground(rounded(0xfffcfdfa,0xffcbb77e,8));applyOuterFlare(card,8);
+    TextView heading=text(item.label+" · "+(item.key.startsWith("m_")?"Maktabah":"Nota"),12);heading.setTextColor(0xff176b47);card.addView(heading);
+    TextView body=text(item.excerpt,16);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(body);
+    TextView source=text(item.title+" ›",12);source.setTextColor(0xff66776c);card.addView(source);
+    LinearLayout outer=new LinearLayout(MainActivity.this);outer.setOrientation(1);outer.setPadding(0,0,0,dp(4));outer.addView(card);return outer;
+   }
+  };
+  list.setAdapter(adapter);
+  Runnable refresh=()->{
+   int selectedCategory=category.getSelectedItemPosition();String needle=normalizeCompareText(search.getText().toString()).trim();
+   filtered.clear();for(DalilIndexItem item:items)if((selectedCategory<=0||item.category==selectedCategory)&&(needle.isEmpty()||item.search.contains(needle)))filtered.add(item);
+   count.setText(filtered.size()+" petikan · "+items.size()+" keseluruhan");adapter.notifyDataSetChanged();list.setSelection(0);
+  };
+  category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+   public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){refresh.run();}
+   public void onNothingSelected(android.widget.AdapterView<?> parent){}
+  });
+  search.addTextChangedListener(new android.text.TextWatcher(){
+   public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+   public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}
+   public void afterTextChanged(android.text.Editable e){}
+  });
+  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+  list.setOnItemClickListener((parent,view,position,id)->{
+   if(position<0||position>=filtered.size())return;DalilIndexItem item=filtered.get(position);
+   new AlertDialog.Builder(this).setTitle(item.label).setMessage(item.excerpt+"\n\n"+item.title).setNegativeButton("Kembali",null).setPositiveButton("Buka sumber",(d,w)->{
+    if(!prefs.contains(item.key)||prefs.getBoolean("deleted_"+item.key,false)){Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}
+    dialog.dismiss();maktabah=item.key.startsWith("m_");
+    if(item.page>=0&&isMatanBook(item.key)){prefs.edit().putBoolean("matan_reading_"+item.key,false).putInt("matan_active_section_"+item.key,item.section).apply();showMatanBook(item.key,item.page);}
+    else openMyNoteSource(item.key,item.excerpt);
+   }).show();
+  });
+  refresh.run();sideShow(dialog);Window window=dialog.getWindow();if(window!=null)window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+ }
+
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
     else if(which==4)showCollections();
+    else if(which==5)showDalilIndex();
     else showSettings();
    }).show();
  }
@@ -2262,6 +2378,7 @@ public class MainActivity extends Activity {
   };
   myNoteIcon.setBackground(homeGlossy(0,12));myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
   LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(3);myNoteParams.rightMargin=dp(3);actions.addView(myNoteIcon,myNoteParams);
+  TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setTextColor(0xff47745d);dalilIcon.setBackground(homeGlossy(0,12));dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(34),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
   add.setPadding(dp(2),0,dp(2),0);add.setSingleLine(true);add.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   TextView addBook=dashboardText("＋  Kitab baharu",15,false);addBook.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
