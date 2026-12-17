@@ -2528,9 +2528,6 @@ public class MainActivity extends Activity {
   }
   fill.setCornerRadius(dp(8));
  }
- void homeCalendarDivider(LinearLayout card){
-  card.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(9)));
- }
  android.graphics.drawable.GradientDrawable homeCalendarField(){
   if(uiPreset()!=1)return uiField(uiPreset(),8);
   android.graphics.drawable.GradientDrawable field=floatingActionItem(false);field.setColor(0xfff3f8f3);return field;
@@ -2700,7 +2697,7 @@ public class MainActivity extends Activity {
   homeCalendarCard(card);
   card.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams latestCardParams=new LinearLayout.LayoutParams(-1,-2);latestCardParams.topMargin=dp(2);page.addView(card,latestCardParams);
-  card.addView(latestHeader,latestHeadingParams);homeCalendarDivider(card);
+  card.addView(latestHeader,latestHeadingParams);
   latestHeader.setContentDescription("Terkini Dimasukkan, ketik untuk buka atau lipat");
   latestHeader.setFocusable(true);applyTouchFeedback(latestHeader);
   latestHeader.setOnClickListener(v->{prefs.edit().putBoolean("home_latest_collapsed",!latestCollapsed).apply();home();});
@@ -2821,7 +2818,7 @@ public class MainActivity extends Activity {
    wisdomParams.bottomMargin=dp(5);footer.addView(wisdomCard,wisdomParams);
    TextView wisdomHeading=dashboardText("❀  Mutiara Hikmah  ❀",14,true);applyAllura(wisdomHeading,19);
    wisdomHeading.setTextColor(ui(4));wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
-   wisdomCard.addView(wisdomHeading);homeCalendarDivider(wisdomCard);
+   wisdomCard.addView(wisdomHeading);
    TextView wisdomBody=dashboardText("",15,false);wisdomBody.setTextColor(0xff35453c);wisdomBody.setPadding(0,0,0,0);wisdomBody.setLineSpacing(0,1.0f);
    // Rotate available Android Arabic typeface styles until dedicated font assets are bundled.
    String[] wisdomFamilies={"serif","sans-serif"};
@@ -3333,7 +3330,7 @@ public class MainActivity extends Activity {
  void dashboardMatanHistory(LinearLayout parent){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(bg);header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));homeCalendarDivider(card);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(bg);header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
   TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(ui(4));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
@@ -3407,7 +3404,7 @@ public class MainActivity extends Activity {
   topicCount.setTextColor(0xff416653);topicCount.setGravity(Gravity.CENTER);topicCount.setPadding(dp(5),dp(3),dp(5),dp(3));
   topicCount.setBackground(homeFlatBadge());
   headingRow.addView(topicCount,new LinearLayout.LayoutParams(-2,-2));
-  TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);homeCalendarDivider(target);
+  TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);
   headingRow.setOnClickListener(v->title.performClick());topicCount.setOnClickListener(v->title.performClick());
   title.setFocusable(true);applyTouchFeedback(title);
   title.setOnClickListener(v->{prefs.edit().putBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",!collapsed).apply();home();});
