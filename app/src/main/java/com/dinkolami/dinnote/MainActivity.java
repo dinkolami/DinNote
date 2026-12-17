@@ -1788,6 +1788,7 @@ public class MainActivity extends Activity {
  TextView lectureDiaryButton(String label){TextView b=dalilFilterChip(label);b.setText(label);b.setGravity(Gravity.CENTER);return b;}
  void showLectureDiary(){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Diari Kuliah Pintar");
+  TextView calendarButton=lectureDiaryButton("▦ Kalendar Kuliah");p.addView(calendarButton,new LinearLayout.LayoutParams(-1,dp(38)));calendarButton.setOnClickListener(v->{d.dismiss();showLectureCalendar();});
   TextView count=text("",13);count.setPadding(dp(2),dp(4),0,dp(5));count.setTextColor(themeTextInk(0xff68766d));p.addView(count);
   ScrollView scroll=lectureDiaryScroll(p);LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows,new ScrollView.LayoutParams(-1,-2));
   Runnable refresh=()->{
@@ -1805,6 +1806,63 @@ public class MainActivity extends Activity {
    }catch(Exception ex){count.setText("Diari tidak dapat dibaca");android.util.Log.e("DinNote","Diary read",ex);}
   };
   TextView add=lectureDiaryButton("+ Rekod Kuliah");p.addView(add,new LinearLayout.LayoutParams(-1,dp(38)));add.setOnClickListener(v->editLectureDiary(null,null,d));refresh.run();displayLectureDiaryDialog(d,p);
+ }
+ // Calendar is another view of the existing lecture diary, not a second database.
+ String lectureCalendarDay(long time){
+  return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(new java.util.Date(time));
+ }
+ void showLectureCalendar(){
+  Dialog calendar=new Dialog(this);calendar.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);panel.setPadding(dp(4),dp(4),dp(4),dp(6));panel.setBackgroundColor(ui(0));
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);panel.addView(header,new LinearLayout.LayoutParams(-1,dp(44)));
+  TextView back=lectureDiaryButton("‹");back.setContentDescription("Tutup kalendar");header.addView(back,new LinearLayout.LayoutParams(dp(36),dp(36)));back.setOnClickListener(v->calendar.dismiss());
+  TextView heading=text("Kalendar Kuliah",18);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(themeTextInk(ui(4)));heading.setPadding(dp(8),0,0,0);header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+  TextView today=lectureDiaryButton("Hari ini");header.addView(today,new LinearLayout.LayoutParams(dp(66),dp(36)));
+  TextView add=lectureDiaryButton("+");add.setContentDescription("Tambah kuliah");header.addView(add,new LinearLayout.LayoutParams(dp(36),dp(36)));
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);panel.addView(nav,new LinearLayout.LayoutParams(-1,dp(42)));
+  TextView previous=lectureDiaryButton("‹"),next=lectureDiaryButton("›");nav.addView(previous,new LinearLayout.LayoutParams(dp(36),dp(34)));
+  TextView month=text("",17);month.setTextColor(themeTextInk(ui(4)));month.setGravity(Gravity.CENTER);month.setTypeface(null,android.graphics.Typeface.BOLD);month.setPadding(0,0,0,0);nav.addView(month,new LinearLayout.LayoutParams(0,-1,1));nav.addView(next,new LinearLayout.LayoutParams(dp(36),dp(34)));
+  LinearLayout weekdays=new LinearLayout(this);panel.addView(weekdays,new LinearLayout.LayoutParams(-1,dp(27)));
+  for(String name:new String[]{"Ahd","Isn","Sel","Rab","Kha","Jum","Sab"}){TextView label=text(name,11);label.setGravity(Gravity.CENTER);label.setPadding(0,0,0,0);label.setTextColor(themeTextInk(ui(4)));weekdays.addView(label,new LinearLayout.LayoutParams(0,-1,1));}
+  LinearLayout grid=new LinearLayout(this);grid.setOrientation(1);panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
+  final java.util.Calendar shown=java.util.Calendar.getInstance();shown.set(java.util.Calendar.DAY_OF_MONTH,1);
+  String[] months={"Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"};
+  final Runnable[] refresh={null};
+  refresh[0]=()->{
+   grid.removeAllViews();month.setText(months[shown.get(java.util.Calendar.MONTH)]+" "+shown.get(java.util.Calendar.YEAR));
+   java.util.HashMap<String,ArrayList<org.json.JSONObject>> byDay=new java.util.HashMap<>();
+   try{org.json.JSONArray data=lectureDiaryEntries();for(int i=0;i<data.length();i++){org.json.JSONObject item=data.optJSONObject(i);if(item==null||item.optLong("date",0)<=0)continue;String key=lectureCalendarDay(item.optLong("date"));if(!byDay.containsKey(key))byDay.put(key,new ArrayList<>());byDay.get(key).add(item);}}catch(Exception failure){Toast.makeText(this,"Rekod kuliah tidak dapat dibaca",Toast.LENGTH_SHORT).show();}
+   for(ArrayList<org.json.JSONObject> entries:byDay.values())entries.sort((x,y)->x.optString("time").compareTo(y.optString("time")));
+   java.util.Calendar cursor=(java.util.Calendar)shown.clone();cursor.add(java.util.Calendar.DAY_OF_MONTH,1-cursor.get(java.util.Calendar.DAY_OF_WEEK));
+   String now=lectureCalendarDay(System.currentTimeMillis());
+   for(int week=0;week<6;week++){
+    LinearLayout row=new LinearLayout(this);row.setBaselineAligned(false);grid.addView(row,new LinearLayout.LayoutParams(-1,0,1));
+    for(int weekday=0;weekday<7;weekday++){
+     final long date=cursor.getTimeInMillis();String key=lectureCalendarDay(date);boolean current=cursor.get(java.util.Calendar.MONTH)==shown.get(java.util.Calendar.MONTH),isToday=key.equals(now);
+     ArrayList<org.json.JSONObject> entries=byDay.get(key);if(entries==null)entries=new ArrayList<>();
+     LinearLayout cell=new LinearLayout(this);cell.setOrientation(1);cell.setPadding(dp(1),dp(2),dp(1),dp(2));cell.setBackground(editorFlatFrame(current?ui(1):ui(0),isToday?ui(2):ui(3),5));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.setMargins(dp(1),dp(1),dp(1),dp(1));row.addView(cell,cp);
+     TextView number=text(String.valueOf(cursor.get(java.util.Calendar.DAY_OF_MONTH)),12);number.setGravity(Gravity.CENTER);number.setIncludeFontPadding(false);number.setPadding(0,0,0,0);number.setTypeface(null,isToday?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);number.setTextColor(isToday?Color.WHITE:current?themeTextInk(ui(4)):0xff929994);if(isToday)number.setBackground(editorFlatFrame(ui(4),ui(4),6));cell.addView(number,new LinearLayout.LayoutParams(-1,dp(20)));
+     for(int i=0;i<Math.min(2,entries.size());i++){org.json.JSONObject item=entries.get(i);String label=item.optString("place").trim();if(label.isEmpty())label=item.optString("title","Kuliah");TextView event=text(label,10);event.setTextColor(themeTextInk(ui(4)));event.setTextSize(10);event.setSingleLine(true);event.setEllipsize(android.text.TextUtils.TruncateAt.END);event.setIncludeFontPadding(false);event.setGravity(Gravity.CENTER_VERTICAL);event.setPadding(dp(2),0,dp(1),0);event.setBackground(editorFlatFrame(ui(5),ui(3),4));LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(18));ep.topMargin=dp(2);cell.addView(event,ep);}
+     if(entries.size()>2){TextView more=text("+"+(entries.size()-2),10);more.setTextColor(themeTextInk(ui(4)));more.setGravity(Gravity.CENTER);more.setPadding(0,0,0,0);cell.addView(more,new LinearLayout.LayoutParams(-1,dp(14)));}
+     cell.setContentDescription(lectureDiaryDate(date)+", "+entries.size()+" kuliah");cell.setOnClickListener(v->showLectureCalendarDay(date,calendar,refresh[0]));
+     cursor.add(java.util.Calendar.DAY_OF_MONTH,1);
+    }
+   }
+  };
+  previous.setOnClickListener(v->{shown.add(java.util.Calendar.MONTH,-1);refresh[0].run();});next.setOnClickListener(v->{shown.add(java.util.Calendar.MONTH,1);refresh[0].run();});
+  today.setOnClickListener(v->{shown.setTimeInMillis(System.currentTimeMillis());shown.set(java.util.Calendar.DAY_OF_MONTH,1);refresh[0].run();});
+  add.setOnClickListener(v->{java.util.Calendar now=java.util.Calendar.getInstance();long date=now.get(java.util.Calendar.YEAR)==shown.get(java.util.Calendar.YEAR)&&now.get(java.util.Calendar.MONTH)==shown.get(java.util.Calendar.MONTH)?now.getTimeInMillis():shown.getTimeInMillis();editLectureDiary(null,null,calendar,date,refresh[0]);});
+  refresh[0].run();calendar.setContentView(panel);calendar.show();Window w=calendar.getWindow();if(w!=null){w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(ui(0)));w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setLayout(-1,-1);}
+ }
+ void showLectureCalendarDay(long date,Dialog calendar,Runnable refresh){
+  java.util.Calendar day=java.util.Calendar.getInstance();day.setTimeInMillis(date);
+  Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,lecturePickerDateLabel(day));
+  ScrollView scroll=lectureDiaryScroll(panel);LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows,new ScrollView.LayoutParams(-1,-2));
+  try{org.json.JSONArray data=lectureDiaryEntries();ArrayList<org.json.JSONObject> entries=new ArrayList<>();for(int i=0;i<data.length();i++){org.json.JSONObject item=data.optJSONObject(i);if(item!=null&&lectureCalendarDay(item.optLong("date")).equals(lectureCalendarDay(date)))entries.add(item);}entries.sort((x,y)->x.optString("time").compareTo(y.optString("time")));
+   for(org.json.JSONObject item:entries){String label=item.optString("title","Kuliah");String time=item.optString("time"),place=item.optString("place");TextView row=text((time.isEmpty()?"":time+"  ")+label+(place.isEmpty()?"":"\n"+place),14);row.setTextColor(themeTextInk(ui(4)));row.setPadding(dp(8),dp(8),dp(8),dp(8));row.setBackground(editorFlatFrame(ui(1),ui(3),7));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(4);rows.addView(row,rp);applyTouchFeedback(row);row.setOnClickListener(v->{d.dismiss();showLectureDiaryDetail(item,calendar,refresh);});}
+   if(entries.isEmpty()){TextView empty=text("Tiada kuliah pada tarikh ini.",14);empty.setPadding(dp(5),dp(8),dp(5),dp(8));rows.addView(empty);}
+  }catch(Exception failure){rows.addView(text("Rekod tidak dapat dibaca.",14));}
+  TextView add=lectureDiaryButton("+ Tambah Kuliah");panel.addView(add,new LinearLayout.LayoutParams(-1,dp(38)));add.setOnClickListener(v->{d.dismiss();editLectureDiary(null,null,calendar,date,refresh);});displayLectureDiaryDialog(d,panel);
  }
  EditText lectureDiaryField(LinearLayout p,String hint,String value,boolean multiline){
   EditText field=new EditText(this);field.setTextSize(14);field.setHint(hint);field.setContentDescription(hint);field.setSingleLine(!multiline);if(multiline){field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setMinLines(2);field.setGravity(Gravity.TOP);}
@@ -1864,12 +1922,13 @@ public class MainActivity extends Activity {
   lecturePickerActions(dialog,panel,()->{chosenTime[0]=String.format(java.util.Locale.US,"%02d:%02d",hours.getValue(),minutes.getValue());target.setText("◷ "+chosenTime[0]);});
   displayLectureDiaryDialog(dialog,panel);
  }
- void editLectureDiary(String source,org.json.JSONObject old,Dialog parent){
+ void editLectureDiary(String source,org.json.JSONObject old,Dialog parent){editLectureDiary(source,old,parent,0L,null);}
+ void editLectureDiary(String source,org.json.JSONObject old,Dialog parent,long initialDate,Runnable calendarRefresh){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,old==null?"Rekod Kuliah":"Edit Rekod Kuliah");
   ScrollView scroll=lectureDiaryScroll(p);LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setFocusableInTouchMode(true);scroll.addView(fields,new ScrollView.LayoutParams(-1,-2));
   final String linked=old==null?(source==null?"":source):old.optString("source");
   String name=old==null?(linked.isEmpty()?"":prefs.getString("title_"+linked,"")):old.optString("title");
-  final java.util.Calendar day=java.util.Calendar.getInstance();if(old!=null)day.setTimeInMillis(old.optLong("date",System.currentTimeMillis()));
+  final java.util.Calendar day=java.util.Calendar.getInstance();if(old!=null)day.setTimeInMillis(old.optLong("date",System.currentTimeMillis()));else if(initialDate>0L)day.setTimeInMillis(initialDate);
   LinearLayout dateRow=new LinearLayout(this);dateRow.setGravity(Gravity.CENTER_VERTICAL);fields.addView(dateRow,new LinearLayout.LayoutParams(-1,dp(38)));
   TextView date=lectureDiaryButton("▦ "+lectureDiaryDate(day.getTimeInMillis()));LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(0,-1,1);dateParams.rightMargin=dp(3);dateRow.addView(date,dateParams);
   date.setOnClickListener(v->showLectureDatePicker(day,date));
@@ -1896,11 +1955,12 @@ public class MainActivity extends Activity {
     org.json.JSONObject e=new org.json.JSONObject();e.put("id",id);e.put("date",day.getTimeInMillis());e.put("title",subject);e.put("time",chosenTime[0]);e.put("place",chosenPlace[0]);e.put("notes",notes.getText().toString().trim());e.put("source",linked);next.put(e);
     addLectureDiaryPlace(places,chosenPlace[0]);org.json.JSONArray savedPlaces=new org.json.JSONArray();for(String location:places)savedPlaces.put(location);
     if(!prefs.edit().putString(LECTURE_DIARY_KEY,next.toString()).putString(LECTURE_DIARY_PLACES,savedPlaces.toString()).commit())throw new java.io.IOException("Simpanan gagal");
-    d.dismiss();if(parent!=null){parent.dismiss();showLectureDiary();}Toast.makeText(this,"Rekod kuliah disimpan",Toast.LENGTH_SHORT).show();
+    d.dismiss();if(calendarRefresh!=null)calendarRefresh.run();else if(parent!=null){parent.dismiss();showLectureDiary();}Toast.makeText(this,"Rekod kuliah disimpan",Toast.LENGTH_SHORT).show();
    }catch(Exception ex){Toast.makeText(this,"Rekod gagal disimpan",Toast.LENGTH_LONG).show();}
   });fields.requestFocus();displayLectureDiaryDialog(d,p);
  }
- void showLectureDiaryDetail(org.json.JSONObject item,Dialog parent){
+ void showLectureDiaryDetail(org.json.JSONObject item,Dialog parent){showLectureDiaryDetail(item,parent,null);}
+ void showLectureDiaryDetail(org.json.JSONObject item,Dialog parent,Runnable calendarRefresh){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Rekod Kuliah");
   ScrollView scroll=lectureDiaryScroll(p);LinearLayout content=new LinearLayout(this);content.setOrientation(1);scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
   addDalilDetailText(content,item.optString("title"),false);addDalilDetailText(content,lectureDiaryWhen(item),true);addDalilDetailText(content,item.optString("place"),false);addDalilDetailText(content,item.optString("notes"),false);
@@ -1908,20 +1968,21 @@ public class MainActivity extends Activity {
    TextView open=lectureDiaryButton("Buka Sumber");p.addView(open,new LinearLayout.LayoutParams(-1,dp(38)));open.setOnClickListener(v->{if(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)){Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}d.dismiss();parent.dismiss();maktabah=source.startsWith("m_");read(source);});
   }
   LinearLayout buttons=new LinearLayout(this);p.addView(buttons,new LinearLayout.LayoutParams(-1,dp(38)));TextView edit=lectureDiaryButton("Edit"),delete=lectureDiaryButton("Padam");buttons.addView(edit,new LinearLayout.LayoutParams(0,-1,1));buttons.addView(delete,new LinearLayout.LayoutParams(0,-1,1));
-  edit.setOnClickListener(v->{d.dismiss();editLectureDiary(null,item,parent);});
-  delete.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Padam rekod kuliah?").setMessage("Nota sumber tidak akan dipadam.").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,w)->{try{org.json.JSONArray data=lectureDiaryEntries(),next=new org.json.JSONArray();for(int i=0;i<data.length();i++){org.json.JSONObject e=data.optJSONObject(i);if(e!=null&&!item.optString("id").equals(e.optString("id")))next.put(e);}if(!prefs.edit().putString(LECTURE_DIARY_KEY,next.toString()).commit())throw new java.io.IOException();d.dismiss();parent.dismiss();showLectureDiary();}catch(Exception ex){Toast.makeText(this,"Rekod gagal dipadam",Toast.LENGTH_LONG).show();}}).show());
+  edit.setOnClickListener(v->{d.dismiss();editLectureDiary(null,item,parent,0L,calendarRefresh);});
+  delete.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Padam rekod kuliah?").setMessage("Nota sumber tidak akan dipadam.").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,w)->{try{org.json.JSONArray data=lectureDiaryEntries(),next=new org.json.JSONArray();for(int i=0;i<data.length();i++){org.json.JSONObject e=data.optJSONObject(i);if(e!=null&&!item.optString("id").equals(e.optString("id")))next.put(e);}if(!prefs.edit().putString(LECTURE_DIARY_KEY,next.toString()).commit())throw new java.io.IOException();d.dismiss();if(calendarRefresh!=null)calendarRefresh.run();else{parent.dismiss();showLectureDiary();}}catch(Exception ex){Toast.makeText(this,"Rekod gagal dipadam",Toast.LENGTH_LONG).show();}}).show());
   displayLectureDiaryDialog(d,p);
  }
 
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
     else if(which==4)showCollections();
     else if(which==5)showDalilIndex();
     else if(which==6)showLectureDiary();
+    else if(which==7)showLectureCalendar();
     else showSettings();
    }).show();
  }
