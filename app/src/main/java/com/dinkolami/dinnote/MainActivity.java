@@ -1312,12 +1312,40 @@ public class MainActivity extends Activity {
    MurajaahItem item=queue.get(pos[0]);progress.setText((pos[0]+1)+" / "+queue.size()+" · "+prefs.getString("smart_collection_name_"+item.group,"MyNote"));
    body.setText("Cuba ingat petikan sebelum membukanya.");reveal.setText("Tunjukkan petikan");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.VISIBLE);
   };
-  hint.setOnClickListener(v->{if(pos[0]>=queue.size()||shown[0])return;String plain=formattedReadingText(cleanSelectableReadingText(queue.get(pos[0]).body)).toString().trim();String[] words=plain.split("\\s+");if(words.length<=3){body.setText("Petikan terlalu ringkas untuk petunjuk.");}else{int n=Math.min(3,words.length-1);StringBuilder cue=new StringBuilder();for(int i=0;i<n;i++){if(i>0)cue.append(" ");cue.append(words[i]);}body.setText(mixedReaderDirection(new android.text.SpannableStringBuilder(cue+" …")));}hint.setVisibility(View.GONE);});
+  hint.setOnClickListener(v->{if(pos[0]>=queue.size()||shown[0])return;String cue=murajaahHint(queue.get(pos[0]).body);body.setText(cue.isEmpty()?"Petikan terlalu ringkas untuk petunjuk.":mixedReaderDirection(new android.text.SpannableStringBuilder(cue)));hint.setVisibility(View.GONE);});
   reveal.setOnClickListener(v->{if(pos[0]>=queue.size()){d.dismiss();return;}shown[0]=true;hint.setVisibility(View.GONE);MurajaahItem item=queue.get(pos[0]);formatted.removeAllViews();String previousSource=collectionSource;
    try{collectionSource=null;String styleKey="mynote_local_"+item.group+"_"+(item.styleId.isEmpty()?String.valueOf(item.position):item.styleId);renderBoxReading(formatted,item.body,16,styleKey);makeMurajaahReadOnly(formatted);if(formatted.getChildCount()==0)throw new IllegalStateException("Empty rendering");body.setVisibility(View.GONE);formatted.setVisibility(View.VISIBLE);}
    catch(RuntimeException failure){android.util.Log.w("DinNote","Murajaah formatted preview failed",failure);formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);body.setText(mixedReaderDirection(readerLabelText(cleanSelectableReadingText(item.body),true)));}
    finally{collectionSource=previousSource;}scroll.scrollTo(0,0);reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
   render[0].run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
+ }
+ String murajaahCueText(String value){
+  return formattedReadingText(value).toString().replaceAll("[\\u200e\\u200f\\u2063]","").replaceAll("(?m)^\\s*#{1,6}\\s*","").trim();
+ }
+ String murajaahHint(String raw){
+  String clean=cleanSelectableReadingText(raw);
+  java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(clean);
+  int previous=0;
+  while(tables.find()){
+   String prefix=murajaahCueText(clean.substring(previous,tables.start()));
+   if(!prefix.isEmpty())return murajaahFirstWords(prefix,true);
+   String[] lines=tables.group().split("\\r?\\n");
+   for(int r=2;r<lines.length;r++){
+    String[] cells=simpleTableCells(lines[r]);
+    for(String cell:cells){
+     String value=murajaahCueText(cell);
+     if(value.isEmpty()||value.matches("[\\p{Nd}.()\\s-]+"))continue;
+     return murajaahFirstWords(value,true);
+    }
+   }
+   previous=tables.end();
+  }
+  return murajaahFirstWords(murajaahCueText(clean.substring(previous)),false);
+ }
+ String murajaahFirstWords(String value,boolean hasMore){
+  String[] words=value.trim().split("\\s+");
+  if(value.isEmpty()||(!hasMore&&words.length<=3))return "";
+  return String.join(" ",java.util.Arrays.copyOf(words,Math.min(3,words.length)))+" …";
  }
  void makeMurajaahReadOnly(View view){
   collectionBlocks.remove(view);collectionBlockSources.remove(view);vocabularySelectionScopes.remove(view);
