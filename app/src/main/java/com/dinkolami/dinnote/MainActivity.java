@@ -1229,6 +1229,7 @@ public class MainActivity extends Activity {
  void showCollections(){
   stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("MyNote");root.setTag("smart_collection_index");
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);TextView title=text("MyNote",20);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  View review=action("◷",bar,()->showMurajaahSetup());review.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));myNoteFlatIcon(review,22);review.setContentDescription("Murajaah Pintar");
   View addMyNote=action("＋",bar,()->collectionNew(id->showCollection(id)));addMyNote.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));myNoteFlatIcon(addMyNote,22);addMyNote.setContentDescription("MyNote baharu");
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(6),dp(4),dp(6),dp(8));scroll.addView(list);
   int columns=getResources().getConfiguration().screenWidthDp>=600?2:1;LinearLayout line=null;int index=0;
@@ -1243,6 +1244,70 @@ public class MainActivity extends Activity {
    View more=action("⋮",entry,()->collectionTopicMenu(id));more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(36)));myNoteFlatIcon(more,20);more.setContentDescription("Edit nama MyNote");index++;
   }
   if(columns==2&&index%2==1&&line!=null)line.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+ }
+
+ static final class MurajaahItem {
+  final String group,styleId,body;final int position;
+  MurajaahItem(String group,int position,org.json.JSONObject item){this.group=group;this.position=position;this.styleId=item.optString("styleId");this.body=item.optString("text");}
+ }
+ int murajaahStage(org.json.JSONObject item){return Math.max(0,Math.min(2,item.optInt("mastery",0)));}
+ void showMurajaahSetup(){
+  final ArrayList<String> groups=collectionIds();final int[] group={0},mode={0};final String[] names=new String[groups.size()+1];names[0]="Semua MyNote";for(int i=0;i<groups.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+groups.get(i),"MyNote");
+  String[] modes={"Belum / sedang dikuasai","Semua petikan","Telah dikuasai"};
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
+  TextView title=text("Murajaah Pintar",18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff176b47);title.setPadding(0,dp(4),0,dp(4));panel.addView(title);
+  panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
+  TextView groupChip=dalilFilterChip(names[0]+"  ▾");panel.addView(groupChip,new LinearLayout.LayoutParams(-1,dp(38)));
+  TextView modeChip=dalilFilterChip(modes[0]+"  ▾");LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(38));mp.topMargin=dp(5);panel.addView(modeChip,mp);
+  TextView stats=text("",14);stats.setTextColor(0xff47745d);stats.setPadding(dp(2),dp(10),dp(2),dp(10));panel.addView(stats);
+  final ArrayList<MurajaahItem> queue=new ArrayList<>();
+  Runnable refresh=()->{
+   queue.clear();int[] counts=new int[3];
+   for(String id:groups){if(group[0]>0&&!id.equals(groups.get(group[0]-1)))continue;org.json.JSONArray arr=collectionItems(id);
+    for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item==null||item.optString("text").trim().isEmpty())continue;int stage=murajaahStage(item);counts[stage]++;if(mode[0]==1||(mode[0]==0&&stage<2)||(mode[0]==2&&stage==2))queue.add(new MurajaahItem(id,i,item));}
+   }
+   stats.setText("○ "+counts[0]+"   ◉ "+counts[1]+"   ✓ "+counts[2]+"\n"+queue.size()+" petikan untuk sesi ini");
+   groupChip.setText(names[group[0]]+"  ▾");modeChip.setText(modes[mode[0]]+"  ▾");
+  };
+  groupChip.setOnClickListener(v->showDalilFilterDropdown(groupChip,names,group[0],n->{group[0]=n;refresh.run();}));
+  modeChip.setOnClickListener(v->showDalilFilterDropdown(modeChip,modes,mode[0],n->{mode[0]=n;refresh.run();}));
+  TextView start=dalilFilterChip("Mula Murajaah");start.setText("Mula Murajaah");start.setGravity(Gravity.CENTER);panel.addView(start,new LinearLayout.LayoutParams(-1,dp(38)));
+  start.setOnClickListener(v->{if(queue.isEmpty()){Toast.makeText(this,"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}ArrayList<MurajaahItem> session=new ArrayList<>(queue);d.dismiss();showMurajaahSession(session);});
+  refresh.run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
+ }
+ boolean saveMurajaahStage(MurajaahItem ref,int stage){
+  org.json.JSONArray arr=collectionItems(ref.group);org.json.JSONObject target=null;
+  if(!ref.styleId.isEmpty()){for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item!=null&&ref.styleId.equals(item.optString("styleId"))){target=item;break;}}}
+  else target=arr.optJSONObject(ref.position);
+  if(target==null||!ref.body.equals(target.optString("text")))return false;
+  try{target.put("mastery",stage);return prefs.edit().putString("smart_collection_"+ref.group,arr.toString()).commit();}catch(org.json.JSONException ex){return false;}
+ }
+ void showMurajaahSession(ArrayList<MurajaahItem> queue){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head,new LinearLayout.LayoutParams(-1,dp(36)));
+  TextView title=text("Murajaah Pintar",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff176b47);title.setPadding(0,0,0,0);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",23);close.setPadding(0,0,0,0);close.setGravity(Gravity.CENTER);close.setContentDescription("Tutup sesi");head.addView(close,new LinearLayout.LayoutParams(dp(34),-1));applyTouchFeedback(close);close.setOnClickListener(v->d.dismiss());
+  TextView progress=text("",13);progress.setTextColor(0xff68766d);progress.setPadding(0,dp(2),0,dp(4));panel.addView(progress);
+  panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
+  ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(480),Math.round(getResources().getDisplayMetrics().heightPixels*0.46f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
+  panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+  TextView body=text("",16);body.setTextColor(0xff303c43);body.setPadding(dp(3),dp(6),dp(3),dp(8));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+  TextView reveal=dalilFilterChip("Tunjukkan petikan");reveal.setGravity(Gravity.CENTER);panel.addView(reveal,new LinearLayout.LayoutParams(-1,dp(38)));
+  LinearLayout ratings=new LinearLayout(this);ratings.setGravity(Gravity.CENTER_VERTICAL);panel.addView(ratings,new LinearLayout.LayoutParams(-1,dp(42)));
+  final int[] pos={0},assessed={0};final boolean[] shown={false};final Runnable[] render={null};
+  String[] stages={"○ Belum","◉ Sedang","✓ Dikuasai"};
+  for(int i=0;i<3;i++){final int stage=i;TextView rate=dalilFilterChip(stages[i]);rate.setText(stages[i]);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratings.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||pos[0]>=queue.size())return;if(!saveMurajaahStage(queue.get(pos[0]),stage)){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}assessed[0]++;pos[0]++;render[0].run();});}
+  TextView skip=dalilFilterChip("Langkau ›");skip.setText("Langkau ›");skip.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(34));sp.topMargin=dp(5);panel.addView(skip,sp);skip.setOnClickListener(v->{if(pos[0]<queue.size()){pos[0]++;render[0].run();}});
+  render[0]=()->{
+   shown[0]=false;ratings.setVisibility(View.GONE);scroll.scrollTo(0,0);
+   if(pos[0]>=queue.size()){progress.setText("Sesi selesai");body.setText("Dinilai: "+assessed[0]+" daripada "+queue.size()+" petikan.\nDilangkau: "+(queue.size()-assessed[0]));reveal.setText("Selesai");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.GONE);return;}
+   MurajaahItem item=queue.get(pos[0]);progress.setText((pos[0]+1)+" / "+queue.size()+" · "+prefs.getString("smart_collection_name_"+item.group,"MyNote"));
+   body.setText("Cuba ingat petikan sebelum membukanya.");reveal.setText("Tunjukkan petikan");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.VISIBLE);
+  };
+  reveal.setOnClickListener(v->{if(pos[0]>=queue.size()){d.dismiss();return;}shown[0]=true;body.setText(mixedReaderDirection(readerLabelText(cleanSelectableReadingText(queue.get(pos[0]).body),true)));reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
+  render[0].run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
  }
  void openMyNoteSource(String source,String quote){
   if(isMatanBook(source)){
