@@ -2504,14 +2504,15 @@ public class MainActivity extends Activity {
  }
  // Frontpage surfaces follow the approved lecture calendar, without restyling reader content.
  void homeCalendarCard(LinearLayout card){
-  // Restore the flat original dashboard frame: adjacent cards must not cast overlapping shadows.
+  // A very shallow, low-opacity shadow restores depth without a dark band between cards.
   final int corner=uiPreset()==1?10:12;
   card.setBackground(uiPreset()==1?homeSectionGlow():softPresetFrame(corner));
-  card.setElevation(0);card.setTranslationZ(0);card.setStateListAnimator(null);card.setClipToPadding(false);
+  card.setStateListAnimator(null);card.setElevation(0.75f*getResources().getDisplayMetrics().density);card.setTranslationZ(0);card.setClipToPadding(false);
+  if(android.os.Build.VERSION.SDK_INT>=28){card.setOutlineAmbientShadowColor(0xffc5c3b9);card.setOutlineSpotShadowColor(0xffaaa99f);}
   // Clip child fills to the rounded card, independently of the animated border drawable.
   card.setOutlineProvider(new android.view.ViewOutlineProvider(){
    @Override public void getOutline(View v,android.graphics.Outline outline){
-    if(v.getWidth()>0&&v.getHeight()>0)outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(corner));
+    if(v.getWidth()>0&&v.getHeight()>0){outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(corner));outline.setAlpha(0.35f);}
    }
   });
   card.setClipToOutline(true);
