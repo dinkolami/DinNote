@@ -1,8 +1,16 @@
 package com.dinkolami.dinnote;
 import android.app.*;import android.os.*;import android.graphics.Color;import android.view.*;import android.widget.*;import android.text.*;import android.content.*;import java.util.*;
 public class MainActivity extends Activity {
+ // DinNote default visual scheme, derived from the Malay lecture calendar.
+ // Keep user-selected paper/background tones and semantic warning colors independent.
+ private static final int UI_EMERALD=0xff176b47, UI_PEARL=0xfffcfdf9, UI_FIELD=0xfff9fbf9,
+  UI_GOLD=0xffcbb77e, UI_FIELD_LINE=0xffcbdcd2, UI_DIVIDER=0xffafc1b6,
+  UI_DIAMOND=0xff216e4e, UI_CORAL=0xfffd8c73, UI_MINT=0xffdcefd9,
+  UI_PAGE_TOP=0xffedf6ef, UI_PAGE_BOTTOM=0xfffbf5e5;
+ private static final String UI_SCHEME_NAME="Emerald–Pearl–Gold (Default)";
+
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
- int green=Color.rgb(23,107,71), gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
+ int green=UI_EMERALD, gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
   try{installMindmapDemoOnce();home();autoBackupReady=true;scheduleAutomaticBackupCheck(15000L);}
@@ -561,13 +569,13 @@ public class MainActivity extends Activity {
  void drawTitleDiamonds(android.graphics.Canvas canvas,android.graphics.Paint ink,float left,float right,float y){
   float density=getResources().getDisplayMetrics().density,center=(left+right)/2f,gap=21*density;
   if(right-left<2*gap)return;
-  ink.setStrokeWidth(density);ink.setColor(0xffafc1b6);
+  ink.setStrokeWidth(density);ink.setColor(UI_DIVIDER);
   canvas.drawLine(left,y,center-gap,y,ink);canvas.drawLine(center+gap,y,right,y,ink);
   ink.setColor(0xffffffff);
   canvas.drawLine(left,y+density,center-gap,y+density,ink);canvas.drawLine(center+gap,y+density,right,y+density,ink);
   for(int i=-1;i<=1;i++){float x=center+i*12*density,size=(i==0?5f:2.5f)*density;
    android.graphics.Path diamond=new android.graphics.Path();diamond.moveTo(x,y-size);diamond.lineTo(x+size,y);diamond.lineTo(x,y+size);diamond.lineTo(x-size,y);diamond.close();
-   ink.setColor(i==0?0xff216e4e:0xfffd8c73);canvas.drawPath(diamond,ink);
+   ink.setColor(i==0?UI_DIAMOND:UI_CORAL);canvas.drawPath(diamond,ink);
   }
  }
 
@@ -1564,7 +1572,7 @@ public class MainActivity extends Activity {
   LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(4),dp(4),dp(4),dp(4));
   ScrollView scroll=new ScrollView(this);scroll.addView(content);
   int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(20),Math.max(anchor.getWidth(),dp(188)));
-  android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,width,-2,true);popup.setBackgroundDrawable(pageGlow(0xfffcfdfa,0xffcbb77e,9));popup.setElevation(dp(7));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
+  android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,width,-2,true);popup.setBackgroundDrawable(pageGlow(UI_PEARL,UI_GOLD,9));popup.setElevation(dp(7));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
   for(int i=0;i<options.length;i++){
    final int pos=i;TextView row=text(options[i]+(i==selected?"  ✓":""),13);row.setTextColor(0xff176b47);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),0,dp(6),0);row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(34));if(i+1<options.length)lp.bottomMargin=dp(2);content.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{popup.dismiss();choose.accept(pos);});
   }
@@ -1792,9 +1800,9 @@ public class MainActivity extends Activity {
      final int value=row*7+col-offset+1;
      if(value<1||value>total){week.addView(new View(this),new LinearLayout.LayoutParams(0,-1,1));continue;}
      boolean active=selectedDay.get(java.util.Calendar.YEAR)==month.get(java.util.Calendar.YEAR)&&selectedDay.get(java.util.Calendar.MONTH)==month.get(java.util.Calendar.MONTH)&&selectedDay.get(java.util.Calendar.DAY_OF_MONTH)==value;
-     TextView cell=text(String.valueOf(value),14);cell.setPadding(0,0,0,0);cell.setGravity(Gravity.CENTER);cell.setTextColor(active?0xffffffff:0xff26382f);cell.setBackground(active?rounded(0xff176b47,0xff176b47,9):floatingActionItem(false));
+     TextView cell=text(String.valueOf(value),14);cell.setPadding(0,0,0,0);cell.setGravity(Gravity.CENTER);cell.setTextColor(active?0xffffffff:0xff26382f);cell.setBackground(active?rounded(UI_EMERALD,UI_EMERALD,9):floatingActionItem(false));
      LinearLayout.LayoutParams cellParams=new LinearLayout.LayoutParams(0,-1,1);cellParams.setMargins(dp(1),dp(1),dp(1),dp(1));week.addView(cell,cellParams);applyTouchFeedback(cell);
-     cell.setContentDescription(value+" "+months[month.get(java.util.Calendar.MONTH)]+" "+month.get(java.util.Calendar.YEAR));cell.setOnClickListener(v->{selectedDay.set(month.get(java.util.Calendar.YEAR),month.get(java.util.Calendar.MONTH),value);summary.setText(lecturePickerDateLabel(selectedDay));for(int i=0;i<grid.getChildCount();i++){LinearLayout line=(LinearLayout)grid.getChildAt(i);for(int j=0;j<line.getChildCount();j++){View child=line.getChildAt(j);if(child instanceof TextView){TextView t=(TextView)child;boolean chosen=t==cell;t.setTextColor(chosen?0xffffffff:0xff26382f);t.setBackground(chosen?rounded(0xff176b47,0xff176b47,9):floatingActionItem(false));}}}});
+     cell.setContentDescription(value+" "+months[month.get(java.util.Calendar.MONTH)]+" "+month.get(java.util.Calendar.YEAR));cell.setOnClickListener(v->{selectedDay.set(month.get(java.util.Calendar.YEAR),month.get(java.util.Calendar.MONTH),value);summary.setText(lecturePickerDateLabel(selectedDay));for(int i=0;i<grid.getChildCount();i++){LinearLayout line=(LinearLayout)grid.getChildAt(i);for(int j=0;j<line.getChildCount();j++){View child=line.getChildAt(j);if(child instanceof TextView){TextView t=(TextView)child;boolean chosen=t==cell;t.setTextColor(chosen?0xffffffff:0xff26382f);t.setBackground(chosen?rounded(UI_EMERALD,UI_EMERALD,9):floatingActionItem(false));}}}});
     }
    }
   };
@@ -3032,12 +3040,12 @@ public class MainActivity extends Activity {
     float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
     android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
     float radius=Math.min(dp(cornerDp),Math.min(frame.width(),frame.height())/2f);
-    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(readerColors==null?0xfffdfefe:readerColors[0]);
+    paint.setShader(null);paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(readerColors==null?UI_PEARL:readerColors[0]);
     if(readerColors!=null&&readerColors.length>1)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,readerColors,null,android.graphics.Shader.TileMode.CLAMP));
     else if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
-    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,0xffc4d8cb,0xffcbb075},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
+    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,UI_FIELD_LINE,UI_GOLD},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStrokeWidth(w*1.5f);
     float reach=dp(24);
@@ -3421,7 +3429,7 @@ public class MainActivity extends Activity {
  }
  android.graphics.drawable.GradientDrawable homeFlatBadge(){GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(0xffe5f0e5);d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc5ae76);return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
-  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffffefa,0xfff3faf2,0xffdcefd9},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc99a20);return d;
+  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{UI_PEARL,0xfff3faf2,UI_MINT},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc99a20);return d;
  }
  android.graphics.drawable.GradientDrawable rounded(int fill,int stroke,int radius){
   android.graphics.drawable.GradientDrawable d=isGoldBorder(stroke)?new GoldGlowDrawable(radius):new android.graphics.drawable.GradientDrawable();
@@ -3737,7 +3745,7 @@ public class MainActivity extends Activity {
 
  // Shared quiet pearl shade for secondary screens; home retains its animated aura.
  android.graphics.drawable.GradientDrawable pageShade(){
-  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9});
+  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{UI_PAGE_TOP,UI_PEARL,UI_PAGE_BOTTOM});
  }
  class PageGlowDrawable extends android.graphics.drawable.GradientDrawable {
   final int radius;final android.graphics.Paint glow=new android.graphics.Paint(3);
@@ -3768,12 +3776,12 @@ public class MainActivity extends Activity {
   PageGlowDrawable d=new PageGlowDrawable(radius);d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(dp(1),stroke);return d;
  }
  void applyOuterFlare(View view,int radius){
-  android.graphics.drawable.Drawable flare=pageGlow(android.graphics.Color.TRANSPARENT,0xffcbb77e,radius);
+  android.graphics.drawable.Drawable flare=pageGlow(android.graphics.Color.TRANSPARENT,UI_GOLD,radius);
   android.graphics.drawable.Drawable existing=view.getForeground();
   view.setForeground(existing==null?flare:new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{existing,flare}));
  }
  android.graphics.drawable.GradientDrawable editorPaperBackground(boolean focused){
-  int border=0xffcbb77e;
+  int border=UI_GOLD;
   return pageGlow(android.graphics.Color.TRANSPARENT,border,12);
  }
  void cleanBase(){
@@ -3840,14 +3848,14 @@ public class MainActivity extends Activity {
   if(v instanceof TextView){TextView t=(TextView)v;t.setTextColor(0xffe5ece7);t.setBackgroundColor(0xff202824);if(t instanceof EditText)t.setHintTextColor(0xffaebdb3);}
   else if(v instanceof android.view.ViewGroup){v.setBackgroundColor(0xff202824);android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)applyLectureDark(g.getChildAt(i));}
  }
- String[] postingBackgroundNames(){return new String[]{"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
+ String[] postingBackgroundNames(){return new String[]{UI_SCHEME_NAME,"Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
  void choosePostingBackground(String key){
   String[] names=postingBackgroundNames();
   new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius,String key){
-  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,prefs.getInt("posting_bg_tone",0)));
+  int[][] tones={{UI_PAGE_TOP,UI_PEARL,UI_PAGE_BOTTOM},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,prefs.getInt("posting_bg_tone",0)));
   // Automatic pastel pair stays stable per note, including paginated reading and reopening.
   if(tone==tones.length){
    int[][] pairs={{0xffe7f3ea,0xfffff3df},{0xffeaf3fb,0xfff3edf8},{0xfff4dada,0xfffff3df},{0xffeff1f3,0xffe7f3ea},{0xfff3edf8,0xfff4e7df},{0xffeaf3fb,0xffe7f3ea}};
@@ -5568,13 +5576,13 @@ public class MainActivity extends Activity {
  void styleFloatingActionWindow(Window window){
   if(window==null)return;
   window.setDimAmount(0f);window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(0xfffcfdf9,0xffcbb77e,12),dp(3)));
+  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(UI_PEARL,UI_GOLD,12),dp(3)));
   View decor=window.getDecorView();decor.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);decor.setElevation(dp(8));
  }
  android.graphics.drawable.GradientDrawable floatingActionItem(boolean danger){
   android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-  bg.setColor(danger?0xfffff1f0:0xfff9fbf9);bg.setCornerRadius(dp(8));
-  bg.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),danger?0xffe8bcb8:0xffcbdcd2);return bg;
+  bg.setColor(danger?0xfffff1f0:UI_FIELD);bg.setCornerRadius(dp(8));
+  bg.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),danger?0xffe8bcb8:UI_FIELD_LINE);return bg;
  }
  // Focus reading is a temporary view-only state, independent of the lecture mode.
  private Runnable exitReadingFocus;
