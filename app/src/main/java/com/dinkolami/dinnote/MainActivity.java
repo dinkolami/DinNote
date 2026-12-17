@@ -1301,7 +1301,7 @@ public class MainActivity extends Activity {
 
  // Read-only index: derive entries from existing NoteBoxes markers, never write posting bodies.
  static final class DalilIndexItem {
-  final String key,title,excerpt,search,label;final int page,section,category;
+  final String key,title,excerpt,search,label;final int page,section,category;long updated;
   DalilIndexItem(String key,String title,String excerpt,String search,String label,int page,int section,int category){
    this.key=key;this.title=title;this.excerpt=excerpt;this.search=search;this.label=label;this.page=page;this.section=section;this.category=category;
   }
@@ -1328,11 +1328,18 @@ public class MainActivity extends Activity {
    out.add(new DalilIndexItem(key,title,excerpt,normalizeCompareText(title+"\n"+label+"\n"+excerpt),label,page,section,category));
   }
  }
- void showDalilIndex(){
-  final java.util.Map<String,?> snapshot=prefs.getAll();
-  showDalilIndexResults(snapshot);
+ static final String[] DALIL_DISPLAY_MODES={"10 Terkini","Hari Ini","Minggu Ini","Arkib"};
+ int dalilDisplayMode(){return Math.max(0,Math.min(3,prefs.getInt("dalil_display_mode",0)));}
+ long dalilPeriodStart(int mode){
+  java.util.Calendar start=java.util.Calendar.getInstance();
+  start.set(java.util.Calendar.HOUR_OF_DAY,0);start.set(java.util.Calendar.MINUTE,0);start.set(java.util.Calendar.SECOND,0);start.set(java.util.Calendar.MILLISECOND,0);
+  if(mode==2){int days=(start.get(java.util.Calendar.DAY_OF_WEEK)-java.util.Calendar.MONDAY+7)%7;start.add(java.util.Calendar.DAY_OF_MONTH,-days);}
+  return start.getTimeInMillis();
  }
- void loadDalilIndex(java.util.Map<String,?> snapshot,Dialog dialog,java.util.function.Consumer<ArrayList<DalilIndexItem>> ready,Runnable failed){
+ void showDalilIndex(){
+  showDalilIndexResults(prefs.getAll(),dalilDisplayMode());
+ }
+ void loadDalilIndex(java.util.Map<String,?> snapshot,java.util.function.BooleanSupplier active,java.util.function.Consumer<ArrayList<DalilIndexItem>> ready,Runnable failed){
   new Thread(()->{
    final ArrayList<DalilIndexItem> items=new ArrayList<>();
    try{
@@ -1340,6 +1347,7 @@ public class MainActivity extends Activity {
      Object raw=snapshot.get(key);
      if(!(key.startsWith("n_")||key.startsWith("m_"))||!(raw instanceof String)||Boolean.TRUE.equals(snapshot.get("deleted_"+key)))continue;
      String title=String.valueOf(snapshot.containsKey("title_"+key)?snapshot.get("title_"+key):"Tanpa tajuk");
+     int firstItem=items.size();
      if("matan-v1".equals(snapshot.get("book_template_"+key))){
       try{
        org.json.JSONArray pages=new org.json.JSONArray((String)raw);
@@ -1353,20 +1361,35 @@ public class MainActivity extends Activity {
        }
       }catch(org.json.JSONException ignored){}
      }else collectDalilIndex(items,key,title,(String)raw,-1,0);
+     Object updated=snapshot.get("updated_"+key),created=snapshot.get("created_"+key);
+     long modified=updated instanceof Number?((Number)updated).longValue():0L;
+     if(modified<=0&&created instanceof Number)modified=((Number)created).longValue();
+     for(int i=firstItem;i<items.size();i++)items.get(i).updated=modified;
     }
+    java.util.Collections.sort(items,(a,b)->Long.compare(b.updated,a.updated));
    }catch(Exception failure){
-    runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&dialog.isShowing())failed.run();});return;
+    runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&active.getAsBoolean())failed.run();});return;
    }
-   runOnUiThread(()->{if(isFinishing()||isDestroyed()||!dialog.isShowing())return;ready.accept(items);});
+   runOnUiThread(()->{if(isFinishing()||isDestroyed()||!active.getAsBoolean())return;ready.accept(items);});
   }).start();
  }
- void showDalilIndexResults(java.util.Map<String,?> snapshot){
+ void showDalilIndexResults(java.util.Map<String,?> snapshot,int initialMode){
+  final boolean archive=initialMode==3;
+  final int[] displayMode={initialMode};
   final ArrayList<DalilIndexItem> items=new ArrayList<>();
   final boolean[] loading={true};
+  if(archive){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("Himpunan Dalil Pintar");root.setTag("dalil_archive");}
+  final LinearLayout archiveRoot=archive?root:null;
+  final Dialog dialog=archive?null:new Dialog(this);
+  if(dialog!=null){dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setCanceledOnTouchOutside(true);}
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));
   panel.setBackgroundColor(android.graphics.Color.TRANSPARENT);
   panel.setFocusableInTouchMode(true);
-  TextView title=text("Himpunan Dalil Pintar",18);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);panel.addView(title);
+  LinearLayout headingBar=new LinearLayout(this);headingBar.setGravity(Gravity.CENTER_VERTICAL);panel.addView(headingBar,new LinearLayout.LayoutParams(-1,-2));
+  if(archive){TextView back=text("‹",24);back.setGravity(Gravity.CENTER);back.setContentDescription("Kembali");headingBar.addView(back,new LinearLayout.LayoutParams(dp(32),dp(36)));back.setOnClickListener(v->home());}
+  TextView title=text("Himpunan Dalil Pintar",18);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);headingBar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView settings=text("⚙",21);settings.setGravity(Gravity.CENTER);settings.setTextColor(0xff176b47);settings.setContentDescription("Tetapan paparan dalil");headingBar.addView(settings,new LinearLayout.LayoutParams(dp(36),dp(36)));applyTouchFeedback(settings);
+  TextView modeLabel=text(DALIL_DISPLAY_MODES[initialMode],12);modeLabel.setTextColor(0xff47745d);panel.addView(modeLabel);
   EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari Arab, Melayu atau tajuk");panel.addView(search);
   String[] labels={"Semua kategori","Firman Allah","Sabda Nabi","Kata Sahabat","Kata Tabi'in","Kata Ulama / Kalam Hikmah"};
   android.widget.Spinner category=new android.widget.Spinner(this);
@@ -1374,7 +1397,7 @@ public class MainActivity extends Activity {
   choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);category.setAdapter(choices);panel.addView(category);
   TextView count=text("",12);panel.addView(count);
   android.widget.ListView list=new android.widget.ListView(this);
-  list.setDivider(null);list.setDividerHeight(0);list.setPadding(0,dp(3),0,dp(3));panel.addView(list,new LinearLayout.LayoutParams(-1,Math.min(dp(420),Math.max(dp(100),getResources().getDisplayMetrics().heightPixels/2))));
+  list.setDivider(null);list.setDividerHeight(0);list.setPadding(0,dp(3),0,dp(3));panel.addView(list,archive?new LinearLayout.LayoutParams(-1,0,1):new LinearLayout.LayoutParams(-1,Math.min(dp(420),Math.max(dp(100),getResources().getDisplayMetrics().heightPixels/2))));
   final ArrayList<DalilIndexItem> filtered=new ArrayList<>();
   android.widget.BaseAdapter adapter=new android.widget.BaseAdapter(){
    public int getCount(){return filtered.size();}
@@ -1384,17 +1407,31 @@ public class MainActivity extends Activity {
     DalilIndexItem item=filtered.get(p);
     LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(dp(7),dp(5),dp(7),dp(6));card.setBackground(rounded(0xfffcfdfa,0xffcbb77e,8));applyOuterFlare(card,8);
     TextView heading=text(item.label+" · "+(item.key.startsWith("m_")?"Maktabah":"Nota"),12);heading.setTextColor(0xff176b47);card.addView(heading);
-    TextView body=text("",16);body.setText(formattedReadingText(item.excerpt));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(body);
-    TextView source=text(item.title+" ›",12);source.setTextColor(0xff66776c);card.addView(source);
+    TextView body=text("",16);body.setText(formattedReadingText(item.excerpt));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);if(!archive){body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);}card.addView(body);
+    String date=item.updated>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(item.updated)):"";
+    TextView source=text(item.title+(date.isEmpty()?"":" · "+date)+" ›",12);source.setTextColor(0xff66776c);card.addView(source);
     LinearLayout outer=new LinearLayout(MainActivity.this);outer.setOrientation(1);outer.setPadding(0,0,0,dp(4));outer.addView(card);return outer;
    }
   };
   list.setAdapter(adapter);
   Runnable refresh=()->{
    int selectedCategory=category.getSelectedItemPosition();String needle=normalizeCompareText(search.getText().toString()).trim();
-   filtered.clear();for(DalilIndexItem item:items)if((selectedCategory<=0||item.category==selectedCategory)&&(needle.isEmpty()||item.search.contains(needle)))filtered.add(item);
-   count.setText(loading[0]?"Menghimpun dalil…":filtered.size()+" petikan · "+items.size()+" keseluruhan");adapter.notifyDataSetChanged();list.setSelection(0);
+   int mode=displayMode[0],scopeCount=0;long since=mode==1||mode==2?dalilPeriodStart(mode):0L;
+   filtered.clear();for(DalilIndexItem item:items){
+    if(mode==0&&scopeCount>=10)break;
+    if((mode==1||mode==2)&&item.updated<since)continue;
+    scopeCount++;
+    if((selectedCategory<=0||item.category==selectedCategory)&&(needle.isEmpty()||item.search.contains(needle)))filtered.add(item);
+   }
+   modeLabel.setText(DALIL_DISPLAY_MODES[mode]);
+   count.setText(loading[0]?"Menghimpun dalil…":filtered.size()+" petikan · "+scopeCount+" dalam paparan · "+items.size()+" keseluruhan");adapter.notifyDataSetChanged();list.setSelection(0);
   };
+  settings.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Paparan Dalil Pintar")
+   .setSingleChoiceItems(DALIL_DISPLAY_MODES,displayMode[0],(choice,w)->{
+    choice.dismiss();prefs.edit().putInt("dalil_display_mode",w).apply();
+    if((w==3)!=archive){if(dialog!=null)dialog.dismiss();else home();showDalilIndexResults(prefs.getAll(),w);}
+    else{displayMode[0]=w;refresh.run();}
+   }).setNegativeButton("Tutup",null).show());
   category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
    public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){refresh.run();}
    public void onNothingSelected(android.widget.AdapterView<?> parent){}
@@ -1404,26 +1441,28 @@ public class MainActivity extends Activity {
    public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}
    public void afterTextChanged(android.text.Editable e){}
   });
-  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+  if(archive)root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));else dialog.setContentView(panel);
   list.setOnItemClickListener((parent,view,position,id)->{
    if(position<0||position>=filtered.size())return;DalilIndexItem item=filtered.get(position);
    new AlertDialog.Builder(this).setTitle(item.label).setMessage(formattedReadingText(item.excerpt+"\n\n"+item.title)).setNegativeButton("Kembali",null).setPositiveButton("Buka sumber",(d,w)->{
     if(!prefs.contains(item.key)||prefs.getBoolean("deleted_"+item.key,false)){Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}
-    dialog.dismiss();maktabah=item.key.startsWith("m_");
+    if(dialog!=null)dialog.dismiss();maktabah=item.key.startsWith("m_");
     if(item.page>=0&&isMatanBook(item.key)){prefs.edit().putBoolean("matan_reading_"+item.key,false).putInt("matan_active_section_"+item.key,item.section).apply();showMatanBook(item.key,item.page);}
     else openMyNoteSource(item.key,formattedReadingText(item.excerpt).toString());
    }).show();
   });
   refresh.run();panel.requestFocus();
-  Window window=dialog.getWindow();
-  if(window!=null){
-   styleFloatingActionWindow(window);
-   window.setWindowAnimations(R.style.DalilPopupAnimation);
-   window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+  if(dialog!=null){
+   Window window=dialog.getWindow();
+   if(window!=null){
+    styleFloatingActionWindow(window);
+    window.setWindowAnimations(R.style.DalilPopupAnimation);
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+   }
+   dialog.show();
+   if(window!=null)window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);
   }
-  dialog.show();
-  if(window!=null)window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);
-  loadDalilIndex(snapshot,dialog,found->{items.addAll(found);loading[0]=false;refresh.run();},()->{loading[0]=false;refresh.run();count.setText("Indeks dalil tidak dapat dibuka");});
+  loadDalilIndex(snapshot,()->archive?root==archiveRoot:dialog.isShowing(),found->{items.addAll(found);loading[0]=false;refresh.run();},()->{loading[0]=false;refresh.run();count.setText("Indeks dalil tidak dapat dibuka");});
  }
 
  void showMainMenu(){
@@ -12580,5 +12619,5 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ public void onBackPressed(){if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
