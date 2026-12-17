@@ -1812,6 +1812,7 @@ public class MainActivity extends Activity {
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
   settingsGroup(content,dialog,"Paparan & Editor",new String[]{"▤","Aa","✎","◷"},new String[]{"Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{8,0,1,11});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","◷","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Backup Automatik","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan",autoBackupLabels[autoBackupMode()],"Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,12,3,4,9,10,5});
+  settingsGroup(content,dialog,"Sejarah Suntingan",new String[]{"◷"},new String[]{"Had versi setiap nota"},new String[]{historyVersionLimit()+" versi"},new int[]{13});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
   dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7f2));dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setLayout(-1,-1);}scroll.post(()->scroll.scrollTo(0,scrollY));
@@ -1845,6 +1846,7 @@ public class MainActivity extends Activity {
     else if(which==9)showDataHealthCheck();
     else if(which==10)showRecoveryCenter();
      else if(which==12)showAutomaticBackupSettings();
+    else if(which==13)showHistoryLimitSettings(()->refreshSettingsScreen());
     else if(which==11){new AlertDialog.Builder(this).setTitle("Tempoh Skrin Hidup").setSingleChoiceItems(screenTimerLabels,screenTimerIndex(),(d,c)->{prefs.edit().putInt("screen_on_timer_index",c).apply();restartScreenTimer();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else{
@@ -7179,7 +7181,7 @@ public class MainActivity extends Activity {
   actions.put("Masukkan tarikh dan masa",()->insertCurrentDateTime(2));
   if(myNoteLocalText(key)==null){
    actions.put("Simpan versi",()->saveHistoryVersion());
-   actions.put("Sejarah suntingan",()->showHistoryVersions());
+   actions.put("Sejarah Suntingan Pintar",()->showHistoryVersions());
    if(!isTafsirVerseKey(key)){
     actions.put("Eksport PDF",()->startPdfExport());
     actions.put("Padam",()->{if(selected!=null&&java.util.Objects.equals(selected,key))confirmDelete(selected);});
@@ -9610,7 +9612,7 @@ public class MainActivity extends Activity {
     }
    }
    org.json.JSONArray kept=new org.json.JSONArray();
-   for(int i=Math.max(0,versions.length()-9);i<versions.length();i++)kept.put(versions.getJSONObject(i));
+   for(int i=Math.max(0,versions.length()-(historyVersionLimit()-1));i<versions.length();i++)kept.put(versions.getJSONObject(i));
    kept.put(entry);
    if(!prefs.edit().putString("history_"+selected,kept.toString()).commit())
     throw new java.io.IOException("Gagal menyimpan sejarah");
@@ -9618,56 +9620,93 @@ public class MainActivity extends Activity {
    return true;
   }catch(Exception e){android.util.Log.e("DinNote","Sejarah gagal disimpan",e);if(notify)Toast.makeText(this,"Sejarah gagal disimpan: "+e.getMessage(),Toast.LENGTH_LONG).show();return false;}
  }
- void showHistoryVersions(){
-  if(selected==null)return;
-  try{
-   org.json.JSONArray versions=new org.json.JSONArray(prefs.getString("history_"+selected,"[]"));
-   if(versions.length()==0){
-    new AlertDialog.Builder(this).setTitle("Sejarah suntingan").setMessage("Belum ada versi terdahulu. DinNote menyimpan sandaran automatik sebelum perubahan, dan anda juga boleh memilih Simpan versi.")
-     .setPositiveButton("OK",null).show();return;
-   }
-   String[] labels=new String[versions.length()];
-   for(int i=0;i<versions.length();i++){
-    org.json.JSONObject item=versions.getJSONObject(versions.length()-1-i);
-    labels[i]=(item.optString("source","manual").equals("auto")?"⏱ Automatik  ·  ":"✎ Disimpan  ·  ")+new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(item.optLong("time",0)))+" — "+item.optString("title","Tanpa tajuk");
-   }
-   new AlertDialog.Builder(this).setTitle("Sejarah suntingan").setItems(labels,(d,index)->{
-    try{
-     org.json.JSONObject item=versions.getJSONObject(versions.length()-1-index);
-     String oldBody=item.optString("body","");
-     String snippet=oldBody.replaceAll("(?m)^---[A-Z][A-Z0-9_ -]*---\\s*$","").trim();
-     if(snippet.length()>350)snippet=snippet.substring(0,350)+"…";
-     String versionTime=new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(item.optLong("time",0)));
-     String versionType="auto".equals(item.optString("source","manual"))?"Automatik":"Disimpan";
-     String preview="Jenis: "+versionType+"\nTarikh: "+versionTime+"\nTajuk: "+item.optString("title","Tanpa tajuk")+"\nKategori: "+item.optString("category","Tanpa kategori")+"\n\n"+(snippet.isEmpty()?"(Tiada kandungan)":snippet)+"\n\nMemulihkan versi ini akan menggantikan kandungan editor semasa. Versi semasa akan disandarkan terlebih dahulu.";
-     new AlertDialog.Builder(this).setTitle("Pratonton versi terdahulu")
-      .setMessage(preview)
-      .setPositiveButton("Pulihkan",(a,b)->{
-       if(editor==null||titleEditor==null)return;
-       if(!saveHistoryVersion(false)){
-        Toast.makeText(this,"Gagal menyimpan versi semasa; pemulihan dibatalkan",Toast.LENGTH_LONG).show();
-        return;
-       }
-       titleEditor.setText(item.optString("title",""));
-       editor.setText(item.optString("body",""));
-       if(categoryPicker!=null){
-        String category=item.optString("category","Tanpa kategori");
-        int categoryPosition=-1;
-        for(int i=0;i<categoryPicker.getCount();i++)
-         if(category.equals(categoryPicker.getItemAtPosition(i).toString())){categoryPosition=i;break;}
-        if(categoryPosition<0&&categoryPicker.getAdapter() instanceof android.widget.ArrayAdapter){
-         @SuppressWarnings("unchecked") android.widget.ArrayAdapter<String> adapter=(android.widget.ArrayAdapter<String>)categoryPicker.getAdapter();
-         adapter.add(category);
-         categoryPosition=adapter.getPosition(category);
-        }
-        if(categoryPosition>=0)categoryPicker.setSelection(categoryPosition);
-       }
-       save();
-       Toast.makeText(this,"Versi dipulihkan",Toast.LENGTH_SHORT).show();
-      }).setNegativeButton("Batal",null).show();
-    }catch(Exception e){Toast.makeText(this,"Gagal membaca versi",Toast.LENGTH_LONG).show();}
+
+ int historyVersionLimit(){int n=prefs.getInt("history_version_limit",10);return n==20||n==30?n:10;}
+ void showHistoryLimitSettings(Runnable after){
+  int[] limits={10,20,30};int current=historyVersionLimit()==30?2:historyVersionLimit()==20?1:0;
+  new AlertDialog.Builder(this).setTitle("Had sejarah bagi setiap nota")
+   .setSingleChoiceItems(new String[]{"10 versi","20 versi","30 versi"},current,(d,w)->{
+    prefs.edit().putInt("history_version_limit",limits[w]).apply();d.dismiss();
+    Toast.makeText(this,"Had baharu digunakan pada simpanan versi seterusnya",Toast.LENGTH_SHORT).show();if(after!=null)after.run();
    }).setNegativeButton("Tutup",null).show();
-  }catch(Exception e){Toast.makeText(this,"Sejarah tidak dapat dibuka",Toast.LENGTH_LONG).show();}
+ }
+ String historyDate(long time){return time<=0?"Tarikh tidak tersedia":new java.text.SimpleDateFormat("dd/MM/yyyy · HH:mm",java.util.Locale.getDefault()).format(new java.util.Date(time));}
+ void showHistoryVersions(){
+  if(selected==null||editor==null)return;
+  final String key=selected;final EditText active=editor;
+  try{
+   org.json.JSONArray versions=new org.json.JSONArray(prefs.getString("history_"+key,"[]"));
+   org.json.JSONObject current=new org.json.JSONObject();current.put("source","current");current.put("time",System.currentTimeMillis());
+   current.put("title",titleEditor==null?prefs.getString("title_"+key,""):titleEditor.getText().toString());
+   current.put("body",encodedEditorText());current.put("category",categoryPicker==null||categoryPicker.getSelectedItem()==null?prefs.getString("cat_"+key,"Tanpa kategori"):categoryPicker.getSelectedItem().toString());
+   final Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setCanceledOnTouchOutside(true);
+   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
+   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);panel.addView(header,new LinearLayout.LayoutParams(-1,dp(36)));
+   TextView title=text("Sejarah Suntingan Pintar",17);title.setPadding(0,0,0,0);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+   TextView settings=text("⚙",20);settings.setPadding(0,0,0,0);settings.setGravity(Gravity.CENTER);settings.setContentDescription("Had simpanan versi");header.addView(settings,new LinearLayout.LayoutParams(dp(34),-1));applyTouchFeedback(settings);
+   TextView close=text("×",22);close.setPadding(0,0,0,0);close.setGravity(Gravity.CENTER);close.setContentDescription("Tutup");header.addView(close,new LinearLayout.LayoutParams(dp(32),-1));close.setOnClickListener(v->dialog.dismiss());applyTouchFeedback(close);
+   TextView info=text("",12);info.setPadding(dp(2),dp(3),0,dp(5));info.setTextColor(0xff68766d);panel.addView(info);
+   Runnable updateLimit=()->info.setText(versions.length()+" versi disimpan · Had "+historyVersionLimit());
+   updateLimit.run();settings.setOnClickListener(v->showHistoryLimitSettings(updateLimit));
+   panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
+   ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(480),Math.round(getResources().getDisplayMetrics().heightPixels*0.58f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
+   panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows,new ScrollView.LayoutParams(-1,-2));
+   addHistoryRow(rows,current,true,key,active,dialog);
+   for(int i=versions.length()-1;i>=0;i--){
+    org.json.JSONObject item=versions.optJSONObject(i);if(item==null)continue;
+    if(item.optString("body").equals(current.optString("body"))&&item.optString("title").equals(current.optString("title"))&&item.optString("category").equals(current.optString("category")))continue;
+    addHistoryRow(rows,item,false,key,active,dialog);
+   }
+   if(rows.getChildCount()==1){TextView empty=text("Belum ada versi yang berbeza daripada versi semasa.",13);empty.setPadding(dp(5),dp(6),dp(5),dp(4));rows.addView(empty);}
+   dialog.setContentView(panel);Window window=dialog.getWindow();if(window!=null){styleFloatingActionWindow(window);window.setWindowAnimations(R.style.DalilPopupAnimation);}
+   dialog.show();if(window!=null)window.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
+  }catch(Exception failure){Toast.makeText(this,"Sejarah tidak dapat dibuka",Toast.LENGTH_LONG).show();}
+ }
+ void addHistoryRow(LinearLayout rows,org.json.JSONObject item,boolean current,String key,EditText active,Dialog parent){
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(8),dp(6),dp(8),dp(6));card.setBackground(rounded(0xfffcfdfa,0xffcbb77e,8));applyOuterFlare(card,8);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);rows.addView(card,lp);
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);card.addView(bar,new LinearLayout.LayoutParams(-1,-2));
+  String type=current?"Versi Semasa":"auto".equals(item.optString("source"))?"Automatik":"Disimpan";
+  TextView label=text(type,14);label.setTextColor(0xff176b47);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(0,0,0,0);bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+  TextView tag=text(current?"Aktif":"Lihat ›",12);tag.setPadding(0,0,0,0);tag.setTextColor(0xff92743b);bar.addView(tag);
+  if(!current){TextView date=text(historyDate(item.optLong("time")),12);date.setTextColor(0xff68766d);date.setPadding(0,dp(3),0,0);card.addView(date);}
+  TextView name=text(item.optString("title","Tanpa tajuk"),13);name.setTextColor(0xff303c43);name.setPadding(0,dp(3),0,0);name.setMaxLines(2);card.addView(name);
+  applyTouchFeedback(card);applyOuterFlare(card,8);card.setOnClickListener(v->showHistoryPreview(item,current,key,active,parent));
+ }
+ void showHistoryPreview(org.json.JSONObject item,boolean current,String key,EditText active,Dialog parent){
+  Dialog detail=new Dialog(this);detail.requestWindowFeature(Window.FEATURE_NO_TITLE);detail.setCanceledOnTouchOutside(true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);panel.addView(header,new LinearLayout.LayoutParams(-1,dp(36)));
+  TextView title=text(current?"Versi Semasa":"Pratonton Versi",17);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(0,0,0,0);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",23);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(34),-1));close.setOnClickListener(v->detail.dismiss());applyTouchFeedback(close);
+  panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
+  TextView meta=text(item.optString("title","Tanpa tajuk")+"\n"+item.optString("category","Tanpa kategori")+(current?"":" · "+historyDate(item.optLong("time"))),12);meta.setTextColor(0xff68766d);meta.setPadding(0,dp(4),0,dp(6));panel.addView(meta);
+  final String raw=item.optString("body","");
+  ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(510),Math.round(getResources().getDisplayMetrics().heightPixels*0.52f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
+  panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
+  TextView content=text("",16);content.setText(raw.trim().isEmpty()?"(Tiada kandungan)":formattedReadingText(cleanSelectableReadingText(raw)));applySharedTextMetrics(content);content.setTextColor(0xff303c43);content.setPadding(dp(2),dp(3),dp(2),dp(6));content.setTextIsSelectable(true);scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout buttons=new LinearLayout(this);buttons.setGravity(Gravity.CENTER_VERTICAL);panel.addView(buttons,new LinearLayout.LayoutParams(-1,dp(38)));
+  TextView copy=dalilFilterChip("Salin semua");copy.setText("Salin semua");copy.setGravity(Gravity.CENTER);buttons.addView(copy,new LinearLayout.LayoutParams(0,-1,1));copy.setOnClickListener(v->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null){cb.setPrimaryClip(android.content.ClipData.newPlainText("Versi DinNote",raw));Toast.makeText(this,"Teks asal disalin",Toast.LENGTH_SHORT).show();}});
+  if(!current){
+   TextView restore=dalilFilterChip("Pulihkan");restore.setText("Pulihkan");restore.setGravity(Gravity.CENTER);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(0,-1,1);rp.leftMargin=dp(5);buttons.addView(restore,rp);
+   restore.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Pulihkan versi ini?").setMessage("Kandungan semasa akan disandarkan dahulu. Versi ini menggantikan kandungan editor semasa.").setNegativeButton("Batal",null).setPositiveButton("Pulihkan",(d,w)->{
+    if(editor!=active||!java.util.Objects.equals(selected,key)){Toast.makeText(this,"Editor asal tidak lagi aktif",Toast.LENGTH_SHORT).show();return;}
+    if(!saveHistoryVersion(false)){Toast.makeText(this,"Sandaran semasa gagal. Pemulihan dibatalkan.",Toast.LENGTH_LONG).show();return;}
+    if(titleEditor!=null)titleEditor.setText(item.optString("title",""));
+    editor.setText(raw);
+    if(categoryPicker!=null){
+     String category=item.optString("category","Tanpa kategori");int pos=-1;
+     for(int i=0;i<categoryPicker.getCount();i++)if(category.equals(String.valueOf(categoryPicker.getItemAtPosition(i)))){pos=i;break;}
+     if(pos<0&&categoryPicker.getAdapter() instanceof android.widget.ArrayAdapter){@SuppressWarnings("unchecked") android.widget.ArrayAdapter<String> adapter=(android.widget.ArrayAdapter<String>)categoryPicker.getAdapter();adapter.add(category);pos=adapter.getPosition(category);}
+     if(pos>=0)categoryPicker.setSelection(pos);
+    }
+    save();boolean saved=prefs.edit().commit()&&raw.equals(prefs.getString(key,""));
+    if(saved){detail.dismiss();parent.dismiss();Toast.makeText(this,"Versi dipulihkan",Toast.LENGTH_SHORT).show();}
+    else Toast.makeText(this,"Simpanan pemulihan belum disahkan. Editor dikekalkan.",Toast.LENGTH_LONG).show();
+   }).show());
+  }
+  detail.setContentView(panel);Window window=detail.getWindow();if(window!=null){styleFloatingActionWindow(window);window.setWindowAnimations(R.style.DalilPopupAnimation);}
+  detail.show();if(window!=null)window.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
  }
  void persistEditorPosition(){
   if(restoringEditorCursor||editor==null||selected==null||editor.getSelectionEnd()<0)return;
@@ -9765,7 +9804,7 @@ public class MainActivity extends Activity {
    org.json.JSONObject entry=new org.json.JSONObject();
    entry.put("time",now);entry.put("title",oldTitle);entry.put("body",oldBody);entry.put("category",oldCategory);entry.put("source","auto");
    org.json.JSONArray kept=new org.json.JSONArray();
-   for(int i=Math.max(0,versions.length()-9);i<versions.length();i++)kept.put(versions.getJSONObject(i));
+   for(int i=Math.max(0,versions.length()-(historyVersionLimit()-1));i<versions.length();i++)kept.put(versions.getJSONObject(i));
    kept.put(entry);
    if(!prefs.edit().putString("history_"+key,kept.toString()).putLong("auto_history_at_"+key,now).commit())
     android.util.Log.w("DinNote","Gagal menyimpan sandaran automatik sebelum suntingan");
