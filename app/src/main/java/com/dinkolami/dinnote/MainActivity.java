@@ -2412,7 +2412,7 @@ public class MainActivity extends Activity {
   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  class LivingGradient extends android.graphics.drawable.Drawable {
-  float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(0xfff7f8f4);} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(UI_PEARL);} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();float w=b.width(),h=b.height();if(w<=0||h<=0)return;
    canvas.drawRect(b,basePaint);
@@ -2421,10 +2421,10 @@ public class MainActivity extends Activity {
    float theta=phase*(float)Math.PI*2f;
    float x=w*(0.45f+0.48f*(float)Math.sin(theta));
    float y=h*(0.28f+0.24f*(float)Math.cos(theta));
-   paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,new int[]{0xd973cba2,0x7875cda9,0x2275cda9,0x0075cda9},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
+   paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,new int[]{0x65b8dfc6,0x42d4eadd,0x16d4eadd,0x00d4eadd},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
    float goldX=w*(0.55f-0.45f*(float)Math.sin(theta));
    float goldY=h*(0.64f+0.24f*(float)Math.cos(theta));
-   paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,new int[]{0xd9ffe59a,0x78fff2c8,0x00fff2c8},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
+   paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,new int[]{0x77f5e3b6,0x44fbf0d7,0x00fff2c8},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
    // Static, subtle mosque silhouette in the shared lower background.
    canvas.save();canvas.translate(w*0.72f,h*0.99f);float u=Math.min(w,h)*0.12f;paint.setColor(0x23619b80);canvas.drawRect(-u,-u*0.55f,u,0,paint);android.graphics.Path dome=new android.graphics.Path();dome.moveTo(-u,-u*0.55f);dome.cubicTo(-u,-u*1.12f,-u*0.32f,-u*1.12f,0,-u*1.45f);dome.cubicTo(u*0.32f,-u*1.12f,u,-u*1.12f,u,-u*0.55f);dome.close();canvas.drawPath(dome,paint);for(int side:new int[]{-1,1}){float cx=side*u*1.45f;canvas.drawRect(cx-u*0.12f,-u*1.4f,cx+u*0.12f,0,paint);android.graphics.Path tip=new android.graphics.Path();tip.moveTo(cx-u*0.17f,-u*1.4f);tip.lineTo(cx,-u*1.75f);tip.lineTo(cx+u*0.17f,-u*1.4f);tip.close();canvas.drawPath(tip,paint);}canvas.restore();
   }
@@ -2475,6 +2475,16 @@ public class MainActivity extends Activity {
   hijri.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){hijri.removeCallbacks(refresh);refresh.run();}public void onViewDetachedFromWindow(View v){hijri.removeCallbacks(refresh);}});
   if(hijri.isAttachedToWindow())refresh.run();
  }
+ // Frontpage surfaces follow the approved lecture calendar, without restyling reader content.
+ void homeCalendarCard(LinearLayout card){
+  card.setBackground(pageGlow(UI_PEARL,UI_GOLD,12));card.setElevation(dp(2));card.setClipToPadding(false);
+ }
+ void homeCalendarDivider(LinearLayout card){
+  card.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(9)));
+ }
+ android.graphics.drawable.GradientDrawable homeCalendarField(){
+  return floatingActionItem(false);
+ }
  void home(){
   crossVisits.clear();crossRestore=null;
   items=null;sectionOpen=false;editor=null;titleEditor=null;categoryPicker=null;selected=null;maktabah=false;
@@ -2500,7 +2510,7 @@ public class MainActivity extends Activity {
   scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.setSmoothScrollingEnabled(true);
   dashboardHost.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout page=new LinearLayout(this);page.setOrientation(1);
-  page.setPadding(dp(splitHome?2:6),0,dp(6),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");
+  page.setPadding(dp(splitHome?2:6),0,dp(6),dp(3));page.setBackgroundColor(Color.TRANSPARENT);page.setTag("dinnote_home");page.setClipChildren(false);page.setClipToPadding(false);
   android.animation.ValueAnimator homeGlow=android.animation.ValueAnimator.ofFloat(0f,1f);homeGlow.setDuration(4500L);homeGlow.setRepeatCount(android.animation.ValueAnimator.INFINITE);homeGlow.setRepeatMode(android.animation.ValueAnimator.RESTART);homeGlow.setInterpolator(new android.view.animation.LinearInterpolator());homeGlow.addUpdateListener(a->{if(page.isAttachedToWindow()){float phase=(float)a.getAnimatedValue();homeBackground.phase=phase;homeBackground.invalidateSelf();}});page.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){if(!homeGlow.isStarted())homeGlow.start();}public void onViewDetachedFromWindow(View v){homeGlow.cancel();}});
   // Use the actual measured dashboard height. Avoid scaleY, synthetic spacer
   // and fixed-height wrapper: all three created a scrollable empty tail.
@@ -2539,7 +2549,7 @@ public class MainActivity extends Activity {
    tile.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    TextView count=dashboardText(String.valueOf(isBook?bookCount:noteCount),14,true);
    count.setTextColor(0xff52725e);count.setGravity(Gravity.CENTER);count.setPadding(dp(3),0,dp(3),0);
-   count.setBackground(rounded(isBook?0xffe0e5e1:0xffd0e0d5,isBook?0xffd7ded9:0xffcbdcd0,8));
+   count.setBackground(homeCalendarField());
    tile.addView(count,new LinearLayout.LayoutParams(-2,dp(24)));
    LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(38),1);
    tp.rightMargin=dp(4);
@@ -2596,7 +2606,7 @@ public class MainActivity extends Activity {
   stopIndexIcon.setBackground(homeGlossy(2,12));stopIndexIcon.setContentDescription("Indeks Penanda Bacaan");LinearLayout.LayoutParams stopIndexParams=new LinearLayout.LayoutParams(dp(32),dp(38));stopIndexParams.leftMargin=dp(4);utilityRow.addView(stopIndexIcon,stopIndexParams);stopIndexIcon.setOnClickListener(v->showGlobalReadingStops("",0));applyTouchFeedback(stopIndexIcon);
   // Compact GitHub-style shortcuts, without changing the approved header.
   LinearLayout shortcuts=new LinearLayout(this);shortcuts.setOrientation(1);
-  shortcuts.setPadding(0,0,0,0);page.addView(shortcuts);
+  shortcuts.setPadding(0,0,0,0);shortcuts.setClipChildren(false);shortcuts.setClipToPadding(false);page.addView(shortcuts);
   if(false){
    LinearLayout sectionColumns=new LinearLayout(this);
    sectionColumns.setOrientation(LinearLayout.HORIZONTAL);
@@ -2623,25 +2633,25 @@ public class MainActivity extends Activity {
   latestHeader.setGravity(Gravity.CENTER_VERTICAL);
   android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable();latestFill.setColor(0xffeff5f0);
   latestFill.setCornerRadius(dp(8));
-  latestHeader.setBackground(latestFill);
+  latestHeader.setBackgroundColor(UI_PEARL);
   View latestAccent=new View(this);latestAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams latestAccentParams=new LinearLayout.LayoutParams(dp(1),dp(15));
-  latestAccentParams.leftMargin=dp(5);latestHeader.addView(latestAccent,latestAccentParams);
+  latestAccentParams.leftMargin=dp(5);latestAccent.setVisibility(View.GONE);latestHeader.addView(latestAccent,latestAccentParams);
   boolean latestCollapsed=prefs.getBoolean("home_latest_collapsed",false);
   TextView latestHeading=dashboardText("Terkini Dimasukkan",15,false);latestHeading.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
-  latestHeading.setTextColor(0xff365c48);
+  latestHeading.setTextColor(UI_EMERALD);
   latestHeading.setIncludeFontPadding(false);
-  latestHeading.setPadding(dp(8),dp(6),dp(8),dp(homeWindowWidthDp()<440?6:8));
+  latestHeading.setPadding(dp(8),dp(3),dp(8),dp(3));
   ImageView latestIcon=new ImageView(this);latestIcon.setImageResource(R.drawable.home_icon_history);
   LinearLayout.LayoutParams latestIconParams=new LinearLayout.LayoutParams(dp(16),dp(16));latestIconParams.leftMargin=dp(9);latestIconParams.rightMargin=dp(2);latestHeader.addView(latestIcon,latestIconParams);
   latestHeader.addView(latestHeading,new LinearLayout.LayoutParams(0,-2,1));
   LinearLayout.LayoutParams latestHeadingParams=new LinearLayout.LayoutParams(-1,-2);
   latestHeadingParams.topMargin=dp(2);latestHeadingParams.bottomMargin=dp(2);
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setClipToPadding(false);
-  card.setBackground(homeSectionGlow());
+  homeCalendarCard(card);
   card.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams latestCardParams=new LinearLayout.LayoutParams(-1,-2);latestCardParams.topMargin=dp(2);page.addView(card,latestCardParams);
-  card.addView(latestHeader,latestHeadingParams);
+  card.addView(latestHeader,latestHeadingParams);homeCalendarDivider(card);
   latestHeader.setContentDescription("Terkini Dimasukkan, ketik untuk buka atau lipat");
   latestHeader.setFocusable(true);applyTouchFeedback(latestHeader);
   latestHeader.setOnClickListener(v->{prefs.edit().putBoolean("home_latest_collapsed",!latestCollapsed).apply();home();});
@@ -2689,7 +2699,7 @@ public class MainActivity extends Activity {
     if(t.trim().isEmpty())t="Tanpa tajuk";
     // Light emerald list: slightly larger titles, dates consistently aligned right.
     LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);
-    row.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));row.setMinimumHeight(dp(42));
+    row.setBackground(homeCalendarField());row.setMinimumHeight(dp(42));
     TextView item=dashboardText(t,14,false);
     item.setTextColor(0xff303b42);item.setGravity(Gravity.CENTER_VERTICAL);
     item.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -2744,7 +2754,7 @@ public class MainActivity extends Activity {
   footer.setOrientation(LinearLayout.VERTICAL);
   footer.setPadding(dp(splitHome?2:6),dp(3),dp(6),dp(4));
   footer.setBackgroundColor(Color.TRANSPARENT);
-  footer.setElevation(0);
+  footer.setElevation(0);footer.setClipChildren(false);footer.setClipToPadding(false);
   dashboardHost.addView(footer,new LinearLayout.LayoutParams(-1,-2));
   LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(42));
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -2754,14 +2764,14 @@ public class MainActivity extends Activity {
    final java.util.ArrayList<String> sampleWisdom=homeWisdomEntries();
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
-   wisdomCard.setBackground(homeSectionGlow(true));
+   homeCalendarCard(wisdomCard);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
    wisdomParams.bottomMargin=dp(5);footer.addView(wisdomCard,wisdomParams);
    TextView wisdomHeading=dashboardText("❀  Mutiara Hikmah  ❀",14,true);applyAllura(wisdomHeading,19);
-   wisdomHeading.setTextColor(0xff365c48);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
-   wisdomCard.addView(wisdomHeading);
+   wisdomHeading.setTextColor(UI_EMERALD);wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
+   wisdomCard.addView(wisdomHeading);homeCalendarDivider(wisdomCard);
    TextView wisdomBody=dashboardText("",15,false);wisdomBody.setTextColor(0xff35453c);wisdomBody.setPadding(0,0,0,0);wisdomBody.setLineSpacing(0,1.0f);
    // Rotate available Android Arabic typeface styles until dedicated font assets are bundled.
    String[] wisdomFamilies={"serif","sans-serif"};
@@ -3267,12 +3277,12 @@ public class MainActivity extends Activity {
   for(int i=0;i<3;i++){final int choice=i;tabs[i].setOnClickListener(v->{selectedMode[0]=choice;render.run();});}render.run();sideShow(dialog);
  }
  void dashboardMatanHistory(LinearLayout parent){
-  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);card.setBackground(homeSectionGlow());
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));
-  View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);header.addView(accent,ap);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackgroundColor(UI_PEARL);card.addView(header,new LinearLayout.LayoutParams(-1,-2));homeCalendarDivider(card);
+  View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
-  TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(0xff365c48);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(6),0,dp(6));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(UI_EMERALD);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   boolean collapsed=prefs.getBoolean("home_matan_collapsed",false);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);rows.setVisibility(collapsed?View.GONE:View.VISIBLE);
   org.json.JSONArray history=matanHistory();int count=0;
@@ -3304,7 +3314,7 @@ public class MainActivity extends Activity {
     name=prefs.getString("title_"+key,"").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,"").trim();if(name.isEmpty())name="Tanpa tajuk";
    }
    shownBooks.add(key);count++;
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeInsetSurface(0xffffffff,0xffffffff,0xffd4ddd7,10));LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeCalendarField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(new PostingOutline(true));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
    applyTouchFeedback(row);row.setOnClickListener(v->{maktabah=true;if(ordinary){resumeReading(key);}else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});
@@ -3321,7 +3331,7 @@ public class MainActivity extends Activity {
  }
  void dashboardSection(LinearLayout parent,String heading,ArrayList<String> keys,boolean pin){
   LinearLayout target=new LinearLayout(this);target.setOrientation(LinearLayout.VERTICAL);
-  target.setBackground(homeSectionGlow());
+  homeCalendarCard(target);
   target.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams outerParams=new LinearLayout.LayoutParams(-1,-2);
   outerParams.topMargin=dp(2);outerParams.bottomMargin=0;
@@ -3330,13 +3340,13 @@ public class MainActivity extends Activity {
   boolean folded=homeWindowWidthDp()<440;
   boolean collapsed=prefs.getBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",false);
   TextView title=dashboardText(heading,15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
-  title.setTextColor(0xff365c48);
-  title.setElevation(0);title.setPadding(dp(8),dp(folded?6:8),0,dp(folded?6:8));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
+  title.setTextColor(UI_EMERALD);
+  title.setElevation(0);title.setPadding(dp(8),dp(folded?3:5),0,dp(folded?3:5));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
   LinearLayout headingRow=new LinearLayout(this);headingRow.setGravity(Gravity.CENTER_VERTICAL);
   android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();headingFill.setColor(0xffeff5f0);
-  headingFill.setCornerRadius(dp(8));headingRow.setBackground(headingFill);headingRow.setPadding(0,0,dp(5),0);
+  headingFill.setCornerRadius(dp(8));headingRow.setBackgroundColor(UI_PEARL);headingRow.setPadding(0,0,dp(5),0);
   View goldAccent=new View(this);goldAccent.setBackgroundColor(0xffc6ad70);
-  LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(dp(1),dp(15));accentParams.leftMargin=dp(5);headingRow.addView(goldAccent,accentParams);
+  LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(dp(1),dp(15));accentParams.leftMargin=dp(5);goldAccent.setVisibility(View.GONE);headingRow.addView(goldAccent,accentParams);
   ImageView sectionIcon=new ImageView(this);sectionIcon.setImageResource(pin?R.drawable.home_icon_pin:R.drawable.home_icon_clock);
   LinearLayout.LayoutParams sectionIconParams=new LinearLayout.LayoutParams(dp(16),dp(16));sectionIconParams.leftMargin=dp(9);sectionIconParams.rightMargin=dp(2);headingRow.addView(sectionIcon,sectionIconParams);
   headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
@@ -3344,7 +3354,7 @@ public class MainActivity extends Activity {
   topicCount.setTextColor(0xff416653);topicCount.setGravity(Gravity.CENTER);topicCount.setPadding(dp(5),dp(3),dp(5),dp(3));
   topicCount.setBackground(homeFlatBadge());
   headingRow.addView(topicCount,new LinearLayout.LayoutParams(-2,-2));
-  TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);
+  TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);homeCalendarDivider(target);
   headingRow.setOnClickListener(v->title.performClick());topicCount.setOnClickListener(v->title.performClick());
   title.setFocusable(true);applyTouchFeedback(title);
   title.setOnClickListener(v->{prefs.edit().putBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",!collapsed).apply();home();});
@@ -3374,7 +3384,7 @@ public class MainActivity extends Activity {
    entry.setSingleLine(true);entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
    entry.setIncludeFontPadding(false);entry.setPadding(0,0,0,0);entry.setMinWidth(0);
    LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setGravity(Gravity.CENTER_VERTICAL);
-   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(prefs.getBoolean("pinned_"+key,false)?flatDashboardPinSurface():postingPinSurface(key,false));line.setMinimumHeight(dp(folded?38:42));
+   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(homeCalendarField());line.setMinimumHeight(dp(folded?38:42));
    android.widget.ImageView entryIcon=new android.widget.ImageView(this);
    entryIcon.setImageDrawable(new PostingOutline(key.startsWith("m_")));
    entryIcon.setColorFilter(pin?0xff8b6925:0xff536a5c);
