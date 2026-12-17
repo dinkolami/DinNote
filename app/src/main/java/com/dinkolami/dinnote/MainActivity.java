@@ -9716,7 +9716,7 @@ public class MainActivity extends Activity {
   addBoardToolbarIcon(boardTitle,2,"Lipat semua",()->setAllBoardBranches(panel,false));
   addBoardToolbarIcon(boardTitle,3,"Kembang semua",()->setAllBoardBranches(panel,true));
   ScrollView scroll=new ScrollView(this);scroll.setVerticalFadingEdgeEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.addView(panel);
-  android.widget.FrameLayout boardShell=new android.widget.FrameLayout(this);boardShell.setBackground(pageGlow(0xfffcfdf9,0xffcbb77e,12));boardShell.setPadding(dp(3),dp(3),dp(3),dp(3));boardShell.setClipToPadding(true);boardShell.setClipToOutline(true);boardShell.setElevation(dp(3));boardShell.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
+  android.widget.FrameLayout boardShell=new android.widget.FrameLayout(this);boardShell.setBackground(pageGlow(android.graphics.Color.TRANSPARENT,0xffcbb77e,12));boardShell.setPadding(dp(3),dp(3),dp(3),dp(3));boardShell.setClipToPadding(true);boardShell.setClipToOutline(true);boardShell.setElevation(0);boardShell.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
   LinearLayout.LayoutParams frameParams=new LinearLayout.LayoutParams(-1,0,1);frameParams.setMargins(dp(3),dp(2),dp(3),dp(4));root.addView(boardShell,frameParams);root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
   renderBoardRows(panel,null,nodes,"",0,boardPostingCounts(maktabah));
   rememberBoardScroll(scroll,maktabah?"board_scroll_manage_m":"board_scroll_manage_n");
@@ -9758,10 +9758,13 @@ public class MainActivity extends Activity {
   if(ordered.size()!=original.size()||!new LinkedHashSet<>(ordered).equals(new LinkedHashSet<>(original)))return;
   storeCategories(ordered);manageCategories();
  }
+ android.graphics.drawable.GradientDrawable boardTreeSlimFrame(){
+  GoldGlowDrawable d=new GoldGlowDrawable(7);d.ultraThinHomeBorder=true;d.setColor(0xfffcfdfa);d.setCornerRadius(dp(7));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffcbb77e);return d;
+ }
  void renderBoardRows(LinearLayout panel,AlertDialog dialog,LinkedHashSet<String> nodes,String parent,int depth,java.util.Map<String,Integer> counts){
   panel.setClipChildren(false);panel.setClipToPadding(false);
   for(String name:nodes){if(!boardParent(name).equals(parent))continue;
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(Math.min(depth,8)*14),0,dp(2),0);row.setBackground(rounded(0xfffcfdfa,0xffc5d5cc,7));row.setElevation(dp(1));LinearLayout.LayoutParams slimRow=new LinearLayout.LayoutParams(-1,-2);slimRow.setMargins(dp(1),0,dp(1),dp(2));panel.addView(row,slimRow);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(Math.min(depth,8)*14),0,dp(2),0);row.setBackground(boardTreeSlimFrame());row.setElevation(dp(0.5f));LinearLayout.LayoutParams slimRow=new LinearLayout.LayoutParams(-1,-2);slimRow.setMargins(dp(1),0,dp(1),dp(2));panel.addView(row,slimRow);
    boolean children=false;for(String n:nodes)if(boardParent(n).equals(name)){children=true;break;}
    final boolean hasChildren=children;
    TextView arrow=text(children?"▾":"",15);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);arrow.setIncludeFontPadding(false);arrow.setTextColor(0xff216e4e);row.addView(arrow,new LinearLayout.LayoutParams(dp(26),dp(28)));TextView label=text((depth==0?"▣  ":"↳  ")+boardLeaf(name),15);label.setTextColor(0xff216e4e);label.setMinHeight(dp(28));label.setPadding(dp(3),0,dp(3),0);label.setIncludeFontPadding(false);label.setGravity(Gravity.CENTER_VERTICAL);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
@@ -9775,7 +9778,7 @@ public class MainActivity extends Activity {
      case android.view.DragEvent.ACTION_DRAG_STARTED:return true;
      case android.view.DragEvent.ACTION_DRAG_ENTERED:v.setBackground(rounded(0xffe3eee7,0xff216e4e,7));return true;
      case android.view.DragEvent.ACTION_DRAG_EXITED:
-     case android.view.DragEvent.ACTION_DRAG_ENDED:v.setBackground(rounded(0xfffcfdfa,0xffc5d5cc,7));return true;
+     case android.view.DragEvent.ACTION_DRAG_ENDED:v.setBackground(boardTreeSlimFrame());return true;
      case android.view.DragEvent.ACTION_DROP:moveBoardWithinLevel((String)local,name,event.getY()>v.getHeight()/2f);return true;
      default:return true;
     }
