@@ -1447,6 +1447,19 @@ public class MainActivity extends Activity {
    runOnUiThread(()->{if(isFinishing()||isDestroyed()||!active.getAsBoolean())return;ready.accept(items);});
   }).start();
  }
+ TextView dalilFilterChip(String label){
+  TextView chip=text(label+"  ▾",13);chip.setTextColor(0xff176b47);chip.setPadding(dp(7),0,dp(7),0);chip.setSingleLine(true);chip.setEllipsize(android.text.TextUtils.TruncateAt.END);chip.setGravity(Gravity.CENTER_VERTICAL);chip.setBackground(floatingActionItem(false));applyTouchFeedback(chip);return chip;
+ }
+ void showDalilFilterDropdown(View anchor,String[] options,int selected,java.util.function.IntConsumer choose){
+  LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(4),dp(4),dp(4),dp(4));
+  ScrollView scroll=new ScrollView(this);scroll.addView(content);
+  int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(20),Math.max(anchor.getWidth(),dp(188)));
+  android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,width,-2,true);popup.setBackgroundDrawable(pageGlow(0xfffcfdfa,0xffcbb77e,9));popup.setElevation(dp(7));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
+  for(int i=0;i<options.length;i++){
+   final int pos=i;TextView row=text(options[i]+(i==selected?"  ✓":""),13);row.setTextColor(0xff176b47);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),0,dp(6),0);row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(34));if(i+1<options.length)lp.bottomMargin=dp(2);content.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{popup.dismiss();choose.accept(pos);});
+  }
+  int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(8+36*options.length),Math.max(dp(40),available)));popup.showAsDropDown(anchor,0,dp(3),Gravity.END);
+ }
  void showDalilIndexResults(java.util.Map<String,?> snapshot,int initialMode){
   final boolean archive=initialMode==3;
   final int[] displayMode={initialMode};
@@ -1456,20 +1469,25 @@ public class MainActivity extends Activity {
   final LinearLayout archiveRoot=archive?root:null;
   final Dialog dialog=archive?null:new Dialog(this);
   if(dialog!=null){dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setCanceledOnTouchOutside(true);}
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(8));
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(8),dp(4),dp(8),dp(5));
   panel.setBackgroundColor(android.graphics.Color.TRANSPARENT);
   panel.setFocusableInTouchMode(true);
   LinearLayout headingBar=new LinearLayout(this);headingBar.setGravity(Gravity.CENTER_VERTICAL);panel.addView(headingBar,new LinearLayout.LayoutParams(-1,-2));
-  if(archive){TextView back=text("‹",24);back.setGravity(Gravity.CENTER);back.setContentDescription("Kembali");headingBar.addView(back,new LinearLayout.LayoutParams(dp(32),dp(36)));back.setOnClickListener(v->home());}
-  TextView title=text("Himpunan Dalil Pintar",18);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);headingBar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView settings=text("⚙",21);settings.setGravity(Gravity.CENTER);settings.setTextColor(0xff176b47);settings.setContentDescription("Tetapan paparan dalil");headingBar.addView(settings,new LinearLayout.LayoutParams(dp(36),dp(36)));applyTouchFeedback(settings);
-  TextView modeLabel=text(DALIL_DISPLAY_MODES[initialMode],12);modeLabel.setTextColor(0xff47745d);panel.addView(modeLabel);
-  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari Arab, Melayu atau tajuk");panel.addView(search);
+  if(archive){TextView back=text("‹",24);back.setPadding(0,0,0,0);back.setGravity(Gravity.CENTER);back.setContentDescription("Kembali");headingBar.addView(back,new LinearLayout.LayoutParams(dp(28),dp(34)));back.setOnClickListener(v->home());}
+  TextView title=text("Himpunan Dalil Pintar",18);title.setPadding(dp(3),0,0,0);title.setTextColor(0xff176b47);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setSingleLine(true);title.setAutoSizeTextTypeUniformWithConfiguration(13,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);title.setGravity(Gravity.CENTER_VERTICAL);headingBar.addView(title,new LinearLayout.LayoutParams(0,dp(34),1));
+  TextView settings=text("⚙",20);settings.setPadding(0,0,0,0);settings.setGravity(Gravity.CENTER);settings.setTextColor(0xff176b47);settings.setContentDescription("Tetapan paparan dalil");headingBar.addView(settings,new LinearLayout.LayoutParams(dp(34),dp(34)));applyTouchFeedback(settings);
+  LinearLayout filters=new LinearLayout(this);filters.setGravity(Gravity.CENTER_VERTICAL);filters.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  LinearLayout.LayoutParams filtersParams=new LinearLayout.LayoutParams(-1,dp(34));filtersParams.topMargin=dp(3);panel.addView(filters,filtersParams);
+  TextView modeLabel=dalilFilterChip(DALIL_DISPLAY_MODES[initialMode]);LinearLayout.LayoutParams modeParams=new LinearLayout.LayoutParams(0,-1,1);modeParams.rightMargin=dp(3);filters.addView(modeLabel,modeParams);
   String[] labels={"Semua kategori","Firman Allah","Sabda Nabi","Kata Sahabat","Kata Tabi'in","Kata Ulama / Kalam Hikmah"};
-  android.widget.Spinner category=new android.widget.Spinner(this);
-  android.widget.ArrayAdapter<String> choices=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
-  choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);category.setAdapter(choices);panel.addView(category);
-  TextView count=text("",12);panel.addView(count);
+  final int[] categoryChoice={0};
+  TextView category=dalilFilterChip(labels[0]);LinearLayout.LayoutParams categoryParams=new LinearLayout.LayoutParams(0,-1,1.2f);categoryParams.leftMargin=dp(3);filters.addView(category,categoryParams);
+  LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);searchRow.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(34));searchParams.topMargin=dp(5);searchParams.bottomMargin=dp(4);panel.addView(searchRow,searchParams);
+  LinearLayout searchBox=new LinearLayout(this);searchBox.setGravity(Gravity.CENTER_VERTICAL);searchBox.setPadding(dp(6),0,dp(3),0);searchBox.setBackground(floatingActionItem(false));searchRow.addView(searchBox,new LinearLayout.LayoutParams(0,-1,1));
+  TextView magnify=text("⌕",20);magnify.setTextColor(0xff47745d);magnify.setPadding(0,0,dp(4),0);magnify.setGravity(Gravity.CENTER);searchBox.addView(magnify,new LinearLayout.LayoutParams(-2,-1));
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setPadding(0,0,0,0);search.setBackgroundColor(android.graphics.Color.TRANSPARENT);search.setHint("Cari petikan…");search.setContentDescription("Cari Arab, Melayu atau tajuk");searchBox.addView(search,new LinearLayout.LayoutParams(0,-1,1));
+  TextView count=text("",13);count.setTextColor(0xff176b47);count.setTypeface(null,android.graphics.Typeface.BOLD);count.setSingleLine(true);count.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);count.setPadding(dp(7),0,dp(2),0);searchRow.addView(count,new LinearLayout.LayoutParams(-2,-1));
+  View divider=new View(this);divider.setBackgroundColor(0xffd8ccaa);panel.addView(divider,new LinearLayout.LayoutParams(-1,Math.max(1,dp(0.5f))));
   android.widget.ListView list=new android.widget.ListView(this);
   list.setDivider(null);list.setDividerHeight(0);list.setPadding(0,dp(3),0,dp(3));panel.addView(list,archive?new LinearLayout.LayoutParams(-1,0,1):new LinearLayout.LayoutParams(-1,Math.min(dp(420),Math.max(dp(100),getResources().getDisplayMetrics().heightPixels/2))));
   final ArrayList<DalilIndexItem> filtered=new ArrayList<>();
@@ -1491,7 +1509,7 @@ public class MainActivity extends Activity {
   };
   list.setAdapter(adapter);
   Runnable refresh=()->{
-   int selectedCategory=category.getSelectedItemPosition();String needle=normalizeCompareText(search.getText().toString()).trim();
+   int selectedCategory=categoryChoice[0];String needle=normalizeCompareText(search.getText().toString()).trim();
    int mode=displayMode[0],scopeCount=0;long since=mode==1||mode==2?dalilPeriodStart(mode):0L;
    filtered.clear();for(DalilIndexItem item:items){
     if(mode==0&&scopeCount>=10)break;
@@ -1499,19 +1517,18 @@ public class MainActivity extends Activity {
     scopeCount++;
     if((selectedCategory<=0||item.category==selectedCategory)&&(needle.isEmpty()||item.search.contains(needle)))filtered.add(item);
    }
-   modeLabel.setText(DALIL_DISPLAY_MODES[mode]);
-   count.setText(loading[0]?"Menghimpun dalil…":filtered.size()+" petikan · "+scopeCount+" dalam paparan · "+items.size()+" keseluruhan");adapter.notifyDataSetChanged();list.setSelection(0);
+   modeLabel.setText(DALIL_DISPLAY_MODES[mode]+"  ▾");
+   category.setText(labels[categoryChoice[0]]+"  ▾");
+   count.setText(loading[0]?"…":filtered.size()+" / "+items.size());count.setContentDescription(loading[0]?"Menghimpun dalil":filtered.size()+" petikan daripada "+items.size()+" keseluruhan");adapter.notifyDataSetChanged();list.setSelection(0);
   };
-  settings.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Paparan Dalil Pintar")
-   .setSingleChoiceItems(DALIL_DISPLAY_MODES,displayMode[0],(choice,w)->{
-    choice.dismiss();prefs.edit().putInt("dalil_display_mode",w).apply();
-    if((w==3)!=archive){if(dialog!=null)dialog.dismiss();else home();showDalilIndexResults(prefs.getAll(),w);}
-    else{displayMode[0]=w;refresh.run();}
-   }).setNegativeButton("Tutup",null).show());
-  category.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-   public void onItemSelected(android.widget.AdapterView<?> parent,View view,int position,long id){refresh.run();}
-   public void onNothingSelected(android.widget.AdapterView<?> parent){}
-  });
+  java.util.function.IntConsumer chooseMode=w->{
+   prefs.edit().putInt("dalil_display_mode",w).apply();
+   if((w==3)!=archive){if(dialog!=null)dialog.dismiss();else home();showDalilIndexResults(prefs.getAll(),w);}
+   else{displayMode[0]=w;refresh.run();}
+  };
+  modeLabel.setOnClickListener(v->showDalilFilterDropdown(modeLabel,DALIL_DISPLAY_MODES,displayMode[0],chooseMode));
+  settings.setOnClickListener(v->showDalilFilterDropdown(modeLabel,DALIL_DISPLAY_MODES,displayMode[0],chooseMode));
+  category.setOnClickListener(v->showDalilFilterDropdown(category,labels,categoryChoice[0],w->{categoryChoice[0]=w;refresh.run();}));
   search.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
    public void onTextChanged(CharSequence s,int start,int before,int count){refresh.run();}
@@ -1538,7 +1555,7 @@ public class MainActivity extends Activity {
    dialog.show();
    if(window!=null)window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);
   }
-  loadDalilIndex(snapshot,()->archive?root==archiveRoot:dialog.isShowing(),found->{items.addAll(found);loading[0]=false;refresh.run();},()->{loading[0]=false;refresh.run();count.setText("Indeks dalil tidak dapat dibuka");});
+  loadDalilIndex(snapshot,()->archive?root==archiveRoot:dialog.isShowing(),found->{items.addAll(found);loading[0]=false;refresh.run();},()->{loading[0]=false;refresh.run();count.setText("—");Toast.makeText(this,"Indeks dalil tidak dapat dibuka",Toast.LENGTH_SHORT).show();});
  }
 
  void showMainMenu(){
