@@ -3904,7 +3904,7 @@ public class MainActivity extends Activity {
   if(!key.equals(lectureTimerKey)||lectureStarted==0){lectureTimerKey=key;lectureStarted=android.os.SystemClock.elapsedRealtime();}
  }
  TextView lectureClock(){
-  TextView t=text("",13);t.setGravity(Gravity.CENTER);t.setTextColor(0xff254c39);t.setBackground(rounded(0xfff3f7f3,0xffbed2c5,20));t.setElevation(dp(5));return t;
+  TextView t=text("",13);t.setGravity(Gravity.CENTER);t.setTextColor(ui(4));t.setBackground(rounded(ui(5),ui(2),20));t.setElevation(dp(5));return t;
  }
  void revealLectureClock(FrameLayout frame,TextView clock){
   long sec=Math.max(0,(android.os.SystemClock.elapsedRealtime()-lectureStarted)/1000);
@@ -3937,7 +3937,7 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Warna kertas").setSingleChoiceItems(new String[]{"Putih","Mutiara","Krim","Gelap"},Math.max(0,Math.min(3,prefs.getInt("lecture_paper",0))),(d,w)->{saveReaderPosition(key);prefs.edit().putInt("lecture_paper",w).apply();d.dismiss();read(key);}).setNegativeButton("Tutup",null).show();
  }
  Button lectureSettingsButton(){
-  Button b=new Button(this);b.setText("⚙");b.setTextSize(22);b.setPadding(0,0,0,0);b.setMinWidth(0);b.setMinHeight(0);b.setBackground(rounded(0xfff3f7f3,0xffbed2c5,50));b.setElevation(dp(5));b.setContentDescription("Kawalan kuliah");return b;
+  Button b=new Button(this);b.setText("⚙");b.setTextSize(22);b.setPadding(0,0,0,0);b.setMinWidth(0);b.setMinHeight(0);b.setTextColor(ui(4));b.setBackground(rounded(ui(5),ui(2),50));b.setElevation(dp(5));b.setContentDescription("Kawalan kuliah");return b;
  }
  FrameLayout.LayoutParams lectureSettingsParams(){
   FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);p.topMargin=dp(140);return p;
@@ -4002,7 +4002,7 @@ public class MainActivity extends Activity {
   TextView headingView=text(heading,17);headingView.setGravity(Gravity.CENTER);headingView.setTypeface(null,android.graphics.Typeface.BOLD);headingView.setMaxLines(2);
   headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);
   headingView.setPadding(dp(16),dp(8),dp(16),dp(8));
-  headingView.setTextColor(0xff4d6068);headingView.setBackground(rounded(0xfffffefd,0xffb8c2ca,12));headingView.setElevation(dp(1));
+  headingView.setTextColor(ui(4));headingView.setBackground(rounded(ui(0),ui(2),12));headingView.setElevation(dp(1));
   LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);
   titleParams.setMargins(dp(10),dp(6),dp(10),dp(4));root.addView(headingView,titleParams);
   LinearLayout pageRow=new LinearLayout(this);pageRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -4021,14 +4021,14 @@ public class MainActivity extends Activity {
    control.setAllCaps(false);control.setTextSize(16);
    control.setMinWidth(0);control.setMinimumWidth(0);control.setMinHeight(0);control.setMinimumHeight(0);
    control.setPadding(0,0,0,0);
-   control.setTextColor(0xff566a70);
-   control.setBackground(rounded(0xffeff8f0,0xffb8d9c2,9));
+   control.setTextColor(ui(4));
+   control.setBackground(rounded(ui(5),ui(2),9));
   }
   LinearLayout.LayoutParams controlParams;
   // Bookmark remains in the upper reader toolbar; omit duplicate lower control.
   // Progress label sits on the lower reading-frame border, not in the toolbar.
-  indicator.setTextColor(0xff566a70);
-  indicator.setBackground(rounded(0xfffffefd,0xffb8c2ca,10));
+  indicator.setTextColor(ui(4));
+  indicator.setBackground(rounded(ui(0),ui(2),10));
   indicator.setPadding(dp(9),0,dp(9),0);
   FrameLayout.LayoutParams progressParams=new FrameLayout.LayoutParams(-2,dp(22),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
   progressParams.bottomMargin=dp(1);
@@ -4038,7 +4038,7 @@ public class MainActivity extends Activity {
   Button pageBack=new Button(this);
   pageBack.setText("‹");pageBack.setTextSize(48);pageBack.setAllCaps(false);
   pageBack.setPadding(0,0,0,0);pageBack.setMinWidth(0);pageBack.setMinHeight(0);
-  pageBack.setBackground(rounded(0xfff3f7f3,0xffbed2c5,50));
+  pageBack.setTextColor(ui(4));pageBack.setBackground(rounded(ui(5),ui(2),50));
   pageBack.setAlpha(0.95f);pageBack.setElevation(dp(5));
   pageBack.setContentDescription("Kembali ke paparan bacaan biasa");
   pageBack.setOnClickListener(v->{
