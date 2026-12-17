@@ -1480,7 +1480,9 @@ public class MainActivity extends Activity {
    public View getView(int p,View recycled,android.view.ViewGroup parent){
     DalilIndexItem item=filtered.get(p);
     LinearLayout card=new LinearLayout(MainActivity.this);card.setOrientation(1);card.setPadding(dp(7),dp(5),dp(7),dp(6));card.setBackground(rounded(0xfffcfdfa,0xffcbb77e,8));applyOuterFlare(card,8);
-    TextView heading=text(item.label+" · "+(item.key.startsWith("m_")?"Maktabah":"Nota"),12);heading.setTextColor(0xff176b47);card.addView(heading);
+    LinearLayout serialBar=new LinearLayout(MainActivity.this);serialBar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);serialBar.setGravity(Gravity.CENTER_VERTICAL);card.addView(serialBar,new LinearLayout.LayoutParams(-1,-2));
+    TextView heading=text(item.label+" · "+(item.key.startsWith("m_")?"Maktabah":"Nota"),12);heading.setTextColor(0xff176b47);serialBar.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+    TextView serial=text(String.format(java.util.Locale.US,"%02d",p+1),20);serial.setTextColor(0xff92743b);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);serial.setIncludeFontPadding(false);serial.setPadding(dp(5),0,0,0);serial.setContentDescription("Petikan "+(p+1));serialBar.addView(serial,new LinearLayout.LayoutParams(-2,-2));
     TextView body=text("",16);body.setText(formattedReadingText(item.excerpt));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);if(!archive){body.setMaxLines(4);body.setEllipsize(android.text.TextUtils.TruncateAt.END);}card.addView(body);
     String date=item.updated>0?new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(item.updated)):"";
     TextView source=text(item.title+(date.isEmpty()?"":" · "+date)+" ›",12);source.setTextColor(0xff66776c);card.addView(source);
