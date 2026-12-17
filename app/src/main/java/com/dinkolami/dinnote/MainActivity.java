@@ -1602,7 +1602,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<options.length;i++){
    final int pos=i;TextView row=text(options[i]+(i==selected?"  ✓":""),13);row.setTextColor(ui(4));row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),0,dp(6),0);row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(34));if(i+1<options.length)lp.bottomMargin=dp(2);content.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{popup.dismiss();choose.accept(pos);});
   }
-  int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(8+36*options.length),Math.max(dp(40),available)));popup.showAsDropDown(anchor,0,dp(3),Gravity.END);
+  int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(8+36*options.length),Math.max(dp(40),available)));popup.showAsDropDown(anchor,0,dp(3),options==DALIL_DISPLAY_MODES?Gravity.START:Gravity.END);
  }
  void showDalilIndexResults(java.util.Map<String,?> snapshot,int initialMode){
   final boolean archive=initialMode==3;
@@ -1619,7 +1619,6 @@ public class MainActivity extends Activity {
   LinearLayout headingBar=new LinearLayout(this);headingBar.setGravity(Gravity.CENTER_VERTICAL);panel.addView(headingBar,new LinearLayout.LayoutParams(-1,-2));
   if(archive){TextView back=text("‹",24);back.setPadding(0,0,0,0);back.setGravity(Gravity.CENTER);back.setContentDescription("Kembali");headingBar.addView(back,new LinearLayout.LayoutParams(dp(28),dp(34)));back.setOnClickListener(v->home());}
   TextView title=text("Himpunan Dalil Pintar",18);title.setPadding(dp(3),0,0,0);title.setTextColor(ui(4));title.setTypeface(null,android.graphics.Typeface.BOLD);title.setSingleLine(true);title.setAutoSizeTextTypeUniformWithConfiguration(13,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);title.setGravity(Gravity.CENTER_VERTICAL);headingBar.addView(title,new LinearLayout.LayoutParams(0,dp(34),1));
-  TextView settings=text("⚙",20);settings.setPadding(0,0,0,0);settings.setGravity(Gravity.CENTER);settings.setTextColor(ui(4));settings.setContentDescription("Tetapan paparan dalil");headingBar.addView(settings,new LinearLayout.LayoutParams(dp(34),dp(34)));applyTouchFeedback(settings);
   LinearLayout filters=new LinearLayout(this);filters.setGravity(Gravity.CENTER_VERTICAL);filters.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
   LinearLayout.LayoutParams filtersParams=new LinearLayout.LayoutParams(-1,dp(34));filtersParams.topMargin=dp(3);panel.addView(filters,filtersParams);
   TextView modeLabel=dalilFilterChip(DALIL_DISPLAY_MODES[initialMode]);LinearLayout.LayoutParams modeParams=new LinearLayout.LayoutParams(0,-1,1);modeParams.rightMargin=dp(3);filters.addView(modeLabel,modeParams);
@@ -1669,7 +1668,6 @@ public class MainActivity extends Activity {
    else{displayMode[0]=w;refresh.run();}
   };
   modeLabel.setOnClickListener(v->showDalilFilterDropdown(modeLabel,DALIL_DISPLAY_MODES,displayMode[0],chooseMode));
-  settings.setOnClickListener(v->showDalilFilterDropdown(modeLabel,DALIL_DISPLAY_MODES,displayMode[0],chooseMode));
   category.setOnClickListener(v->showDalilFilterDropdown(category,labels,categoryChoice[0],w->{categoryChoice[0]=w;refresh.run();}));
   search.addTextChangedListener(new android.text.TextWatcher(){
    public void beforeTextChanged(CharSequence s,int start,int count,int after){}
