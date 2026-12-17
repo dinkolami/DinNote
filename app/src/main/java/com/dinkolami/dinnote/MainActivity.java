@@ -12,7 +12,7 @@ public class MainActivity extends Activity {
  private static final String[] UI_PRESET_NAMES={"Soft Gold (Kalendar)","Emerald (Asal)","Red Pearl Soft"};
  // pearl, field, border, field line, accent, tint, page top, page bottom
  private static final int[][] UI_PRESETS={
-  {0xfffffef8,0xfffffbeb,0xffdfc45e,0xffeee4b6,0xff176b47,0xfffff5cf,0xfffff7d9,0xfffff0be},
+  {0xfffffdf6,0xfffffcf3,0xffdecc87,0xffefe9d4,0xff176b47,0xfffff8e3,0xfffffae9,0xfffff7df},
   {UI_PEARL,UI_FIELD,UI_GOLD,UI_FIELD_LINE,UI_EMERALD,UI_MINT,UI_PAGE_TOP,UI_PAGE_BOTTOM},
   {0xfffffdfd,0xfffffafa,0xffdfb9bd,0xfff1e3e4,0xff913f49,0xfffdf0f1,0xfffff1f2,0xffffedef}
  };
@@ -2524,7 +2524,7 @@ public class MainActivity extends Activity {
    fill.setColors(new int[]{0xfffafcf8,0xfff7fbf5,0xfff5faf4});
   }else{
    fill.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
-   fill.setColors(new int[]{ui(5),ui(1),ui(0)});
+   fill.setColors(uiPreset()==0?new int[]{0xfffffaf0,0xfffff8e9,ui(0)}:new int[]{ui(5),ui(1),ui(0)});
   }
   fill.setCornerRadius(dp(8));
  }
