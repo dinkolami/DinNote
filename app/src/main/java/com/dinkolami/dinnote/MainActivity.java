@@ -22,17 +22,25 @@ public class MainActivity extends Activity {
  android.graphics.drawable.GradientDrawable uiField(int preset,int radius){
   int[] p=UI_PRESETS[preset];android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(p[1]);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(preset==1?0.7f:0.5f))),p[3]);return d;
  }
- void chooseUiPreset(){
-  Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,"Skema DinNote");
-  for(int i=0;i<UI_PRESET_NAMES.length;i++){
-   final int choice=i;int[] p=UI_PRESETS[i];LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(5),dp(9),dp(5));row.setBackground(uiField(i,9));
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.bottomMargin=dp(4);panel.addView(row,lp);
-   for(int slot:new int[]{5,2,4}){View swatch=new View(this);swatch.setBackground(rounded(p[slot],p[3],5));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(15),dp(21));sp.rightMargin=dp(3);row.addView(swatch,sp);}
-   TextView label=text(UI_PRESET_NAMES[i]+(i==1?" (Default)":""),14);label.setTextColor(p[4]);label.setPadding(dp(6),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   TextView check=text(i==uiPreset()?"✓":"○",17);check.setTextColor(p[4]);row.addView(check);row.setContentDescription(UI_PRESET_NAMES[i]+(i==uiPreset()?", dipilih":""));applyTouchFeedback(row);
-   row.setOnClickListener(v->{prefs.edit().putInt("ui_scheme_preset",choice).apply();d.dismiss();if(root!=null&&root.findViewWithTag("dinnote_home")!=null){home();}else if(root!=null&&editor==null){root.setBackground(pageShade());}refreshSettingsScreen();});
+ void applyUiPreset(int choice){
+  if(choice<0||choice>=UI_PRESETS.length||choice==uiPreset())return;
+  prefs.edit().putInt("ui_scheme_preset",choice).apply();
+  if(root!=null&&root.findViewWithTag("dinnote_home")!=null){home();}
+  else if(root!=null&&editor==null){root.setBackground(pageShade());}
+  refreshSettingsScreen();
+ }
+ void addUiPresetSwatches(LinearLayout row){
+  LinearLayout swatches=new LinearLayout(this);swatches.setGravity(Gravity.CENTER_VERTICAL);swatches.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  row.addView(swatches,new LinearLayout.LayoutParams(-2,-2));
+  for(int i=0;i<UI_PRESETS.length;i++){
+   final int choice=i;int[] p=UI_PRESETS[i];boolean active=i==uiPreset();
+   TextView tile=new TextView(this);tile.setText("C"+(i+1)+(active?" ✓":""));tile.setTextSize(12);tile.setGravity(Gravity.CENTER);tile.setIncludeFontPadding(false);
+   tile.setTextColor(p[4]);tile.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
+   android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(p[5]);bg.setCornerRadius(dp(7));bg.setStroke(Math.max(1,dp(active?1.5f:0.7f)),active?p[4]:p[2]);tile.setBackground(bg);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(44),dp(38));lp.leftMargin=dp(4);swatches.addView(tile,lp);
+   tile.setSelected(active);tile.setContentDescription("C"+(i+1)+" "+UI_PRESET_NAMES[i]+(i==1?" (Default)":"")+(active?", dipilih":""));
+   applyTouchFeedback(tile);tile.setOnClickListener(v->applyUiPreset(choice));
   }
-  displayLectureDiaryDialog(d,panel);
  }
 
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
@@ -2089,6 +2097,7 @@ public class MainActivity extends Activity {
    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(46));row.setPadding(0,dp(3),0,dp(3));group.addView(row,new LinearLayout.LayoutParams(-1,-2));
    TextView icon=text(icons[i],19);icon.setGravity(Gravity.CENTER);icon.setPadding(0,0,0,0);icon.setBackground(uiPreset()==1?rounded(0xffedf3eb,0xffedf3eb,9):uiField(uiPreset(),9));row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
    TextView label=text(labels[i],14);label.setTextColor(0xff263b32);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(dp(9),0,dp(5),0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   if(ids[i]==14){addUiPresetSwatches(row);continue;}
    TextView value=text(values[i]+"  ›",12);value.setTextColor(0xff63776c);value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);value.setPadding(0,0,dp(2),0);value.setMaxWidth(dp(125));row.addView(value,new LinearLayout.LayoutParams(-2,-2));
    final int action=ids[i];row.setContentDescription(labels[i]+", "+values[i]);row.setOnClickListener(v->{if(action==5||action==10){dialog.dismiss();runSettingsAction(action);}else runSettingsAction(action);});applyTouchFeedback(row);
   }
@@ -2119,8 +2128,7 @@ public class MainActivity extends Activity {
  ScrollView settingsScroll;
  void refreshSettingsScreen(){if(settingsScreen==null||!settingsScreen.isShowing())return;int y=settingsScroll==null?0:settingsScroll.getScrollY();settingsScreen.dismiss();showSettingsAt(y);}
  void runSettingsAction(int which){
-    if(which==14){chooseUiPreset();}
-    else if(which==0){
+    if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
       .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
        Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),(d,choice)->{
