@@ -1761,6 +1761,60 @@ public class MainActivity extends Activity {
   EditText field=new EditText(this);field.setTextSize(14);field.setHint(hint);field.setContentDescription(hint);field.setSingleLine(!multiline);if(multiline){field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setMinLines(2);field.setGravity(Gravity.TOP);}
   field.setText(value);field.setPadding(dp(8),dp(6),dp(8),dp(6));field.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(5);p.addView(field,lp);return field;
  }
+ String lecturePickerDateLabel(java.util.Calendar value){
+  String[] days={"Ahad","Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu"};
+  String[] months={"Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"};
+  return days[value.get(java.util.Calendar.DAY_OF_WEEK)-1]+", "+value.get(java.util.Calendar.DAY_OF_MONTH)+" "+months[value.get(java.util.Calendar.MONTH)]+" "+value.get(java.util.Calendar.YEAR);
+ }
+ void lecturePickerActions(Dialog dialog,LinearLayout panel,Runnable confirm){
+  LinearLayout actions=new LinearLayout(this);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(36));ap.topMargin=dp(6);panel.addView(actions,ap);
+  TextView cancel=lectureDiaryButton("Batal"),select=lectureDiaryButton("Pilih");LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.rightMargin=dp(4);actions.addView(cancel,cp);actions.addView(select,new LinearLayout.LayoutParams(0,-1,1));select.setBackground(homeGlossy(0,9));
+  cancel.setOnClickListener(v->dialog.dismiss());select.setOnClickListener(v->{confirm.run();dialog.dismiss();});
+ }
+ void showLectureDatePicker(java.util.Calendar day,TextView target){
+  Dialog dialog=new Dialog(this);LinearLayout panel=lectureDiaryPanel(dialog,"Pilih Tarikh");
+  final java.util.Calendar selectedDay=(java.util.Calendar)day.clone(),month=(java.util.Calendar)day.clone();month.set(java.util.Calendar.DAY_OF_MONTH,1);
+  final String[] months={"Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"};
+  TextView summary=text(lecturePickerDateLabel(selectedDay),14);summary.setTextColor(0xff176b47);summary.setTypeface(null,android.graphics.Typeface.BOLD);summary.setGravity(Gravity.CENTER);summary.setPadding(0,0,0,0);summary.setBackground(floatingActionItem(false));panel.addView(summary,new LinearLayout.LayoutParams(-1,dp(32)));
+  ScrollView scroll=lectureDiaryScroll(panel);LinearLayout body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER_VERTICAL);body.addView(nav,new LinearLayout.LayoutParams(-1,dp(36)));
+  TextView prev=lectureDiaryButton("‹"),next=lectureDiaryButton("›"),monthLabel=text("",14);prev.setContentDescription("Bulan sebelumnya");next.setContentDescription("Bulan berikutnya");monthLabel.setGravity(Gravity.CENTER);monthLabel.setTextColor(0xff176b47);monthLabel.setTypeface(null,android.graphics.Typeface.BOLD);monthLabel.setPadding(0,0,0,0);
+  nav.addView(prev,new LinearLayout.LayoutParams(dp(36),dp(30)));nav.addView(monthLabel,new LinearLayout.LayoutParams(0,-1,1));nav.addView(next,new LinearLayout.LayoutParams(dp(36),dp(30)));
+  LinearLayout weekdays=new LinearLayout(this);body.addView(weekdays,new LinearLayout.LayoutParams(-1,dp(26)));
+  for(String weekday:new String[]{"Isn","Sel","Rab","Kha","Jum","Sab","Ahd"}){TextView label=text(weekday,11);label.setGravity(Gravity.CENTER);label.setTextColor(0xff68766d);label.setPadding(0,0,0,0);weekdays.addView(label,new LinearLayout.LayoutParams(0,-1,1));}
+  LinearLayout grid=new LinearLayout(this);grid.setOrientation(1);body.addView(grid,new LinearLayout.LayoutParams(-1,-2));
+  Runnable refresh=()->{
+   monthLabel.setText(months[month.get(java.util.Calendar.MONTH)]+" "+month.get(java.util.Calendar.YEAR));summary.setText(lecturePickerDateLabel(selectedDay));grid.removeAllViews();
+   int offset=(month.get(java.util.Calendar.DAY_OF_WEEK)+5)%7,total=month.getActualMaximum(java.util.Calendar.DAY_OF_MONTH),weeks=(offset+total+6)/7;
+   for(int row=0;row<weeks;row++){
+    LinearLayout week=new LinearLayout(this);grid.addView(week,new LinearLayout.LayoutParams(-1,dp(34)));
+    for(int col=0;col<7;col++){
+     final int value=row*7+col-offset+1;
+     if(value<1||value>total){week.addView(new View(this),new LinearLayout.LayoutParams(0,-1,1));continue;}
+     boolean active=selectedDay.get(java.util.Calendar.YEAR)==month.get(java.util.Calendar.YEAR)&&selectedDay.get(java.util.Calendar.MONTH)==month.get(java.util.Calendar.MONTH)&&selectedDay.get(java.util.Calendar.DAY_OF_MONTH)==value;
+     TextView cell=text(String.valueOf(value),14);cell.setPadding(0,0,0,0);cell.setGravity(Gravity.CENTER);cell.setTextColor(active?0xffffffff:0xff26382f);cell.setBackground(active?rounded(0xff176b47,0xff176b47,9):floatingActionItem(false));
+     LinearLayout.LayoutParams cellParams=new LinearLayout.LayoutParams(0,-1,1);cellParams.setMargins(dp(1),dp(1),dp(1),dp(1));week.addView(cell,cellParams);applyTouchFeedback(cell);
+     cell.setContentDescription(value+" "+months[month.get(java.util.Calendar.MONTH)]+" "+month.get(java.util.Calendar.YEAR));cell.setOnClickListener(v->{selectedDay.set(month.get(java.util.Calendar.YEAR),month.get(java.util.Calendar.MONTH),value);summary.setText(lecturePickerDateLabel(selectedDay));for(int i=0;i<grid.getChildCount();i++){LinearLayout line=(LinearLayout)grid.getChildAt(i);for(int j=0;j<line.getChildCount();j++){View child=line.getChildAt(j);if(child instanceof TextView){TextView t=(TextView)child;boolean chosen=t==cell;t.setTextColor(chosen?0xffffffff:0xff26382f);t.setBackground(chosen?rounded(0xff176b47,0xff176b47,9):floatingActionItem(false));}}}});
+    }
+   }
+  };
+  prev.setOnClickListener(v->{month.add(java.util.Calendar.MONTH,-1);refresh.run();});next.setOnClickListener(v->{month.add(java.util.Calendar.MONTH,1);refresh.run();});
+  lecturePickerActions(dialog,panel,()->{day.set(selectedDay.get(java.util.Calendar.YEAR),selectedDay.get(java.util.Calendar.MONTH),selectedDay.get(java.util.Calendar.DAY_OF_MONTH));target.setText("▦ "+lectureDiaryDate(day.getTimeInMillis()));});
+  refresh.run();displayLectureDiaryDialog(dialog,panel);
+ }
+ NumberPicker lectureTimeWheel(int max,int initial){
+  NumberPicker wheel=new NumberPicker(this);wheel.setMinValue(0);wheel.setMaxValue(max);wheel.setFormatter(value->String.format(java.util.Locale.US,"%02d",value));wheel.setValue(Math.max(0,Math.min(max,initial)));wheel.setWrapSelectorWheel(true);wheel.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);return wheel;
+ }
+ void showLectureTimePicker(int hour,int minute,String[] chosenTime,TextView target){
+  Dialog dialog=new Dialog(this);LinearLayout panel=lectureDiaryPanel(dialog,"Pilih Masa");
+  ScrollView scroll=lectureDiaryScroll(panel);LinearLayout body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout labels=new LinearLayout(this);body.addView(labels,new LinearLayout.LayoutParams(-1,dp(28)));
+  for(String label:new String[]{"Jam","Minit"}){TextView heading=text(label,13);heading.setGravity(Gravity.CENTER);heading.setTextColor(0xff176b47);heading.setPadding(0,0,0,0);labels.addView(heading,new LinearLayout.LayoutParams(0,-1,1));}
+  LinearLayout wheels=new LinearLayout(this);wheels.setGravity(Gravity.CENTER);body.addView(wheels,new LinearLayout.LayoutParams(-1,dp(138)));
+  NumberPicker hours=lectureTimeWheel(23,hour),minutes=lectureTimeWheel(59,minute);hours.setContentDescription("Jam");minutes.setContentDescription("Minit");wheels.addView(hours,new LinearLayout.LayoutParams(0,-1,1));TextView colon=text(":",20);colon.setGravity(Gravity.CENTER);colon.setTextColor(0xff176b47);colon.setPadding(0,0,0,0);wheels.addView(colon,new LinearLayout.LayoutParams(dp(14),-1));wheels.addView(minutes,new LinearLayout.LayoutParams(0,-1,1));
+  lecturePickerActions(dialog,panel,()->{chosenTime[0]=String.format(java.util.Locale.US,"%02d:%02d",hours.getValue(),minutes.getValue());target.setText("◷ "+chosenTime[0]);});
+  displayLectureDiaryDialog(dialog,panel);
+ }
  void editLectureDiary(String source,org.json.JSONObject old,Dialog parent){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,old==null?"Rekod Kuliah":"Edit Rekod Kuliah");
   ScrollView scroll=lectureDiaryScroll(p);LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setFocusableInTouchMode(true);scroll.addView(fields,new ScrollView.LayoutParams(-1,-2));
@@ -1769,11 +1823,11 @@ public class MainActivity extends Activity {
   final java.util.Calendar day=java.util.Calendar.getInstance();if(old!=null)day.setTimeInMillis(old.optLong("date",System.currentTimeMillis()));
   LinearLayout dateRow=new LinearLayout(this);dateRow.setGravity(Gravity.CENTER_VERTICAL);fields.addView(dateRow,new LinearLayout.LayoutParams(-1,dp(38)));
   TextView date=lectureDiaryButton("▦ "+lectureDiaryDate(day.getTimeInMillis()));LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(0,-1,1);dateParams.rightMargin=dp(3);dateRow.addView(date,dateParams);
-  date.setOnClickListener(v->new android.app.DatePickerDialog(this,(picker,y,m,dd)->{day.set(y,m,dd);date.setText("▦ "+lectureDiaryDate(day.getTimeInMillis()));},day.get(java.util.Calendar.YEAR),day.get(java.util.Calendar.MONTH),day.get(java.util.Calendar.DAY_OF_MONTH)).show());
+  date.setOnClickListener(v->showLectureDatePicker(day,date));
   final String[] chosenTime={old==null?"":old.optString("time")};
   TextView time=lectureDiaryButton(chosenTime[0].isEmpty()?"◷ Masa (pilihan)":"◷ "+chosenTime[0]);dateRow.addView(time,new LinearLayout.LayoutParams(0,-1,1));time.setContentDescription("Masa kuliah");
   Runnable pickTime=()->{int h=day.get(java.util.Calendar.HOUR_OF_DAY),m=day.get(java.util.Calendar.MINUTE);if(chosenTime[0].matches("[0-9]{2}:[0-9]{2}")){h=Integer.parseInt(chosenTime[0].substring(0,2));m=Integer.parseInt(chosenTime[0].substring(3));}
-   new android.app.TimePickerDialog(this,(picker,hour,minute)->{chosenTime[0]=String.format(java.util.Locale.US,"%02d:%02d",hour,minute);time.setText("◷ "+chosenTime[0]);},h,m,true).show();};
+   showLectureTimePicker(h,m,chosenTime,time);};
   time.setOnClickListener(v->{if(chosenTime[0].isEmpty())pickTime.run();else showDalilFilterDropdown(time,new String[]{"Ubah masa","Kosongkan masa"},-1,n->{if(n==0)pickTime.run();else{chosenTime[0]="";time.setText("◷ Masa (pilihan)");}});});
   EditText title=lectureDiaryField(fields,"Tajuk kuliah",name,false);
   final ArrayList<String> places=lectureDiaryPlaces();final String[] chosenPlace={old==null?"":old.optString("place")};addLectureDiaryPlace(places,chosenPlace[0]);
