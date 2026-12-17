@@ -1708,14 +1708,92 @@ public class MainActivity extends Activity {
   if(window!=null){styleFloatingActionWindow(window);window.setWindowAnimations(R.style.DalilPopupAnimation);}
   detail.show();if(window!=null)window.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);
  }
+
+ static final String LECTURE_DIARY_KEY="lecture_diary_entries";
+ org.json.JSONArray lectureDiaryEntries() throws org.json.JSONException{return new org.json.JSONArray(prefs.getString(LECTURE_DIARY_KEY,"[]"));}
+ String lectureDiaryDate(long value){return new java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale.getDefault()).format(new java.util.Date(value));}
+ LinearLayout lectureDiaryPanel(Dialog d,String heading){
+  d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
+  LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(10),dp(6),dp(10),dp(8));LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);p.addView(bar,new LinearLayout.LayoutParams(-1,dp(36)));
+  TextView label=text(heading,17);label.setTextColor(0xff176b47);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(0,0,0,0);bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",23);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);close.setContentDescription("Tutup");bar.addView(close,new LinearLayout.LayoutParams(dp(34),-1));applyTouchFeedback(close);close.setOnClickListener(v->d.dismiss());
+  p.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));return p;
+ }
+ void displayLectureDiaryDialog(Dialog d,LinearLayout p){
+  d.setContentView(p);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
+ }
+ ScrollView lectureDiaryScroll(LinearLayout panel){
+  ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(470),Math.round(getResources().getDisplayMetrics().heightPixels*0.52f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
+  panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));return scroll;
+ }
+ TextView lectureDiaryButton(String label){TextView b=dalilFilterChip(label);b.setText(label);b.setGravity(Gravity.CENTER);return b;}
+ void showLectureDiary(){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Diari Kuliah Pintar");
+  TextView count=text("",13);count.setPadding(dp(2),dp(4),0,dp(5));count.setTextColor(0xff68766d);p.addView(count);
+  ScrollView scroll=lectureDiaryScroll(p);LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);scroll.addView(rows,new ScrollView.LayoutParams(-1,-2));
+  Runnable refresh=()->{
+   rows.removeAllViews();try{
+    org.json.JSONArray data=lectureDiaryEntries();ArrayList<org.json.JSONObject> entries=new ArrayList<>();for(int i=0;i<data.length();i++){org.json.JSONObject e=data.optJSONObject(i);if(e!=null)entries.add(e);}
+    java.util.Collections.sort(entries,(a,b)->Long.compare(b.optLong("date"),a.optLong("date")));count.setText(entries.size()+" rekod kuliah");
+    for(org.json.JSONObject item:entries){
+     LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(8),dp(6),dp(8),dp(6));card.setBackground(rounded(0xfffcfdfa,0xffcbb77e,8));applyOuterFlare(card,8);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(4);rows.addView(card,cp);
+     TextView date=text(lectureDiaryDate(item.optLong("date")),12);date.setPadding(0,0,0,dp(2));date.setTextColor(0xff92743b);card.addView(date);
+     TextView name=text(item.optString("title","Kuliah"),16);name.setPadding(0,0,0,0);name.setTextColor(0xff176b47);name.setTypeface(null,android.graphics.Typeface.BOLD);card.addView(name);
+     String place=item.optString("place");if(!place.isEmpty()){TextView loc=text(place,13);loc.setPadding(0,dp(2),0,0);loc.setTextColor(0xff68766d);card.addView(loc);}
+     applyTouchFeedback(card);card.setOnClickListener(v->showLectureDiaryDetail(item,d));
+    }
+    if(entries.isEmpty()){TextView empty=text("Belum ada rekod kuliah.",14);empty.setPadding(dp(3),dp(8),dp(3),dp(8));rows.addView(empty);}
+   }catch(Exception ex){count.setText("Diari tidak dapat dibaca");android.util.Log.e("DinNote","Diary read",ex);}
+  };
+  TextView add=lectureDiaryButton("+ Rekod Kuliah");p.addView(add,new LinearLayout.LayoutParams(-1,dp(38)));add.setOnClickListener(v->editLectureDiary(null,null,d));refresh.run();displayLectureDiaryDialog(d,p);
+ }
+ EditText lectureDiaryField(LinearLayout p,String hint,String value,boolean multiline){
+  EditText field=new EditText(this);field.setTextSize(14);field.setHint(hint);field.setContentDescription(hint);field.setSingleLine(!multiline);if(multiline){field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setMinLines(2);field.setGravity(Gravity.TOP);}
+  field.setText(value);field.setPadding(dp(8),dp(6),dp(8),dp(6));field.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(5);p.addView(field,lp);return field;
+ }
+ void editLectureDiary(String source,org.json.JSONObject old,Dialog parent){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,old==null?"Rekod Kuliah":"Edit Rekod Kuliah");
+  ScrollView scroll=lectureDiaryScroll(p);LinearLayout fields=new LinearLayout(this);fields.setOrientation(1);fields.setFocusableInTouchMode(true);scroll.addView(fields,new ScrollView.LayoutParams(-1,-2));
+  final String linked=old==null?(source==null?"":source):old.optString("source");
+  String name=old==null?(linked.isEmpty()?"":prefs.getString("title_"+linked,"")):old.optString("title");
+  final java.util.Calendar day=java.util.Calendar.getInstance();if(old!=null)day.setTimeInMillis(old.optLong("date",System.currentTimeMillis()));
+  TextView date=lectureDiaryButton("Tarikh: "+lectureDiaryDate(day.getTimeInMillis()));fields.addView(date,new LinearLayout.LayoutParams(-1,dp(38)));
+  date.setOnClickListener(v->new android.app.DatePickerDialog(this,(picker,y,m,dd)->{day.set(y,m,dd);date.setText("Tarikh: "+lectureDiaryDate(day.getTimeInMillis()));},day.get(java.util.Calendar.YEAR),day.get(java.util.Calendar.MONTH),day.get(java.util.Calendar.DAY_OF_MONTH)).show());
+  EditText title=lectureDiaryField(fields,"Tajuk kuliah",name,false),place=lectureDiaryField(fields,"Tempat (pilihan)",old==null?"":old.optString("place"),false),notes=lectureDiaryField(fields,"Catatan (pilihan)",old==null?"":old.optString("notes"),true);
+  TextView save=lectureDiaryButton("Simpan Rekod");LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(38));sp.topMargin=dp(6);p.addView(save,sp);
+  save.setOnClickListener(v->{
+   String subject=title.getText().toString().trim();if(subject.isEmpty()){title.setError("Masukkan tajuk");return;}
+   try{
+    org.json.JSONArray data=lectureDiaryEntries(),next=new org.json.JSONArray();String id=old==null?java.util.UUID.randomUUID().toString():old.optString("id");
+    for(int i=0;i<data.length();i++){org.json.JSONObject item=data.optJSONObject(i);if(item!=null&&!id.equals(item.optString("id")))next.put(item);}
+    org.json.JSONObject e=new org.json.JSONObject();e.put("id",id);e.put("date",day.getTimeInMillis());e.put("title",subject);e.put("place",place.getText().toString().trim());e.put("notes",notes.getText().toString().trim());e.put("source",linked);next.put(e);
+    if(!prefs.edit().putString(LECTURE_DIARY_KEY,next.toString()).commit())throw new java.io.IOException("Simpanan gagal");
+    d.dismiss();if(parent!=null){parent.dismiss();showLectureDiary();}Toast.makeText(this,"Rekod kuliah disimpan",Toast.LENGTH_SHORT).show();
+   }catch(Exception ex){Toast.makeText(this,"Rekod gagal disimpan",Toast.LENGTH_LONG).show();}
+  });fields.requestFocus();displayLectureDiaryDialog(d,p);
+ }
+ void showLectureDiaryDetail(org.json.JSONObject item,Dialog parent){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Rekod Kuliah");
+  ScrollView scroll=lectureDiaryScroll(p);LinearLayout content=new LinearLayout(this);content.setOrientation(1);scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
+  addDalilDetailText(content,item.optString("title"),false);addDalilDetailText(content,lectureDiaryDate(item.optLong("date")),true);addDalilDetailText(content,item.optString("place"),false);addDalilDetailText(content,item.optString("notes"),false);
+  String source=item.optString("source");if(!source.isEmpty()){
+   TextView open=lectureDiaryButton("Buka Sumber");p.addView(open,new LinearLayout.LayoutParams(-1,dp(38)));open.setOnClickListener(v->{if(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)){Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}d.dismiss();parent.dismiss();maktabah=source.startsWith("m_");read(source);});
+  }
+  LinearLayout buttons=new LinearLayout(this);p.addView(buttons,new LinearLayout.LayoutParams(-1,dp(38)));TextView edit=lectureDiaryButton("Edit"),delete=lectureDiaryButton("Padam");buttons.addView(edit,new LinearLayout.LayoutParams(0,-1,1));buttons.addView(delete,new LinearLayout.LayoutParams(0,-1,1));
+  edit.setOnClickListener(v->{d.dismiss();editLectureDiary(null,item,parent);});
+  delete.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Padam rekod kuliah?").setMessage("Nota sumber tidak akan dipadam.").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,w)->{try{org.json.JSONArray data=lectureDiaryEntries(),next=new org.json.JSONArray();for(int i=0;i<data.length();i++){org.json.JSONObject e=data.optJSONObject(i);if(e!=null&&!item.optString("id").equals(e.optString("id")))next.put(e);}if(!prefs.edit().putString(LECTURE_DIARY_KEY,next.toString()).commit())throw new java.io.IOException();d.dismiss();parent.dismiss();showLectureDiary();}catch(Exception ex){Toast.makeText(this,"Rekod gagal dipadam",Toast.LENGTH_LONG).show();}}).show());
+  displayLectureDiaryDialog(d,p);
+ }
+
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
     else if(which==4)showCollections();
     else if(which==5)showDalilIndex();
+    else if(which==6)showLectureDiary();
     else showSettings();
    }).show();
  }
@@ -5551,6 +5629,10 @@ public class MainActivity extends Activity {
    labels[n]=labels[n-1];icons[n]=icons[n-1];descriptions[n]=descriptions[n-1];
    labels[convertIndex]=book?"Salin ke Kitab Interaktif":"Tukar ke Kitab Interaktif";icons[convertIndex]="▤";descriptions[convertIndex]=book?"Salin matan mengikut tajuk ## tanpa mengubah kitab asal":"Cipta kitab baharu tanpa mengubah nota asal";
   }
+  final int diaryIndex=labels.length-1;
+  labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
+  labels[diaryIndex+1]=labels[diaryIndex];icons[diaryIndex+1]=icons[diaryIndex];descriptions[diaryIndex+1]=descriptions[diaryIndex];
+  labels[diaryIndex]="Rekod Kuliah";icons[diaryIndex]="◷";descriptions[diaryIndex]="Catat tarikh dan tempat kuliah daripada sumber ini";
   final int focusIndex=readerScroll!=null&&root!=null&&root.findViewWithTag("normal_reader_surface")!=null?labels.length-1:-1;
   if(focusIndex>=0){
    int n=labels.length;labels=java.util.Arrays.copyOf(labels,n+1);icons=java.util.Arrays.copyOf(icons,n+1);descriptions=java.util.Arrays.copyOf(descriptions,n+1);
@@ -5594,6 +5676,7 @@ public class MainActivity extends Activity {
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
     else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
     else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==diaryIndex)editLectureDiary(key,null,null);
     else if(option==hafazanIndex)showHafazan(key);
     else if(option==restartIndex){stopAutoReading();if(readerScroll!=null&&key.equals(selected)){readerScroll.scrollTo(0,0);prefs.edit().putInt("reading_scroll_"+key,0).putInt("reading_progress_permille_"+key,0).apply();}}
     else if(option==contentsIndex)showAutomaticContents(key);
@@ -5630,7 +5713,7 @@ public class MainActivity extends Activity {
    String name=labels[j];int group=0;
    if(j==vocabularyIndex||j==backgroundIndex||j==bgColorIndex||name.contains("kolum")||name.startsWith("Arab–Melayu"))group=3;
    else if(j==3||j==contentsIndex||name.equals("Indeks Kitab"))group=1;
-   else if(j==hafazanIndex||name.startsWith("Nota Tepi")||name.startsWith("Catatan Kaki")||name.startsWith("Penanda"))group=2;
+   else if(j==diaryIndex||j==hafazanIndex||name.startsWith("Nota Tepi")||name.startsWith("Catatan Kaki")||name.startsWith("Penanda"))group=2;
    else if(j==2||j==4)group=4;
    else if(j==transferIndex||j==transferIndex+1||j==convertIndex||name.equals("Eksport PDF"))group=5;
    groups.get(group).add(j);
