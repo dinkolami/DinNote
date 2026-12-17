@@ -2504,7 +2504,17 @@ public class MainActivity extends Activity {
  }
  // Frontpage surfaces follow the approved lecture calendar, without restyling reader content.
  void homeCalendarCard(LinearLayout card){
-  card.setBackground(uiPreset()==1?pageGlow(ui(0),ui(2),12):softPresetFrame(12));card.setElevation(dp(uiPreset()==1?2:1.5f));card.setClipToPadding(false);
+  // Restore the flat original dashboard frame: adjacent cards must not cast overlapping shadows.
+  final int corner=uiPreset()==1?10:12;
+  card.setBackground(uiPreset()==1?homeSectionGlow():softPresetFrame(corner));
+  card.setElevation(0);card.setTranslationZ(0);card.setStateListAnimator(null);card.setClipToPadding(false);
+  // Clip child fills to the rounded card, independently of the animated border drawable.
+  card.setOutlineProvider(new android.view.ViewOutlineProvider(){
+   @Override public void getOutline(View v,android.graphics.Outline outline){
+    if(v.getWidth()>0&&v.getHeight()>0)outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(corner));
+   }
+  });
+  card.setClipToOutline(true);
  }
  void homeCalendarDivider(LinearLayout card){
   card.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(9)));
@@ -2658,9 +2668,9 @@ public class MainActivity extends Activity {
   // Match the neutral "Terakhir dikemaskini" section rather than the darker pinned style.
   LinearLayout latestHeader=new LinearLayout(this);
   latestHeader.setGravity(Gravity.CENTER_VERTICAL);
-  android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable();latestFill.setColor(0xffeff5f0);
+  android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable();latestFill.setColor(uiPreset()==1?UI_PEARL:ui(5));
   latestFill.setCornerRadius(dp(8));
-  latestHeader.setBackgroundColor(uiPreset()==1?UI_PEARL:ui(5));
+  latestHeader.setBackground(latestFill);
   View latestAccent=new View(this);latestAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams latestAccentParams=new LinearLayout.LayoutParams(dp(1),dp(15));
   latestAccentParams.leftMargin=dp(5);latestAccent.setVisibility(View.GONE);latestHeader.addView(latestAccent,latestAccentParams);
@@ -2791,7 +2801,8 @@ public class MainActivity extends Activity {
    final java.util.ArrayList<String> sampleWisdom=homeWisdomEntries();
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
-   homeCalendarCard(wisdomCard);
+   // The fixed wisdom card is not part of the touching dashboard stack.
+   wisdomCard.setBackground(uiPreset()==1?pageGlow(ui(0),ui(2),12):softPresetFrame(12));wisdomCard.setElevation(dp(uiPreset()==1?2:1.5f));wisdomCard.setClipToPadding(false);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
@@ -3306,7 +3317,7 @@ public class MainActivity extends Activity {
  void dashboardMatanHistory(LinearLayout parent){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackgroundColor(uiPreset()==1?UI_PEARL:ui(5));card.addView(header,new LinearLayout.LayoutParams(-1,-2));homeCalendarDivider(card);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(uiPreset()==1?UI_PEARL:ui(5));bg.setCornerRadius(dp(8));header.setBackground(bg);card.addView(header,new LinearLayout.LayoutParams(-1,-2));homeCalendarDivider(card);
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
   TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(ui(4));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
@@ -3370,8 +3381,8 @@ public class MainActivity extends Activity {
   title.setTextColor(ui(4));
   title.setElevation(0);title.setPadding(dp(8),dp(folded?3:5),0,dp(folded?3:5));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
   LinearLayout headingRow=new LinearLayout(this);headingRow.setGravity(Gravity.CENTER_VERTICAL);
-  android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();headingFill.setColor(0xffeff5f0);
-  headingFill.setCornerRadius(dp(8));headingRow.setBackgroundColor(uiPreset()==1?UI_PEARL:ui(5));headingRow.setPadding(0,0,dp(5),0);
+  android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();headingFill.setColor(uiPreset()==1?UI_PEARL:ui(5));
+  headingFill.setCornerRadius(dp(8));headingRow.setBackground(headingFill);headingRow.setPadding(0,0,dp(5),0);
   View goldAccent=new View(this);goldAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(dp(1),dp(15));accentParams.leftMargin=dp(5);goldAccent.setVisibility(View.GONE);headingRow.addView(goldAccent,accentParams);
   ImageView sectionIcon=new ImageView(this);sectionIcon.setImageResource(pin?R.drawable.home_icon_pin:R.drawable.home_icon_clock);
