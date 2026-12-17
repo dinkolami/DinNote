@@ -1252,7 +1252,7 @@ public class MainActivity extends Activity {
  }
  int murajaahStage(org.json.JSONObject item){return Math.max(0,Math.min(2,item.optInt("mastery",0)));}
  void showMurajaahSetup(){
-  final ArrayList<String> groups=collectionIds();final int[] group={0},mode={0};final String[] names=new String[groups.size()+1];names[0]="Semua MyNote";for(int i=0;i<groups.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+groups.get(i),"MyNote");
+  final ArrayList<String> groups=collectionIds();final int[] group={0},mode={0},order={0};final String[] names=new String[groups.size()+1];names[0]="Semua MyNote";for(int i=0;i<groups.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+groups.get(i),"MyNote");
   String[] modes={"Belum / sedang dikuasai","Semua petikan","Telah dikuasai"};
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
@@ -1260,6 +1260,9 @@ public class MainActivity extends Activity {
   panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
   TextView groupChip=dalilFilterChip(names[0]+"  ▾");panel.addView(groupChip,new LinearLayout.LayoutParams(-1,dp(38)));
   TextView modeChip=dalilFilterChip(modes[0]+"  ▾");LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(38));mp.topMargin=dp(5);panel.addView(modeChip,mp);
+  String[] orders={"Ikut susunan MyNote","Susunan rawak"};
+  TextView orderChip=dalilFilterChip(orders[0]+"  ▾");LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(38));op.topMargin=dp(5);panel.addView(orderChip,op);
+  orderChip.setOnClickListener(v->showDalilFilterDropdown(orderChip,orders,order[0],n->{order[0]=n;orderChip.setText(orders[n]+"  ▾");}));
   TextView stats=text("",14);stats.setTextColor(0xff47745d);stats.setPadding(dp(2),dp(10),dp(2),dp(10));panel.addView(stats);
   final ArrayList<MurajaahItem> queue=new ArrayList<>();
   Runnable refresh=()->{
@@ -1267,13 +1270,13 @@ public class MainActivity extends Activity {
    for(String id:groups){if(group[0]>0&&!id.equals(groups.get(group[0]-1)))continue;org.json.JSONArray arr=collectionItems(id);
     for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item==null||item.optString("text").trim().isEmpty())continue;int stage=murajaahStage(item);counts[stage]++;if(mode[0]==1||(mode[0]==0&&stage<2)||(mode[0]==2&&stage==2))queue.add(new MurajaahItem(id,i,item));}
    }
-   stats.setText("○ "+counts[0]+"   ◉ "+counts[1]+"   ✓ "+counts[2]+"\n"+queue.size()+" petikan untuk sesi ini");
+   stats.setText("○ Belum: "+counts[0]+"   ◉ Sedang: "+counts[1]+"   ✓ Dikuasai: "+counts[2]+"\n"+queue.size()+" petikan untuk sesi ini");
    groupChip.setText(names[group[0]]+"  ▾");modeChip.setText(modes[mode[0]]+"  ▾");
   };
   groupChip.setOnClickListener(v->showDalilFilterDropdown(groupChip,names,group[0],n->{group[0]=n;refresh.run();}));
   modeChip.setOnClickListener(v->showDalilFilterDropdown(modeChip,modes,mode[0],n->{mode[0]=n;refresh.run();}));
   TextView start=dalilFilterChip("Mula Murajaah");start.setText("Mula Murajaah");start.setGravity(Gravity.CENTER);panel.addView(start,new LinearLayout.LayoutParams(-1,dp(38)));
-  start.setOnClickListener(v->{if(queue.isEmpty()){Toast.makeText(this,"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}ArrayList<MurajaahItem> session=new ArrayList<>(queue);d.dismiss();showMurajaahSession(session);});
+  start.setOnClickListener(v->{if(queue.isEmpty()){Toast.makeText(this,"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}ArrayList<MurajaahItem> session=new ArrayList<>(queue);if(order[0]==1)java.util.Collections.shuffle(session);d.dismiss();showMurajaahSession(session);});
   refresh.run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
  }
  boolean saveMurajaahStage(MurajaahItem ref,int stage){
@@ -1294,6 +1297,7 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(480),Math.round(getResources().getDisplayMetrics().heightPixels*0.46f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
   panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));
   TextView body=text("",16);body.setTextColor(0xff303c43);body.setPadding(dp(3),dp(6),dp(3),dp(8));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+  TextView hint=dalilFilterChip("Petunjuk awal");hint.setGravity(Gravity.CENTER);panel.addView(hint,new LinearLayout.LayoutParams(-1,dp(34)));
   TextView reveal=dalilFilterChip("Tunjukkan petikan");reveal.setGravity(Gravity.CENTER);panel.addView(reveal,new LinearLayout.LayoutParams(-1,dp(38)));
   LinearLayout ratings=new LinearLayout(this);ratings.setGravity(Gravity.CENTER_VERTICAL);panel.addView(ratings,new LinearLayout.LayoutParams(-1,dp(42)));
   final int[] pos={0},assessed={0};final boolean[] shown={false};final Runnable[] render={null};
@@ -1301,12 +1305,13 @@ public class MainActivity extends Activity {
   for(int i=0;i<3;i++){final int stage=i;TextView rate=dalilFilterChip(stages[i]);rate.setText(stages[i]);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratings.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||pos[0]>=queue.size())return;if(!saveMurajaahStage(queue.get(pos[0]),stage)){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}assessed[0]++;pos[0]++;render[0].run();});}
   TextView skip=dalilFilterChip("Langkau ›");skip.setText("Langkau ›");skip.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(34));sp.topMargin=dp(5);panel.addView(skip,sp);skip.setOnClickListener(v->{if(pos[0]<queue.size()){pos[0]++;render[0].run();}});
   render[0]=()->{
-   shown[0]=false;ratings.setVisibility(View.GONE);scroll.scrollTo(0,0);
-   if(pos[0]>=queue.size()){progress.setText("Sesi selesai");body.setText("Dinilai: "+assessed[0]+" daripada "+queue.size()+" petikan.\nDilangkau: "+(queue.size()-assessed[0]));reveal.setText("Selesai");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.GONE);return;}
+   shown[0]=false;ratings.setVisibility(View.GONE);hint.setVisibility(View.VISIBLE);scroll.scrollTo(0,0);
+   if(pos[0]>=queue.size()){progress.setText("Sesi selesai");body.setText("Dinilai: "+assessed[0]+" daripada "+queue.size()+" petikan.\nDilangkau: "+(queue.size()-assessed[0]));reveal.setText("Selesai");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.GONE);hint.setVisibility(View.GONE);return;}
    MurajaahItem item=queue.get(pos[0]);progress.setText((pos[0]+1)+" / "+queue.size()+" · "+prefs.getString("smart_collection_name_"+item.group,"MyNote"));
    body.setText("Cuba ingat petikan sebelum membukanya.");reveal.setText("Tunjukkan petikan");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.VISIBLE);
   };
-  reveal.setOnClickListener(v->{if(pos[0]>=queue.size()){d.dismiss();return;}shown[0]=true;body.setText(mixedReaderDirection(readerLabelText(cleanSelectableReadingText(queue.get(pos[0]).body),true)));reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
+  hint.setOnClickListener(v->{if(pos[0]>=queue.size()||shown[0])return;String plain=formattedReadingText(cleanSelectableReadingText(queue.get(pos[0]).body)).toString().trim();String[] words=plain.split("\\s+");if(words.length<=3){body.setText("Petikan terlalu ringkas untuk petunjuk.");}else{int n=Math.min(3,words.length-1);StringBuilder cue=new StringBuilder();for(int i=0;i<n;i++){if(i>0)cue.append(" ");cue.append(words[i]);}body.setText(mixedReaderDirection(new android.text.SpannableString(cue+" …")));}hint.setVisibility(View.GONE);});
+  reveal.setOnClickListener(v->{if(pos[0]>=queue.size()){d.dismiss();return;}shown[0]=true;hint.setVisibility(View.GONE);body.setText(mixedReaderDirection(readerLabelText(cleanSelectableReadingText(queue.get(pos[0]).body),true)));reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
   render[0].run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
  }
  void openMyNoteSource(String source,String quote){
