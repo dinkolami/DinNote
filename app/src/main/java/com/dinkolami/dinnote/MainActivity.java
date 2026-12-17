@@ -8,6 +8,32 @@ public class MainActivity extends Activity {
   UI_DIAMOND=0xff216e4e, UI_CORAL=0xfffd8c73, UI_MINT=0xffdcefd9,
   UI_PAGE_TOP=0xffedf6ef, UI_PAGE_BOTTOM=0xfffbf5e5;
  private static final String UI_SCHEME_NAME="Emerald–Pearl–Gold (Default)";
+ // App chrome presets, independent of user-selected reading paper.
+ private static final String[] UI_PRESET_NAMES={"Soft Gold (Kalendar)","Emerald (Asal)","Red Pearl Soft"};
+ // pearl, field, border, field line, accent, tint, page top, page bottom
+ private static final int[][] UI_PRESETS={
+  {0xfffffcf4,0xfffff5e0,0xffcbb77e,0xffe3d4ac,0xff176b47,0xfff5e8c7,0xffffefd1,0xfff9e6ba},
+  {UI_PEARL,UI_FIELD,UI_GOLD,UI_FIELD_LINE,UI_EMERALD,UI_MINT,UI_PAGE_TOP,UI_PAGE_BOTTOM},
+  {0xfffff9f9,0xfffbecee,0xffd5a2a5,0xffe6c5c6,0xff913f49,0xfff4d9db,0xfff8dcdf,0xfffbe7e9}
+ };
+ int uiPreset(){try{return Math.max(0,Math.min(2,prefs.getInt("ui_scheme_preset",0)));}catch(ClassCastException ex){return 0;}}
+ int ui(int slot){return UI_PRESETS[uiPreset()][slot];}
+ int uiAlpha(int color,int alpha){return (color&0x00ffffff)|(alpha<<24);}
+ android.graphics.drawable.GradientDrawable uiField(int preset,int radius){
+  int[] p=UI_PRESETS[preset];android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(p[1]);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),p[3]);return d;
+ }
+ void chooseUiPreset(){
+  Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,"Skema DinNote");
+  for(int i=0;i<UI_PRESET_NAMES.length;i++){
+   final int choice=i;int[] p=UI_PRESETS[i];LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(9),dp(5),dp(9),dp(5));row.setBackground(uiField(i,9));
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.bottomMargin=dp(4);panel.addView(row,lp);
+   for(int slot:new int[]{5,2,4}){View swatch=new View(this);swatch.setBackground(rounded(p[slot],p[3],5));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(15),dp(21));sp.rightMargin=dp(3);row.addView(swatch,sp);}
+   TextView label=text(UI_PRESET_NAMES[i]+(i==0?" (Default)":""),14);label.setTextColor(p[4]);label.setPadding(dp(6),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   TextView check=text(i==uiPreset()?"✓":"○",17);check.setTextColor(p[4]);row.addView(check);row.setContentDescription(UI_PRESET_NAMES[i]+(i==uiPreset()?", dipilih":""));applyTouchFeedback(row);
+   row.setOnClickListener(v->{prefs.edit().putInt("ui_scheme_preset",choice).apply();d.dismiss();if(root!=null&&root.findViewWithTag("dinnote_home")!=null){home();}else if(root!=null&&editor==null){root.setBackground(pageShade());}refreshSettingsScreen();});
+  }
+  displayLectureDiaryDialog(d,panel);
+ }
 
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
  int green=UI_EMERALD, gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
@@ -2057,13 +2083,13 @@ public class MainActivity extends Activity {
   }).start();
  }
  void settingsGroup(LinearLayout parent,AlertDialog dialog,String heading,String[] icons,String[] labels,String[] values,int[] ids){
-  LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(6),dp(10),dp(3));group.setBackground(rounded(0xfffffefd,0xffd5dfd5,14));
+  LinearLayout group=new LinearLayout(this);group.setOrientation(1);group.setPadding(dp(10),dp(6),dp(10),dp(3));group.setBackground(uiPreset()==1?rounded(0xfffffefd,0xffd5dfd5,14):pageGlow(ui(0),ui(2),12));if(uiPreset()!=1)group.setElevation(dp(2));
   LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,-2);gp.bottomMargin=dp(9);parent.addView(group,gp);
   TextView title=text(heading,15);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(0xff176b47);title.setPadding(dp(4),dp(4),dp(4),dp(6));group.addView(title);
   for(int i=0;i<labels.length;i++){
    if(i>0){View line=new View(this);line.setBackgroundColor(0xffe7ebe4);group.addView(line,new LinearLayout.LayoutParams(-1,1));}
    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(46));row.setPadding(0,dp(3),0,dp(3));group.addView(row,new LinearLayout.LayoutParams(-1,-2));
-   TextView icon=text(icons[i],19);icon.setGravity(Gravity.CENTER);icon.setPadding(0,0,0,0);icon.setBackground(rounded(0xffedf3eb,0xffedf3eb,9));row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
+   TextView icon=text(icons[i],19);icon.setGravity(Gravity.CENTER);icon.setPadding(0,0,0,0);icon.setBackground(uiPreset()==1?rounded(0xffedf3eb,0xffedf3eb,9):uiField(uiPreset(),9));row.addView(icon,new LinearLayout.LayoutParams(dp(34),dp(34)));
    TextView label=text(labels[i],14);label.setTextColor(0xff263b32);label.setTypeface(null,android.graphics.Typeface.BOLD);label.setPadding(dp(9),0,dp(5),0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    TextView value=text(values[i]+"  ›",12);value.setTextColor(0xff63776c);value.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);value.setPadding(0,0,dp(2),0);value.setMaxWidth(dp(125));row.addView(value,new LinearLayout.LayoutParams(-2,-2));
    final int action=ids[i];row.setContentDescription(labels[i]+", "+values[i]);row.setOnClickListener(v->{if(action==5||action==10){dialog.dismiss();runSettingsAction(action);}else runSettingsAction(action);});applyTouchFeedback(row);
@@ -2073,7 +2099,7 @@ public class MainActivity extends Activity {
   showSettingsAt(0);
  }
  void showSettingsAt(int scrollY){
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setBackgroundColor(0xfff6f7f2);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);if(uiPreset()==1)panel.setBackgroundColor(0xfff6f7f2);else panel.setBackground(pageShade());
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(10),dp(5),dp(10),dp(4));
   TextView close=text("‹",28);close.setTextColor(0xff176b47);close.setGravity(Gravity.CENTER);close.setPadding(0,0,0,0);header.addView(close,new LinearLayout.LayoutParams(dp(40),dp(40)));close.setContentDescription("Kembali");
   View leftLine=new View(this);leftLine.setBackgroundColor(0xffc5a66b);header.addView(leftLine,new LinearLayout.LayoutParams(0,dp(1),1));
@@ -2084,18 +2110,19 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes={14,16,18,22};String reader=sizes[Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)))]+" sp";String edit=sizes[Math.max(0,Math.min(3,prefs.getInt("editor_font_level",1)))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"▤","Aa","✎","◷"},new String[]{"Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{8,0,1,11});
+  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"◈","▤","Aa","✎","◷"},new String[]{"Skema DinNote","Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{UI_PRESET_NAMES[uiPreset()],prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{14,8,0,1,11});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","◷","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Backup Automatik","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan",autoBackupLabels[autoBackupMode()],"Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,12,3,4,9,10,5});
   settingsGroup(content,dialog,"Sejarah Suntingan",new String[]{"◷"},new String[]{"Had versi setiap nota"},new String[]{historyVersionLimit()+" versi"},new int[]{13});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
-  dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xfff6f7f2));dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setLayout(-1,-1);}scroll.post(()->scroll.scrollTo(0,scrollY));
+  dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(uiPreset()==1?0xfff6f7f2:ui(0)));dialog.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setLayout(-1,-1);}scroll.post(()->scroll.scrollTo(0,scrollY));
  }
  AlertDialog settingsScreen;
  ScrollView settingsScroll;
  void refreshSettingsScreen(){if(settingsScreen==null||!settingsScreen.isShowing())return;int y=settingsScroll==null?0:settingsScroll.getScrollY();settingsScreen.dismiss();showSettingsAt(y);}
  void runSettingsAction(int which){
-    if(which==0){
+    if(which==14){chooseUiPreset();}
+    else if(which==0){
      new AlertDialog.Builder(this).setTitle("Saiz tulisan Nota dan Maktabah")
       .setSingleChoiceItems(new String[]{"14 sp","16 sp","18 sp","22 sp"},
        Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1))),(d,choice)->{
@@ -2412,7 +2439,7 @@ public class MainActivity extends Activity {
   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  class LivingGradient extends android.graphics.drawable.Drawable {
-  float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(UI_PEARL);} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  float phase=0f;final android.graphics.Paint basePaint=new android.graphics.Paint(); {basePaint.setColor(ui(0));} final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   @Override public void draw(android.graphics.Canvas canvas){
    android.graphics.Rect b=getBounds();float w=b.width(),h=b.height();if(w<=0||h<=0)return;
    canvas.drawRect(b,basePaint);
@@ -2421,12 +2448,12 @@ public class MainActivity extends Activity {
    float theta=phase*(float)Math.PI*2f;
    float x=w*(0.45f+0.48f*(float)Math.sin(theta));
    float y=h*(0.28f+0.24f*(float)Math.cos(theta));
-   paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,new int[]{0x65b8dfc6,0x42d4eadd,0x16d4eadd,0x00d4eadd},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
+   paint.setColor(0xffffffff);paint.setShader(new android.graphics.RadialGradient(x,y,radius,uiPreset()==1?new int[]{0x65b8dfc6,0x42d4eadd,0x16d4eadd,0x00d4eadd}:new int[]{uiAlpha(ui(6),225),uiAlpha(ui(5),140),uiAlpha(ui(5),30),uiAlpha(ui(5),0)},new float[]{0f,0.30f,0.68f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);
    float goldX=w*(0.55f-0.45f*(float)Math.sin(theta));
    float goldY=h*(0.64f+0.24f*(float)Math.cos(theta));
-   paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,new int[]{0x77f5e3b6,0x44fbf0d7,0x00fff2c8},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
+   paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,uiPreset()==1?new int[]{0x77f5e3b6,0x44fbf0d7,0x00fff2c8}:new int[]{uiAlpha(ui(7),220),uiAlpha(ui(5),110),uiAlpha(ui(7),0)},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
    // Static, subtle mosque silhouette in the shared lower background.
-   canvas.save();canvas.translate(w*0.72f,h*0.99f);float u=Math.min(w,h)*0.12f;paint.setColor(0x23619b80);canvas.drawRect(-u,-u*0.55f,u,0,paint);android.graphics.Path dome=new android.graphics.Path();dome.moveTo(-u,-u*0.55f);dome.cubicTo(-u,-u*1.12f,-u*0.32f,-u*1.12f,0,-u*1.45f);dome.cubicTo(u*0.32f,-u*1.12f,u,-u*1.12f,u,-u*0.55f);dome.close();canvas.drawPath(dome,paint);for(int side:new int[]{-1,1}){float cx=side*u*1.45f;canvas.drawRect(cx-u*0.12f,-u*1.4f,cx+u*0.12f,0,paint);android.graphics.Path tip=new android.graphics.Path();tip.moveTo(cx-u*0.17f,-u*1.4f);tip.lineTo(cx,-u*1.75f);tip.lineTo(cx+u*0.17f,-u*1.4f);tip.close();canvas.drawPath(tip,paint);}canvas.restore();
+   canvas.save();canvas.translate(w*0.72f,h*0.99f);float u=Math.min(w,h)*0.12f;paint.setColor(uiPreset()==1?0x23619b80:uiAlpha(ui(4),35));canvas.drawRect(-u,-u*0.55f,u,0,paint);android.graphics.Path dome=new android.graphics.Path();dome.moveTo(-u,-u*0.55f);dome.cubicTo(-u,-u*1.12f,-u*0.32f,-u*1.12f,0,-u*1.45f);dome.cubicTo(u*0.32f,-u*1.12f,u,-u*1.12f,u,-u*0.55f);dome.close();canvas.drawPath(dome,paint);for(int side:new int[]{-1,1}){float cx=side*u*1.45f;canvas.drawRect(cx-u*0.12f,-u*1.4f,cx+u*0.12f,0,paint);android.graphics.Path tip=new android.graphics.Path();tip.moveTo(cx-u*0.17f,-u*1.4f);tip.lineTo(cx,-u*1.75f);tip.lineTo(cx+u*0.17f,-u*1.4f);tip.close();canvas.drawPath(tip,paint);}canvas.restore();
   }
   @Override public void setAlpha(int alpha){} @Override public void setColorFilter(android.graphics.ColorFilter filter){} @Override public int getOpacity(){return android.graphics.PixelFormat.OPAQUE;}
  }
@@ -2477,13 +2504,13 @@ public class MainActivity extends Activity {
  }
  // Frontpage surfaces follow the approved lecture calendar, without restyling reader content.
  void homeCalendarCard(LinearLayout card){
-  card.setBackground(pageGlow(UI_PEARL,UI_GOLD,12));card.setElevation(dp(2));card.setClipToPadding(false);
+  card.setBackground(pageGlow(ui(0),ui(2),12));card.setElevation(dp(uiPreset()==1?2:3));card.setClipToPadding(false);
  }
  void homeCalendarDivider(LinearLayout card){
   card.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(9)));
  }
  android.graphics.drawable.GradientDrawable homeCalendarField(){
-  return floatingActionItem(false);
+  return uiPreset()==1?floatingActionItem(false):uiField(uiPreset(),8);
  }
  void home(){
   crossVisits.clear();crossRestore=null;
@@ -2633,13 +2660,13 @@ public class MainActivity extends Activity {
   latestHeader.setGravity(Gravity.CENTER_VERTICAL);
   android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable();latestFill.setColor(0xffeff5f0);
   latestFill.setCornerRadius(dp(8));
-  latestHeader.setBackgroundColor(UI_PEARL);
+  latestHeader.setBackgroundColor(uiPreset()==1?UI_PEARL:ui(5));
   View latestAccent=new View(this);latestAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams latestAccentParams=new LinearLayout.LayoutParams(dp(1),dp(15));
   latestAccentParams.leftMargin=dp(5);latestAccent.setVisibility(View.GONE);latestHeader.addView(latestAccent,latestAccentParams);
   boolean latestCollapsed=prefs.getBoolean("home_latest_collapsed",false);
   TextView latestHeading=dashboardText("Terkini Dimasukkan",15,false);latestHeading.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
-  latestHeading.setTextColor(UI_EMERALD);
+  latestHeading.setTextColor(ui(4));
   latestHeading.setIncludeFontPadding(false);
   latestHeading.setPadding(dp(8),dp(3),dp(8),dp(3));
   ImageView latestIcon=new ImageView(this);latestIcon.setImageResource(R.drawable.home_icon_history);
@@ -2770,7 +2797,7 @@ public class MainActivity extends Activity {
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
    wisdomParams.bottomMargin=dp(5);footer.addView(wisdomCard,wisdomParams);
    TextView wisdomHeading=dashboardText("❀  Mutiara Hikmah  ❀",14,true);applyAllura(wisdomHeading,19);
-   wisdomHeading.setTextColor(UI_EMERALD);wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
+   wisdomHeading.setTextColor(ui(4));wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
    wisdomCard.addView(wisdomHeading);homeCalendarDivider(wisdomCard);
    TextView wisdomBody=dashboardText("",15,false);wisdomBody.setTextColor(0xff35453c);wisdomBody.setPadding(0,0,0,0);wisdomBody.setLineSpacing(0,1.0f);
    // Rotate available Android Arabic typeface styles until dedicated font assets are bundled.
@@ -3279,10 +3306,10 @@ public class MainActivity extends Activity {
  void dashboardMatanHistory(LinearLayout parent){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackgroundColor(UI_PEARL);card.addView(header,new LinearLayout.LayoutParams(-1,-2));homeCalendarDivider(card);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(0xffeff5f0);bg.setCornerRadius(dp(8));header.setBackgroundColor(uiPreset()==1?UI_PEARL:ui(5));card.addView(header,new LinearLayout.LayoutParams(-1,-2));homeCalendarDivider(card);
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
-  TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(UI_EMERALD);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(ui(4));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   boolean collapsed=prefs.getBoolean("home_matan_collapsed",false);
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);rows.setVisibility(collapsed?View.GONE:View.VISIBLE);
   org.json.JSONArray history=matanHistory();int count=0;
@@ -3340,11 +3367,11 @@ public class MainActivity extends Activity {
   boolean folded=homeWindowWidthDp()<440;
   boolean collapsed=prefs.getBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",false);
   TextView title=dashboardText(heading,15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
-  title.setTextColor(UI_EMERALD);
+  title.setTextColor(ui(4));
   title.setElevation(0);title.setPadding(dp(8),dp(folded?3:5),0,dp(folded?3:5));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
   LinearLayout headingRow=new LinearLayout(this);headingRow.setGravity(Gravity.CENTER_VERTICAL);
   android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();headingFill.setColor(0xffeff5f0);
-  headingFill.setCornerRadius(dp(8));headingRow.setBackgroundColor(UI_PEARL);headingRow.setPadding(0,0,dp(5),0);
+  headingFill.setCornerRadius(dp(8));headingRow.setBackgroundColor(uiPreset()==1?UI_PEARL:ui(5));headingRow.setPadding(0,0,dp(5),0);
   View goldAccent=new View(this);goldAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(dp(1),dp(15));accentParams.leftMargin=dp(5);goldAccent.setVisibility(View.GONE);headingRow.addView(goldAccent,accentParams);
   ImageView sectionIcon=new ImageView(this);sectionIcon.setImageResource(pin?R.drawable.home_icon_pin:R.drawable.home_icon_clock);
@@ -3437,9 +3464,9 @@ public class MainActivity extends Activity {
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
- android.graphics.drawable.GradientDrawable homeFlatBadge(){GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(0xffe5f0e5);d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xffc5ae76);return d;}
+ android.graphics.drawable.GradientDrawable homeFlatBadge(){GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(uiPreset()==1?0xffe5f0e5:ui(5));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),uiPreset()==1?0xffc5ae76:ui(2));return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
-  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{UI_PEARL,0xfff3faf2,UI_MINT},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),0xffc99a20);return d;
+  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:new int[]{ui(0),ui(1),ui(5)},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
  }
  android.graphics.drawable.GradientDrawable rounded(int fill,int stroke,int radius){
   android.graphics.drawable.GradientDrawable d=isGoldBorder(stroke)?new GoldGlowDrawable(radius):new android.graphics.drawable.GradientDrawable();
@@ -3755,7 +3782,7 @@ public class MainActivity extends Activity {
 
  // Shared quiet pearl shade for secondary screens; home retains its animated aura.
  android.graphics.drawable.GradientDrawable pageShade(){
-  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{UI_PAGE_TOP,UI_PEARL,UI_PAGE_BOTTOM});
+  return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{ui(6),ui(0),ui(7)});
  }
  class PageGlowDrawable extends android.graphics.drawable.GradientDrawable {
   final int radius;final android.graphics.Paint glow=new android.graphics.Paint(3);
@@ -5586,13 +5613,13 @@ public class MainActivity extends Activity {
  void styleFloatingActionWindow(Window window){
   if(window==null)return;
   window.setDimAmount(0f);window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(UI_PEARL,UI_GOLD,12),dp(3)));
+  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(ui(0),ui(2),12),dp(3)));
   View decor=window.getDecorView();decor.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);decor.setElevation(dp(8));
  }
  android.graphics.drawable.GradientDrawable floatingActionItem(boolean danger){
   android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-  bg.setColor(danger?0xfffff1f0:UI_FIELD);bg.setCornerRadius(dp(8));
-  bg.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),danger?0xffe8bcb8:UI_FIELD_LINE);return bg;
+  bg.setColor(danger?0xfffff1f0:ui(1));bg.setCornerRadius(dp(8));
+  bg.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),danger?0xffe8bcb8:ui(3));return bg;
  }
  // Focus reading is a temporary view-only state, independent of the lecture mode.
  private Runnable exitReadingFocus;
@@ -12535,6 +12562,7 @@ public class MainActivity extends Activity {
     key.startsWith("auto_history_at_");
  }
  static void validateBackupReaderSetting(String key,Object value) throws java.io.IOException {
+     if(key.equals("ui_scheme_preset")&&(!(value instanceof Number)||((Number)value).doubleValue()%1!=0||((Number)value).doubleValue()<0||((Number)value).doubleValue()>2))throw new java.io.IOException("Skema DinNote tidak sah");
     if(key.equals("screen_on_timer_index")&&(!(value instanceof Number)||((Number)value).doubleValue()%1!=0||((Number)value).doubleValue()<0||((Number)value).doubleValue()>6))throw new java.io.IOException("Tetapan tempoh skrin tidak sah");
     // Font levels are integer preferences; reject malformed backups before clearing local data.
     if((key.equals("reader_font_level")||key.equals("editor_font_level"))&&
