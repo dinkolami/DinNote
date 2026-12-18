@@ -27,7 +27,7 @@ final class HafazanIdentity {
 
     // Legacy boxes use a single open/close section, as in the finished reader.
     // Ignore marker-like lines in fenced diagrams.
-    private static final Pattern LEGACY = Pattern.compile("(?m)^(?:(?s:\\x60\\x60\\x60mermaid[ \\t]*\\r?\\n.*?^\\x60\\x60\\x60[ \\t]*(?:\\r?\\n|$))|---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*(?=\\r?$))");
+    private static final Pattern LEGACY = Pattern.compile("(?m)^(?:(?s:\\x60\\x60\\x60mermaid[ \\t]*\\r?\\n.*?^\\x60\\x60\\x60[ \\t]*(?:\\r?\\n|$))|---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*(?=\\r?$))");
 
     static final class StudyBox {
         final int start, end, bodyStart, editIndex;

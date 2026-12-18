@@ -496,7 +496,7 @@ public class MainActivity extends Activity {
   for(SideSection s:sections){
    for(NoteBoxes.Box box:structured.boxes)if(s.start>box.start&&s.start<box.end)complex=true;
    java.util.regex.Matcher fence=java.util.regex.Pattern.compile("(?m)^\\x60\\x60\\x60").matcher(raw);int fences=0;while(fence.find()&&fence.start()<s.start)fences++;if(fences%2!=0)complex=true;
-   java.util.regex.Matcher marker=java.util.regex.Pattern.compile("(?im)^\\s*---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marker.find()&&marker.start()<s.start)inside=!marker.group(1).equalsIgnoreCase("TAMAT");if(inside)complex=true;
+   java.util.regex.Matcher marker=java.util.regex.Pattern.compile("(?im)^\\s*---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marker.find()&&marker.start()<s.start)inside=!marker.group(1).equalsIgnoreCase("TAMAT");if(inside)complex=true;
    for(int boundary:new int[]{s.start,s.headEnd}){java.util.regex.Matcher tags=java.util.regex.Pattern.compile("<(/?)(b|i|u|color|fsize|align)(?:=[^>]+)?>").matcher(raw);int depth=0;while(tags.find()&&tags.start()<boundary)depth+=tags.group(1).isEmpty()?1:-1;if(depth>0)complex=true;}
   }
   // A heading inside a vocabulary/Huraian block must not split its table rendering.
@@ -4641,7 +4641,7 @@ public class MainActivity extends Activity {
   cleaned=lectureHeadingPattern().matcher(cleaned).replaceAll("");
   cleaned=cleaned.replaceAll("(?m)^[\\t ]*##(?!#)[^\\r\\n]*","");
   cleaned=cleaned.replaceAll("(?i)"+NoteBoxes.MARKER," ");
-  cleaned=cleaned.replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---"," ");
+  cleaned=cleaned.replaceAll("(?i)---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---"," ");
   cleaned=cleaned.replaceAll("(?i)</?[biu]>","");
   cleaned=formattedReadingText(cleaned).toString();
   cleaned=cleaned.replaceAll("(?<!\\S)---(?!\\S)"," ").replaceAll("\\s+"," ").trim();
@@ -4661,9 +4661,9 @@ public class MainActivity extends Activity {
   AlertDialog picker=new AlertDialog.Builder(this).setTitle("Pilih posting").setMultiChoiceItems(labels,checked,(d,i,on)->checked[i]=on).setNeutralButton("Pilih semua",null).setNegativeButton("Batal",null).setPositiveButton("Seterusnya",(d,w)->{
    ArrayList<String> chosen=new ArrayList<>();for(int i=0;i<keys.size();i++)if(checked[i])chosen.add(keys.get(i));
    if(chosen.isEmpty()){Toast.makeText(this,"Tiada posting dipilih",Toast.LENGTH_SHORT).show();return;}
-   new AlertDialog.Builder(this).setTitle(chosen.size()+" posting dipilih").setItems(new String[]{"Pindah","Padam"},(action,which)->{
+   new TransferPopup().setTitle(chosen.size()+" posting dipilih").setItems(new String[]{"Pindah","Padam"},(action,which)->{
     if(which==1){
-     new AlertDialog.Builder(this).setTitle("Alih ke Tong Sampah").setMessage("Alih "+chosen.size()+" posting ke Tong Sampah? Boleh dipulihkan melalui Tetapan > Tong sampah.").setNegativeButton("Batal",null).setPositiveButton("Padam",(confirm,button)->{
+     new TransferPopup().setTitle("Alih ke Tong Sampah").setMessage("Alih "+chosen.size()+" posting ke Tong Sampah? Boleh dipulihkan melalui Tetapan > Tong sampah.").setNegativeButton("Batal",null).setPositiveButton("Padam",(confirm,button)->{
       if(maktabah!=books)return;
       android.content.SharedPreferences.Editor changes=prefs.edit();int removed=0;long now=System.currentTimeMillis();
       for(String k:chosen)if(k.startsWith(prefix)&&prefs.contains(k)&&!prefs.getBoolean("deleted_"+k,false)){changes.putBoolean("deleted_"+k,true).putLong("trashed_at_"+k,now);removed++;}
@@ -4671,11 +4671,11 @@ public class MainActivity extends Activity {
       Toast.makeText(this,removed+" posting dialihkan ke Tong Sampah",Toast.LENGTH_SHORT).show();notesPage();
      }).show();return;
     }
-   ArrayList<String> destinations=new ArrayList<>();destinations.add("Tanpa kategori");
-   for(String cat:categories())if(!destinations.contains(cat)&&!cat.equals("Semua"))destinations.add(cat);
-   new AlertDialog.Builder(this).setTitle("Pindah ke Board").setItems(destinations.toArray(new String[0]),(a,i)->{
+   ArrayList<String> destinations=transferBoards(books,false);
+
+   new TransferPopup(true).setTitle("Pindah ke Board").setItems(destinations.toArray(new String[0]),(a,i)->{
     String target=destinations.get(i);
-    new AlertDialog.Builder(this).setMessage("Pindah "+chosen.size()+" posting ke "+target+"?").setNegativeButton("Batal",null).setPositiveButton("Pindah",(b,j)->{
+    new TransferPopup().setMessage("Pindah "+chosen.size()+" posting ke "+target+"?").setNegativeButton("Batal",null).setPositiveButton("Pindah",(b,j)->{
      if(maktabah!=books||(!target.equals("Tanpa kategori")&&!categories().contains(target)))return;
      android.content.SharedPreferences.Editor changes=prefs.edit();int moved=0;
      for(String k:chosen)if(k.startsWith(prefix)&&prefs.contains(k)&&!prefs.getBoolean("deleted_"+k,false)){changes.putString("cat_"+k,target);moved++;}
@@ -4829,10 +4829,10 @@ public class MainActivity extends Activity {
   String label=prefs.getString("title_"+k,"").trim();
   boolean pinned=prefs.getBoolean("pinned_"+k,false);
   String pinAction=pinned?"Nyahsemat":"Semat (Pin)";
-  new AlertDialog.Builder(this).setTitle(label.isEmpty()?"Tanpa tajuk":label)
-   .setItems(maktabah?new String[]{pinAction,"Status kitab","Padam / Alih ke Tong Sampah"}:new String[]{pinAction,"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Padam / Alih ke Tong Sampah"},(d,i)->{
+  new TransferPopup().setTitle(label.isEmpty()?"Tanpa tajuk":label)
+   .setItems(maktabah?new String[]{pinAction,"Status kitab","Pindah ke Board","Padam / Alih ke Tong Sampah"}:new String[]{pinAction,"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Padam / Alih ke Tong Sampah"},(d,i)->{
     if(i==0){prefs.edit().putBoolean("pinned_"+k,!pinned).putLong("pinned_at_"+k,!pinned?System.currentTimeMillis():0L).apply();postingPage=0;listPage(pageFilter,true);}
-    else if(i==1)chooseNoteStatus(k,pageFilter);else if(!maktabah&&i==2)showDelivery(k,pageFilter);else confirmDelete(k);
+    else if(i==1)chooseNoteStatus(k,pageFilter);else if(maktabah&&i==2)moveBookBoard(k,()->listPage(pageFilter,true));else if(!maktabah&&i==2)showDelivery(k,pageFilter);else confirmDelete(k);
    }).setNegativeButton("Batal",null).show();
   return true;
  });
@@ -5564,7 +5564,7 @@ public class MainActivity extends Activity {
   for(int start=0;start<raw.length();){
    int end=raw.indexOf('\n',start);if(end<0)end=raw.length();
    String line=raw.substring(start,end),trim=line.trim();
-   if(trim.matches("---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---")){active=true;paragraphStart=true;}
+   if(trim.matches("---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---")){active=true;paragraphStart=true;}
    else if(trim.equals("---TAMAT---")){active=false;paragraphStart=false;}
    else if(trim.equals(NoteBoxes.END))box=Math.max(0,box-1);
    else if(trim.startsWith(NoteBoxes.PREFIX)&&NoteBoxes.LINE.matcher(trim).matches())box++;
@@ -5675,11 +5675,11 @@ public class MainActivity extends Activity {
    out.setSpan(new OriginalPageSpan("❖ Muka Surat "+pages.group(1)+" ❖"),pages.start(),pages.end(),33);
    out.setSpan(new android.text.style.AlignmentSpan.Standard(android.text.Layout.Alignment.ALIGN_CENTER),pages.start(),pages.end(),33);
   }
-  java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
+  java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
   while(marks.find()){
    String k=marks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("DOA")?"الدُّعَاءُ · Do'a":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar";
-   out.setSpan(new BoxMarkerSpan((k.equals("TAMAT")||k.equals("BERKOTAK"))?"":label,0xff176b47,false),marks.start(),marks.end(),33);
+   out.setSpan(new BoxMarkerSpan((k.equals("TAMAT")||(k.equals("BERKOTAK")||k.equals("KOSONG")))?"":label,0xff176b47,false),marks.start(),marks.end(),33);
   }
   // Blank lines around ornament markers are presentation spacing, not content.
   // Collapse them only in the reading copy; the saved editor text stays intact.
@@ -5709,7 +5709,7 @@ public class MainActivity extends Activity {
   java.util.ArrayList<int[]> closingRanges=new java.util.ArrayList<>();
   while(closingLines.find())closingRanges.add(new int[]{closingLines.start(),closingLines.end()});
   applySectionIndent(out);
-  java.util.regex.Matcher frames=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
+  java.util.regex.Matcher frames=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(out.toString());
   int sectionStart=-1;
   while(frames.find()){
    if(sectionStart>=0&&frames.group(1).equals("TAMAT")&&frames.start()>sectionStart)applyReadingSectionFrame(out,sectionStart,frames.start());
@@ -6340,9 +6340,9 @@ public class MainActivity extends Activity {
   int start=Math.min(editor.getSelectionStart(),editor.getSelectionEnd()),end=Math.max(editor.getSelectionStart(),editor.getSelectionEnd());
   if(start<0||end>editor.length())return;
   android.text.Editable value=editor.getText();
-  if(start!=end&&value.subSequence(start,end).toString().matches("(?s).*---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---.*")){Toast.makeText(this,"Pilih teks tanpa tanda bacaan sedia ada",Toast.LENGTH_SHORT).show();return;}
+  if(start!=end&&value.subSequence(start,end).toString().matches("(?s).*---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---.*")){Toast.makeText(this,"Pilih teks tanpa tanda bacaan sedia ada",Toast.LENGTH_SHORT).show();return;}
   // At a collapsed caret before existing prose, label that paragraph instead of inserting an empty section.
-  if(start==end&&start<value.length()&&(start==0||value.charAt(start-1)=='\n')){
+  if(!code.equals("KOSONG")&&start==end&&start<value.length()&&(start==0||value.charAt(start-1)=='\n')){
    int p=start;
    while(p<value.length()&&(value.charAt(p)=='\n'||value.charAt(p)==' '||value.charAt(p)=='\t'))p++;
    if(p<value.length()&&!value.subSequence(p,value.length()).toString().startsWith("---")){
@@ -6383,7 +6383,7 @@ public class MainActivity extends Activity {
    String marker=line.trim();
    if(marker.equals("---MATAN---")){type=1;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---SYARAHAN---")){type=2;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
-   if(marker.equals("---BERKOTAK---")){if(labels&&mode==0)out.append(marker).append('\n');continue;}
+   if(marker.equals("---BERKOTAK---")||marker.equals("---KOSONG---")){if(labels&&mode==0)out.append(marker).append('\n');continue;}
    if(marker.equals("---DALIL---")){type=3;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---TERJEMAHAN---")){type=4;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
    if(marker.equals("---DOA---")){type=16;if(labels&&(matchesReadingMode(mode,type)))out.append(marker).append('\n');continue;}
@@ -6448,7 +6448,7 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(8),dp(12),dp(12));
   ScrollView scroll=new ScrollView(this);scroll.addView(panel);
   String raw=prefs.getString(key,"");
-  java.util.regex.Matcher blocks=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
+  java.util.regex.Matcher blocks=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
   int start=0;String kind="";LinearLayout group=panel;int count=0;
   while(blocks.find()){
    String chunk=raw.substring(start,blocks.start()).trim();
@@ -6615,7 +6615,7 @@ public class MainActivity extends Activity {
  }
  // Display-only cleanup: retain the exact saved anchor for navigation.
  String readingStopDisplay(String raw){
-  return cleanSelectableReadingText(raw).replaceAll("(?i)---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|KOTAK[A-Z]+|MSASAL:[0-9]+)---"," ").replaceAll("</?[biu]>|\\u2063","").replaceAll("\\s+"," ").trim();
+  return cleanSelectableReadingText(raw).replaceAll("(?i)---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|KOTAK[A-Z]+|MSASAL:[0-9]+)---"," ").replaceAll("</?[biu]>|\\u2063","").replaceAll("\\s+"," ").trim();
  }
  String readingStopTitle(org.json.JSONObject mark){
   String name=readingStopDisplay(mark.optString("name","Penanda"));return name.isEmpty()?"Penanda":name;
@@ -7018,7 +7018,17 @@ public class MainActivity extends Activity {
    TextView groupLabel=text(groupNames[g],14);groupLabel.setPadding(dp(12),0,0,0);groupRow.addView(groupLabel,new LinearLayout.LayoutParams(0,-2,1));groupRow.addView(text("›",20));
    LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(42));gp.topMargin=dp(2);panel.addView(groupRow,gp);
    applyTouchFeedback(groupRow);
-   groupRow.setOnClickListener(v->{String[] choices=new String[ids.size()];for(int k=0;k<choices.length;k++)choices[k]=actionLabels[ids.get(k)];new AlertDialog.Builder(this).setTitle(groupNames[group]).setItems(choices,(sub,choice)->{sub.dismiss();actionRows[ids.get(choice)].performClick();}).setNegativeButton("Kembali",null).show();});
+   groupRow.setOnClickListener(v->{
+    ArrayList<String> choices=new ArrayList<>();for(int id:ids)choices.add(actionLabels[id]);
+    int boardIndex=group==5&&book?Math.max(0,ids.indexOf(transferIndex)):-1;
+    if(boardIndex>=0)choices.add(boardIndex,"Pindah ke Board");
+    AlertDialog.Builder submenu=group==5?new TransferPopup():new AlertDialog.Builder(this);
+    submenu.setTitle(groupNames[group]).setItems(choices.toArray(new String[0]),(sub,choice)->{
+     sub.dismiss();
+     if(choice==boardIndex){dialog[0].dismiss();moveBookBoard(key,()->{saveReaderPosition(key);readContentSafely(key);});return;}
+     actionRows[ids.get(choice-(boardIndex>=0&&choice>boardIndex?1:0))].performClick();
+    }).setNegativeButton("Kembali",null).show();
+   });
   }
   LinearLayout.LayoutParams deleteRowParams=new LinearLayout.LayoutParams(-1,dp(42));deleteRowParams.topMargin=dp(2);panel.addView(actionRows[labels.length-1],deleteRowParams);
   dialog[0]=new AlertDialog.Builder(this).setView(scroll).setNegativeButton("Tutup",null).create();
@@ -7043,7 +7053,7 @@ public class MainActivity extends Activity {
   view.setIncludeFontPadding(true);
  }
  String cleanSelectableReadingText(String raw){
-  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
+  return NoteBoxes.removeMarkers(normalizeStructuralMarkers(raw)).replaceAll("(?im)^[ \\t]*(?:---)?(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT|SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH|FLOWER|GEOMETRIC|CLASSIC|DIAMONDS|KOTAK[A-Z]+)---[ \\t]*(?:\\r?\\n|$)","").replaceAll("(?m)^[ \\t]*---[ \\t]*(?:\\r?\\n|$)","").replace("\u2063","");
  }
  void selectLongReadingText(String key){selectLongReadingText(key,"");}
  void selectLongReadingText(String key,String anchor){
@@ -7456,7 +7466,7 @@ public class MainActivity extends Activity {
   if(readingCategory.trim().isEmpty())readingCategory="Tanpa kategori";
   String fullReadingText=selectedReadingText(key);
   boolean hasNoteBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty();
-  boolean hasLegacyBoxes=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*$").matcher(fullReadingText).find();
+  boolean hasLegacyBoxes=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*$").matcher(fullReadingText).find();
   int readingBodySide=(hasNoteBoxes||hasLegacyBoxes)?4:8;
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
@@ -8103,7 +8113,7 @@ public class MainActivity extends Activity {
     if(plain.equals("---KOTAKTAMAT---"))boxes=Math.max(0,boxes-1);
     else if(plain.matches("---KOTAK(?:PETIKAN)?(?:DALIL|HIKMAH|CATATAN|FIRMAN|SABDA|SAHABAT|TABII|ULAMA)---"))boxes++;
     else if(plain.equals("---TAMAT---")){section=false;vocabulary=false;}
-    else if(plain.matches("---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---"))section=true;
+    else if(plain.matches("---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---"))section=true;
     else if(plain.matches("---(?:SYARAHKALIMAH|HURAIAN)---"))vocabulary=true;
     else if(plain.matches("---(?:HURAIANTAMAT|TAMATSYARAHKALIMAH)---"))vocabulary=false;
     java.util.regex.Matcher t=tags.matcher(line);while(t.find())rich=Math.max(0,rich+(t.group(1).isEmpty()?1:-1));
@@ -8134,25 +8144,25 @@ public class MainActivity extends Activity {
   ArrayList<String> destinations=new ArrayList<>();
   for(Map.Entry<String,?> entry:prefs.getAll().entrySet()){String key=entry.getKey();if(entry.getValue() instanceof String&&isMatanBook(key)&&prefs.getBoolean("matan_scroll_"+key,false)&&!prefs.getBoolean("deleted_"+key,false)&&!source.equals(key))destinations.add(key);}
   Collections.sort(destinations,(a,b)->prefs.getString("title_"+a,"").compareToIgnoreCase(prefs.getString("title_"+b,"")));
-  new AlertDialog.Builder(this).setTitle("Salin ke Kitab Interaktif").setItems(new String[]{"Kitab Sedia Ada","Cipta Kitab Interaktif Baharu"},(dialog,choice)->{
+  new TransferPopup().setTitle("Salin ke Kitab Interaktif").setItems(new String[]{"Kitab Sedia Ada","Cipta Kitab Interaktif Baharu"},(dialog,choice)->{
    if(choice==0){chooseExistingInteractiveBook(source,raw,copied,destinations);return;}
    EditText name=new EditText(this);name.setSingleLine(true);name.setText(title);name.setSelectAllOnFocus(true);
-   AlertDialog naming=new AlertDialog.Builder(this).setTitle("Nama Kitab Interaktif Baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Seterusnya",null).create();
+   AlertDialog naming=new TransferPopup().setTitle("Nama Kitab Interaktif Baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Seterusnya",null).create();
    naming.setOnShowListener(v->naming.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
     String newTitle=name.getText().toString().trim();
     if(newTitle.isEmpty()){name.setError("Masukkan nama kitab");return;}
     naming.dismiss();chooseConvertedBookBoard(source,raw,newTitle,copied);
    }));
-   naming.show();
+   naming.show();styleTransferPopup(naming);
   }).setNegativeButton("Batal",null).show();
  }
  void chooseExistingInteractiveBook(String source,String raw,org.json.JSONArray copied,ArrayList<String> destinations){
-  if(destinations.isEmpty()){new AlertDialog.Builder(this).setTitle("Kitab Sedia Ada").setMessage("Belum ada Kitab Interaktif. Pilih Cipta Kitab Interaktif Baharu.").setPositiveButton("Kembali",(d,w)->showBookCopyToInteractive(source)).setNegativeButton("Batal",null).show();return;}
+  if(destinations.isEmpty()){new TransferPopup().setTitle("Kitab Sedia Ada").setMessage("Belum ada Kitab Interaktif. Pilih Cipta Kitab Interaktif Baharu.").setPositiveButton("Kembali",(d,w)->showBookCopyToInteractive(source)).setNegativeButton("Batal",null).show();return;}
   String[] names=new String[destinations.size()];
   for(int i=0;i<names.length;i++){String key=destinations.get(i);names[i]=prefs.getString("title_"+key,"Tanpa tajuk")+" · "+prefs.getString("cat_"+key,"Tanpa kategori");}
-  new AlertDialog.Builder(this).setTitle("Pilih Kitab Interaktif").setItems(names,(d,i)->{
+  new TransferPopup().setTitle("Pilih Kitab Interaktif").setItems(names,(d,i)->{
    String target=destinations.get(i);
-   new AlertDialog.Builder(this).setTitle("Sahkan salinan").setMessage(names[i]+"\n"+copied.length()+" matan baharu akan ditambah di akhir kitab.\n\nKitab asal kekal. Tajuk dalam kotak berformat kekal sebagai subtopik.").setNegativeButton("Batal",null).setPositiveButton("Salin",(confirm,w)->{
+   new TransferPopup().setTitle("Sahkan salinan").setMessage(names[i]+"\n"+copied.length()+" matan baharu akan ditambah di akhir kitab.\n\nKitab asal kekal. Tajuk dalam kotak berformat kekal sebagai subtopik.").setNegativeButton("Batal",null).setPositiveButton("Salin",(confirm,w)->{
     if(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)||!raw.equals(prefs.getString(source,""))||!isMatanBook(target)||!prefs.getBoolean("matan_scroll_"+target,false)||prefs.getBoolean("deleted_"+target,false)||!prefs.contains(target)){Toast.makeText(this,"Sumber atau destinasi berubah. Sila cuba semula.",Toast.LENGTH_LONG).show();return;}
     try{
      org.json.JSONArray existing=new org.json.JSONArray(prefs.getString(target,"[]"));
@@ -8180,11 +8190,11 @@ public class MainActivity extends Activity {
   }catch(org.json.JSONException e){Toast.makeText(this,"Gagal menyediakan penukaran",Toast.LENGTH_LONG).show();}
  }
  void chooseConvertedBookBoard(String source,String raw,String title,org.json.JSONArray entries){
-  ArrayList<String> boards=new ArrayList<>();boards.add("Kitab-Kitab");boards.add("Tanpa kategori");
-  for(String value:prefs.getString("categories_m","").split("\\|")){String board=value.trim();if(!board.isEmpty()&&!board.equals("Semua")&&!boards.contains(board))boards.add(board);}
-  new AlertDialog.Builder(this).setTitle("Pilih Board Maktabah").setItems(boards.toArray(new String[0]),(d,i)->{
+  ArrayList<String> boards=transferBoards(true,true);
+
+  new TransferPopup(true).setTitle("Pilih Board Maktabah").setItems(boards.toArray(new String[0]),(d,i)->{
    String board=boards.get(i);
-   new AlertDialog.Builder(this).setTitle("Cipta Kitab Interaktif").setMessage(title+"\n"+board+" · "+entries.length()+" matan\n\nNota asal tidak dipadam.").setNegativeButton("Batal",null).setPositiveButton("Cipta",(confirm,w)->{
+   new TransferPopup().setTitle("Cipta Kitab Interaktif").setMessage(title+"\n"+board+" · "+entries.length()+" matan\n\nNota asal tidak dipadam.").setNegativeButton("Batal",null).setPositiveButton("Cipta",(confirm,w)->{
     if(!prefs.contains(source)||prefs.getBoolean("deleted_"+source,false)||!raw.equals(prefs.getString(source,""))){Toast.makeText(this,"Nota asal berubah. Sila mulakan penukaran semula.",Toast.LENGTH_LONG).show();return;}
     stopAutoReading();saveReaderPosition(source);
     String key="m_"+java.util.UUID.randomUUID().toString();long now=System.currentTimeMillis();
@@ -8194,15 +8204,84 @@ public class MainActivity extends Activity {
    }).show();
   }).setNegativeButton("Batal",null).show();
  }
+ // Keep destination paths intact even when two branches have the same leaf.
+ ArrayList<String> transferBoards(boolean books,boolean includeDefaultBook){
+  LinkedHashSet<String> nodes=new LinkedHashSet<>(),actual=new LinkedHashSet<>();
+  if(includeDefaultBook)actual.add("Kitab-Kitab");
+  actual.add("Tanpa kategori");
+  for(String raw:prefs.getString(books?"categories_m":"categories_n","").split("\\|")){
+   String name=raw.trim();if(!name.isEmpty()&&!name.equals("Semua"))actual.add(name);
+  }
+  for(String name:actual){
+   ArrayList<String> chain=new ArrayList<>();
+   for(String n=name;!n.isEmpty();n=boardParent(n))chain.add(0,n);
+   nodes.addAll(chain);
+  }
+  ArrayList<String> ordered=new ArrayList<>();appendOrderedBoardCategories(nodes,actual,"",ordered);return ordered;
+ }
+ class TransferPopup extends AlertDialog.Builder {
+  final boolean tree;
+  TransferPopup(){this(false);}
+  TransferPopup(boolean tree){super(MainActivity.this);this.tree=tree;}
+  @Override public AlertDialog.Builder setTitle(CharSequence title){
+   TextView heading=text(title.toString(),16);heading.setTextColor(themeTextInk(ui(4)));heading.setTypeface(null,android.graphics.Typeface.BOLD);
+   heading.setPadding(dp(16),dp(12),dp(16),dp(8));heading.setMaxLines(3);heading.setEllipsize(TextUtils.TruncateAt.END);
+   return setCustomTitle(heading);
+  }
+  @Override public AlertDialog.Builder setItems(CharSequence[] items,DialogInterface.OnClickListener listener){
+   ArrayList<String> names=new ArrayList<>();for(CharSequence item:items)names.add(item.toString());
+   ArrayAdapter<String> adapter=new ArrayAdapter<String>(MainActivity.this,android.R.layout.simple_list_item_1,names){
+    @Override public View getView(int position,View recycled,ViewGroup parent){
+     String path=names.get(position);int depth=0;
+     if(tree)for(String n=boardParent(path);!n.isEmpty();n=boardParent(n))depth++;
+     String label=tree&&depth>0?"↳  "+boardLeaf(path):path;
+     TextView row=text(label,14);row.setContentDescription(path);row.setGravity(Gravity.CENTER_VERTICAL);
+     row.setTextColor(themeTextInk(ui(4)));row.setMinHeight(dp(40));row.setPadding(dp(16+Math.min(depth,5)*12),dp(5),dp(12),dp(5));
+     if(tree&&depth==0){row.setBackgroundColor(ui(5));row.setTypeface(null,android.graphics.Typeface.BOLD);}
+     return row;
+    }
+   };
+   return setAdapter(adapter,listener);
+  }
+  @Override public AlertDialog show(){AlertDialog popup=super.show();styleTransferPopup(popup);return popup;}
+ }
+ void styleTransferPopup(AlertDialog popup){
+  Window window=popup.getWindow();if(window==null)return;
+  styleFloatingActionWindow(window);
+  window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(ui(0),UI_GOLD,12),dp(3)));
+  for(int id:new int[]{AlertDialog.BUTTON_POSITIVE,AlertDialog.BUTTON_NEGATIVE}){
+   Button button=popup.getButton(id);if(button!=null){button.setTextColor(themeTextInk(ui(4)));button.setTextSize(13);}
+  }
+  TextView message=popup.findViewById(android.R.id.message);if(message!=null){message.setTextColor(themeTextInk(ui(4)));message.setTextSize(14);}
+  int width=Math.min(dp(348),Math.round(getResources().getConfiguration().screenWidthDp*getResources().getDisplayMetrics().density*.88f));
+  int limit=Math.round(getResources().getConfiguration().screenHeightDp*getResources().getDisplayMetrics().density*.72f);
+  window.setLayout(width,ViewGroup.LayoutParams.WRAP_CONTENT);
+  View decor=window.getDecorView();decor.post(()->{if(popup.isShowing()&&decor.getHeight()>limit&&limit>0)window.setLayout(width,limit);});
+ }
+ void moveBookBoard(String key,Runnable refresh){
+  if(key==null||!key.startsWith("m_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
+  String previous=prefs.getString("cat_"+key,"Tanpa kategori");
+  ArrayList<String> boards=transferBoards(true,false);
+  new TransferPopup(true).setTitle("Pindah ke Board").setItems(boards.toArray(new String[0]),(d,i)->{
+   String destination=boards.get(i);
+   if(previous.equals(destination)){Toast.makeText(this,"Kitab sudah berada di Board ini",Toast.LENGTH_SHORT).show();return;}
+   new TransferPopup().setTitle("Sahkan pindah").setMessage(prefs.getString("title_"+key,"Tanpa tajuk")+"\n"+previous+"  →  "+destination)
+    .setNegativeButton("Batal",null).setPositiveButton("Pindah",(confirm,w)->{
+     if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!previous.equals(prefs.getString("cat_"+key,"Tanpa kategori"))||!transferBoards(true,false).contains(destination)){Toast.makeText(this,"Kitab atau Board berubah. Cuba semula.",Toast.LENGTH_LONG).show();return;}
+     if(!prefs.edit().putString("cat_"+key,destination).commit()){Toast.makeText(this,"Pindahan gagal",Toast.LENGTH_LONG).show();return;}
+     Toast.makeText(this,"Kitab dipindahkan ke "+destination,Toast.LENGTH_SHORT).show();refresh.run();
+    }).show();
+  }).setNegativeButton("Batal",null).show();
+ }
  void transferPosting(String sourceKey,boolean move){
   if(sourceKey==null||!prefs.contains(sourceKey))return;
   boolean toBook=!sourceKey.startsWith("m_");
-  ArrayList<String> choices=new ArrayList<>();choices.add("Tanpa kategori");
-  for(String cat:prefs.getString(toBook?"categories_m":"categories_n","").split("\\|"))if(!cat.trim().isEmpty()&&!choices.contains(cat.trim()))choices.add(cat.trim());
+  ArrayList<String> choices=transferBoards(toBook,false);
+
   String destination=toBook?"Maktabah":"Nota";
-  new AlertDialog.Builder(this).setTitle((move?"Pindah ke ":"Salin ke ")+destination).setItems(choices.toArray(new String[0]),(dialog,index)->{
+  new TransferPopup(true).setTitle((move?"Pindah ke ":"Salin ke ")+destination).setItems(choices.toArray(new String[0]),(dialog,index)->{
    String category=choices.get(index);
-   new AlertDialog.Builder(this).setTitle(move?"Sahkan pindah":"Sahkan salin").setMessage(destination+" / "+category).setNegativeButton("Batal",null).setPositiveButton(move?"Pindah":"Salin",(confirm,w)->{
+   new TransferPopup().setTitle(move?"Sahkan pindah":"Sahkan salin").setMessage(destination+" / "+category).setNegativeButton("Batal",null).setPositiveButton(move?"Pindah":"Salin",(confirm,w)->{
     if(!prefs.contains(sourceKey))return;
     stopAutoReading();
     String target=(toBook?"m_":"n_")+java.util.UUID.randomUUID().toString();
@@ -8232,7 +8311,7 @@ public class MainActivity extends Activity {
   else android.widget.Toast.makeText(this,"Gagal membuat salinan",android.widget.Toast.LENGTH_LONG).show();
  }
  void confirmDelete(String key){
-  new AlertDialog.Builder(this).setTitle("Alih ke Tong Sampah")
+  new TransferPopup().setTitle("Alih ke Tong Sampah")
    .setMessage(isMatanBook(key)?("Kitab \""+prefs.getString("title_"+key,"Tanpa tajuk")+"\" bersama semua halaman akan dialihkan ke Tong Sampah. Semua rekod bacaan kitab ini akan dibuang. Kitab boleh dipulihkan melalui Tetapan > Tong sampah."):isTafsirBook(key)?"Kitab tafsir ini bersama kandungan semua ayatnya akan disembunyikan daripada Maktabah dan Compare. Boleh dipulihkan melalui Tetapan > Tong sampah.":"Nota atau kitab ini boleh dipulihkan semula melalui Tetapan > Tong sampah.")
    .setPositiveButton("Alih",(d,w)->{
     if(editor!=null&&key.equals(selected))save();
@@ -8779,8 +8858,8 @@ public class MainActivity extends Activity {
      if(end<e.length()&&e.charAt(end)=='\n'){e.delete(0,end+1);setSelection(0);return true;}
      return false;
     }
-    java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
-    java.util.regex.Matcher emptySection=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*(?:\\n[ \\t]*)+---TAMAT---[ \\t]*(?:\\n|$)").matcher(e);
+    java.util.regex.Matcher sectionMarker=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
+    java.util.regex.Matcher emptySection=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*(?:\\n[ \\t]*)+---TAMAT---[ \\t]*(?:\\n|$)").matcher(e);
     while(emptySection.find()){
      if(cursor>emptySection.start()&&cursor<=emptySection.end()){
       int pos=emptySection.start();e.delete(pos,emptySection.end());setSelection(Math.min(pos,e.length()));return true;
@@ -8796,7 +8875,7 @@ public class MainActivity extends Activity {
       if(inside>0&&e.charAt(inside-1)=='\n')inside--;
       if(inside>0&&e.charAt(inside-1)=='\r')inside--;
       // Remove the enclosing section markers, not its contents.
-      java.util.regex.Matcher opening=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
+      java.util.regex.Matcher opening=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(e);
       int head=-1,body=-1;
       while(opening.find()&&opening.start()<a){
        if(opening.group().trim().equals("---TAMAT---")){head=-1;body=-1;}
@@ -9248,6 +9327,11 @@ public class MainActivity extends Activity {
    c.save();c.translate(x+dp(9),y-l.getLineBaseline(0));l.draw(c);c.restore();
   }
  }
+ boolean unlabelledSection(CharSequence value,int start,int end){
+  if(start<0||start>=end)return false;
+  String prefix=value.subSequence(start,Math.min(end,start+14)).toString();
+  return prefix.startsWith("---BERKOTAK---")||prefix.startsWith("---KOSONG---");
+ }
  void applyReadingSectionFrame(android.text.Spannable out,int start,int end){
   while(end>start&&Character.isWhitespace(out.charAt(end-1)))end--;
   if(end<=start)return;
@@ -9351,7 +9435,16 @@ public class MainActivity extends Activity {
   // Continuous text readers use BoxBodySpan rather than a separate box View.
   // Draw the same thin travelling flare around the complete span rectangle,
   // not around individual lines. Keep editor frames and text metrics unchanged.
-  if(!(view instanceof EditText)){
+  if(view instanceof EditText){
+   boolean drawAgain=false;
+   for(EditorSectionFrame frame:sp.getSpans(layout.getLineStart(first),layout.getLineEnd(last),EditorSectionFrame.class)){
+    int a=sp.getSpanStart(frame),b=sp.getSpanEnd(frame);
+    if(a<0||b<=a||!sp.subSequence(a,Math.min(b,a+12)).toString().equals("---KOSONG---"))continue;
+    int firstBreak=TextUtils.indexOf(sp,'\n',a,b);if(firstBreak<0||firstBreak+1>=b)continue;
+    drawInlineBoxFlare(c,-leftRoom+dp(1),layout.getLineTop(layout.getLineForOffset(firstBreak+1))+dp(1),layout.getWidth()+rightRoom-dp(1),layout.getLineBottom(layout.getLineForOffset(b-1))-dp(2));drawAgain=true;
+   }
+   if(drawAgain&&view.isShown())view.postInvalidateDelayed(80L);
+  }else{
    int visibleStart=layout.getLineStart(first),visibleEnd=layout.getLineEnd(last);
    BoxBodySpan[] visibleBoxes=sp.getSpans(visibleStart,visibleEnd,BoxBodySpan.class);
    for(BoxBodySpan frame:visibleBoxes){
@@ -9368,7 +9461,7 @@ public class MainActivity extends Activity {
    }
    boolean customFlare=false;
    for(ReadingSectionFrame frame:sp.getSpans(visibleStart,visibleEnd,ReadingSectionFrame.class)){
-    int a=sp.getSpanStart(frame),b=sp.getSpanEnd(frame);if(a<0||b<=a||!sp.subSequence(a,Math.min(b,a+14)).toString().startsWith("---BERKOTAK---"))continue;
+    int a=sp.getSpanStart(frame),b=sp.getSpanEnd(frame);if(a<0||b<=a||!unlabelledSection(sp,a,b))continue;
     int firstBreak=sp.toString().indexOf('\n',a);if(firstBreak<0||firstBreak+1>=b)continue;
     int head=layout.getLineForOffset(firstBreak+1),tail=layout.getLineForOffset(b-1);
     float top=layout.getLineTop(head)+dp(1),bottom=layout.getLineBottom(tail)-dp(2);
@@ -9422,7 +9515,7 @@ public class MainActivity extends Activity {
   @Override public void chooseHeight(CharSequence t,int start,int end,int sv,int v,android.graphics.Paint.FontMetricsInt fm){
    if(editing||!(t instanceof android.text.Spanned))return;
    android.text.Spanned sp=(android.text.Spanned)t;
-   if(start<=sp.getSpanStart(this)&&!t.subSequence(start,Math.min(t.length(),start+14)).toString().startsWith("---BERKOTAK---")){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
+   if(start<=sp.getSpanStart(this)&&!unlabelledSection(t,start,t.length())){fm.ascent-=dp(2);fm.top=Math.min(fm.top,fm.ascent);fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
    if(end>=sp.getSpanEnd(this)){fm.descent+=dp(4);fm.bottom=Math.max(fm.bottom,fm.descent);}
   }
   final android.graphics.Paint pen=new android.graphics.Paint(3);
@@ -9435,12 +9528,12 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;int a=sp.getSpanStart(owner),b=sp.getSpanEnd(owner);
    if(a<0||end<=a||start>=b)return;
    boolean head=start<=a,tail=end>=b;
-   boolean custom=sp.subSequence(a,Math.min(b,a+14)).toString().startsWith("---BERKOTAK---");
+   boolean custom=unlabelledSection(sp,a,b),emptyBox=custom&&TextUtils.indexOf(sp,"---KOSONG---",a,Math.min(b,a+12))==a;
    if(custom&&head)return;
    if(custom&&start>a){int firstBreak=t.toString().indexOf('\n',a);if(start==firstBreak+1){head=true;boolean heading=sp.getSpans(start,end,PagedLectureHeadingSpan.class).length>0;if(heading){android.graphics.Paint hp=new android.graphics.Paint(p);hp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);hp.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);top=Math.round(baseline+(hp.ascent()+hp.descent())/2f-getResources().getDisplayMetrics().density*0.5f);}else top+=dp(1);}}
    if(head&&!custom)top+=dp(2);if(tail){bottom-=dp(2);if(t instanceof android.text.Spanned){for(BoxMarkerSpan marker:((android.text.Spanned)t).getSpans(start,end,BoxMarkerSpan.class)){if(marker.exitGap>0)bottom-=dp(marker.exitGap);}}}if(bottom<=top)return;
    float l=left+dp(1),r=right-dp(1),rad=Math.min(dp(custom?8:5),Math.min((bottom-top)/2f,(r-l)/2f));
-   pen.setColor(0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
+   pen.setColor(emptyBox?UI_GOLD:0xffd0d7d2);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(Math.max(1f,dp(1)*0.6f));
    android.graphics.Path path=new android.graphics.Path();
    path.moveTo(l,head?top+rad:top);
    if(head){
@@ -9466,7 +9559,7 @@ public class MainActivity extends Activity {
    android.text.Spanned sp=(android.text.Spanned)t;
    int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
    if(start!=a||end>b+2)return;
-   fm.ascent=t.subSequence(a,b).toString().equals("---BERKOTAK---")?0:-dp(4+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
+   fm.ascent=unlabelledSection(t,a,b)?0:-dp(4+exitGap);fm.top=fm.ascent;fm.descent=0;fm.bottom=0;fm.leading=0;
   }
   final int exitGap;
   final String title;final int ink;final boolean quote;
@@ -9989,7 +10082,7 @@ public class MainActivity extends Activity {
 
   for(BoxMarkerSpan span:e.getSpans(0,e.length(),BoxMarkerSpan.class))e.removeSpan(span);
   for(BoxFollowingTextGap span:e.getSpans(0,e.length(),BoxFollowingTextGap.class))e.removeSpan(span);
-  java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
+  java.util.regex.Matcher readingMarks=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---$").matcher(e.toString());
   for(ReadingSectionFrame f:e.getSpans(0,e.length(),ReadingSectionFrame.class))e.removeSpan(f);
   for(ReadingSectionInset f:e.getSpans(0,e.length(),ReadingSectionInset.class))e.removeSpan(f);
   for(EditorSectionFrame f:e.getSpans(0,e.length(),EditorSectionFrame.class))e.removeSpan(f);
@@ -9997,7 +10090,7 @@ public class MainActivity extends Activity {
   while(readingMarks.find()){
    String k=readingMarks.group(1);
    String label=k.equals("MATAN")?"المتن · Matan":k.equals("SYARAHAN")?"الشرح · Syarahan":k.equals("DALIL")?"الدليل · Dalil":k.equals("TERJEMAHAN")?"الترجمة · Terjemahan":k.equals("SYAFII")?"الشَّافِعِيُّ · Syafi‘i":k.equals("HANAFI")?"الْحَنَفِيُّ · Hanafi":k.equals("MALIKI")?"الْمَالِكِيُّ · Maliki":k.equals("HANBALI")?"الْحَنْبَلِيُّ · Hanbali":k.equals("MUQARAN")?"الْفِقْهُ الْمُقَارَنُ · Fiqh Muqaran":k.equals("DOA")?"الدُّعَاءُ · Do'a":k.equals("KHULASAH")?"الخُلَاصَةُ · Khulasah":k.equals("IKTIBAR")?"الدُّرُوسُ وَالْعِبَرُ · Pengajaran & Iktibar":"";
-   e.setSpan(new BoxMarkerSpan(k.equals("BERKOTAK")?"":label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
+   e.setSpan(new BoxMarkerSpan((k.equals("BERKOTAK")||k.equals("KOSONG"))?"":label,0xff176b47,false),readingMarks.start(),readingMarks.end(),33);
    if(k.equals("TAMAT")){
     if(boundedSectionStart>=0){
      // Editor frames must include every editable blank line before the closing marker.
@@ -10835,7 +10928,7 @@ public class MainActivity extends Activity {
  }
  int[] readingSectionAt(EditText target,int cursor){
   String raw=target.getText().toString();
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);
   int start=-1,body=-1;
   while(m.find()){
    if(m.group(1).equals("TAMAT")){
@@ -10931,7 +11024,7 @@ public class MainActivity extends Activity {
   for(NoteBoxes.Kind kind:QUOTE_KINDS)labels.add(kind.label);
   labels.add(NoteBoxes.Kind.HIKMAH.label);
   java.util.Collections.addAll(labels,names);
-  labels.add("Mazhab");labels.add("Berkotak");
+  labels.add("Mazhab");labels.add("Berkotak");labels.add("Kotak Kosong");
   final int[] section=readingSectionAt(target,from);
   if(section!=null||document.at(from)!=null)labels.add("Buang Kotak");
   java.util.function.IntConsumer chooseFormat=i->{
@@ -10942,6 +11035,7 @@ public class MainActivity extends Activity {
    else if(i<base+tags.length)insertReadingTag(tags[i-base]);
    else if(i==base+tags.length)new AlertDialog.Builder(this).setTitle("Mazhab").setItems(new String[]{"Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran"},(dd,j)->insertReadingTag(new String[]{"SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN"}[j])).show();
    else if(i==base+tags.length+1)insertReadingTag("BERKOTAK");
+   else if(i==base+tags.length+2)insertReadingTag("KOSONG");
    else if(section!=null&&document.at(from)==null)removeReadingSection(target,section);
    else {NoteBoxes.Box box=document.at(from);if(box!=null)unwrapBox(target,box);}
   };
@@ -10955,7 +11049,7 @@ public class MainActivity extends Activity {
    TextView tile=text(label,13);tile.setGravity(Gravity.CENTER);tile.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);tile.setTextColor(themeTextInk(remove?0xff59665e:ui(4)));tile.setPadding(dp(6),dp(5),dp(6),dp(5));tile.setMinHeight(dp(42));tile.setBackground(rounded(remove?ui(0):(uiPreset()==1?0xffedf4ef:ui(5)),uiPreset()==1?0xffb6c8bc:ui(3),8));
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(48),1f);lp.setMargins(dp(3),dp(3),dp(3),dp(3));row.addView(tile,lp);
    tile.setOnClickListener(v->{dialog.dismiss();chooseFormat.accept(choice);});
-   if(!remove){count++;if(count%2==1&&(i+1==labels.size()||labels.get(i+1).equals("Buang Kotak"))){View spacer=new View(this);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1f));}}
+   if(!remove&&!label.equals("Kotak Kosong")){count++;if(count%2==1&&(i+1==labels.size()||labels.get(i+1).equals("Buang Kotak"))){View spacer=new View(this);row.addView(spacer,new LinearLayout.LayoutParams(0,1,1f));}}
   }
   dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(pageGlow(ui(0),ui(2),12),dp(3)));
  }
