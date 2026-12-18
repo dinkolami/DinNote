@@ -1,0 +1,23 @@
+package com.dinkolami.dinnote;
+import org.junit.Test;
+import static org.junit.Assert.*;
+public class AiAnswerLinkTest {
+    @Test public void sourcesDoNotShareStorage() {
+        assertFalse(AiAnswerLink.storageKey("n_a").equals(AiAnswerLink.storageKey("n_b")));
+        assertFalse(AiAnswerLink.storageKey("n_a").equals(AiAnswerLink.storageKey("m_a")));
+        assertFalse(AiAnswerLink.postingKey("matan_local_a"));
+        assertFalse(AiAnswerLink.postingKey(null));
+    }
+    @Test public void matchesExactQuoteIncludingArabic() {
+        assertTrue(AiAnswerLink.matches("  نِعْمَتَانِ\n", "نِعْمَتَانِ"));
+        assertFalse(AiAnswerLink.matches("نِعْمَتَانِ", "نعمتان"));
+        assertFalse(AiAnswerLink.matches("Petikan lama", "Petikan baharu"));
+    }
+    @Test public void rejectEmptyOversizedOrOutgoingPrompt() {
+        assertTrue(AiAnswerLink.answerError("  ") != null);
+        assertTrue(AiAnswerLink.answerError(new String(new char[100001]).replace('\0','a')) != null);
+        for (int i=0;i<AiStudyPrompt.LABELS.length;i++)
+            assertTrue(AiAnswerLink.answerError(AiStudyPrompt.build(i,"الصِّحَّةُ","Apakah makna?")) != null);
+        assertEquals(null, AiAnswerLink.answerError("Kesihatan ialah nikmat Allah."));
+    }
+}
