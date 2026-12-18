@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
  private static final int[][] SOFT_GOLD_FLARES={
   {0xffdfc27a,0xb3dfc27a,0x00dfc27a},
   {0xfff4d98d,0xccebd18e,0x00ebd18e},
-  {0xfffff8dd,0xbcefe0b2,0x00efe0b2}
+  {0xffecd49a,0xbce2c78b,0x00e2c78b}
  };
  private int softGoldRule(int defaultColor){return uiPreset()==0?0xffdfcca0:defaultColor;}
  private int[] borderFlareColors(int index,boolean pearlCore){
@@ -4203,6 +4203,18 @@ public class MainActivity extends Activity {
  android.graphics.drawable.Drawable postingPinSurface(String key,boolean opened){
   int fill=opened?listSelection():listField();
   boolean pinned=prefs.getBoolean("pinned_"+key,false);
+  if(uiPreset()==0){
+   // Keep a complete champagne outline beneath the moving gold highlights.
+   // Draw the inset shade inside the stroke, not over it.
+   int stroke=pinned||opened?ui(2):0xffded0a1;
+   GoldGlowDrawable frame=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{fill,fill},10);
+   frame.thinHomeBorder=true;frame.setCornerRadius(dp(10));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.65f)),stroke);
+   android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x08000000,0x00000000,0x08ffffff});
+   shade.setCornerRadius(dp(9));
+   android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{frame,shade});
+   layers.setLayerInset(1,dp(1),dp(1),dp(1),dp(1));
+   return layers;
+  }
   android.graphics.drawable.Drawable surface=homeInsetSurface(fill,fill,pinned?ui(2):opened?(uiPreset()==1?0xffb7d8c2:ui(2)):ui(3),10);
   if(pinned&&surface instanceof android.graphics.drawable.LayerDrawable){
    android.graphics.drawable.Drawable frame=((android.graphics.drawable.LayerDrawable)surface).getDrawable(0);
