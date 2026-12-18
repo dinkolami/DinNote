@@ -36,4 +36,25 @@ public class LectureRecurrenceTest {
         assertEquals(12, dates.size());
         assertEquals("2024-02-29", date(dates.get(1)));
     }
+
+    @Test public void everyFriday2027IncludesBothYearBoundaries() {
+        List<Long> dates = LectureRecurrence.weeklyDates(2027, Calendar.FRIDAY, ZONE);
+        assertEquals(53, dates.size());
+        assertEquals("2027-01-01", date(dates.get(0)));
+        assertEquals("2027-12-31", date(dates.get(52)));
+        Calendar day = Calendar.getInstance(ZONE);
+        for (int i = 0; i < dates.size(); i++) {
+            day.setTimeInMillis(dates.get(i));
+            assertEquals(Calendar.FRIDAY, day.get(Calendar.DAY_OF_WEEK));
+            assertEquals(2027, day.get(Calendar.YEAR));
+            if (i > 0) assertEquals(7L * 24 * 60 * 60 * 1000, (long) dates.get(i) - dates.get(i - 1));
+        }
+    }
+
+    @Test public void everySunday2027Has52Dates() {
+        List<Long> dates = LectureRecurrence.weeklyDates(2027, Calendar.SUNDAY, ZONE);
+        assertEquals(52, dates.size());
+        assertEquals("2027-01-03", date(dates.get(0)));
+        assertEquals("2027-12-26", date(dates.get(51)));
+    }
 }

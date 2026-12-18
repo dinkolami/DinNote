@@ -7,9 +7,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/** Generates one local date for each month that contains the selected occurrence. */
+/** Generates local weekly or monthly lecture dates for a calendar year. */
 final class LectureRecurrence {
     private LectureRecurrence() {}
+
+    static List<Long> weeklyDates(int year, int weekday, TimeZone zone) {
+        if (year < 1900 || year > 2100 || weekday < Calendar.SUNDAY || weekday > Calendar.SATURDAY) {
+            throw new IllegalArgumentException("Invalid recurrence");
+        }
+        List<Long> dates = new ArrayList<>();
+        Calendar day = new GregorianCalendar(zone, Locale.ROOT);
+        day.clear();
+        day.set(year, Calendar.JANUARY, 1, 12, 0, 0);
+        day.add(Calendar.DAY_OF_MONTH, (weekday - day.get(Calendar.DAY_OF_WEEK) + 7) % 7);
+        while (day.get(Calendar.YEAR) == year) {
+            dates.add(day.getTimeInMillis());
+            day.add(Calendar.DAY_OF_MONTH, 7);
+        }
+        return dates;
+    }
 
     static List<Long> monthlyDates(int year, int weekday, int ordinal, TimeZone zone) {
         if (year < 1900 || year > 2100 || weekday < Calendar.SUNDAY || weekday > Calendar.SATURDAY
