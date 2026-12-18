@@ -1192,16 +1192,16 @@ public class MainActivity extends Activity {
   if(last instanceof LinearLayout&&"ai_menu_row".equals(last.getTag())&&((LinearLayout)last).getChildCount()==1)row=(LinearLayout)last;
   else{
    row=new LinearLayout(this);row.setTag("ai_menu_row");row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
-   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(66));rp.topMargin=dp(5);panel.addView(row,rp);
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(42));rp.topMargin=dp(3);panel.addView(row,rp);
   }
   TextView tile=new TextView(this);tile.setText(label);tile.setTextSize(13);tile.setTextColor(themeTextInk(ui(4)));tile.setTypeface(android.graphics.Typeface.create("sans-serif-medium",featured?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL));
-  tile.setGravity(Gravity.CENTER);tile.setIncludeFontPadding(false);tile.setSingleLine(false);tile.setMaxLines(2);tile.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.setPadding(dp(5),dp(4),dp(5),dp(4));
+  tile.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);tile.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);tile.setIncludeFontPadding(false);tile.setSingleLine(false);tile.setMaxLines(2);tile.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.setPadding(dp(7),dp(2),dp(5),dp(2));
   int iconInk=uiPreset()==0?0xff9f802b:uiPreset()==2?0xff913f49:0xff216e4e;
-  AiMenuGlyph icon=new AiMenuGlyph(glyph,iconInk);icon.setBounds(0,0,dp(22),dp(22));tile.setCompoundDrawables(null,icon,null,null);tile.setCompoundDrawablePadding(dp(3));
-  tile.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  AiMenuGlyph icon=new AiMenuGlyph(glyph,iconInk);icon.setBounds(0,0,dp(17),dp(17));tile.setCompoundDrawables(icon,null,null,null);tile.setCompoundDrawablePadding(dp(5));
+  tile.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   tile.setBackground(featured?pageGlow(ui(5),ui(2),10):editorFlatFrame(ui(1),ui(3),10));
   tile.setContentDescription(label);tile.setTooltipText(label);applyTouchFeedback(tile);
-  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);if(row.getChildCount()>0)lp.leftMargin=dp(5);row.addView(tile,lp);tile.setOnClickListener(v->run.run());return tile;
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);if(row.getChildCount()>0)lp.leftMargin=dp(4);row.addView(tile,lp);tile.setOnClickListener(v->run.run());return tile;
  }
  private static class AiMenuGlyph extends android.graphics.drawable.Drawable {
   final int kind;final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
