@@ -1311,6 +1311,7 @@ public class MainActivity extends Activity {
   MurajaahItem(String group,int position,org.json.JSONObject item){this.group=group;this.position=position;this.editIndex=-1;this.styleId=item.optString("styleId");this.body=item.optString("text");this.postingKey="";this.boxId="";this.sourceSnapshot="";}
   MurajaahItem(String key,int position,int editIndex,String body,String boxId,String snapshot){this.group="";this.styleId="";this.position=position;this.editIndex=editIndex;this.body=body;this.postingKey=key;this.boxId=boxId;this.sourceSnapshot=snapshot;}
   boolean fromPosting(){return !postingKey.isEmpty();}
+  String resumeId(){return fromPosting()?MurajaahBookmark.postingId(postingKey,boxId):MurajaahBookmark.myNoteId(group,position,styleId,body);}
  }
  int murajaahStage(org.json.JSONObject item){return Math.max(0,Math.min(2,item.optInt("mastery",0)));}
  String hafazanMasteryKey(String key){return "hafazan_mastery_"+key;}
@@ -1328,17 +1329,55 @@ public class MainActivity extends Activity {
   }
   return items;
  }
+ String murajaahBookmarkKey(String postingKey){return postingKey==null?"murajaah_session_v1_mynote":"murajaah_session_v1_posting_"+postingKey;}
+ MurajaahBookmark readMurajaahBookmark(String postingKey){
+  try{return MurajaahBookmark.decode(prefs.getString(murajaahBookmarkKey(postingKey),""));}
+  catch(ClassCastException invalid){return null;}
+ }
+ MurajaahBookmark newMurajaahBookmark(ArrayList<MurajaahItem> queue){
+  ArrayList<String> ids=new ArrayList<>();for(MurajaahItem item:queue)ids.add(item.resumeId());return MurajaahBookmark.start(ids);
+ }
+ android.content.SharedPreferences.Editor murajaahBookmarkEditor(String postingKey,MurajaahBookmark bookmark){
+  android.content.SharedPreferences.Editor update=prefs.edit();String key=murajaahBookmarkKey(postingKey);
+  return bookmark.complete()?update.remove(key):update.putString(key,bookmark.encode());
+ }
+ java.util.HashMap<String,MurajaahItem> availableMurajaahItems(boolean posting,ArrayList<MurajaahItem> originalBoxes,ArrayList<String> groups){
+  java.util.HashMap<String,MurajaahItem> items=new java.util.HashMap<>();
+  if(posting){for(MurajaahItem item:originalBoxes)items.put(item.resumeId(),item);}
+  else for(String id:groups){org.json.JSONArray arr=collectionItems(id);for(int i=0;i<arr.length();i++){org.json.JSONObject row=arr.optJSONObject(i);if(row==null||row.optString("text").trim().isEmpty())continue;MurajaahItem item=new MurajaahItem(id,i,row);items.put(item.resumeId(),item);}}
+  return items;
+ }
  void showMurajaahSetup(){showMurajaahSetup(null,null);}
  void showMurajaahSetup(String postingKey,Runnable onFinished){
   final boolean posting=postingKey!=null;final String snapshot=posting?prefs.getString(postingKey,""):"";
   final ArrayList<MurajaahItem> originalBoxes=posting?postingMurajaahItems(postingKey,snapshot,NoteBoxes.parse(normalizeStructuralMarkers(snapshot))):new ArrayList<>();
   if(posting&&originalBoxes.isEmpty()){Toast.makeText(this,"Tiada kotak berisi untuk murajaah",Toast.LENGTH_SHORT).show();return;}
   final ArrayList<String> groups=posting?new ArrayList<>():collectionIds();final int[] group={0},mode={0},order={0};final String[] names=new String[groups.size()+1];names[0]="Semua MyNote";for(int i=0;i<groups.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+groups.get(i),"MyNote");
+  final MurajaahBookmark saved=readMurajaahBookmark(postingKey);
+  final java.util.HashMap<String,MurajaahItem> available=saved==null?new java.util.HashMap<>():availableMurajaahItems(posting,originalBoxes,groups);
+  final MurajaahBookmark resumed=saved==null?null:saved.retainPending(available.keySet());
+  final boolean canResume=resumed!=null&&!resumed.complete();
+  final int removed=saved==null?0:saved.ids.size()-resumed.ids.size();
   String[] modes={"Belum / sedang dikuasai",posting?"Semua kotak":"Semua petikan","Telah dikuasai"};
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
   TextView title=text("Murajaah Pintar",18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(0xff176b47));title.setPadding(0,dp(4),0,dp(4));panel.addView(title);
   panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
+  if(canResume){
+   LinearLayout resumePanel=new LinearLayout(this);resumePanel.setOrientation(1);resumePanel.setPadding(dp(7),dp(5),dp(7),dp(6));resumePanel.setBackground(uiField(uiPreset(),8));
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(6);panel.addView(resumePanel,rp);
+   TextView last=text("Sesi terakhir · "+(resumed.next+1)+" / "+resumed.ids.size(),13);last.setTextColor(themeTextInk(ui(4)));last.setTypeface(null,android.graphics.Typeface.BOLD);last.setPadding(0,0,0,dp(4));resumePanel.addView(last);
+   android.widget.ProgressBar meter=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);meter.setMax(resumed.ids.size());meter.setProgress(resumed.next);meter.setProgressTintList(android.content.res.ColorStateList.valueOf(ui(4)));meter.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(ui(3)));resumePanel.addView(meter,new LinearLayout.LayoutParams(-1,dp(6)));
+   if(removed>0){TextView notice=text(removed+" petikan/kotak diubah atau tiada",12);notice.setPadding(0,dp(3),0,0);resumePanel.addView(notice);}
+   TextView resume=lectureDiaryButton("Sambung Murajaah");resume.setBackground(editorFlatFrame(ui(5),ui(2),8));LinearLayout.LayoutParams rb=new LinearLayout.LayoutParams(-1,dp(36));rb.topMargin=dp(5);resumePanel.addView(resume,rb);
+   resume.setOnClickListener(v->{
+    ArrayList<MurajaahItem> session=new ArrayList<>();for(int i=0;i<resumed.ids.size();i++)session.add(i<resumed.next?null:available.get(resumed.ids.get(i)));
+    if(!murajaahBookmarkEditor(postingKey,resumed).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}
+    d.dismiss();showMurajaahSession(session,postingKey,resumed,onFinished);
+   });
+  }else if(saved!=null){
+   TextView notice=text("Sesi terakhir tiada kandungan yang boleh disambung.",12);notice.setPadding(dp(2),dp(3),dp(2),dp(4));panel.addView(notice);
+  }
   TextView groupChip=dalilFilterChip(names[0]);
   if(posting){TextView sourceTitle=text(prefs.getString("title_"+postingKey,"Indeks Hafazan"),14);sourceTitle.setTextColor(themeTextInk(ui(4)));sourceTitle.setPadding(dp(4),dp(3),dp(4),dp(3));panel.addView(sourceTitle);}else panel.addView(groupChip,new LinearLayout.LayoutParams(-1,dp(38)));
   TextView modeChip=dalilFilterChip(modes[0]);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(38));mp.topMargin=dp(5);panel.addView(modeChip,mp);
@@ -1358,20 +1397,28 @@ public class MainActivity extends Activity {
   };
   groupChip.setOnClickListener(v->showDalilFilterDropdown(groupChip,names,group[0],n->{group[0]=n;refresh.run();}));
   modeChip.setOnClickListener(v->showDalilFilterDropdown(modeChip,modes,mode[0],n->{mode[0]=n;refresh.run();}));
-  TextView start=dalilFilterChip("Mula Murajaah");start.setText("Mula Murajaah");start.setGravity(Gravity.CENTER);panel.addView(start,new LinearLayout.LayoutParams(-1,dp(38)));
-  start.setOnClickListener(v->{if(queue.isEmpty()){Toast.makeText(this,posting?"Tiada kotak dalam pilihan ini":"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}ArrayList<MurajaahItem> session=new ArrayList<>(queue);if(order[0]==1)java.util.Collections.shuffle(session);d.dismiss();showMurajaahSession(session,onFinished);});
-  refresh.run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
+  TextView start=lectureDiaryButton(canResume?"Mulakan Sesi Baharu":"Mula Murajaah");panel.addView(start,new LinearLayout.LayoutParams(-1,dp(38)));
+  Runnable startNew=()->{
+   if(queue.isEmpty()){Toast.makeText(this,posting?"Tiada kotak dalam pilihan ini":"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}
+   ArrayList<MurajaahItem> session=new ArrayList<>(queue);if(order[0]==1)java.util.Collections.shuffle(session);
+   MurajaahBookmark bookmark=newMurajaahBookmark(session);
+   if(!murajaahBookmarkEditor(postingKey,bookmark).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}
+   d.dismiss();showMurajaahSession(session,postingKey,bookmark,onFinished);
+  };
+  start.setOnClickListener(v->{if(queue.isEmpty()){Toast.makeText(this,posting?"Tiada kotak dalam pilihan ini":"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}if(canResume){new AlertDialog.Builder(this).setTitle("Mulakan sesi baharu?").setMessage("Sesi yang belum selesai akan diganti. Tahap hafazan yang telah disimpan kekal.").setNegativeButton("Batal",null).setPositiveButton("Mula",(x,y)->startNew.run()).show();}else startNew.run();});
+  refresh.run();ScrollView setupScroll=new ScrollView(this);setupScroll.addView(panel);d.setContentView(setupScroll);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
  }
- boolean saveMurajaahStage(MurajaahItem ref,int stage){
+ boolean saveMurajaahStage(MurajaahItem ref,int stage){return saveMurajaahStage(ref,stage,prefs.edit());}
+ boolean saveMurajaahStage(MurajaahItem ref,int stage,android.content.SharedPreferences.Editor update){
   if(ref.fromPosting()){
    if(!prefs.contains(ref.postingKey)||prefs.getBoolean("deleted_"+ref.postingKey,false)||!ref.sourceSnapshot.equals(prefs.getString(ref.postingKey,"")))return false;
-   try{org.json.JSONObject stages=new org.json.JSONObject(prefs.getString(hafazanMasteryKey(ref.postingKey),"{}"));if(stage==0)stages.remove(ref.boxId);else stages.put(ref.boxId,Math.max(0,Math.min(2,stage)));return prefs.edit().putString(hafazanMasteryKey(ref.postingKey),stages.toString()).commit();}catch(Exception ex){return false;}
+   try{org.json.JSONObject stages=new org.json.JSONObject(prefs.getString(hafazanMasteryKey(ref.postingKey),"{}"));if(stage==0)stages.remove(ref.boxId);else stages.put(ref.boxId,Math.max(0,Math.min(2,stage)));return update.putString(hafazanMasteryKey(ref.postingKey),stages.toString()).commit();}catch(Exception ex){return false;}
   }
   org.json.JSONArray arr=collectionItems(ref.group);org.json.JSONObject target=null;
   if(!ref.styleId.isEmpty()){for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item!=null&&ref.styleId.equals(item.optString("styleId"))){target=item;break;}}}
   else target=arr.optJSONObject(ref.position);
   if(target==null||!ref.body.equals(target.optString("text")))return false;
-  try{target.put("mastery",stage);return prefs.edit().putString("smart_collection_"+ref.group,arr.toString()).commit();}catch(org.json.JSONException ex){return false;}
+  try{target.put("mastery",stage);return update.putString("smart_collection_"+ref.group,arr.toString()).commit();}catch(org.json.JSONException ex){return false;}
  }
  // Keep the themed page background, but conceal all content while testing recall.
  // INVISIBLE retains the layout and scroll position for an exact return to the index.
@@ -1382,6 +1429,12 @@ public class MainActivity extends Activity {
  }
  void showMurajaahSession(ArrayList<MurajaahItem> queue){showMurajaahSession(queue,null);}
  void showMurajaahSession(ArrayList<MurajaahItem> queue,Runnable onFinished){
+  if(queue.isEmpty())return;
+  String postingKey=queue.get(0).fromPosting()?queue.get(0).postingKey:null;MurajaahBookmark bookmark=newMurajaahBookmark(queue);
+  if(!murajaahBookmarkEditor(postingKey,bookmark).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}
+  showMurajaahSession(queue,postingKey,bookmark,onFinished);
+ }
+ void showMurajaahSession(ArrayList<MurajaahItem> queue,String postingKey,MurajaahBookmark initial,Runnable onFinished){
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head,new LinearLayout.LayoutParams(-1,dp(36)));
@@ -1397,19 +1450,19 @@ public class MainActivity extends Activity {
   TextView hint=dalilFilterChip("Petunjuk awal");hint.setText("Petunjuk awal");hint.setGravity(Gravity.CENTER);panel.addView(hint,new LinearLayout.LayoutParams(-1,dp(34)));
   TextView reveal=dalilFilterChip("Tunjukkan petikan");reveal.setGravity(Gravity.CENTER);panel.addView(reveal,new LinearLayout.LayoutParams(-1,dp(38)));
   LinearLayout ratings=new LinearLayout(this);ratings.setGravity(Gravity.CENTER_VERTICAL);panel.addView(ratings,new LinearLayout.LayoutParams(-1,dp(42)));
-  final boolean postingSession=!queue.isEmpty()&&queue.get(0).fromPosting();
-  final int[] pos={0},assessed={0};final boolean[] shown={false};final Runnable[] render={null};
+  final boolean postingSession=postingKey!=null;
+  final MurajaahBookmark[] bookmark={initial};final boolean[] shown={false};final Runnable[] render={null};
   String[] stages={"○ Belum","◉ Sedang","✓ Dikuasai"};
-  for(int i=0;i<3;i++){final int stage=i;TextView rate=dalilFilterChip(stages[i]);rate.setText(stages[i]);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratings.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||pos[0]>=queue.size())return;if(!saveMurajaahStage(queue.get(pos[0]),stage)){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}assessed[0]++;pos[0]++;render[0].run();});}
-  TextView skip=dalilFilterChip("Langkau ›");skip.setText("Langkau ›");skip.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(34));sp.topMargin=dp(5);panel.addView(skip,sp);skip.setOnClickListener(v->{if(pos[0]<queue.size()){pos[0]++;render[0].run();}});
+  for(int i=0;i<3;i++){final int stage=i;TextView rate=dalilFilterChip(stages[i]);rate.setText(stages[i]);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratings.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||bookmark[0].next>=queue.size())return;MurajaahBookmark next=bookmark[0].advance(true);if(!saveMurajaahStage(queue.get(bookmark[0].next),stage,murajaahBookmarkEditor(postingKey,next))){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();});}
+  TextView skip=dalilFilterChip("Langkau ›");skip.setText("Langkau ›");skip.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(34));sp.topMargin=dp(5);panel.addView(skip,sp);skip.setOnClickListener(v->{if(bookmark[0].next<queue.size()){MurajaahBookmark next=bookmark[0].advance(false);if(!murajaahBookmarkEditor(postingKey,next).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();}});
   render[0]=()->{
    shown[0]=false;formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);ratings.setVisibility(View.GONE);hint.setVisibility(View.VISIBLE);scroll.scrollTo(0,0);
-   if(pos[0]>=queue.size()){progress.setText("Sesi selesai");body.setText("Dinilai: "+assessed[0]+" daripada "+queue.size()+(postingSession?" kotak.":" petikan.")+"\nDilangkau: "+(queue.size()-assessed[0]));reveal.setText("Selesai");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.GONE);hint.setVisibility(View.GONE);return;}
-   MurajaahItem item=queue.get(pos[0]);progress.setText((pos[0]+1)+" / "+queue.size()+" · "+(item.fromPosting()?"Kotak "+(item.position+1)+" · "+prefs.getString("title_"+item.postingKey,"Indeks Hafazan"):prefs.getString("smart_collection_name_"+item.group,"MyNote")));
+   if(bookmark[0].next>=queue.size()){progress.setText("Sesi selesai");body.setText("Dinilai: "+bookmark[0].assessed+" daripada "+queue.size()+(postingSession?" kotak.":" petikan.")+"\nDilangkau: "+(queue.size()-bookmark[0].assessed));reveal.setText("Selesai");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.GONE);hint.setVisibility(View.GONE);return;}
+   MurajaahItem item=queue.get(bookmark[0].next);progress.setText((bookmark[0].next+1)+" / "+queue.size()+" · "+(item.fromPosting()?"Kotak "+(item.position+1)+" · "+prefs.getString("title_"+item.postingKey,"Indeks Hafazan"):prefs.getString("smart_collection_name_"+item.group,"MyNote")));
    body.setText(postingSession?"Cuba ingat kandungan kotak sebelum membukanya.":"Cuba ingat petikan sebelum membukanya.");reveal.setText(postingSession?"Tunjukkan kotak":"Tunjukkan petikan");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.VISIBLE);
   };
-  hint.setOnClickListener(v->{if(pos[0]>=queue.size()||shown[0])return;String cue=murajaahHint(queue.get(pos[0]).body);body.setText(cue.isEmpty()?"Petikan terlalu ringkas untuk petunjuk.":mixedReaderDirection(new android.text.SpannableStringBuilder(cue)));hint.setVisibility(View.GONE);});
-  reveal.setOnClickListener(v->{if(pos[0]>=queue.size()){d.dismiss();return;}shown[0]=true;hint.setVisibility(View.GONE);MurajaahItem item=queue.get(pos[0]);formatted.removeAllViews();String previousSource=collectionSource;
+  hint.setOnClickListener(v->{if(bookmark[0].next>=queue.size()||shown[0])return;String cue=murajaahHint(queue.get(bookmark[0].next).body);body.setText(cue.isEmpty()?"Petikan terlalu ringkas untuk petunjuk.":mixedReaderDirection(new android.text.SpannableStringBuilder(cue)));hint.setVisibility(View.GONE);});
+  reveal.setOnClickListener(v->{if(bookmark[0].next>=queue.size()){d.dismiss();return;}shown[0]=true;hint.setVisibility(View.GONE);MurajaahItem item=queue.get(bookmark[0].next);formatted.removeAllViews();String previousSource=collectionSource;
    try{collectionSource=null;String styleKey=item.fromPosting()?item.postingKey:"mynote_local_"+item.group+"_"+(item.styleId.isEmpty()?String.valueOf(item.position):item.styleId);renderBoxReading(formatted,item.body,16,styleKey);makeMurajaahReadOnly(formatted);if(formatted.getChildCount()==0)throw new IllegalStateException("Empty rendering");body.setVisibility(View.GONE);formatted.setVisibility(View.VISIBLE);}
    catch(RuntimeException failure){android.util.Log.w("DinNote","Murajaah formatted preview failed",failure);formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);body.setText(mixedReaderDirection(readerLabelText(cleanSelectableReadingText(item.body),true)));}
    finally{collectionSource=previousSource;}scroll.scrollTo(0,0);reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
