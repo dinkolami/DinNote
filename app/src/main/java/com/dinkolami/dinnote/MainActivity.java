@@ -2221,13 +2221,36 @@ public class MainActivity extends Activity {
   LinearLayout ratings=new LinearLayout(this);ratings.setOrientation(1);ratings.setGravity(Gravity.CENTER_VERTICAL);panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
   final boolean postingSession=postingKey!=null;
   final MurajaahBookmark[] bookmark={initial};final boolean[] shown={false};final Runnable[] render={null};
+  final android.speech.tts.TextToSpeech[] audio={null};final boolean[] ready={false};final int[] generation={0},language={0},repeatCount={1},speedIndex={1};final float[] speeds={0.75f,1f,1.25f,1.5f};final int[] repeats={1,3,5,10,0};
+  LinearLayout audioRow=new LinearLayout(this);panel.addView(audioRow,panel.indexOfChild(ratings),new LinearLayout.LayoutParams(-1,dp(38)));
+  TextView play=dalilFilterChip("▶ Audio"),lang=dalilFilterChip("Arab"),repeat=dalilFilterChip("1×"),speed=dalilFilterChip("1.0×");
+  for(TextView control:new TextView[]{play,lang,repeat,speed}){control.setGravity(Gravity.CENTER);control.setTextSize(12);audioRow.addView(control,new LinearLayout.LayoutParams(0,-1,1));}
+  Runnable stopAudio=()->{generation[0]++;if(audio[0]!=null)audio[0].stop();play.setText("▶ Audio");};
+  lang.setOnClickListener(v->{stopAudio.run();language[0]=(language[0]+1)%3;lang.setText(new String[]{"Arab","Melayu","Kedua-dua"}[language[0]]);});
+  repeat.setOnClickListener(v->{stopAudio.run();repeatCount[0]=(repeatCount[0]+1)%repeats.length;repeat.setText(repeats[repeatCount[0]]==0?"∞":repeats[repeatCount[0]]+"×");});
+  speed.setOnClickListener(v->{stopAudio.run();speedIndex[0]=(speedIndex[0]+1)%speeds.length;speed.setText(speeds[speedIndex[0]]+"×");});
+  play.setOnClickListener(v->{
+   if(bookmark[0].next>=queue.size())return;
+   if(play.getText().toString().startsWith("■")){stopAudio.run();return;}
+   if(audio[0]==null){audio[0]=new android.speech.tts.TextToSpeech(this,status->{ready[0]=status==android.speech.tts.TextToSpeech.SUCCESS;if(d.isShowing())Toast.makeText(this,ready[0]?"Audio tersedia. Tekan Audio sekali lagi.":"Enjin suara tidak tersedia",Toast.LENGTH_SHORT).show();});return;}
+   if(!ready[0])return;
+   String raw=murajaahCueText(cleanSelectableReadingText(queue.get(bookmark[0].next).body));ArrayList<String> phrases=new ArrayList<>();ArrayList<java.util.Locale> locales=new ArrayList<>();
+   for(String line:raw.split("\\n+")){String value=line.trim();if(value.isEmpty())continue;boolean ar=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(value,0,value.length());if(language[0]==0&&!ar||language[0]==1&&ar)continue;java.util.Locale locale=ar?new java.util.Locale("ar"):new java.util.Locale("ms","MY");int limit=android.speech.tts.TextToSpeech.getMaxSpeechInputLength();for(int start=0;start<value.length();){int end=Math.min(value.length(),start+limit-1);if(end<value.length()){int space=value.lastIndexOf(' ',end);if(space>start)end=space;else if(Character.isHighSurrogate(value.charAt(end-1)))end--;}phrases.add(value.substring(start,end));locales.add(locale);start=end;}}
+   if(phrases.isEmpty()){Toast.makeText(this,"Tiada teks untuk bahasa pilihan",Toast.LENGTH_SHORT).show();return;}
+   final int token=++generation[0];final int[] pos={0},cycles={0};final Runnable[] nextAudio={null};play.setText("■ Henti");
+   nextAudio[0]=()->{if(token!=generation[0]||!d.isShowing())return;if(pos[0]>=phrases.size()){pos[0]=0;cycles[0]++;if(repeats[repeatCount[0]]!=0&&cycles[0]>=repeats[repeatCount[0]]){stopAudio.run();return;}}
+    int i=pos[0]++;java.util.Locale locale=locales.get(i);android.speech.tts.Voice voice=null;java.util.Set<android.speech.tts.Voice> voices=audio[0].getVoices();if(voices!=null)for(android.speech.tts.Voice candidate:voices)if(!candidate.isNetworkConnectionRequired()&&candidate.getLocale().getLanguage().equals(locale.getLanguage())&&!candidate.getFeatures().contains("notInstalled")){voice=candidate;break;}
+    if(voice==null||audio[0].setVoice(voice)!=android.speech.tts.TextToSpeech.SUCCESS){stopAudio.run();Toast.makeText(this,"Pasang suara offline "+locale.getLanguage()+" dalam tetapan Android",Toast.LENGTH_LONG).show();return;}
+    audio[0].setSpeechRate(speeds[speedIndex[0]]);if(audio[0].speak(phrases.get(i),android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"murajaah-"+token+"-"+cycles[0]+"-"+i)!=android.speech.tts.TextToSpeech.SUCCESS)stopAudio.run();};
+   audio[0].setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){public void onStart(String id){}public void onDone(String id){runOnUiThread(()->{if(id.startsWith("murajaah-"+token+"-"))nextAudio[0].run();});}public void onError(String id){runOnUiThread(()->{if(token==generation[0])stopAudio.run();});}});nextAudio[0].run();
+  });
   String[] labels={"Belum · Hari ini","Sukar · Esok","Hampir lancar · 3 hari","Lancar · 7 hari","Sangat lancar · 30 hari"};
   int[] days={0,1,3,7,30},mastery={0,1,1,2,2};
   LinearLayout ratingRow=null;
   for(int i=0;i<labels.length;i++){final int stage=mastery[i],delay=days[i];if(i%2==0){ratingRow=new LinearLayout(this);ratings.addView(ratingRow,new LinearLayout.LayoutParams(-1,dp(42)));}TextView rate=dalilFilterChip(labels[i]);rate.setText(labels[i]);rate.setTextSize(12);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratingRow.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||bookmark[0].next>=queue.size())return;MurajaahItem item=queue.get(bookmark[0].next);MurajaahBookmark next=bookmark[0].advance(true);android.content.SharedPreferences.Editor update=murajaahBookmarkEditor(postingKey,next).putLong(murajaahDueKey(item),murajaahNextDue(delay));if(!saveMurajaahStage(item,stage,update)){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();});}
   TextView skip=dalilFilterChip("Langkau ›");skip.setText("Langkau ›");skip.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(34));sp.topMargin=dp(5);panel.addView(skip,sp);skip.setOnClickListener(v->{if(bookmark[0].next<queue.size()){MurajaahBookmark next=bookmark[0].advance(false);if(!murajaahBookmarkEditor(postingKey,next).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();}});
   render[0]=()->{
-   shown[0]=false;formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);ratings.setVisibility(View.GONE);hint.setVisibility(View.VISIBLE);scroll.scrollTo(0,0);
+   stopAudio.run();audioRow.setVisibility(bookmark[0].next>=queue.size()?View.GONE:View.VISIBLE);shown[0]=false;formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);ratings.setVisibility(View.GONE);hint.setVisibility(View.VISIBLE);scroll.scrollTo(0,0);
    if(bookmark[0].next>=queue.size()){progress.setText("Sesi selesai");body.setText("Dinilai: "+bookmark[0].assessed+" daripada "+queue.size()+(postingSession?" kotak.":" petikan.")+"\nDilangkau: "+(queue.size()-bookmark[0].assessed));reveal.setText("Selesai");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.GONE);hint.setVisibility(View.GONE);return;}
    MurajaahItem item=queue.get(bookmark[0].next);progress.setText((bookmark[0].next+1)+" / "+queue.size()+" · "+(item.fromPosting()?"Kotak "+(item.position+1)+" · "+prefs.getString("title_"+item.postingKey,"Indeks Hafazan"):prefs.getString("smart_collection_name_"+item.group,"MyNote")));
    body.setText(postingSession?"Cuba ingat kandungan kotak sebelum membukanya.":"Cuba ingat petikan sebelum membukanya.");reveal.setText(postingSession?"Tunjukkan kotak":"Tunjukkan petikan");reveal.setVisibility(View.VISIBLE);skip.setVisibility(View.VISIBLE);
@@ -2239,7 +2262,7 @@ public class MainActivity extends Activity {
    finally{collectionSource=previousSource;}scroll.scrollTo(0,0);reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
   render[0].run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}
   Runnable restoreHost=concealMurajaahHost();
-  d.setOnDismissListener(ignored->{restoreHost.run();if(onFinished!=null)onFinished.run();});
+  d.setOnDismissListener(ignored->{stopAudio.run();if(audio[0]!=null){audio[0].shutdown();audio[0]=null;}restoreHost.run();if(onFinished!=null)onFinished.run();});
   try{d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);}
   catch(RuntimeException failure){restoreHost.run();throw failure;}
  }
