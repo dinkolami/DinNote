@@ -4830,9 +4830,9 @@ public class MainActivity extends Activity {
   boolean pinned=prefs.getBoolean("pinned_"+k,false);
   String pinAction=pinned?"Nyahsemat":"Semat (Pin)";
   new TransferPopup().setTitle(label.isEmpty()?"Tanpa tajuk":label)
-   .setItems(maktabah?new String[]{pinAction,"Status kitab","Pindah ke Board","Padam / Alih ke Tong Sampah"}:new String[]{pinAction,"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Padam / Alih ke Tong Sampah"},(d,i)->{
+   .setItems(maktabah?new String[]{pinAction,"Status kitab","Pindah ke Nota","Pindah ke Board","Padam / Alih ke Tong Sampah"}:new String[]{pinAction,"Status nota","Rekod penyampaian ("+deliveryRecords(k).length()+")","Pindah ke Maktabah","Pindah ke Board","Padam / Alih ke Tong Sampah"},(d,i)->{
     if(i==0){prefs.edit().putBoolean("pinned_"+k,!pinned).putLong("pinned_at_"+k,!pinned?System.currentTimeMillis():0L).apply();postingPage=0;listPage(pageFilter,true);}
-    else if(i==1)chooseNoteStatus(k,pageFilter);else if(maktabah&&i==2)moveBookBoard(k,()->listPage(pageFilter,true));else if(!maktabah&&i==2)showDelivery(k,pageFilter);else confirmDelete(k);
+    else if(i==1)chooseNoteStatus(k,pageFilter);else if(!maktabah&&i==2)showDelivery(k,pageFilter);else if(i==(maktabah?2:3))transferPosting(k,true);else if(i==(maktabah?3:4))moveBookBoard(k,()->listPage(pageFilter,true));else confirmDelete(k);
    }).setNegativeButton("Batal",null).show();
   return true;
  });
@@ -8259,17 +8259,18 @@ public class MainActivity extends Activity {
   View decor=window.getDecorView();decor.post(()->{if(popup.isShowing()&&decor.getHeight()>limit&&limit>0)window.setLayout(width,limit);});
  }
  void moveBookBoard(String key,Runnable refresh){
-  if(key==null||!key.startsWith("m_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
+  if(key==null||!(key.startsWith("m_")||key.startsWith("n_"))||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))return;
+  boolean books=key.startsWith("m_");
   String previous=prefs.getString("cat_"+key,"Tanpa kategori");
-  ArrayList<String> boards=transferBoards(true,false);
+  ArrayList<String> boards=transferBoards(books,false);
   new TransferPopup(true).setTitle("Pindah ke Board").setItems(boards.toArray(new String[0]),(d,i)->{
    String destination=boards.get(i);
-   if(previous.equals(destination)){Toast.makeText(this,"Kitab sudah berada di Board ini",Toast.LENGTH_SHORT).show();return;}
+   if(previous.equals(destination)){Toast.makeText(this,"Posting sudah berada di Board ini",Toast.LENGTH_SHORT).show();return;}
    new TransferPopup().setTitle("Sahkan pindah").setMessage(prefs.getString("title_"+key,"Tanpa tajuk")+"\n"+previous+"  →  "+destination)
     .setNegativeButton("Batal",null).setPositiveButton("Pindah",(confirm,w)->{
-     if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!previous.equals(prefs.getString("cat_"+key,"Tanpa kategori"))||!transferBoards(true,false).contains(destination)){Toast.makeText(this,"Kitab atau Board berubah. Cuba semula.",Toast.LENGTH_LONG).show();return;}
+     if(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)||!previous.equals(prefs.getString("cat_"+key,"Tanpa kategori"))||!transferBoards(books,false).contains(destination)){Toast.makeText(this,"Posting atau Board berubah. Cuba semula.",Toast.LENGTH_LONG).show();return;}
      if(!prefs.edit().putString("cat_"+key,destination).commit()){Toast.makeText(this,"Pindahan gagal",Toast.LENGTH_LONG).show();return;}
-     Toast.makeText(this,"Kitab dipindahkan ke "+destination,Toast.LENGTH_SHORT).show();refresh.run();
+     Toast.makeText(this,"Posting dipindahkan ke "+destination,Toast.LENGTH_SHORT).show();refresh.run();
     }).show();
   }).setNegativeButton("Batal",null).show();
  }
