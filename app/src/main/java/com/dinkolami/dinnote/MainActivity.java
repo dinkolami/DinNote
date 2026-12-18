@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
  int green=UI_EMERALD, gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
  public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
-  try{installMindmapDemoOnce();home();autoBackupReady=true;scheduleAutomaticBackupCheck(15000L);}
+  try{installMindmapDemoOnce();home();autoBackupReady=true;scheduleAutomaticBackupCheck(15000L);offerSmartDraftRecovery();}
   catch(Exception problem){
    android.util.Log.e("DinNote","Home startup failure; entering data-safe recovery",problem);
    showDataSafeRecovery(problem);
@@ -279,6 +279,39 @@ public class MainActivity extends Activity {
   return view;
  }
 
+ // Shared outline artwork for Home and MyNote, using active theme ink.
+ android.graphics.Bitmap compactOutlineIcon(String kind,int size){
+  int px=dp(size);android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(px,px,android.graphics.Bitmap.Config.ARGB_8888);
+  android.graphics.Canvas c=new android.graphics.Canvas(bitmap);c.scale(px/24f,px/24f);
+  android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);p.setColor(themeTextInk(ui(4)));p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.55f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+  if("calendar".equals(kind)){
+   c.drawRoundRect(3,5,21,21,2,2,p);c.drawLine(7,2.5f,7,7,p);c.drawLine(17,2.5f,17,7,p);c.drawLine(3,10,21,10,p);
+   for(int row=0;row<2;row++)for(int col=0;col<3;col++)c.drawPoint(7+col*5,14+row*4,p);
+  }else if("board".equals(kind)){
+   for(int row=0;row<2;row++)for(int col=0;col<2;col++){float x=3+col*10,y=3+row*10;c.drawRoundRect(x,y,x+8,y+8,1.4f,1.4f,p);}
+  }else if("settings".equals(kind)){
+   android.graphics.Path gear=new android.graphics.Path();
+   for(int tooth=0;tooth<8;tooth++)for(int step=0;step<4;step++){
+    double angle=(tooth*45-22.5+step*11.25)*Math.PI/180.0;float radius=(step==1||step==2)?10:8;
+    float x=12+radius*(float)Math.cos(angle),y=12+radius*(float)Math.sin(angle);if(tooth==0&&step==0)gear.moveTo(x,y);else gear.lineTo(x,y);
+   }gear.close();c.drawPath(gear,p);c.drawCircle(12,12,3.2f,p);
+  }else if("review".equals(kind)){
+   c.drawArc(3,3,21,21,-45,285,false,p);c.drawLine(3,4,3,10,p);c.drawLine(3,10,9,10,p);c.drawLine(12,7,12,12,p);c.drawLine(12,12,15.5f,14,p);
+  }else if("book-plus".equals(kind)){
+   c.drawRoundRect(3,3,18,21,2,2,p);c.drawLine(7,3,7,21,p);c.drawLine(12,8,15,8,p);c.drawLine(12,12,15,12,p);
+   p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(ui(5));c.drawCircle(18,17,5,p);p.setColor(themeTextInk(ui(4)));p.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(18,17,5,p);c.drawLine(15.5f,17,20.5f,17,p);c.drawLine(18,14.5f,18,19.5f,p);
+  }return bitmap;
+ }
+ void styleHomeHeaderActions(LinearLayout header){
+  if(header.getChildCount()!=5||!(header.getChildAt(0) instanceof ImageView)||!(header.getChildAt(3) instanceof ImageView)||!(header.getChildAt(4) instanceof ImageView))return;
+  ImageView calendar=(ImageView)header.getChildAt(0),board=(ImageView)header.getChildAt(3),settings=(ImageView)header.getChildAt(4);
+  header.removeView(calendar);header.addView(calendar,2);
+  ImageView[] icons={calendar,board,settings};String[] kinds={"calendar","board","settings"};
+  for(int i=0;i<icons.length;i++){ImageView icon=icons[i];icon.setImageBitmap(compactOutlineIcon(kinds[i],24));icon.setBackgroundColor(Color.TRANSPARENT);icon.setElevation(0);icon.setPadding(dp(3),dp(3),dp(3),dp(3));}
+ }
+ void myNoteOutlineAction(LinearLayout bar,String kind,String label,Runnable callback){
+  ImageView icon=new ImageView(this);icon.setImageBitmap(compactOutlineIcon(kind,28));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setPadding(dp(4),dp(4),dp(4),dp(4));icon.setBackgroundColor(Color.TRANSPARENT);icon.setContentDescription(label);icon.setFocusable(true);icon.setOnClickListener(v->callback.run());bar.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(36)));
+ }
  String collectionSource=null;
  final java.util.HashMap<String,String> myNoteEditGroups=new java.util.HashMap<>();
  final java.util.HashMap<String,Integer> myNoteEditPositions=new java.util.HashMap<>();
@@ -1099,8 +1132,8 @@ public class MainActivity extends Activity {
  void editMyNoteExcerpt(String id,int pos){String key=myNoteEditKey(id,pos);if(myNoteLocalText(key)==null)return;editContentSafely(key,-1);}
  org.json.JSONArray collectionItems(String id){try{return new org.json.JSONArray(prefs.getString("smart_collection_"+id,"[]"));}catch(Exception e){return new org.json.JSONArray();}}
  java.util.ArrayList<String> collectionIds(){java.util.ArrayList<String> ids=new java.util.ArrayList<>();for(String k:prefs.getAll().keySet())if(k.startsWith("smart_collection_name_"))ids.add(k.substring("smart_collection_name_".length()));java.util.Collections.sort(ids,(a,b)->{int pinned=Boolean.compare(prefs.getBoolean("smart_collection_pin_"+b,false),prefs.getBoolean("smart_collection_pin_"+a,false));if(pinned!=0)return pinned;int date=Long.compare(prefs.getLong("smart_collection_created_"+b,0L),prefs.getLong("smart_collection_created_"+a,0L));if(date!=0)return date;int name=prefs.getString("smart_collection_name_"+a,"").compareToIgnoreCase(prefs.getString("smart_collection_name_"+b,""));return name!=0?name:a.compareTo(b);});return ids;}
- void collectionSave(String id,org.json.JSONArray items){prefs.edit().putString("smart_collection_"+id,items.toString()).apply();}
- void collectionNew(java.util.function.Consumer<String> done){EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama MyNote");AlertDialog d=new AlertDialog.Builder(this).setTitle("MyNote baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Cipta",null).create();d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{String n=name.getText().toString().trim();if(n.isEmpty()){name.setError("Masukkan nama");return;}String id=java.util.UUID.randomUUID().toString();prefs.edit().putString("smart_collection_name_"+id,n).putString("smart_collection_"+id,"[]").putLong("smart_collection_created_"+id,System.currentTimeMillis()).apply();d.dismiss();done.accept(id);}));d.show();}
+ void collectionSave(String id,org.json.JSONArray items){String value=items.toString();if(!value.equals(prefs.getString("smart_collection_"+id,"[]")))prefs.edit().putString("smart_collection_"+id,value).putLong("smart_collection_updated_"+id,System.currentTimeMillis()).apply();}
+ void collectionNew(java.util.function.Consumer<String> done){EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nama MyNote");AlertDialog d=new AlertDialog.Builder(this).setTitle("MyNote baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Cipta",null).create();d.setOnShowListener(v->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{String n=name.getText().toString().trim();if(n.isEmpty()){name.setError("Masukkan nama");return;}String id=java.util.UUID.randomUUID().toString();prefs.edit().putString("smart_collection_name_"+id,n).putString("smart_collection_"+id,"[]").putLong("smart_collection_created_"+id,System.currentTimeMillis()).putLong("smart_collection_updated_"+id,System.currentTimeMillis()).apply();d.dismiss();done.accept(id);}));d.show();}
  void collectionAdd(String source,String value){collectionAddFormatted(source,value,false);}
  void collectionAddFormatted(String source,String value,boolean formatted){if(value.trim().isEmpty())return;java.util.ArrayList<String> ids=collectionIds();String[] names=new String[ids.size()+1];names[0]="＋ MyNote baharu";for(int i=0;i<ids.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+ids.get(i),"");java.util.function.Consumer<String> save=id->{org.json.JSONArray items=collectionItems(id);org.json.JSONObject item=new org.json.JSONObject();try{item.put("source",source==null?"":source);item.put("text",value);item.put("formatted",formatted);item.put("styleId",java.util.UUID.randomUUID().toString());item.put("title",source==null?"":prefs.getString("title_"+source,""));int position=items.length();items.put(item);collectionSave(id,items);if(formatted&&source!=null){String local=myNoteEditKey(id,position);java.util.regex.Matcher tables=SIMPLE_TABLE.matcher(value);android.content.SharedPreferences.Editor styles=prefs.edit();while(tables.find()){String raw=tables.group(),from=simpleTableRatioKey(source,raw),to=simpleTableRatioKey(local,raw);if(prefs.contains(from))styles.putInt(to,prefs.getInt(from,25));for(String suffix:new String[]{"_w0","_w1"})if(prefs.contains(from+suffix))styles.putInt(to+suffix,prefs.getInt(from+suffix,20));for(int col=0;col<3;col++)if(prefs.contains(from+"_bg"+col))styles.putInt(to+"_bg"+col,prefs.getInt(from+"_bg"+col,0));}styles.apply();}Toast.makeText(this,"Disalin ke MyNote",Toast.LENGTH_SHORT).show();}catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}};new AlertDialog.Builder(this).setTitle("Masukkan ke MyNote").setItems(names,(d,i)->{if(i==0)collectionNew(save);else save.accept(ids.get(i-1));}).show();}
  TextView collectionTouchText;
@@ -2005,11 +2038,11 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Teks dipilih").setItems(new String[]{"Salin","Masukkan ke MyNote","Syarah AI"},(d,choice)->{if(choice==0){android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));}else if(choice==1)collectionAdd(source,value);else showAiSyarah(value,source);}).setNegativeButton("Batal",null).show();
  }
  void collectionAttach(View v,String source){if(v instanceof TextView&&!(v instanceof EditText)&&((TextView)v).isTextSelectable())collectionSelection((TextView)v,source);if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)collectionAttach(g.getChildAt(i),source);}}
- void collectionTopicMenu(String id){boolean pinned=prefs.getBoolean("smart_collection_pin_"+id,false);new AlertDialog.Builder(this).setItems(new String[]{pinned?"Nyahsemat topik":"Semat topik","Edit nama topik","Padam topik"},(d,w)->{if(w==0){prefs.edit().putBoolean("smart_collection_pin_"+id,!pinned).apply();showCollections();}else if(w==1){renameCollection(id,()->showCollections());}else{new AlertDialog.Builder(this).setMessage("Padam topik dan semua kutipan daripada MyNote sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{prefs.edit().remove("smart_collection_name_"+id).remove("smart_collection_"+id).remove("smart_collection_pin_"+id).apply();showCollections();}).show();}}).show();}
+ void collectionTopicMenu(String id){boolean pinned=prefs.getBoolean("smart_collection_pin_"+id,false);new AlertDialog.Builder(this).setItems(new String[]{pinned?"Nyahsemat topik":"Semat topik","Edit nama topik","Padam topik"},(d,w)->{if(w==0){prefs.edit().putBoolean("smart_collection_pin_"+id,!pinned).apply();showCollections();}else if(w==1){renameCollection(id,()->showCollections());}else{new AlertDialog.Builder(this).setMessage("Padam topik dan semua kutipan daripada MyNote sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{prefs.edit().remove("smart_collection_name_"+id).remove("smart_collection_"+id).remove("smart_collection_pin_"+id).remove("smart_collection_updated_"+id).remove("smart_collection_created_"+id).apply();showCollections();}).show();}}).show();}
  void renameCollection(String id,Runnable done){
   EditText name=new EditText(this);name.setSingleLine(true);name.setText(prefs.getString("smart_collection_name_"+id,""));name.setSelectAllOnFocus(true);
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit nama MyNote").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",null).create();
-  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{String value=name.getText().toString().trim();if(value.isEmpty()){name.setError("Masukkan nama");return;}prefs.edit().putString("smart_collection_name_"+id,value).apply();dialog.dismiss();done.run();}));dialog.show();
+  dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{String value=name.getText().toString().trim();if(value.isEmpty()){name.setError("Masukkan nama");return;}prefs.edit().putString("smart_collection_name_"+id,value).putLong("smart_collection_updated_"+id,System.currentTimeMillis()).apply();dialog.dismiss();done.run();}));dialog.show();
  }
  void myNoteFlatIcon(View view,int size){
   view.setBackgroundColor(Color.TRANSPARENT);view.setElevation(0);view.setStateListAnimator(null);view.setPadding(0,0,0,0);
@@ -2017,17 +2050,20 @@ public class MainActivity extends Activity {
  }
  void showCollections(){
   stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("MyNote");root.setTag("smart_collection_index");
-  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);TextView title=text("MyNote",20);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  View review=action("◷",bar,()->showMurajaahSetup());review.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));myNoteFlatIcon(review,22);review.setContentDescription("Murajaah Pintar");
-  View addMyNote=action("＋",bar,()->collectionNew(id->showCollection(id)));addMyNote.setLayoutParams(new LinearLayout.LayoutParams(dp(36),dp(36)));myNoteFlatIcon(addMyNote,22);addMyNote.setContentDescription("MyNote baharu");
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),0,dp(8),0);root.addView(bar);TextView title=text("MyNote",20);title.setPadding(dp(4),0,0,0);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(ui(4)));bar.addView(title,new LinearLayout.LayoutParams(0,dp(36),1));title.setGravity(Gravity.CENTER_VERTICAL);
+  myNoteOutlineAction(bar,"review","Murajaah Pintar",()->showMurajaahSetup());
+  myNoteOutlineAction(bar,"book-plus","MyNote baharu",()->collectionNew(id->showCollection(id)));
+  View rule=new View(this){final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas canvas){drawTitleDiamonds(canvas,ink,dp(10),getWidth()-dp(10),getHeight()/2f);}};root.addView(rule,new LinearLayout.LayoutParams(-1,dp(14)));
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(6),dp(4),dp(6),dp(8));scroll.addView(list);
   int columns=getResources().getConfiguration().screenWidthDp>=600?2:1;LinearLayout line=null;int index=0;
   for(String id:collectionIds()){
    if(index%columns==0){line=new LinearLayout(this);list.addView(line,new LinearLayout.LayoutParams(-1,-2));}
-   LinearLayout entry=new LinearLayout(this);entry.setGravity(Gravity.CENTER_VERTICAL);entry.setPadding(dp(12),dp(3),dp(4),dp(3));entry.setBackground(rounded(ui(0),ui(2),10));applyOuterFlare(entry,10);
-   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,-2,1);ep.setMargins(dp(3),dp(3),dp(3),dp(3));line.addView(entry,ep);
-   TextView count=text(String.format(java.util.Locale.US,"%02d",collectionItems(id).length()),20);count.setTypeface(count.getTypeface(),android.graphics.Typeface.BOLD);count.setTextColor(themeTextInk(uiPreset()==1?(index%2==0?0xff47745d:0xff92743b):ui(4)));count.setPadding(0,0,dp(12),0);count.setContentDescription(collectionItems(id).length()+" kandungan");entry.addView(count,new LinearLayout.LayoutParams(-2,-2));LinearLayout labels=new LinearLayout(this);labels.setOrientation(1);entry.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-   TextView name=text((prefs.getBoolean("smart_collection_pin_"+id,false)?"📌  ":"")+prefs.getString("smart_collection_name_"+id,""),16);name.setTextColor(themeTextInk(ui(4)));labels.addView(name);
+   LinearLayout entry=new LinearLayout(this);entry.setGravity(Gravity.CENTER_VERTICAL);entry.setPadding(dp(12),dp(3),dp(4),dp(3));entry.setBackground(rounded(ui(5),ui(2),10));applyOuterFlare(entry,10);
+   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,dp(42),1);ep.setMargins(dp(3),dp(3),dp(3),dp(3));line.addView(entry,ep);
+   TextView count=text(String.format(java.util.Locale.US,"%02d",collectionItems(id).length()),20);count.setTypeface(count.getTypeface(),android.graphics.Typeface.BOLD);count.setTextColor(themeTextInk(ui(4)));count.setPadding(0,0,dp(10),0);count.setIncludeFontPadding(false);count.setContentDescription(collectionItems(id).length()+" kandungan");entry.addView(count,new LinearLayout.LayoutParams(-2,-2));LinearLayout labels=new LinearLayout(this);labels.setOrientation(1);labels.setGravity(Gravity.CENTER_VERTICAL);entry.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+   TextView name=text((prefs.getBoolean("smart_collection_pin_"+id,false)?"📌  ":"")+prefs.getString("smart_collection_name_"+id,""),14);name.setTextColor(themeTextInk(ui(4)));name.setIncludeFontPadding(false);name.setPadding(0,0,0,0);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(name,new LinearLayout.LayoutParams(-1,-2));
+   long stamp=prefs.getLong("smart_collection_updated_"+id,0L),created=prefs.getLong("smart_collection_created_"+id,0L);
+   TextView updated=text(stamp>0?"Kemaskini "+new java.text.SimpleDateFormat("dd/MM/yyyy",new java.util.Locale("ms","MY")).format(new java.util.Date(stamp)):created>0?"Dicipta "+new java.text.SimpleDateFormat("dd/MM/yyyy",new java.util.Locale("ms","MY")).format(new java.util.Date(created)):"Kemaskini —",10);updated.setTextColor(themeTextInk(ui(4)));updated.setAlpha(.8f);updated.setIncludeFontPadding(false);updated.setPadding(0,0,0,0);updated.setSingleLine(true);updated.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(updated,new LinearLayout.LayoutParams(-1,-2));
    
    entry.setOnClickListener(v->showCollection(id));labels.setOnClickListener(v->showCollection(id));
    View more=action("⋮",entry,()->collectionTopicMenu(id));more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(36)));myNoteFlatIcon(more,20);more.setContentDescription("Edit nama MyNote");index++;
@@ -2338,7 +2374,7 @@ public class MainActivity extends Activity {
   },attempt==0?250:120);
  }
  void showCollection(String id){showCollection(id,-1);}
- void showCollection(String id,int focusPosition){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("MyNote");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);bar.setGravity(Gravity.CENTER_VERTICAL);View backMyNote=action("‹",bar,()->showCollections());myNoteFlatIcon(backMyNote,22);LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(44),dp(44));backParams.leftMargin=dp(5);backParams.rightMargin=dp(3);backMyNote.setLayoutParams(backParams);backMyNote.setContentDescription("Kembali ke MyNote");TextView title=text(prefs.getString("smart_collection_name_"+id,"MyNote"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));View rename=action("⋮",bar,()->renameCollection(id,()->showCollection(id)));myNoteFlatIcon(rename,20);LinearLayout.LayoutParams renameParams=new LinearLayout.LayoutParams(dp(36),dp(36));renameParams.rightMargin=dp(10);rename.setLayoutParams(renameParams);rename.setContentDescription("Edit nama MyNote");ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);int itemCount=collectionItems(id).length();for(int j=0;j<itemCount;j++)myNoteEditKey(id,j);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout quoteCard=new LinearLayout(this);quoteCard.setOrientation(1);quoteCard.setPadding(dp(5),dp(3),dp(5),dp(6));boolean green=i%2==0;quoteCard.setBackground(rounded(ui(0),ui(2),10));applyOuterFlare(quoteCard,10);LinearLayout.LayoutParams quoteParams=new LinearLayout.LayoutParams(-1,-2);quoteParams.bottomMargin=dp(8);list.addView(quoteCard,quoteParams);if(pos==focusPosition){quoteCard.setBackground(rounded(uiPreset()==1?0xfffff5dc:ui(5),ui(2),10));scroll.post(()->scroll.smoothScrollTo(0,quoteCard.getTop()));}LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);quoteCard.addView(tools,new LinearLayout.LayoutParams(-1,-2));TextView serial=text(String.format(java.util.Locale.US,"%02d",i+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(themeTextInk(uiPreset()==1?(green?0xff47745d:0xff92743b):ui(4)));serial.setPadding(0,0,dp(6),0);tools.addView(serial,new LinearLayout.LayoutParams(-2,-2));TextView number=text(item.optString("title"),12);number.setTextColor(themeTextInk(0xff748078));tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));TextView mastery=text("",20);mastery.setGravity(Gravity.CENTER);mastery.setPadding(0,0,0,0);mastery.setIncludeFontPadding(false);mastery.setMinHeight(0);mastery.setTextSize(18);mastery.setBackgroundColor(android.graphics.Color.TRANSPARENT);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{int next=(Math.max(0,Math.min(2,item.optInt("mastery",0)))+1)%3;try{item.put("mastery",next);collectionSave(id,items);updateMyNoteMastery(mastery,next);}catch(org.json.JSONException ignored){}});action("⋮",tools,()->showMyNoteActionGrid(w->{if(w==5){editMyNoteExcerpt(id,pos);return;}if(w==0){collectionAddFormatted(source,value,item.optBoolean("formatted"));return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))openMyNoteSource(source,value);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada MyNote sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}));View more=tools.getChildAt(tools.getChildCount()-1);more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);View accentLine=new View(this);accentLine.setBackgroundColor(uiPreset()==1?(green?0xfffd8c73:0xff00b0ff):ui(2));LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));accentParams.setMargins(dp(4),0,dp(4),dp(3));quoteCard.addView(accentLine,accentParams);if(item.optBoolean("formatted")){LinearLayout formattedBody=new LinearLayout(this);formattedBody.setOrientation(1);quoteCard.addView(formattedBody);collectionSource=source;renderBoxReading(formattedBody,value.replaceFirst("[\\s\\u00a0\\u2063]+$",""),16,myNoteEditKey(id,pos));if(formattedBody.getChildCount()>0){View first=formattedBody.getChildAt(0);if(first instanceof TextView)first.setPadding(first.getPaddingLeft(),Math.max(0,first.getPaddingTop()-dp(6)),first.getPaddingRight(),first.getPaddingBottom());View last=formattedBody.getChildAt(formattedBody.getChildCount()-1);if(last instanceof TextView)last.setPadding(last.getPaddingLeft(),last.getPaddingTop(),last.getPaddingRight(),Math.max(0,last.getPaddingBottom()-dp(8)));View firstExcerptView=formattedBody.getChildAt(0);if(firstExcerptView instanceof TextView)firstExcerptView.setPadding(firstExcerptView.getPaddingLeft(),Math.min(firstExcerptView.getPaddingTop(),dp(4)),firstExcerptView.getPaddingRight(),firstExcerptView.getPaddingBottom());}collectionAttach(formattedBody,source);}else{TextView body=text("",16);body.setText(mixedReaderDirection(readerLabelText(value)));body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),0);quoteCard.addView(body);}}}
+ void showCollection(String id,int focusPosition){stopAutoReading();tafsirPageActive=false;editor=null;selected=null;readerScroll=null;base("MyNote");root.setTag("smart_collection_page");LinearLayout bar=new LinearLayout(this);root.addView(bar);bar.setGravity(Gravity.CENTER_VERTICAL);View backMyNote=action("‹",bar,()->showCollections());myNoteFlatIcon(backMyNote,22);LinearLayout.LayoutParams backParams=new LinearLayout.LayoutParams(dp(44),dp(44));backParams.leftMargin=dp(5);backParams.rightMargin=dp(3);backMyNote.setLayoutParams(backParams);backMyNote.setContentDescription("Kembali ke MyNote");TextView title=text(prefs.getString("smart_collection_name_"+id,"MyNote"),18);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));View rename=action("⋮",bar,()->renameCollection(id,()->showCollection(id)));myNoteFlatIcon(rename,20);LinearLayout.LayoutParams renameParams=new LinearLayout.LayoutParams(dp(36),dp(36));renameParams.rightMargin=dp(10);rename.setLayoutParams(renameParams);rename.setContentDescription("Edit nama MyNote");ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(8),0,dp(8),dp(12));scroll.addView(list);int itemCount=collectionItems(id).length();for(int j=0;j<itemCount;j++)myNoteEditKey(id,j);org.json.JSONArray items=collectionItems(id);for(int i=0;i<items.length();i++){final int pos=i;org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;String source=item.optString("source"),value=item.optString("text");LinearLayout quoteCard=new LinearLayout(this);quoteCard.setOrientation(1);quoteCard.setPadding(dp(5),dp(3),dp(5),dp(6));boolean green=i%2==0;quoteCard.setBackground(rounded(ui(5),ui(2),10));applyOuterFlare(quoteCard,10);LinearLayout.LayoutParams quoteParams=new LinearLayout.LayoutParams(-1,-2);quoteParams.bottomMargin=dp(8);list.addView(quoteCard,quoteParams);if(pos==focusPosition){quoteCard.setBackground(rounded(uiPreset()==1?0xfffff5dc:ui(5),ui(2),10));scroll.post(()->scroll.smoothScrollTo(0,quoteCard.getTop()));}LinearLayout tools=new LinearLayout(this);tools.setGravity(Gravity.CENTER_VERTICAL);tools.setPadding(dp(4),0,dp(2),0);quoteCard.addView(tools,new LinearLayout.LayoutParams(-1,-2));TextView serial=text(String.format(java.util.Locale.US,"%02d",i+1),20);serial.setTypeface(serial.getTypeface(),android.graphics.Typeface.BOLD);serial.setTextColor(themeTextInk(uiPreset()==1?(green?0xff47745d:0xff92743b):ui(4)));serial.setPadding(0,0,dp(6),0);tools.addView(serial,new LinearLayout.LayoutParams(-2,-2));TextView number=text(item.optString("title"),12);number.setTextColor(themeTextInk(0xff748078));tools.addView(number,new LinearLayout.LayoutParams(0,-2,1));TextView mastery=text("",20);mastery.setGravity(Gravity.CENTER);mastery.setPadding(0,0,0,0);mastery.setIncludeFontPadding(false);mastery.setMinHeight(0);mastery.setTextSize(18);mastery.setBackgroundColor(android.graphics.Color.TRANSPARENT);tools.addView(mastery,new LinearLayout.LayoutParams(dp(40),dp(33)));updateMyNoteMastery(mastery,item.optInt("mastery",0));mastery.setOnClickListener(v->{int next=(Math.max(0,Math.min(2,item.optInt("mastery",0)))+1)%3;try{item.put("mastery",next);collectionSave(id,items);updateMyNoteMastery(mastery,next);}catch(org.json.JSONException ignored){}});action("⋮",tools,()->showMyNoteActionGrid(w->{if(w==5){editMyNoteExcerpt(id,pos);return;}if(w==0){collectionAddFormatted(source,value,item.optBoolean("formatted"));return;}if(w==3){if(!source.isEmpty()&&prefs.contains(source)&&!prefs.getBoolean("deleted_"+source,false))openMyNoteSource(source,value);else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();return;}if(w==4){new AlertDialog.Builder(this).setMessage("Padam perenggan daripada MyNote sahaja?").setNegativeButton("Batal",null).setPositiveButton("Padam",(x,y)->{items.remove(pos);collectionSave(id,items);showCollection(id);}).show();return;}int target=pos+(w==1?-1:1);if(target<0||target>=items.length())return;try{Object other=items.get(target);items.put(target,item);items.put(pos,other);collectionSave(id,items);showCollection(id);}catch(org.json.JSONException ignored){}}));View more=tools.getChildAt(tools.getChildCount()-1);more.setLayoutParams(new LinearLayout.LayoutParams(dp(32),dp(30)));myNoteFlatIcon(more,20);View accentLine=new View(this);accentLine.setBackgroundColor(uiPreset()==1?(green?0xfffd8c73:0xff00b0ff):ui(2));LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));accentParams.setMargins(dp(4),0,dp(4),dp(3));quoteCard.addView(accentLine,accentParams);if(item.optBoolean("formatted")){LinearLayout formattedBody=new LinearLayout(this);formattedBody.setOrientation(1);quoteCard.addView(formattedBody);collectionSource=source;renderBoxReading(formattedBody,value.replaceFirst("[\\s\\u00a0\\u2063]+$",""),16,myNoteEditKey(id,pos));if(formattedBody.getChildCount()>0){View first=formattedBody.getChildAt(0);if(first instanceof TextView)first.setPadding(first.getPaddingLeft(),Math.max(0,first.getPaddingTop()-dp(6)),first.getPaddingRight(),first.getPaddingBottom());View last=formattedBody.getChildAt(formattedBody.getChildCount()-1);if(last instanceof TextView)last.setPadding(last.getPaddingLeft(),last.getPaddingTop(),last.getPaddingRight(),Math.max(0,last.getPaddingBottom()-dp(8)));View firstExcerptView=formattedBody.getChildAt(0);if(firstExcerptView instanceof TextView)firstExcerptView.setPadding(firstExcerptView.getPaddingLeft(),Math.min(firstExcerptView.getPaddingTop(),dp(4)),firstExcerptView.getPaddingRight(),firstExcerptView.getPaddingBottom());}collectionAttach(formattedBody,source);}else{TextView body=text("",16);body.setText(mixedReaderDirection(readerLabelText(value)));body.setTextColor(0xff303c43);body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);applySharedTextMetrics(body);body.setTextIsSelectable(true);collectionSelection(body,source);body.setPadding(dp(4),dp(4),dp(4),0);quoteCard.addView(body);}}}
 
  void showMyNoteActionGrid(java.util.function.IntConsumer callback){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(16),dp(16),dp(16));
@@ -3571,7 +3607,7 @@ public class MainActivity extends Activity {
   base("DinNote");
   // V4: extend the animated emerald aura behind the home header only.
   final View homeHeader=root.getChildAt(0);
-  if(homeHeader instanceof LinearLayout)addHomeHijriDate((LinearLayout)homeHeader);
+  if(homeHeader instanceof LinearLayout){addHomeHijriDate((LinearLayout)homeHeader);styleHomeHeaderActions((LinearLayout)homeHeader);}
   final LivingGradient homeBackground=new LivingGradient();
   root.setBackground(homeBackground);
   homeHeader.setBackgroundColor(Color.TRANSPARENT);
@@ -4909,7 +4945,7 @@ public class MainActivity extends Activity {
  }
  int editorLightPaper(){return uiPreset()==0?0xfffffef9:uiPreset()==2?0xfffffdfd:0xffffffff;}
  android.graphics.drawable.GradientDrawable editorPaperBackground(boolean focused){
-  return editorFlatFrame(editorLightPaper(),ui(3),8);
+  return editorFlatFrame(temporaryEditorBackground?editorLightPaper():Color.WHITE,ui(3),8);
  }
  void cleanBase(){
   exitReadingFocus=null;
@@ -4975,14 +5011,16 @@ public class MainActivity extends Activity {
   if(v instanceof TextView){TextView t=(TextView)v;t.setTextColor(0xffe5ece7);t.setBackgroundColor(0xff202824);if(t instanceof EditText)t.setHintTextColor(0xffaebdb3);}
   else if(v instanceof android.view.ViewGroup){v.setBackgroundColor(0xff202824);android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)applyLectureDark(g.getChildAt(i));}
  }
- String[] postingBackgroundNames(){return new String[]{"Pearl–Gold (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
+ int temporaryPostingTone=0;boolean temporaryPostingBackground=true,temporaryEditorBackground=true;
+ String[] postingBackgroundNames(){return new String[]{"Tema aktif (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
  void choosePostingBackground(String key){
   String[] names=postingBackgroundNames();
-  new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,prefs.getInt("posting_bg_tone",0))),(d,choice)->{saveReaderPosition(key);prefs.edit().putInt("posting_bg_tone",choice).putBoolean("posting_background",true).apply();d.dismiss();read(key);}).setNegativeButton("Batal",null).show();
+  new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,temporaryPostingTone)),(d,choice)->{saveReaderPosition(key);temporaryPostingTone=choice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius,String key){
-  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,prefs.getInt("posting_bg_tone",0)));
+  if(temporaryPostingTone==0)return homeSectionGlow(false,new int[]{ui(6),ui(0),ui(7)},radius);
+  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,temporaryPostingTone));
   // Automatic pastel pair stays stable per note, including paginated reading and reopening.
   if(tone==tones.length){
    int[][] pairs={{0xffe7f3ea,0xfffff3df},{0xffeaf3fb,0xfff3edf8},{0xfff4dada,0xfffff3df},{0xffeff1f3,0xffe7f3ea},{0xfff3edf8,0xfff4e7df},{0xffeaf3fb,0xffe7f3ea}};
@@ -5001,6 +5039,7 @@ public class MainActivity extends Activity {
   FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);p.topMargin=dp(140);return p;
  }
  void switchLectureView(String key,int mode){
+  if(mode==2){temporaryPostingTone=0;temporaryPostingBackground=true;}
   prefs.edit().putInt("lecture_view_"+key,mode).apply();
   try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
  }
@@ -5208,7 +5247,7 @@ public class MainActivity extends Activity {
       page.setIncludeFontPadding(true);
       page.setLineSpacing(extraLine,lineMultiplier);
       page.setPadding(dp(12),dp(10),dp(12),dp(10));
-      page.setBackground(!lecturePages&&prefs.getBoolean("posting_background",true)?postingToneDrawable(5,key):readerPaperDrawable(paper,5));page.setElevation(0);
+      page.setBackground(!lecturePages&&temporaryPostingBackground?postingToneDrawable(5,key):readerPaperDrawable(paper,5));page.setElevation(0);
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
       if(i>0)lp.leftMargin=dp(8);
       pageRow.addView(page,lp);
@@ -6855,13 +6894,13 @@ public class MainActivity extends Activity {
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
   final boolean noteBackground=true;
   final String[] bgNames=postingBackgroundNames();
-  labels[backgroundIndex]="Background Posting: "+(prefs.getBoolean("posting_background",true)?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
+  labels[backgroundIndex]="Background Posting: "+(temporaryPostingBackground?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
   final int bgColorIndex=noteBackground?backgroundIndex+1:-1;
   if(noteBackground){
    int last=labels.length-1;
    labels=java.util.Arrays.copyOf(labels,last+2);icons=java.util.Arrays.copyOf(icons,last+2);descriptions=java.util.Arrays.copyOf(descriptions,last+2);
    labels[last+1]=labels[last];icons[last+1]=icons[last];descriptions[last+1]=descriptions[last];
-   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(bgNames.length-1,prefs.getInt("posting_bg_tone",0)))];
+   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(bgNames.length-1,temporaryPostingTone))];
   }
   final int crossIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
@@ -6925,8 +6964,8 @@ public class MainActivity extends Activity {
     else if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Huraian").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==convertIndex){if(book)showBookCopyToInteractive(key);else showNoteToInteractiveBook(key);}
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
-    else if(option==backgroundIndex){prefs.edit().putBoolean("posting_background",!prefs.getBoolean("posting_background",true)).apply();readContentSafely(key);}
-    else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,prefs.getInt("posting_bg_tone",0)));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{prefs.edit().putInt("posting_bg_tone",bgChoice).putBoolean("posting_background",true).apply();d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==backgroundIndex){temporaryPostingBackground=!temporaryPostingBackground;readContentSafely(key);}
+    else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,temporaryPostingTone));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{temporaryPostingTone=bgChoice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==diaryIndex)editLectureDiary(key,null,null);
      else if(option==aiNotesIndex)showAiAnswerList(key,null);
     else if(option==hafazanIndex)showHafazan(key);
@@ -7042,6 +7081,7 @@ public class MainActivity extends Activity {
  boolean resumeNextReading=false;
  void resumeReading(String key){resumeNextReading=true;read(key);}
  void read(String key){
+  temporaryPostingTone=0;temporaryPostingBackground=true;
   try{if(key!=null&&prefs.contains(key)&&isLectureTemplate(prefs.getString(key,"")))prefs.edit().putInt("lecture_view_"+key,2).apply();readContentSafely(key);}
   catch(Exception failure){
    android.util.Log.e("DinNote","Reader failed for "+key,failure);
@@ -7286,6 +7326,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
+  if(editor!=null||!java.util.Objects.equals(selected,key)){temporaryPostingTone=0;temporaryPostingBackground=true;}
   pagedSearchJump=null;pagedIndexJump=null;pagedIndexLocation=null;
   collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
@@ -7420,7 +7461,7 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
-  int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
+  int paperColor=0xfffffefd;boolean bgEnabled=temporaryPostingBackground;if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    scroll.setBackground(postingToneDrawable(12,key));body.setBackgroundColor(Color.TRANSPARENT);
   }else {scroll.setBackground(readerPaperDrawable(paperColor,12));body.setBackgroundColor(Color.TRANSPARENT);}
   body.setPadding(dp(readingBodySide),dp(2),dp(readingBodySide),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
@@ -8633,8 +8674,8 @@ public class MainActivity extends Activity {
    if(!isTafsirVerseKey(key)){
     actions.put("Eksport PDF",()->startPdfExport());
     actions.put("Padam",()->{if(selected!=null&&java.util.Objects.equals(selected,key))confirmDelete(selected);});
-    actions.put("Background Editor: "+(prefs.getBoolean("editor_background",true)?"ON":"OFF"),()->{
-     prefs.edit().putBoolean("editor_background",!prefs.getBoolean("editor_background",true)).apply();
+    actions.put("Background Editor: "+(temporaryEditorBackground?"ON":"OFF"),()->{
+     temporaryEditorBackground=!temporaryEditorBackground;
      if(editor!=null)editor.setBackground(editorPaperBackground(editor.hasFocus()));
     });
    }
@@ -8663,6 +8704,7 @@ public class MainActivity extends Activity {
  }
  boolean restoringEditorCursor=false;
  void editContentSafely(String key,int boxIndex){
+  temporaryEditorBackground=true;
   if(editor!=null&&pendingAutosaveEditor==editor)save();
   readerDetector=null;restoringEditorCursor=false;final int savedCursor=key==null?0:prefs.getInt("edit_cursor_"+key,0);if(key!=null){
   if(!prefs.contains(key)&&myNoteLocalText(key)==null){
@@ -11195,6 +11237,8 @@ public class MainActivity extends Activity {
  private static final long EDITOR_SAVE_MAX_MS=650;
  private final Handler editorWork=new Handler(Looper.getMainLooper());
  private EditText pendingAutosaveEditor,pendingCursorEditor;
+ private boolean draftRecoveryChecked=false;
+ private final Runnable checkpointPendingDraft=()->{if(editor!=null&&pendingAutosaveEditor==editor)checkpointSmartDraft(encodedEditorText());};
  private long autosaveStarted,editorRevision;
  private final Runnable writeEditorPosition=()->{
   EditText pending=pendingCursorEditor;pendingCursorEditor=null;
@@ -11214,6 +11258,8 @@ public class MainActivity extends Activity {
 
  void scheduleEditorSave(EditText active){
   if(active==null||active!=editor)return;
+  if(pendingAutosaveEditor!=active)checkpointSmartDraft(encodedEditorText());
+  editorWork.removeCallbacks(checkpointPendingDraft);editorWork.postDelayed(checkpointPendingDraft,100);
   long now=SystemClock.uptimeMillis();
   if(pendingAutosaveEditor!=active)autosaveStarted=now;
   pendingAutosaveEditor=active;
@@ -11224,6 +11270,47 @@ public class MainActivity extends Activity {
   editorWork.postAtTime(runEditorAutosave,Math.min(now+EDITOR_SAVE_IDLE_MS,autosaveStarted+EDITOR_SAVE_MAX_MS));
  }
 
+ // Independent offline journal. Do not replay it into its original note.
+ private android.content.SharedPreferences smartDraftStore(){return getSharedPreferences("smart_editor_draft",MODE_PRIVATE);}
+ private String checkpointSmartDraft(String body){
+  if(editor==null||myNoteLocalText(selected)!=null||sideEditors.containsKey(selected)||isTafsirVerseKey(selected))return "";
+  if(selected!=null&&!selected.startsWith("n_")&&!selected.startsWith("m_"))return "";
+  String key=selected==null?"":selected,title=titleEditor==null?"":titleEditor.getText().toString();
+  String category=categoryPicker==null||categoryPicker.getSelectedItem()==null?"Tanpa kategori":categoryPicker.getSelectedItem().toString();
+  android.content.SharedPreferences draft=smartDraftStore();
+  if(key.isEmpty()&&body.trim().isEmpty()&&title.trim().isEmpty()){if(draft.getString("source","").isEmpty())draft.edit().clear().apply();return "";}
+  boolean changed=key.isEmpty()||!body.equals(prefs.getString(key,""))||!title.equals(prefs.getString("title_"+key,""))||!category.equals(prefs.getString("cat_"+key,"Tanpa kategori"));
+  String token=draft.getString("token","");
+  if(!changed&&token.isEmpty())return "";
+  if(!token.isEmpty()&&key.equals(draft.getString("source",""))&&body.equals(draft.getString("body",""))&&title.equals(draft.getString("title",""))&&category.equals(draft.getString("category",""))&&maktabah==draft.getBoolean("book",false))return token;
+  if(!changed&&!key.equals(draft.getString("source","")))return "";
+  token=java.util.UUID.randomUUID().toString();
+  draft.edit().putString("token",token).putString("source",key).putString("body",body).putString("title",title).putString("category",category).putBoolean("book",maktabah).putInt("cursor",Math.max(0,editor.getSelectionStart())).apply();
+  return token;
+ }
+ private void clearConfirmedSmartDraft(String token){
+  if(token==null||token.isEmpty())return;
+  android.content.SharedPreferences draft=smartDraftStore();
+  if(token.equals(draft.getString("token","")))draft.edit().clear().apply();
+ }
+ private void offerSmartDraftRecovery(){
+  if(draftRecoveryChecked)return;draftRecoveryChecked=true;
+  android.content.SharedPreferences draft=smartDraftStore();String token=draft.getString("token","");
+  if(token.isEmpty())return;
+  String key=draft.getString("source",""),body=draft.getString("body",""),title=draft.getString("title",""),category=draft.getString("category","Tanpa kategori");
+  if(token.equals(prefs.getString("smart_draft_saved_token",""))||(!key.isEmpty()&&prefs.contains(key)&&body.equals(prefs.getString(key,""))&&title.equals(prefs.getString("title_"+key,""))&&category.equals(prefs.getString("cat_"+key,"Tanpa kategori")))){clearConfirmedSmartDraft(token);return;}
+  if(body.trim().isEmpty()&&title.trim().isEmpty()){clearConfirmedSmartDraft(token);return;}
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Pemulihan Draf Pintar").setMessage((title.trim().isEmpty()?"Draf tanpa tajuk":title)+"\n\nDraf belum disahkan tersimpan. Pulihkan sebagai nota atau kitab baharu tanpa menimpa kandungan asal.").setCancelable(false).setNegativeButton("Abaikan Draf",null).setPositiveButton("Pulihkan Draf",null).create();
+  dialog.setOnShowListener(v->{
+   dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(w->{if(draft.edit().clear().commit())dialog.dismiss();else Toast.makeText(this,"Draf belum dapat dibuang",Toast.LENGTH_SHORT).show();});
+   dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+    String recovered=(draft.getBoolean("book",false)?"m_":"n_")+java.util.UUID.randomUUID().toString();long now=System.currentTimeMillis();
+    boolean ok=prefs.edit().putString(recovered,body).putString("title_"+recovered,title).putString("cat_"+recovered,category).putLong("created_"+recovered,now).putLong("updated_"+recovered,now).putInt("edit_cursor_"+recovered,draft.getInt("cursor",0)).putString("smart_draft_saved_token",token).commit();
+    if(!ok){Toast.makeText(this,"Pemulihan gagal. Draf masih disimpan.",Toast.LENGTH_LONG).show();return;}
+    clearConfirmedSmartDraft(token);dialog.dismiss();editContentSafely(recovered,-1);
+   });
+  });dialog.show();
+ }
  private void markEditorSaving(){
   if(saveIndicator==null||"Menyimpan…".contentEquals(saveIndicator.getText()))return;
   saveIndicator.setText("Menyimpan…");
@@ -11236,9 +11323,11 @@ public class MainActivity extends Activity {
   if(indicator==null)return;
   markEditorSaving();
   final android.content.SharedPreferences store=prefs;
+  final String draftToken=store.getString("smart_draft_saved_token","");
   autosaveFlush.execute(()->{
    boolean ok=store.edit().commit();
    runOnUiThread(()->{
+    if(ok)clearConfirmedSmartDraft(draftToken);
     if(saveIndicator!=indicator||editor!=active||revision!=editorRevision)return;
     indicator.setText(ok?"✓ Disimpan":"⚠ Simpan gagal");
     indicator.setTextColor(ok?0xff246b43:0xffb64545);
@@ -11270,10 +11359,11 @@ public class MainActivity extends Activity {
  }
  void save(){
   if(editor==null)return;
-  editorWork.removeCallbacks(runEditorAutosave);
+  editorWork.removeCallbacks(runEditorAutosave);editorWork.removeCallbacks(checkpointPendingDraft);
   pendingAutosaveEditor=null;
   long revision=++editorRevision;
   String value=encodedEditorText();
+  String draftToken=checkpointSmartDraft(value);
   String local=myNoteLocalText(selected);if(local==null&&sideEditors.containsKey(selected)){if(saveIndicator!=null)saveIndicator.setText("⚠ Simpan gagal");return;}if(local!=null){if(local.equals(value)||saveMyNoteLocal(selected,local,value)){persistEditorPosition();confirmEditorSave(revision);}else if(saveIndicator!=null)saveIndicator.setText("⚠ Simpan gagal");return;}
   if(isTafsirVerseKey(selected)){
    if(!value.equals(prefs.getString(selected,""))){String parent=tafsirParentKey(selected);prefs.edit().putString(selected,value).putLong("updated_"+parent,System.currentTimeMillis()).putString("last_edited_key",parent).apply();}
@@ -11296,10 +11386,11 @@ public class MainActivity extends Activity {
    if(!isNew&&prefs.contains(selected))snapshotBeforeAutosave(selected,prefs.getString(selected,""),prefs.getString("title_"+selected,""),prefs.getString("cat_"+selected,"Tanpa kategori"));
    android.content.SharedPreferences.Editor saveChange=prefs.edit();
    if(!prefs.contains("created_"+selected))saveChange.putLong("created_"+selected,isNew?System.currentTimeMillis():prefs.getLong("updated_"+selected,0L));
+   if(!draftToken.isEmpty())saveChange.putString("smart_draft_saved_token",draftToken);
    saveChange.putString(selected,value).putString("title_"+selected,title)
     .putString("cat_"+selected,category).putLong("updated_"+selected,System.currentTimeMillis())
     .putString("last_edited_key",selected).apply();
-  }
+  }else if(!draftToken.isEmpty())prefs.edit().putString("smart_draft_saved_token",draftToken).apply();
   persistEditorPosition();
   confirmEditorSave(revision);
  }
@@ -13804,7 +13895,7 @@ public class MainActivity extends Activity {
  static boolean backupLongKey(String key){
   return key.startsWith("pinned_at_")||key.startsWith("created_")||
     key.startsWith("updated_")||key.startsWith("viewed_")||
-    key.startsWith("trashed_at_")||key.startsWith("smart_collection_created_")||
+    key.startsWith("trashed_at_")||key.startsWith("smart_collection_created_")||key.startsWith("smart_collection_updated_")||
     key.startsWith("auto_history_at_");
  }
  static void validateBackupReaderSetting(String key,Object value) throws java.io.IOException {
