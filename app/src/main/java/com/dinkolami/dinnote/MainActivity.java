@@ -3915,7 +3915,17 @@ public class MainActivity extends Activity {
   myNoteIcon.setBackground(homeGlossy(0,12));myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
   LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(2);myNoteParams.rightMargin=dp(2);actions.addView(myNoteIcon,myNoteParams);
   TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setTextColor(themeTextInk(0xff47745d));dalilIcon.setBackground(homeGlossy(0,12));dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(38),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
-  TextView aiIndexIcon=dashboardText("✦",19,true);aiIndexIcon.setGravity(Gravity.CENTER);aiIndexIcon.setTextColor(themeTextInk(0xff47745d));aiIndexIcon.setBackground(homeGlossy(0,12));aiIndexIcon.setContentDescription("Bantuan AI");aiIndexIcon.setTooltipText("Bantuan AI");aiIndexIcon.setFocusable(true);aiIndexIcon.setOnClickListener(v->showAiTools());aiIndexIcon.setOnLongClickListener(v->{showGlobalAiIndex("",AiAnswerIndex.ALL);return true;});applyTouchFeedback(aiIndexIcon);LinearLayout.LayoutParams aiIndexParams=new LinearLayout.LayoutParams(dp(34),-1);aiIndexParams.leftMargin=dp(2);aiIndexParams.rightMargin=dp(2);actions.addView(aiIndexIcon,aiIndexParams);
+  View aiIndexIcon=new View(this){
+   final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   final android.graphics.Path sparkle=new android.graphics.Path();
+   @Override protected void onDraw(android.graphics.Canvas canvas){
+    super.onDraw(canvas);canvas.save();canvas.translate(getWidth()/2f,getHeight()/2f);
+    float r=dp(8.5f),k=r*0.28f;ink.setColor(themeTextInk(0xff365c48));ink.setStyle(android.graphics.Paint.Style.FILL);
+    sparkle.reset();sparkle.moveTo(0,-r);sparkle.cubicTo(k,-k,k,-k,r,0);sparkle.cubicTo(k,k,k,k,0,r);sparkle.cubicTo(-k,k,-k,k,-r,0);sparkle.cubicTo(-k,-k,-k,-k,0,-r);sparkle.close();canvas.drawPath(sparkle,ink);canvas.restore();
+   }
+  };
+  aiIndexIcon.setBackground(homeGlossy(0,12));aiIndexIcon.setContentDescription("Bantuan AI");aiIndexIcon.setTooltipText("Bantuan AI");aiIndexIcon.setFocusable(true);aiIndexIcon.setOnClickListener(v->showAiTools());aiIndexIcon.setOnLongClickListener(v->{showGlobalAiIndex("",AiAnswerIndex.ALL);return true;});applyTouchFeedback(aiIndexIcon);
+  LinearLayout.LayoutParams aiIndexParams=new LinearLayout.LayoutParams(dp(38),-1);aiIndexParams.leftMargin=dp(2);aiIndexParams.rightMargin=dp(2);actions.addView(aiIndexIcon,aiIndexParams);
   add.setPadding(dp(2),0,dp(2),0);add.setSingleLine(true);add.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   TextView addBook=dashboardText("＋ Kitab",15,false);addBook.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
