@@ -12,24 +12,27 @@ public class MainActivity extends Activity {
  private static final String[] UI_PRESET_NAMES={"Soft Gold (Kalendar)","Emerald (Asal)","Red Pearl Soft"};
  // pearl, field, border, field line, accent, tint, page top, page bottom
  private static final int[][] UI_PRESETS={
-  {0xfffffdf6,0xfffffcf3,0xffdecc87,0xffefe9d4,0xff176b47,0xfffff8e3,0xfffffae9,0xfffff7df},
+  {0xfffffef9,0xfffcfcf8,0xffcbb77e,0xffdeded6,0xff176b47,0xfff6edd5,0xfffdf9ed,0xfff7efd9},
   {UI_PEARL,UI_FIELD,UI_GOLD,UI_FIELD_LINE,UI_EMERALD,UI_MINT,UI_PAGE_TOP,UI_PAGE_BOTTOM},
   {0xfffffdfd,0xfffffafa,0xffdfb9bd,0xfff1e3e4,0xff913f49,0xfffdf0f1,0xfffff1f2,0xffffedef}
  };
  int uiPreset(){try{int value=prefs.getInt("ui_scheme_preset",1);return value>=0&&value<=2?value:1;}catch(ClassCastException ex){return 1;}}
  int ui(int slot){return UI_PRESETS[uiPreset()][slot];}
- // Soft Gold uses warm champagne, muted yellow gold and pearl highlights only.
- // The original emerald/gold flare palettes remain unchanged in the other presets.
+ // Soft Gold borrows the approved dropdown's emerald, champagne and pearl flares.
+ // Keep a continuous champagne base stroke, even under the luminous pearl core.
  private static final int[][] SOFT_GOLD_FLARES={
-  // A richer honey-amber accent alternates with luminous yellow gold.
-  // All cores stay golden against the champagne base; no near-white break.
-  {0xffbd8c32,0xd9c99b42,0x00c99b42},
-  {0xffe4ad36,0xd9dfae52,0x00dfae52},
-  {0xffd2a54d,0xccc99c48,0x00c99c48}
+  {0xff35936c,0xcc72bb9c,0x0072bb9c},
+  {0xffc49939,0xd9e0c16e,0x00e0c16e},
+  {0xfff1e6bd,0xc6d8cda3,0x00d8cda3}
+ };
+ private static final int[][] SOFT_GOLD_PEARL_FLARES={
+  {0xffcfe6d7,0xdd419d77,0x00419d77},
+  {0xfff4e7b4,0xcce0b958,0x00e0b958},
+  {0xfff2ecd4,0xbcc9d8cb,0x00c9d8cb}
  };
  private int softGoldRule(int defaultColor){return uiPreset()==0?0xffdfcca0:defaultColor;}
  private int[] borderFlareColors(int index,boolean pearlCore){
-  if(uiPreset()==0)return SOFT_GOLD_FLARES[index%3];
+  if(uiPreset()==0)return (pearlCore?SOFT_GOLD_PEARL_FLARES:SOFT_GOLD_FLARES)[index%3];
   if(pearlCore){int colorIndex=index%3;return new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df};}
   return index%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
  }
@@ -3283,7 +3286,7 @@ public class MainActivity extends Activity {
  TextView quickCategory=text("⚙",19);quickCategory.setGravity(Gravity.CENTER);quickCategory.setPadding(0,0,0,0);quickCategory.setIncludeFontPadding(false);quickCategory.setTextColor(0xff596e75);quickCategory.setBackground(homeGlossy(0,12));quickCategory.setContentDescription("Urus kategori");quickCategory.setOnClickListener(v->manageCategories());applyTouchFeedback(quickCategory);
  LinearLayout.LayoutParams categoryButtonParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));categoryButtonParams.rightMargin=dp(5);tabs.addView(quickCategory,categoryButtonParams);
  sortMode=prefs.getString("posting_sort_mode","New");
- TextView sort=text("↕",20);sort.setGravity(Gravity.CENTER);sort.setPadding(0,0,0,0);sort.setIncludeFontPadding(false);sort.setTextColor(0xff566a70);sort.setPadding(0,0,0,0);sort.setBackground(homeGlossy(0,12));sort.setContentDescription("Susun: "+sortMode+". Tekan untuk ubah susunan");applyTouchFeedback(sort);tabs.addView(sort,new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36)));applyTouchFeedback(notes);applyTouchFeedback(books);notes.setOnClickListener(v->{if(maktabah)openSection(false);});books.setOnClickListener(v->{if(!maktabah)openSection(true);});EditText search=new EditText(this);search.setSingleLine(true);search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);search.setSelectAllOnFocus(false);search.setMaxLines(1);search.setTextSize(14);search.setHint(maktabah?"Cari tajuk, isi atau kategori kitab":"Cari tajuk, isi atau kategori nota");search.setContentDescription(maktabah?"Carian kitab":"Carian nota");search.setPadding(dp(16),dp(10),dp(16),dp(10));search.setBackground(rounded(listField(),ui(3),12));LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,-2);searchParams.setMargins(dp(12),dp(4),dp(12),dp(2));quickSearch.setOnClickListener(v->{
+ TextView sort=text("↕",20);sort.setGravity(Gravity.CENTER);sort.setPadding(0,0,0,0);sort.setIncludeFontPadding(false);sort.setTextColor(0xff566a70);sort.setPadding(0,0,0,0);sort.setBackground(homeGlossy(0,12));sort.setContentDescription("Susun: "+sortMode+". Tekan untuk ubah susunan");applyTouchFeedback(sort);tabs.addView(sort,new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36)));if(uiPreset()==0){tabs.setClipChildren(false);tabs.setClipToPadding(false);for(int j=0;j<tabs.getChildCount();j++)tabs.getChildAt(j).setElevation(dp(1));}applyTouchFeedback(notes);applyTouchFeedback(books);notes.setOnClickListener(v->{if(maktabah)openSection(false);});books.setOnClickListener(v->{if(!maktabah)openSection(true);});EditText search=new EditText(this);search.setSingleLine(true);search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);search.setSelectAllOnFocus(false);search.setMaxLines(1);search.setTextSize(14);search.setHint(maktabah?"Cari tajuk, isi atau kategori kitab":"Cari tajuk, isi atau kategori nota");search.setContentDescription(maktabah?"Carian kitab":"Carian nota");search.setPadding(dp(16),dp(10),dp(16),dp(10));search.setBackground(rounded(listField(),ui(3),12));LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,-2);searchParams.setMargins(dp(12),dp(4),dp(12),dp(2));quickSearch.setOnClickListener(v->{
   if(maktabah){showGlobalBookSearch();return;}
   EditText popupSearch=new EditText(this);popupSearch.setSingleLine(true);popupSearch.setTextSize(16);
   popupSearch.setHint(maktabah?"Cari tajuk, isi atau kategori kitab":"Cari tajuk, isi atau kategori nota");
@@ -3320,7 +3323,7 @@ public class MainActivity extends Activity {
    filters.addView(compactSummary,new LinearLayout.LayoutParams(0,-2,2f));
   }
   LinearLayout postingFrame=new LinearLayout(this);postingFrame.setOrientation(1);
-  postingFrame.setBackground(pageGlow(listPearl(),ui(2),12));postingFrame.setClipToOutline(true);
+  postingFrame.setBackground(pageGlow(listPearl(),ui(2),12));postingFrame.setClipToOutline(true);if(uiPreset()==0)postingFrame.setElevation(dp(2));
   postingFrame.setPadding(dp(2),dp(2),dp(2),dp(2));
   postingFrame.setClipToPadding(true);
   LinearLayout.LayoutParams postingFrameParams=new LinearLayout.LayoutParams(-1,0,1);
@@ -3346,7 +3349,7 @@ public class MainActivity extends Activity {
    }
    new AlertDialog.Builder(this).setTitle("Susunan").setItems(labels,(d,i)->{sortMode=choices[i];prefs.edit().putString("posting_sort_mode",sortMode).apply();sort.setContentDescription("Susun: "+sortMode+". Tekan untuk ubah susunan");list(search.getText().toString());}).show();
   });
-  ScrollView sc=new ScrollView(this);listScroll=sc;sc.setOverScrollMode(View.OVER_SCROLL_NEVER);sc.setFillViewport(true);sc.setVerticalScrollBarEnabled(true);items=new LinearLayout(this);items.setOrientation(1);items.setPadding(0,0,0,dp(12));sc.addView(items);postingFrame.addView(sc,new LinearLayout.LayoutParams(-1,0,1));listHost.addView(tabs,new LinearLayout.LayoutParams(-1,-2));catFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){categoryFilter=cats.get(pos);prefs.edit().putString(maktabah?"board_last_m":"board_last_n",categoryFilter).apply();list(search.getText().toString());}});search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){list(s.toString());}public void afterTextChanged(Editable e){}});list("");
+  ScrollView sc=new ScrollView(this);listScroll=sc;sc.setOverScrollMode(View.OVER_SCROLL_NEVER);sc.setFillViewport(true);sc.setVerticalScrollBarEnabled(true);items=new LinearLayout(this);items.setOrientation(1);items.setPadding(0,0,0,dp(12));if(uiPreset()==0){items.setClipChildren(false);items.setClipToPadding(false);}sc.addView(items);postingFrame.addView(sc,new LinearLayout.LayoutParams(-1,0,1));listHost.addView(tabs,new LinearLayout.LayoutParams(-1,-2));catFilter.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){categoryFilter=cats.get(pos);prefs.edit().putString(maktabah?"board_last_m":"board_last_n",categoryFilter).apply();list(search.getText().toString());}});search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){list(s.toString());}public void afterTextChanged(Editable e){}});list("");
  int restoreY=maktabah?savedBooksScroll:savedNotesScroll;
  sc.post(()->sc.scrollTo(0,Math.max(0,restoreY)));
  }
@@ -3525,18 +3528,18 @@ public class MainActivity extends Activity {
   // A very shallow, low-opacity shadow restores depth without a dark band between cards.
   final int corner=uiPreset()==1?10:12;
   if(uiPreset()==0){
-   // Gold dashboard: let the title shade continue behind the rows to the bottom of the card.
-   android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffff7e3,0xfffffbef,ui(0)});
+   // Dropdown-inspired pearl panel: a quiet champagne header fades behind white inner rows.
+   android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffbf6e5,0xfffdfcf8,ui(0)});
    fill.setCornerRadius(dp(corner));card.setBackground(fill);
    // Draw the gold outline over the children so no header or row can hide the moving flare.
    PageGlowDrawable frame=new PageGlowDrawable(corner);frame.softPreset=true;frame.homeGoldGlow=true;frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(corner));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.8f)),ui(2));card.setForeground(frame);
   }else card.setBackground(uiPreset()==1?homeSectionGlow(false,null,10,0xfff5faf4):softPresetFrame(corner));
-  card.setStateListAnimator(null);card.setElevation(0.75f*getResources().getDisplayMetrics().density);card.setTranslationZ(0);card.setClipToPadding(false);
+  card.setStateListAnimator(null);card.setElevation((uiPreset()==0?2f:0.75f)*getResources().getDisplayMetrics().density);card.setTranslationZ(0);card.setClipToPadding(false);
   if(android.os.Build.VERSION.SDK_INT>=28){card.setOutlineAmbientShadowColor(0xffc5c3b9);card.setOutlineSpotShadowColor(0xffaaa99f);}
   // Clip child fills to the rounded card, independently of the animated border drawable.
   card.setOutlineProvider(new android.view.ViewOutlineProvider(){
    @Override public void getOutline(View v,android.graphics.Outline outline){
-    if(v.getWidth()>0&&v.getHeight()>0){outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(corner));outline.setAlpha(0.35f);}
+    if(v.getWidth()>0&&v.getHeight()>0){outline.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(corner));outline.setAlpha(uiPreset()==0?0.6f:0.35f);}
    }
   });
   card.setClipToOutline(true);
@@ -3553,11 +3556,12 @@ public class MainActivity extends Activity {
    fill.setColors(new int[]{0xfffafcf8,0xfff7fbf5,0xfff5faf4});
   }else{
    fill.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
-   fill.setColors(uiPreset()==0?new int[]{0xfffffaf0,0xfffff8e9,ui(0)}:new int[]{ui(5),ui(1),ui(0)});
+   fill.setColors(uiPreset()==0?new int[]{0xfffbf6e5,0xfffdfcf8,ui(0)}:new int[]{ui(5),ui(1),ui(0)});
   }
   fill.setCornerRadius(dp(8));
  }
  android.graphics.drawable.GradientDrawable homeCalendarField(){
+  if(uiPreset()==0)return floatingActionItem(false);
   if(uiPreset()!=1)return uiField(uiPreset(),8);
   android.graphics.drawable.GradientDrawable field=floatingActionItem(false);field.setColor(0xfff3f8f3);return field;
  }
@@ -3680,6 +3684,7 @@ public class MainActivity extends Activity {
   applyTouchFeedback(searchIcon);
   TextView stopIndexIcon=readingStopIcon();
   stopIndexIcon.setBackground(homeGlossy(2,12));stopIndexIcon.setContentDescription("Indeks Penanda Bacaan");LinearLayout.LayoutParams stopIndexParams=new LinearLayout.LayoutParams(dp(32),dp(38));stopIndexParams.leftMargin=dp(4);utilityRow.addView(stopIndexIcon,stopIndexParams);stopIndexIcon.setOnClickListener(v->showGlobalReadingStops("",0));applyTouchFeedback(stopIndexIcon);
+  if(uiPreset()==0){utilityRow.setClipChildren(false);utilityRow.setClipToPadding(false);for(int i=0;i<utilityRow.getChildCount();i++)utilityRow.getChildAt(i).setElevation(dp(1.5f));}
   // Compact GitHub-style shortcuts, without changing the approved header.
   LinearLayout shortcuts=new LinearLayout(this);shortcuts.setOrientation(1);
   shortcuts.setPadding(0,0,0,0);shortcuts.setClipChildren(false);shortcuts.setClipToPadding(false);page.addView(shortcuts);
@@ -3840,7 +3845,7 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   wisdomCard.setBackground(uiPreset()==1?pageGlow(ui(0),ui(2),12):softPresetFrame(12));wisdomCard.setElevation(dp(uiPreset()==1?2:1.5f));wisdomCard.setClipToPadding(false);
+   wisdomCard.setBackground(uiPreset()==1?pageGlow(ui(0),ui(2),12):softPresetFrame(12));wisdomCard.setElevation(dp(uiPreset()==2?1.5f:2));wisdomCard.setClipToPadding(false);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
@@ -4207,16 +4212,12 @@ public class MainActivity extends Activity {
   int fill=opened?listSelection():listField();
   boolean pinned=prefs.getBoolean("pinned_"+key,false);
   if(uiPreset()==0){
-   // Keep a complete champagne outline beneath the moving gold highlights.
-   // Draw the inset shade inside the stroke, not over it.
-   int stroke=pinned||opened?ui(2):0xffded0a1;
-   GoldGlowDrawable frame=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{fill,fill},10);
-   frame.thinHomeBorder=true;frame.setCornerRadius(dp(10));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.65f)),stroke);
-   android.graphics.drawable.GradientDrawable shade=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x08000000,0x00000000,0x08ffffff});
-   shade.setCornerRadius(dp(9));
-   android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{frame,shade});
-   layers.setLayerInset(1,dp(1),dp(1),dp(1),dp(1));
-   return layers;
+   // Keep the inner posting tiles quieter than their dropdown-style outer panel.
+   int stroke=pinned||opened?ui(2):0xffd5ceba;
+   GoldGlowDrawable frame=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{opened?ui(5):ui(0),fill,ui(0)},10);
+   frame.thinHomeBorder=pinned||opened;frame.ultraThinHomeBorder=!frame.thinHomeBorder;
+   frame.setCornerRadius(dp(10));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(frame.thinHomeBorder?0.75f:0.5f))),stroke);
+   return frame;
   }
   android.graphics.drawable.Drawable surface=homeInsetSurface(fill,fill,pinned?ui(2):opened?(uiPreset()==1?0xffb7d8c2:ui(2)):ui(3),10);
   if(pinned&&surface instanceof android.graphics.drawable.LayerDrawable){
@@ -4529,24 +4530,24 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas canvas){
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
    boolean gold=uiPreset()==0;float density=getResources().getDisplayMetrics().density;
-   float goldWidth=Math.max(1f,density*(ultraThinHomeBorder?0.65f:thinHomeBorder?1.1f:1.25f));
+   float goldWidth=Math.max(1f,density*(ultraThinHomeBorder?0.55f:thinHomeBorder?0.8f:1.0f));
    float inset=gold?Math.max(1f,goldWidth/2f+0.5f):Math.max(1f,dp(1)/2f);
    float radius=Math.min(dp(corner),Math.min(b.width(),b.height())/2f);
    path.reset();android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);if(getShape()==android.graphics.drawable.GradientDrawable.OVAL)path.addOval(frame,android.graphics.Path.Direction.CW);else path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
-   float reach=Math.max(dp(4),Math.min(dp(62),length*0.12f));
+   float reach=Math.max(dp(4),Math.min(dp(gold?38:62),length*(gold?0.095f:0.12f)));
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(gold?goldWidth:ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
    for(int i=0;i<4;i++){measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
-    int[] colors=borderFlareColors(i%2,false);
+    int[] colors=borderFlareColors(i%(gold?3:2),false);
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
    }
    glow.setShader(null);if(isVisible()&&getCallback()!=null)scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+80L);
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
- android.graphics.drawable.GradientDrawable homeFlatBadge(){GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(uiPreset()==1?0xffe5f0e5:ui(5));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),uiPreset()==1?0xffc5ae76:ui(2));return d;}
+ android.graphics.drawable.GradientDrawable homeFlatBadge(){if(uiPreset()==0)return editorFlatFrame(ui(1),0xffd5ceba,4);GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(uiPreset()==1?0xffe5f0e5:ui(5));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),uiPreset()==1?0xffc5ae76:ui(2));return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
-  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:new int[]{ui(0),ui(1),ui(5)},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
+  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:uiPreset()==0?new int[]{ui(0),ui(1),0xfff8f2e3}:new int[]{ui(0),ui(1),ui(5)},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
  }
  android.graphics.drawable.GradientDrawable rounded(int fill,int stroke,int radius){
   android.graphics.drawable.GradientDrawable d=isGoldBorder(stroke)?new GoldGlowDrawable(radius):new android.graphics.drawable.GradientDrawable();
@@ -4759,7 +4760,7 @@ public class MainActivity extends Activity {
  String cardTitle=(prefs.getBoolean("pinned_"+k,false)?"📌  ":"")+shown;
  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
  card.setBackground(postingPinSurface(k,k.equals(lastOpenedCard)));
- card.setElevation(0);card.setPadding(dp(twoColumnList?12:16),dp(showPreview?3:2),dp(twoColumnList?12:16),dp(showPreview?3:2));
+ card.setElevation(uiPreset()==0?dp(1):0);card.setPadding(dp(twoColumnList?12:16),dp(showPreview?3:2),dp(twoColumnList?12:16),dp(showPreview?3:2));
  TextView headingView=dashboardText(cardTitle,14,false);headingView.setTypeface(null,android.graphics.Typeface.NORMAL);
  headingView.setIncludeFontPadding(false);headingView.setSingleLine(true);headingView.setEllipsize(android.text.TextUtils.TruncateAt.END);headingView.setTextColor(0xff30343b);
  LinearLayout titleRow=new LinearLayout(this);titleRow.setOrientation(LinearLayout.HORIZONTAL);titleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -4767,7 +4768,7 @@ public class MainActivity extends Activity {
  {View dot=new View(this);android.graphics.drawable.GradientDrawable circle=new android.graphics.drawable.GradientDrawable();circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);circle.setColor(new int[]{0xff9ca3af,0xff21865b,0xffb58916,0xffd45151}[status]);dot.setBackground(circle);dot.setContentDescription(noteStatusLabels[status]);LinearLayout.LayoutParams dotParams=new LinearLayout.LayoutParams(dp(8),dp(8));dotParams.leftMargin=dp(2);dotParams.rightMargin=dp(4);titleRow.addView(dot,dotParams);}
  card.setPadding(dp(6),dp(showPreview?3:2),dp(6),dp(showPreview?3:2));
  android.widget.ImageView listIcon=new android.widget.ImageView(this);listIcon.setImageDrawable(postingOutlineFor(k));listIcon.setContentDescription(postingKindLabel(k));listIcon.setColorFilter(prefs.getBoolean("pinned_"+k,false)?0xff8b6925:0xff536a5c);listIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams listIconParams=new LinearLayout.LayoutParams(dp(17),dp(17));listIconParams.rightMargin=dp(9);titleRow.addView(listIcon,listIconParams);headingView.setPadding(0,0,dp(4),0);headingView.setGravity(Gravity.CENTER_VERTICAL);titleRow.setMinimumHeight(dp(38));titleRow.addView(headingView,new LinearLayout.LayoutParams(0,-2,1f));
- if(!showPreview&&stamp>0){java.util.Calendar cal=java.util.Calendar.getInstance();int currentYear=cal.get(java.util.Calendar.YEAR);cal.setTimeInMillis(stamp);String[] months={"Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogo","Sep","Okt","Nov","Dis"};String shortDate=cal.get(java.util.Calendar.YEAR)==currentYear?String.format(java.util.Locale.ROOT,"%02d %s",cal.get(java.util.Calendar.DAY_OF_MONTH),months[cal.get(java.util.Calendar.MONTH)]):new java.text.SimpleDateFormat("dd.MM.yy",java.util.Locale.ROOT).format(new java.util.Date(stamp));TextView sideDate=dashboardText(shortDate,9,false);sideDate.setSingleLine(true);sideDate.setIncludeFontPadding(false);sideDate.setTextColor(themeTextInk(0xff174d37));sideDate.setGravity(Gravity.CENTER);sideDate.setPadding(dp(4),dp(1),dp(4),dp(1));android.graphics.drawable.GradientDrawable dateFrame=homeGlossy(0,20);dateFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc5ae76:ui(2));sideDate.setBackground(dateFrame);titleRow.addView(sideDate,new LinearLayout.LayoutParams(-2,-2));}
+ if(!showPreview&&stamp>0){java.util.Calendar cal=java.util.Calendar.getInstance();int currentYear=cal.get(java.util.Calendar.YEAR);cal.setTimeInMillis(stamp);String[] months={"Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogo","Sep","Okt","Nov","Dis"};String shortDate=cal.get(java.util.Calendar.YEAR)==currentYear?String.format(java.util.Locale.ROOT,"%02d %s",cal.get(java.util.Calendar.DAY_OF_MONTH),months[cal.get(java.util.Calendar.MONTH)]):new java.text.SimpleDateFormat("dd.MM.yy",java.util.Locale.ROOT).format(new java.util.Date(stamp));TextView sideDate=dashboardText(shortDate,9,false);sideDate.setSingleLine(true);sideDate.setIncludeFontPadding(false);sideDate.setTextColor(themeTextInk(0xff174d37));sideDate.setGravity(Gravity.CENTER);sideDate.setPadding(dp(4),dp(1),dp(4),dp(1));android.graphics.drawable.GradientDrawable dateFrame=uiPreset()==0?editorFlatFrame(ui(1),0xffd5ceba,20):homeGlossy(0,20);dateFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(uiPreset()==0?0.5f:0.7f))),uiPreset()==1?0xffc5ae76:uiPreset()==0?0xffd5ceba:ui(2));sideDate.setBackground(dateFrame);titleRow.addView(sideDate,new LinearLayout.LayoutParams(-2,-2));}
  LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;card.addView(titleRow,compactTitleParams);
  TextView previewView=text(previewText,15);previewView.setTextColor(0xff30343b);
  previewView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);previewView.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
@@ -4783,7 +4784,7 @@ public class MainActivity extends Activity {
  LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);if(showPreview)card.addView(meta,compactMetaParams);
  LinearLayout.LayoutParams noteCardParams=new LinearLayout.LayoutParams(twoColumnList?0:-1,-2,twoColumnList?1f:0f);noteCardParams.setMargins(dp(twoColumnList?4:12),dp(2),dp(twoColumnList?4:12),dp(2));card.setContentDescription((prefs.getBoolean("pinned_"+k,false)?"Disemat. ":"")+(isInteractiveKitab(k)?"Buka Kitab Interaktif: ":maktabah?"Buka kitab: ":"Buka nota: ")+shown+", kategori "+cat+", "+date);applyTouchFeedback(card);card.setFocusable(true);
  if(twoColumnList){
-  if(visibleCards%2==0){cardRow=new LinearLayout(this);cardRow.setOrientation(LinearLayout.HORIZONTAL);cardRow.setPadding(dp(8),0,dp(8),0);items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
+  if(visibleCards%2==0){cardRow=new LinearLayout(this);cardRow.setOrientation(LinearLayout.HORIZONTAL);cardRow.setPadding(dp(8),0,dp(8),0);if(uiPreset()==0){cardRow.setClipChildren(false);cardRow.setClipToPadding(false);}items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
   cardRow.addView(card,noteCardParams);
  }else items.addView(card,noteCardParams);
  visibleCards++;View line=new View(this);line.setBackgroundColor(0xffe5e9e5);--matches;
@@ -4873,14 +4874,14 @@ public class MainActivity extends Activity {
   @Override public void draw(android.graphics.Canvas canvas){
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
    boolean gold=uiPreset()==0;
-   float w=Math.max(1f,getResources().getDisplayMetrics().density*(gold?(homeGoldGlow?1.35f:1.1f):0.85f));
+   float w=Math.max(1f,getResources().getDisplayMetrics().density*(gold&&homeGoldGlow?1.0f:0.85f));
    float inset=gold?w*(softPreset?1.05f:1.5f)/2f+0.5f:w/2f+0.5f;
    android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
    float rad=Math.min(dp(radius),Math.min(frame.width(),frame.height())/2f);
    path.reset();path.addRoundRect(frame,rad,rad,android.graphics.Path.Direction.CW);measure.setPath(path,true);
    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%15000L)/15000f;
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(w*(softPreset?1.05f:1.5f));
-   float reach=gold?Math.max(dp(24),Math.min(dp(58),length*0.085f)):dp(24);
+   float reach=gold?Math.max(dp(20),Math.min(dp(36),length*0.07f)):dp(24);
    for(int i=0;i<6;i++){
     int colorIndex=i%3;
     measure.getPosTan(((phase+i/6f)%1f)*length,pos,null);
