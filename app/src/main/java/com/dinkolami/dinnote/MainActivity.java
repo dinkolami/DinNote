@@ -1373,9 +1373,16 @@ public class MainActivity extends Activity {
   if(target==null||!ref.body.equals(target.optString("text")))return false;
   try{target.put("mastery",stage);return prefs.edit().putString("smart_collection_"+ref.group,arr.toString()).commit();}catch(org.json.JSONException ex){return false;}
  }
+ // Keep the themed page background, but conceal all content while testing recall.
+ // INVISIBLE retains the layout and scroll position for an exact return to the index.
+ Runnable concealMurajaahHost(){
+  final LinearLayout host=root;final ArrayList<View> hidden=new ArrayList<>();
+  if(host!=null)for(int i=0;i<host.getChildCount();i++){View child=host.getChildAt(i);if(child.getVisibility()==View.VISIBLE){hidden.add(child);child.setVisibility(View.INVISIBLE);}}
+  return ()->{for(View child:hidden)if(child.getParent()==host&&child.getVisibility()==View.INVISIBLE)child.setVisibility(View.VISIBLE);};
+ }
  void showMurajaahSession(ArrayList<MurajaahItem> queue){showMurajaahSession(queue,null);}
  void showMurajaahSession(ArrayList<MurajaahItem> queue,Runnable onFinished){
-  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);if(onFinished!=null)d.setOnDismissListener(ignored->onFinished.run());
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head,new LinearLayout.LayoutParams(-1,dp(36)));
   TextView title=text("Murajaah Pintar",17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(0xff176b47));title.setPadding(0,0,0,0);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
@@ -1406,7 +1413,11 @@ public class MainActivity extends Activity {
    try{collectionSource=null;String styleKey=item.fromPosting()?item.postingKey:"mynote_local_"+item.group+"_"+(item.styleId.isEmpty()?String.valueOf(item.position):item.styleId);renderBoxReading(formatted,item.body,16,styleKey);makeMurajaahReadOnly(formatted);if(formatted.getChildCount()==0)throw new IllegalStateException("Empty rendering");body.setVisibility(View.GONE);formatted.setVisibility(View.VISIBLE);}
    catch(RuntimeException failure){android.util.Log.w("DinNote","Murajaah formatted preview failed",failure);formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);body.setText(mixedReaderDirection(readerLabelText(cleanSelectableReadingText(item.body),true)));}
    finally{collectionSource=previousSource;}scroll.scrollTo(0,0);reveal.setVisibility(View.GONE);ratings.setVisibility(View.VISIBLE);});
-  render[0].run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
+  render[0].run();d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}
+  Runnable restoreHost=concealMurajaahHost();
+  d.setOnDismissListener(ignored->{restoreHost.run();if(onFinished!=null)onFinished.run();});
+  try{d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);}
+  catch(RuntimeException failure){restoreHost.run();throw failure;}
  }
  String murajaahCueText(String value){
   return formattedReadingText(value).toString().replaceAll("[\\u200e\\u200f\\u2063]","").replaceAll("(?m)^\\s*#{1,6}\\s*","").trim();
