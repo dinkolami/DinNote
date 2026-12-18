@@ -975,16 +975,16 @@ public class MainActivity extends Activity {
    if(!prefs.contains(book)||prefs.getBoolean("deleted_"+book,false)){smartKitabToast("Kitab asal tidak tersedia");return null;}
    String value=excerpt[0];if(value.isEmpty()||value.length()>AiSuitePrompt.MAX_INPUT){smartKitabToast("Pilih subtopik yang lebih pendek atau salin petikan pilihan");return null;}return value;
   };
-  aiGridButton(p,"Syarah AI",()->{String value=chosen.get();if(value!=null)showAiSyarah(values.get(selected[0]),book);});
-  aiGridButton(p,"Carian Dalil AI",()->showDalilAiSearch(topicForMatanAi(matanTitle,excerpt[0])));
+  aiMenuTile(p,AI_MENU_SYARAH,"Syarah AI",true,()->{String value=chosen.get();if(value!=null)showAiSyarah(values.get(selected[0]),book);});
+  aiMenuTile(p,AI_MENU_SEARCH,"Carian Dalil AI",false,()->showDalilAiSearch(topicForMatanAi(matanTitle,excerpt[0])));
   int[] modes={AiSuitePrompt.LECTURE,AiSuitePrompt.COMPARE,AiSuitePrompt.TAHQIQ,AiSuitePrompt.MURAJAAH};
-  for(int mode:modes)aiGridButton(p,AiSuitePrompt.LABELS[mode],()->{
+  for(int mode:modes)aiMenuTile(p,aiSuiteMenuGlyph(mode),AiSuitePrompt.LABELS[mode],false,()->{
    String value=chosen.get();if(value==null)return;
    String material=mode==AiSuitePrompt.COMPARE?"Sumber pengguna: "+name+" · "+matanTitle+"\n\n"+value:value;
    showAiSuiteForm(mode,mode==AiSuitePrompt.LECTURE?matanTitle:"",material,"",book,value);
   });
-  aiGridButton(p,"Nota Sampingan / Kajian Lanjutan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerList(book,value);});
-  aiGridButton(p,"Terima Jawapan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerEditor(book,value,"Jawapan AI · "+labels.get(selected[0]),null,()->{});});
+  TextView notesTile=aiMenuTile(p,AI_MENU_NOTES,"Nota Sampingan AI",false,()->{String value=chosen.get();if(value!=null)showAiAnswerList(book,value);});notesTile.setContentDescription("Nota Sampingan / Kajian Lanjutan AI");notesTile.setTooltipText("Nota Sampingan / Kajian Lanjutan AI");
+  aiMenuTile(p,AI_MENU_RECEIVE,"Terima Jawapan AI",false,()->{String value=chosen.get();if(value!=null)showAiAnswerEditor(book,value,"Jawapan AI · "+labels.get(selected[0]),null,()->{});});
   displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  String topicForMatanAi(String title,String excerpt){
@@ -1128,6 +1128,73 @@ public class MainActivity extends Activity {
  }
  LinearLayout aiScrollablePanel(LinearLayout panel){
   LinearLayout shell=new LinearLayout(this);shell.setOrientation(1);shell.setFocusableInTouchMode(true);ScrollView outer=new ScrollView(this);outer.addView(panel,new ScrollView.LayoutParams(-1,-2));shell.addView(outer,new LinearLayout.LayoutParams(-1,-2));shell.requestFocus();return shell;
+ }
+
+ // AI launcher tiles share one compact two-column menu on phone and tablet.
+ private static final int AI_MENU_SYARAH=0, AI_MENU_SEARCH=1, AI_MENU_INDEX=2, AI_MENU_LECTURE=3,
+  AI_MENU_COMPARE=4, AI_MENU_TAHQIQ=5, AI_MENU_FOLLOWUP=6, AI_MENU_REVIEW=7, AI_MENU_RECEIVE=8, AI_MENU_NOTES=9;
+ int aiSuiteMenuGlyph(int mode){
+  switch(mode){
+   case AiSuitePrompt.LECTURE:return AI_MENU_LECTURE;
+   case AiSuitePrompt.COMPARE:return AI_MENU_COMPARE;
+   case AiSuitePrompt.TAHQIQ:return AI_MENU_TAHQIQ;
+   case AiSuitePrompt.FOLLOWUP:return AI_MENU_FOLLOWUP;
+   default:return AI_MENU_REVIEW;
+  }
+ }
+ TextView aiMenuTile(LinearLayout panel,int glyph,String label,boolean featured,Runnable run){
+  View last=panel.getChildCount()==0?null:panel.getChildAt(panel.getChildCount()-1);
+  LinearLayout row;
+  if(last instanceof LinearLayout&&"ai_menu_row".equals(last.getTag())&&((LinearLayout)last).getChildCount()==1)row=(LinearLayout)last;
+  else{
+   row=new LinearLayout(this);row.setTag("ai_menu_row");row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(66));rp.topMargin=dp(5);panel.addView(row,rp);
+  }
+  TextView tile=new TextView(this);tile.setText(label);tile.setTextSize(13);tile.setTextColor(themeTextInk(ui(4)));tile.setTypeface(android.graphics.Typeface.create("sans-serif-medium",featured?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL));
+  tile.setGravity(Gravity.CENTER);tile.setIncludeFontPadding(false);tile.setSingleLine(false);tile.setMaxLines(2);tile.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.setPadding(dp(5),dp(4),dp(5),dp(4));
+  int iconInk=uiPreset()==0?0xff9f802b:uiPreset()==2?0xff913f49:0xff216e4e;
+  AiMenuGlyph icon=new AiMenuGlyph(glyph,iconInk);icon.setBounds(0,0,dp(22),dp(22));tile.setCompoundDrawables(null,icon,null,null);tile.setCompoundDrawablePadding(dp(3));
+  tile.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+  tile.setBackground(featured?pageGlow(ui(5),ui(2),10):editorFlatFrame(ui(1),ui(3),10));
+  tile.setContentDescription(label);tile.setTooltipText(label);applyTouchFeedback(tile);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);if(row.getChildCount()>0)lp.leftMargin=dp(5);row.addView(tile,lp);tile.setOnClickListener(v->run.run());return tile;
+ }
+ private static class AiMenuGlyph extends android.graphics.drawable.Drawable {
+  final int kind;final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  AiMenuGlyph(int kind,int color){this.kind=kind;ink.setColor(color);ink.setStrokeWidth(1.65f);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);}
+  void path(android.graphics.Canvas c,float... xy){android.graphics.Path p=new android.graphics.Path();p.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)p.lineTo(xy[i],xy[i+1]);c.drawPath(p,ink);}
+  @Override public void draw(android.graphics.Canvas c){
+   android.graphics.Rect b=getBounds();if(b.isEmpty())return;c.save();c.translate(b.left,b.top);c.scale(b.width()/24f,b.height()/24f);
+   switch(kind){
+    case AI_MENU_SYARAH:
+     path(c,11,2,13.4f,8.6f,20,11,13.4f,13.4f,11,20,8.6f,13.4f,2,11,8.6f,8.6f,11,2);
+     path(c,19.5f,2,19.5f,6);path(c,17.5f,4,21.5f,4);break;
+    case AI_MENU_SEARCH:
+     c.drawCircle(10,10,6.5f,ink);path(c,15,15,21,21);break;
+    case AI_MENU_INDEX:
+     c.drawRoundRect(4,3,20,21,2,2,ink);for(int y=7;y<=17;y+=5){c.drawCircle(8,y,0.55f,ink);path(c,11,y,16,y);}break;
+    case AI_MENU_LECTURE:
+     c.drawRoundRect(5,4,19,22,2,2,ink);c.drawRoundRect(9,2,15,6,1,1,ink);path(c,9,10,15,10);path(c,9,14,15,14);path(c,9,18,13,18);break;
+    case AI_MENU_COMPARE:
+     c.drawRoundRect(2,4,10,20,1.5f,1.5f,ink);c.drawRoundRect(14,4,22,20,1.5f,1.5f,ink);
+     path(c,4.5f,9,7.5f,9);path(c,4.5f,13,7.5f,13);path(c,16.5f,9,19.5f,9);path(c,16.5f,13,19.5f,13);break;
+    case AI_MENU_TAHQIQ:
+     path(c,3,16,3,21,8,21,20,9,15,4,3,16);path(c,13,6,18,11);path(c,3,16,8,21);path(c,15,19,17,21,22,16);break;
+    case AI_MENU_FOLLOWUP:
+     c.drawRoundRect(2,3,17,14,2,2,ink);path(c,5,14,5,18,9,14);path(c,8,7,13,7);path(c,8,10,11,10);
+     path(c,20,9,22,9,22,18,19,18,19,21,15,18,12,18);break;
+    case AI_MENU_REVIEW:
+     c.drawArc(3,3,21,21,200,138,false,ink);path(c,18,3,21,7,16,8);c.drawArc(3,3,21,21,20,138,false,ink);path(c,6,21,3,17,8,16);break;
+    case AI_MENU_RECEIVE:
+     path(c,4,13,4,21,20,21,20,13);path(c,4,13,8,13,10,16,14,16,16,13,20,13);path(c,12,3,12,11);path(c,8,7,12,11,16,7);break;
+    default:
+     c.drawRoundRect(4,3,19,21,2,2,ink);path(c,8,8,15,8);path(c,8,12,15,12);path(c,8,16,12,16);path(c,19,8,22,8,22,18,19,18);break;
+   }
+   c.restore();
+  }
+  @Override public void setAlpha(int alpha){ink.setAlpha(alpha);invalidateSelf();}
+  @Override public void setColorFilter(android.graphics.ColorFilter f){ink.setColorFilter(f);invalidateSelf();}
+  @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
 
  /** Compact pairs for AI actions only; inputs and dropdowns remain full width. */
@@ -1371,10 +1438,10 @@ public class MainActivity extends Activity {
 
  void showAiTools(){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Bantuan AI");
-  aiGridButton(p,"Carian Dalil AI",()->{d.dismiss();showDalilAiSearch("");});
-  aiGridButton(p,"Indeks Syarah AI",()->{d.dismiss();showGlobalAiIndex("",AiAnswerIndex.ALL);});
-  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiGridButton(p,AiSuitePrompt.LABELS[i],()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
-  aiGridButton(p,"Terima Jawapan AI",()->{d.dismiss();showAiResultSave("Jawapan AI","");});
+  aiMenuTile(p,AI_MENU_SEARCH,"Carian Dalil AI",true,()->{d.dismiss();showDalilAiSearch("");});
+  aiMenuTile(p,AI_MENU_INDEX,"Indeks Syarah AI",false,()->{d.dismiss();showGlobalAiIndex("",AiAnswerIndex.ALL);});
+  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiMenuTile(p,aiSuiteMenuGlyph(mode),AiSuitePrompt.LABELS[i],false,()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
+  aiMenuTile(p,AI_MENU_RECEIVE,"Terima Jawapan AI",false,()->{d.dismiss();showAiResultSave("Jawapan AI","");});
   displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  void showDalilAiSearch(String initialTopic){
