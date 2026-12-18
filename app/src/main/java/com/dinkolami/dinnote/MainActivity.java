@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
   {0xfff4d98d,0xccebd18e,0x00ebd18e},
   {0xfffff8dd,0xbcefe0b2,0x00efe0b2}
  };
+ private int softGoldRule(int defaultColor){return uiPreset()==0?0xffdfcca0:defaultColor;}
  private int[] borderFlareColors(int index,boolean pearlCore){
   if(uiPreset()==0)return SOFT_GOLD_FLARES[index%3];
   if(pearlCore){int colorIndex=index%3;return new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df};}
@@ -634,7 +635,7 @@ public class MainActivity extends Activity {
  void drawTitleDiamonds(android.graphics.Canvas canvas,android.graphics.Paint ink,float left,float right,float y){
   float density=getResources().getDisplayMetrics().density,center=(left+right)/2f,gap=21*density;
   if(right-left<2*gap)return;
-  ink.setStrokeWidth(density);ink.setColor(UI_DIVIDER);
+  ink.setStrokeWidth(density);ink.setColor(softGoldRule(UI_DIVIDER));
   canvas.drawLine(left,y,center-gap,y,ink);canvas.drawLine(center+gap,y,right,y,ink);
   ink.setColor(0xffffffff);
   canvas.drawLine(left,y+density,center-gap,y+density,ink);canvas.drawLine(center+gap,y+density,right,y+density,ink);
@@ -8997,7 +8998,7 @@ public class MainActivity extends Activity {
 
    }
    android.graphics.Paint rule=new android.graphics.Paint(paint);
-   rule.setAntiAlias(true);rule.setColor(0xff9bbda9);rule.setStyle(android.graphics.Paint.Style.STROKE);
+   rule.setAntiAlias(true);rule.setColor(softGoldRule(0xff9bbda9));rule.setStyle(android.graphics.Paint.Style.STROKE);
    rule.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.5f));
    android.graphics.Paint heading=new android.graphics.Paint(paint);heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);heading.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);
    float center=baseline+(heading.ascent()+heading.descent())/2f;
@@ -9045,7 +9046,7 @@ public class MainActivity extends Activity {
    android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
    frame.setColor(android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(6));
-   frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),0xff9bbda9);
+   frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),softGoldRule(0xff9bbda9));
    frame.setBounds(Math.round(x+dp(1)),Math.round(upper),Math.round(right),Math.round(lower));frame.draw(c);
    drawInlineBoxFlare(c,x+dp(1),upper,right,lower);
    c.save();c.translate(x+dp(9),y-l.getLineBaseline(0));l.draw(c);c.restore();
@@ -9433,7 +9434,7 @@ public class MainActivity extends Activity {
   android.graphics.Paint q=heading.headingPaint(p);
   float width=heading.getSize(p,"Terjemahan",0,10,null);
   float x=(left+right-width)/2f;
-  android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(0xffafc1b6);float density=getResources().getDisplayMetrics().density;rule.setStrokeWidth(density);
+  android.graphics.Paint rule=new android.graphics.Paint(p);rule.setColor(softGoldRule(0xffafc1b6));float density=getResources().getDisplayMetrics().density;rule.setStrokeWidth(density);
   // Leave a clear gap behind the transparent label, including its frame.
   float gapLeft=x+dp(1),gapRight=x+width-dp(1);
   if(gapLeft>left)c.drawLine(left,center,gapLeft,center,rule);
