@@ -14,6 +14,10 @@ final class AiAnswerLink {
     static boolean matches(String saved, String selected) {
         return saved != null && selected != null && saved.trim().equals(selected.trim());
     }
+    // Only the reading copy changes: retain the exact original for copying/editing.
+    static String displayMarkdown(String answer) {
+        return answer.replaceAll("(?m)^[ \\t]*#{1,6}[ \\t]+([^\\r\\n]+)$", "## $1");
+    }
     static String answerError(String answer) {
         if (answer == null || answer.trim().isEmpty()) return "Masukkan jawapan AI";
         if (answer.length() > MAX_ANSWER) return "Jawapan melebihi 100,000 aksara";

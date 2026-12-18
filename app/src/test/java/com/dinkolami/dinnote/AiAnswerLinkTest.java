@@ -13,6 +13,11 @@ public class AiAnswerLinkTest {
         assertFalse(AiAnswerLink.matches("نِعْمَتَانِ", "نعمتان"));
         assertFalse(AiAnswerLink.matches("Petikan lama", "Petikan baharu"));
     }
+    @Test public void markdownHeadingsOnlyChangeReadingCopy() {
+        String raw = "# Tajuk\n## Terjemahan\n### Syarah\nنِعْمَتَانِ\nAyat # bukan tajuk";
+        assertEquals("## Tajuk\n## Terjemahan\n## Syarah\nنِعْمَتَانِ\nAyat # bukan tajuk", AiAnswerLink.displayMarkdown(raw));
+        assertEquals("# Tajuk", raw.substring(0, 7));
+    }
     @Test public void rejectEmptyOversizedOrOutgoingPrompt() {
         assertTrue(AiAnswerLink.answerError("  ") != null);
         assertTrue(AiAnswerLink.answerError(new String(new char[100001]).replace('\0','a')) != null);
