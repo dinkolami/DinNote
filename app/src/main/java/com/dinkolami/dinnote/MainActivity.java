@@ -1185,11 +1185,113 @@ public class MainActivity extends Activity {
  }
  // Derived index: reads existing AI side notes, without duplicating or modifying them.
 
+
+ EditText aiSuiteField(LinearLayout panel,String hint,String value,int minLines,int maxLines){
+  EditText e=new EditText(this);e.setTextSize(15);e.setHint(hint);e.setText(value==null?"":value);e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|(maxLines>1?android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));e.setMinLines(minLines);e.setMaxLines(maxLines);e.setGravity(Gravity.TOP|Gravity.START);e.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);e.setBackground(uiField(uiPreset(),8));e.setPadding(dp(8),dp(6),dp(8),dp(6));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(4);panel.addView(e,lp);return e;
+ }
+ void aiSuiteChoice(LinearLayout p,String prefix,String[] labels,int[] selection){
+  TextView chip=dalilFilterChip(prefix+labels[selection[0]]);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(38));lp.topMargin=dp(4);p.addView(chip,lp);
+  chip.setOnClickListener(v->showDalilFilterDropdown(chip,labels,selection[0],n->{selection[0]=n;chip.setText(prefix+labels[n]+"  ▾");}));
+ }
+ void appendAiSuiteMaterial(EditText target,String material){
+  if(material==null||material.trim().isEmpty()){smartKitabToast("Tiada teks untuk dilampirkan");return;}
+  String old=target.getText().toString().trim();String value=old.isEmpty()?material:old+"\n\n"+material;
+  if(value.length()>AiSuitePrompt.MAX_INPUT){smartKitabToast("Bahan melebihi 30,000 aksara. Salin petikan lebih pendek.");return;}
+  target.setText(value);
+ }
+ void aiSuiteAttachPosting(EditText target,boolean booksOnly){
+  ArrayList<String> keys=new ArrayList<>();Map<String,?> data=prefs.getAll();
+  for(String key:data.keySet()){
+   if(!(key.startsWith("m_")||(!booksOnly&&key.startsWith("n_")))||!(data.get(key) instanceof String)||Boolean.TRUE.equals(data.get("deleted_"+key))||!data.containsKey("title_"+key))continue;
+   if(isTafsirBook(key)||prefs.contains("pdf_original_"+key))continue;
+   keys.add(key);
+  }
+  Collections.sort(keys,(a,b)->prefs.getString("title_"+a,"").compareToIgnoreCase(prefs.getString("title_"+b,"")));
+  if(keys.isEmpty()){smartKitabToast("Tiada nota atau kitab teks tersedia. Tampal petikan secara manual.");return;}
+  String[] labels=new String[keys.size()];for(int i=0;i<keys.size();i++){String key=keys.get(i);labels[i]=(key.startsWith("m_")?"Kitab · ":"Nota · ")+prefs.getString("title_"+key,"Tanpa tajuk");}
+  new AlertDialog.Builder(this).setTitle(booksOnly?"Pilih kitab":"Pilih bahan Nota / Maktabah").setItems(labels,(dialog,n)->{
+   String key=keys.get(n);if(prefs.getBoolean("deleted_"+key,false)||!prefs.contains(key))return;String name=prefs.getString("title_"+key,"Tanpa tajuk");
+   if(isMatanBook(key)){
+    org.json.JSONArray pages=matanEntries(key);ArrayList<Integer> positions=new ArrayList<>();ArrayList<String> names=new ArrayList<>();
+    for(int i=0;i<pages.length();i++){org.json.JSONObject page=pages.optJSONObject(i);if(page==null)continue;positions.add(i);names.add((i+1)+" · "+page.optString("title","Matan"));}
+    if(names.isEmpty()){smartKitabToast("Kitab ini belum mempunyai matan");return;}
+    new AlertDialog.Builder(this).setTitle("Pilih halaman / matan").setItems(names.toArray(new String[0]),(d,pos)->{
+     int index=positions.get(pos);org.json.JSONObject page=pages.optJSONObject(index);if(page==null)return;
+     StringBuilder body=new StringBuilder("Sumber pengguna: ").append(name).append(" · ").append(names.get(pos));
+     for(String field:new String[]{"scroll_main","arabic","translation","scroll_detail","syarah","syarah_arab","source"}){
+      String value=page.optString(field,"").trim();if(!value.isEmpty())body.append("\n\n").append(cleanSelectableReadingText(value));
+     }
+     appendAiSuiteMaterial(target,body.toString());
+    }).show();
+   }else{
+    String raw=prefs.getString(key,"");
+    if(raw.length()>AiSuitePrompt.MAX_INPUT){smartKitabToast("Nota terlalu panjang. Salin petikan pilihan daripada Paparan Siap.");return;}
+    String body=cleanSelectableReadingText(raw).trim();if(body.isEmpty()){smartKitabToast("Tiada teks dalam sumber");return;}
+    appendAiSuiteMaterial(target,"Sumber pengguna: "+name+"\n\n"+body);
+   }
+  }).show();
+ }
+ void aiSuiteAttachAnswer(EditText target){
+  ArrayList<AiAnswerIndex.Entry> entries=new ArrayList<>();
+  Map<String,?> snapshot=prefs.getAll();
+  for(String key:snapshot.keySet()){
+   if(!key.startsWith("ai_side_notes_"))continue;String source=key.substring("ai_side_notes_".length());
+   if(!AiAnswerLink.postingKey(source)||!snapshot.containsKey(source)||Boolean.TRUE.equals(snapshot.get("deleted_"+source)))continue;
+   try{
+    org.json.JSONArray arr=new org.json.JSONArray(String.valueOf(snapshot.get(key)));String title=prefs.getString("title_"+source,"Tanpa tajuk");
+    for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item!=null&&!item.optString("answer").isEmpty())entries.add(new AiAnswerIndex.Entry(source,item.optString("id"),item.optString("title","Jawapan AI"),title,item.optString("excerpt"),item.optString("answer"),item.optLong("updated")));}
+   }catch(Exception ignored){}
+  }
+  Collections.sort(entries,AiAnswerIndex.NEWEST_FIRST);
+  if(entries.isEmpty()){smartKitabToast("Belum ada jawapan AI disimpan. Tampal jawapan secara manual.");return;}
+  String[] labels=new String[entries.size()];for(int i=0;i<entries.size();i++){AiAnswerIndex.Entry e=entries.get(i);labels[i]=e.title+" · "+e.sourceTitle+"\n"+aiAnswerExcerptLabel(e.excerpt);}
+  new AlertDialog.Builder(this).setTitle("Pilih jawapan terdahulu").setItems(labels,(d,i)->{
+   AiAnswerIndex.Entry e=entries.get(i);org.json.JSONArray arr=aiAnswerItems(e.source);if(arr==null)return;org.json.JSONObject item=arr.optJSONObject(sideIndex(arr,"id",e.id));if(item!=null)appendAiSuiteMaterial(target,"Petikan asal: "+item.optString("excerpt")+"\n\nJawapan terdahulu:\n"+item.optString("answer"));
+  }).show();
+ }
+ void showAiSuiteForm(int mode,String initialQuestion,String initialMaterial,String initialB,String source,String excerpt){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,AiSuitePrompt.LABELS[mode]);final int[] option={AiSuitePrompt.defaultOption(mode)},count={1};
+  String hint=mode==AiSuitePrompt.LECTURE?"Tajuk kuliah…":mode==AiSuitePrompt.COMPARE?"Persoalan yang hendak dibanding…":mode==AiSuitePrompt.FOLLOWUP?"Soalan lanjutan…":"Arahan atau fokus tambahan (pilihan)…";
+  EditText question=aiSuiteField(p,hint,initialQuestion,2,3);
+  if(mode==AiSuitePrompt.LECTURE)aiSuiteChoice(p,"Tempoh: ",AiSuitePrompt.DURATIONS,option);
+  if(mode==AiSuitePrompt.TAHQIQ)aiSuiteChoice(p,"",AiSuitePrompt.TAHQIQ_MODES,option);
+  if(mode==AiSuitePrompt.MURAJAAH){aiSuiteChoice(p,"",AiSuitePrompt.MURAJAAH_MODES,option);aiSuiteChoice(p,"Sehingga ",AiSuitePrompt.COUNTS,count);}
+  String hintA=mode==AiSuitePrompt.COMPARE?"Kitab / pandangan A atau petikan…":mode==AiSuitePrompt.TAHQIQ?"Teks Arab asal…":mode==AiSuitePrompt.FOLLOWUP?"Jawapan terdahulu / petikan asal…":"Bahan Nota atau Maktabah…";
+  EditText material=aiSuiteField(p,hintA,initialMaterial,3,6);
+  if(mode==AiSuitePrompt.FOLLOWUP)aiAnswerButton(p,"Pilih jawapan AI tersimpan",()->aiSuiteAttachAnswer(material));
+  else aiAnswerButton(p,mode==AiSuitePrompt.COMPARE?"Pilih kitab A":"Tambah bahan Nota / Maktabah",()->aiSuiteAttachPosting(material,mode==AiSuitePrompt.COMPARE));
+  final EditText materialB=mode==AiSuitePrompt.COMPARE?aiSuiteField(p,"Kitab / pandangan B atau petikan…",initialB,3,6):null;
+  if(materialB!=null)aiAnswerButton(p,"Pilih kitab B",()->aiSuiteAttachPosting(materialB,true));
+  TextView info=text("Online · Hanya bahan yang dipaparkan dalam ruangan ini dihantar apabila anda membuka ChatGPT. Nota asal tidak diubah.",12);info.setPadding(dp(4),dp(4),dp(4),dp(2));p.addView(info);
+  java.util.function.Supplier<String> prompt=()->{
+   String q=question.getText().toString(),a=material.getText().toString(),b=materialB==null?"":materialB.getText().toString();
+   String error=AiSuitePrompt.validate(mode,q,a,b,option[0],count[0]);if(error!=null){smartKitabToast(error);return null;}
+   return AiSuitePrompt.build(mode,q,a,b,option[0],count[0]);
+  };
+  TextView launch=aiAnswerButton(p,"Buka ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
+  aiAnswerButton(p,"Salin arahan AI",()->{String command=prompt.get();if(command!=null){copyAiSyarahPrompt(command);smartKitabToast("Arahan AI disalin");}});
+  aiAnswerButton(p,"Simpan hasil AI",()->{
+   String topic=question.getText().toString().trim();String title=AiSuitePrompt.LABELS[mode]+(topic.isEmpty()?"":" · "+aiAnswerExcerptLabel(topic));
+   showAiResultSave(title,"");
+  });
+  if(source!=null&&excerpt!=null&&aiAnswerSource(source)!=null)aiAnswerButton(p,"Simpan sebagai Nota Sampingan AI",()->showAiAnswerEditor(source,excerpt,AiSuitePrompt.LABELS[mode]+" · AI",null,()->{}));
+  p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,aiScrollablePanel(p));
+ }
+ void showSharedTextChoice(String content,String subject){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Terima Teks");
+  TextView info=text(AiSuitePrompt.linkOnly(content)?"Perkongsian mengandungi pautan sahaja. Untuk jawapan AI, salin teks penuh daripada ChatGPT.":"Pilih cara menyimpan teks yang dikongsi.",13);info.setPadding(dp(4),dp(4),dp(4),dp(4));p.addView(info);
+  aiAnswerButton(p,"Jawapan AI · Nota / MyNote",()->{d.dismiss();showAiResultSave(subject==null||subject.trim().isEmpty()?"Jawapan AI":subject,AiSuitePrompt.linkOnly(content)?"":content);});
+  aiAnswerButton(p,"Import teks kitab / Syamilah",()->{d.dismiss();showSharedBookImport(content,subject);});
+  displayLectureDiaryDialog(d,p);
+ }
+
  void showAiTools(){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Bantuan AI");
   aiAnswerButton(p,"Carian Dalil AI",()->{d.dismiss();showDalilAiSearch("");});
   aiAnswerButton(p,"Indeks Syarah AI",()->{d.dismiss();showGlobalAiIndex("",AiAnswerIndex.ALL);});
-  displayLectureDiaryDialog(d,p);
+  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiAnswerButton(p,AiSuitePrompt.LABELS[i],()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
+  aiAnswerButton(p,"Terima Jawapan AI",()->{d.dismiss();showAiResultSave("Jawapan AI","");});
+  displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  void showDalilAiSearch(String initialTopic){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Carian Dalil AI");
@@ -1206,24 +1308,26 @@ public class MainActivity extends Activity {
   aiAnswerButton(p,"Simpan hasil carian",()->showDalilAiSave(topic.getText().toString()));
   p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
- void showDalilAiSave(String topic){
-  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Simpan Hasil Carian AI");
-  EditText title=new EditText(this);title.setSingleLine(true);title.setTextSize(15);title.setHint("Tajuk nota");title.setText(topic.trim().isEmpty()?"Carian Dalil AI":"Dalil AI · "+aiAnswerExcerptLabel(topic));title.setBackground(uiField(uiPreset(),8));title.setPadding(dp(8),0,dp(8),0);p.addView(title,new LinearLayout.LayoutParams(-1,dp(40)));
-  EditText answer=new EditText(this);answer.setTextSize(15);answer.setHint("Tampal hasil carian daripada ChatGPT…");answer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);answer.setGravity(Gravity.TOP|Gravity.START);answer.setMinLines(5);answer.setMaxLines(9);answer.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);answer.setBackground(uiField(uiPreset(),8));answer.setPadding(dp(8),dp(7),dp(8),dp(7));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(4);p.addView(answer,ap);
+ void showDalilAiSave(String topic){showAiResultSave(topic.trim().isEmpty()?"Carian Dalil AI":"Dalil AI · "+aiAnswerExcerptLabel(topic),"");}
+ String aiSuiteResultError(String raw){if(AiSuitePrompt.linkOnly(raw))return "Ini pautan sahaja. Salin teks jawapan sebenar.";return DalilAiPrompt.answerError(raw);}
+ void showAiResultSave(String initialTitle,String initialAnswer){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Simpan Jawapan AI");
+  EditText title=new EditText(this);title.setSingleLine(true);title.setTextSize(15);title.setHint("Tajuk nota");title.setText(initialTitle);title.setBackground(uiField(uiPreset(),8));title.setPadding(dp(8),0,dp(8),0);p.addView(title,new LinearLayout.LayoutParams(-1,dp(40)));
+  EditText answer=new EditText(this);answer.setTextSize(15);answer.setHint("Tampal hasil carian daripada ChatGPT…");answer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);answer.setGravity(Gravity.TOP|Gravity.START);answer.setMinLines(5);answer.setMaxLines(9);answer.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);answer.setBackground(uiField(uiPreset(),8));answer.setPadding(dp(8),dp(7),dp(8),dp(7));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(4);p.addView(answer,ap);if(initialAnswer!=null){if(initialAnswer.length()>AiAnswerLink.MAX_ANSWER)smartKitabToast("Jawapan terlalu panjang; salin bahagian yang diperlukan");else answer.setText(initialAnswer);}
   aiAnswerButton(p,"Tampal jawapan",()->{
    android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);android.content.ClipData clip=c==null?null:c.getPrimaryClip();CharSequence value=clip==null||clip.getItemCount()==0?null:clip.getItemAt(0).getText();
    if(value==null){Toast.makeText(this,"Tiada teks pada clipboard",Toast.LENGTH_SHORT).show();return;}
-   String pasted=value.toString(),error=DalilAiPrompt.answerError(pasted);if(error!=null){answer.setError(error);return;}
+   String pasted=value.toString(),error=aiSuiteResultError(pasted);if(error!=null){answer.setError(error);return;}
    if(answer.length()>0&&!answer.getText().toString().equals(pasted))new AlertDialog.Builder(this).setMessage("Gantikan teks dengan jawapan yang disalin?").setNegativeButton("Batal",null).setPositiveButton("Ganti",(a,b)->answer.setText(pasted)).show();else answer.setText(pasted);
   });
   TextView info=text("Sahkan lafaz, sumber dan status hadis sebelum menyimpan atau menggunakannya dalam kuliah.",12);info.setPadding(dp(4),dp(4),dp(4),0);p.addView(info);
-  java.util.function.Supplier<String> validated=()->{String raw=answer.getText().toString().trim();String error=DalilAiPrompt.answerError(raw);if(error!=null){answer.setError(error);return null;}return AiAnswerLink.displayMarkdown(raw);};
+  java.util.function.Supplier<String> validated=()->{String raw=answer.getText().toString().trim();String error=aiSuiteResultError(raw);if(error!=null){answer.setError(error);return null;}return AiAnswerLink.displayMarkdown(raw);};
   TextView save=aiAnswerButton(p,"Simpan ke Nota",()->{
    String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Masukkan tajuk");return;}if(name.length()>300){title.setError("Tajuk terlalu panjang");return;}
    String value=validated.get();if(value==null)return;
    String key="n_"+java.util.UUID.randomUUID();long now=System.currentTimeMillis();
    boolean ok=prefs.edit().putString(key,value).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,now).putLong("updated_"+key,now).commit();
-   if(ok){d.dismiss();Toast.makeText(this,"Hasil carian disimpan ke Nota",Toast.LENGTH_LONG).show();}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+   if(ok){d.dismiss();Toast.makeText(this,"Jawapan AI disimpan ke Nota",Toast.LENGTH_LONG).show();}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   });save.setBackground(editorFlatFrame(ui(5),ui(2),8));
   aiAnswerButton(p,"Simpan ke MyNote",()->{String value=validated.get();if(value!=null)collectionAddFormatted(null,value,true);});
   p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,aiScrollablePanel(p));
@@ -1300,6 +1404,7 @@ public class MainActivity extends Activity {
    if(aiAnswerSource(source)==null){Toast.makeText(this,"Sumber asal tidak ditemui",Toast.LENGTH_SHORT).show();return;}
    d.dismiss();maktabah=source.startsWith("m_");openMyNoteSource(source,excerpt);
   });
+  aiAnswerButton(p,"Kajian Lanjutan AI",()->showAiSuiteForm(AiSuitePrompt.FOLLOWUP,"","Petikan asal: "+excerpt+"\n\nJawapan terdahulu:\n"+answer,"",source,excerpt));
   LinearLayout bar=(LinearLayout)p.getChildAt(0);TextView goBack=lectureDiaryButton("‹");goBack.setContentDescription(returnTo==null?"Kembali ke Nota Sampingan AI":"Kembali ke Indeks Syarah AI");goBack.setTextSize(22);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(34),dp(32));bp.rightMargin=dp(5);bar.addView(goBack,0,bp);goBack.setOnClickListener(v->{d.dismiss();back.run();});
   LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(38));fp.topMargin=dp(5);p.addView(footer,fp);
   TextView edit=aiAnswerFooter(footer,"Edit",()->{d.dismiss();showAiAnswerEditor(source,excerpt,title,id,back);});
@@ -2594,7 +2699,7 @@ public class MainActivity extends Activity {
 
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah","Indeks Syarah AI","Maktabah Pintar","Carian Dalil AI"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah","Indeks Syarah AI","Maktabah Pintar","Carian Dalil AI","Bantuan AI"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
@@ -2605,6 +2710,7 @@ public class MainActivity extends Activity {
     else if(which==8)showGlobalAiIndex("",AiAnswerIndex.ALL);
     else if(which==9)showSmartMaktabah("");
     else if(which==10)showDalilAiSearch("");
+    else if(which==11)showAiTools();
     else showSettings();
    }).show();
  }
@@ -11443,7 +11549,7 @@ public class MainActivity extends Activity {
   CharSequence shared=incoming.getCharSequenceExtra(Intent.EXTRA_TEXT);
   String subject=incoming.getStringExtra(Intent.EXTRA_SUBJECT);
   incoming.setAction(Intent.ACTION_MAIN);incoming.removeExtra(Intent.EXTRA_TEXT);
-  if(shared!=null)showSharedBookImport(shared.toString(),subject);
+  if(shared!=null&&!shared.toString().trim().isEmpty())showSharedTextChoice(shared.toString(),subject);
  }
  void showSharedBookImport(String content,String subject){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(8),dp(16),dp(8));
