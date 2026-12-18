@@ -848,9 +848,9 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(panel);
   android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,dp(140),-2,true);
   popup.setBackgroundDrawable(pageGlow(ui(0),ui(2),12));popup.setElevation(dp(12));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
-  int[] order={0,1,2,3,4,6,5};
+  int[] order=labels.length>7?new int[]{7,0,1,2,3,4,6,5}:new int[]{0,1,2,3,4,6,5};
   for(int choice:order){boolean danger=labels[choice].equals("Padam");TextView tile=text(labels[choice],13);tile.setTextColor(themeTextInk(danger?0xffb34b40:ui(4)));tile.setGravity(Gravity.CENTER_VERTICAL);tile.setPadding(dp(6),0,dp(6),0);tile.setSingleLine(true);tile.setAutoSizeTextTypeUniformWithConfiguration(11,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);tile.setBackground(rounded(danger?0xfffbefed:uiPreset()==1?0xfffcfdfa:ui(1),danger?0xffd8b6b0:uiPreset()==1?0xffc5d5cc:ui(3),7));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));if(choice!=5)lp.bottomMargin=dp(2);panel.addView(tile,lp);applyTouchFeedback(tile);tile.setOnClickListener(v->{popup.dismiss();callback.accept(choice);});}
-  int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(248),Math.max(dp(40),available)));
+  int available=popup.getMaxAvailableHeight(anchor,dp(3));popup.setHeight(Math.min(dp(labels.length>7?282:248),Math.max(dp(40),available)));
   popup.showAsDropDown(anchor,0,dp(3),Gravity.RIGHT);
  }
  void insertScrollMatan(String key,int position){org.json.JSONArray old=matanEntries(key),next=new org.json.JSONArray();int pos=Math.max(0,Math.min(position,old.length()));for(int i=0;i<=old.length();i++){if(i==pos)next.put(new org.json.JSONObject());if(i<old.length())next.put(old.opt(i));}if(prefs.edit().putString(key,next.toString()).commit())editScrollMatan(key,pos,false);}
@@ -923,6 +923,62 @@ public class MainActivity extends Activity {
    else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();
   }catch(org.json.JSONException e){Toast.makeText(this,"Simpan gagal",Toast.LENGTH_SHORT).show();}});
  }
+
+ void showInteractiveAiPicker(String book){
+  if(!isMatanBook(book)||prefs.getBoolean("deleted_"+book,false))return;
+  org.json.JSONArray pages=matanEntries(book);ArrayList<Integer> positions=new ArrayList<>();ArrayList<String> names=new ArrayList<>();
+  for(int i=0;i<pages.length();i++){org.json.JSONObject item=pages.optJSONObject(i);if(item==null)continue;positions.add(i);String title=item.optString("title").trim();names.add((i+1)+". "+(title.isEmpty()?"Matan "+(i+1):title));}
+  if(names.isEmpty()){smartKitabToast("Belum ada matan untuk AI");return;}
+  if(names.size()==1){showInteractiveAiMenu(book,positions.get(0));return;}
+  showCreationChoices("Pilih matan untuk AI",names,n->showInteractiveAiMenu(book,positions.get(n)));
+ }
+ void addInteractiveAiSections(ArrayList<String> labels,ArrayList<String> values,String prefix,String raw){
+  if(raw==null||raw.trim().isEmpty())return;
+  labels.add(prefix);values.add(raw);
+  for(SideSection section:sideSections(raw)){
+   if(section.start<0||section.end<=section.start||section.end>raw.length())continue;
+   String value=raw.substring(section.start,section.end);
+   if(!value.trim().isEmpty()){labels.add(prefix+" · "+section.title);values.add(value);}
+  }
+ }
+ void showInteractiveAiMenu(String book,int position){
+  if(!isMatanBook(book)||prefs.getBoolean("deleted_"+book,false)){smartKitabToast("Kitab asal tidak tersedia");return;}
+  org.json.JSONObject item=matanEntries(book).optJSONObject(position);if(item==null){smartKitabToast("Matan tidak ditemui");return;}
+  String name=prefs.getString("scroll_title_"+book,prefs.getString("title_"+book,"Kitab"));
+  String topic=item.optString("title").trim();final String matanTitle=topic.isEmpty()?"Matan "+(position+1):topic;
+  String main=scrollMatanValue(item,false),detail=scrollMatanValue(item,true);
+  ArrayList<String> labels=new ArrayList<>(),values=new ArrayList<>();
+  addInteractiveAiSections(labels,values,"Matan",main);
+  addInteractiveAiSections(labels,values,"Huraian",detail);
+  if(!main.trim().isEmpty()&&!detail.trim().isEmpty()){labels.add("Matan + Huraian");values.add(main+"\n\n"+detail);}
+  if(values.isEmpty()){smartKitabToast("Matan dan huraian belum diisi");return;}
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"AI · Kitab Interaktif");
+  TextView context=text(name+" · "+(position+1)+". "+matanTitle,13);context.setTextColor(themeTextInk(ui(4)));context.setPadding(dp(4),dp(3),dp(4),dp(4));p.addView(context);
+  final int[] selected={0};TextView scope=dalilFilterChip(labels.get(0));scope.setContentDescription("Pilih matan, huraian atau subtopik");p.addView(scope,new LinearLayout.LayoutParams(-1,dp(38)));
+  TextView preview=text("",14);preview.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);preview.setMaxLines(4);preview.setEllipsize(android.text.TextUtils.TruncateAt.END);preview.setPadding(dp(6),dp(5),dp(6),dp(5));preview.setBackground(uiField(uiPreset(),8));p.addView(preview,new LinearLayout.LayoutParams(-1,-2));
+  final String[] excerpt={""};Runnable refresh=()->{String raw=values.get(selected[0]);excerpt[0]=aiBoxExcerpt(raw);preview.setText(excerpt[0].isEmpty()&&raw.length()>60000?"Petikan terlalu panjang; pilih subtopik atau salin bahagian pendek.":excerpt[0].isEmpty()?"Tiada teks":excerpt[0]);};
+  scope.setOnClickListener(v->showDalilFilterDropdown(scope,labels.toArray(new String[0]),selected[0],n->{selected[0]=n;scope.setText(labels.get(n)+"  ▾");refresh.run();}));refresh.run();
+  java.util.function.Supplier<String> chosen=()->{
+   if(!prefs.contains(book)||prefs.getBoolean("deleted_"+book,false)){smartKitabToast("Kitab asal tidak tersedia");return null;}
+   String value=excerpt[0];if(value.isEmpty()||value.length()>AiSuitePrompt.MAX_INPUT){smartKitabToast("Pilih subtopik yang lebih pendek atau salin petikan pilihan");return null;}return value;
+  };
+  aiAnswerButton(p,"Syarah AI",()->{String value=chosen.get();if(value!=null)showAiSyarah(values.get(selected[0]),book);});
+  aiAnswerButton(p,"Carian Dalil AI",()->showDalilAiSearch(topicForMatanAi(matanTitle,excerpt[0])));
+  int[] modes={AiSuitePrompt.LECTURE,AiSuitePrompt.COMPARE,AiSuitePrompt.TAHQIQ,AiSuitePrompt.MURAJAAH};
+  for(int mode:modes)aiAnswerButton(p,AiSuitePrompt.LABELS[mode],()->{
+   String value=chosen.get();if(value==null)return;
+   String material=mode==AiSuitePrompt.COMPARE?"Sumber pengguna: "+name+" · "+matanTitle+"\n\n"+value:value;
+   showAiSuiteForm(mode,mode==AiSuitePrompt.LECTURE?matanTitle:"",material,"",book,value);
+  });
+  aiAnswerButton(p,"Nota Sampingan / Kajian Lanjutan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerList(book,value);});
+  aiAnswerButton(p,"Terima Jawapan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerEditor(book,value,"Jawapan AI · "+labels.get(selected[0]),null,()->{});});
+  displayLectureDiaryDialog(d,aiScrollablePanel(p));
+ }
+ String topicForMatanAi(String title,String excerpt){
+  if(title!=null&&!title.trim().isEmpty()&&!title.matches("Matan \\d+"))return title;
+  return excerpt==null?"":aiAnswerExcerptLabel(excerpt);
+ }
+
  void showScrollMatan(String key,int index){
  final SideRef reopen=sideReturn!=null&&key.equals(sideReturn.book)?sideReturn:null;sideReturn=null;
  final SideRef sourceJump=globalSideJump!=null&&key.equals(globalSideJump.book)?globalSideJump:null;globalSideJump=null;
@@ -944,11 +1000,12 @@ public class MainActivity extends Activity {
  if(entries.length()>0){prefs.edit().putInt("matan_last_"+key,opened).apply();recordMatanRead(key,opened,entries.optJSONObject(opened),0);}
  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(8),dp(4),dp(8),dp(5));root.addView(bar);
  View left=new View(this);left.setBackgroundColor(uiPreset()==1?0xffb6c8bc:ui(3));bar.addView(left,new LinearLayout.LayoutParams(0,dp(1),1));
- TextView heading=text(prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"Tajuk")),14);heading.setTextColor(themeTextInk(ui(4)));heading.setGravity(Gravity.CENTER);heading.setPadding(dp(12),dp(5),dp(12),dp(5));heading.setBackground(rounded(uiPreset()==1?0xfff6f9f3:ui(1),uiPreset()==1?0xffb6c8bc:ui(2),8));bar.addView(heading);
+ TextView heading=text(prefs.getString("scroll_title_"+key,prefs.getString("title_"+key,"Tajuk")),14);heading.setTextColor(themeTextInk(ui(4)));heading.setGravity(Gravity.CENTER);heading.setPadding(dp(12),dp(5),dp(12),dp(5));heading.setBackground(rounded(uiPreset()==1?0xfff6f9f3:ui(1),uiPreset()==1?0xffb6c8bc:ui(2),8));heading.setMaxLines(2);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);bar.addView(heading,new LinearLayout.LayoutParams(0,-2,5));
  View right=new View(this);right.setBackgroundColor(uiPreset()==1?0xffb6c8bc:ui(3));bar.addView(right,new LinearLayout.LayoutParams(0,dp(1),1));
  TextView indexButton=text("☷",21);indexButton.setGravity(Gravity.CENTER);indexButton.setPadding(0,0,0,0);indexButton.setContentDescription("Indeks Pintar Kitab");indexButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams indexParams=new LinearLayout.LayoutParams(dp(34),dp(32));indexParams.leftMargin=dp(5);bar.addView(indexButton,indexParams);applyTouchFeedback(indexButton);indexButton.setOnClickListener(v->showInteractiveIndex(key));
  TextView stopButton=readingStopIcon();stopButton.setGravity(Gravity.CENTER);stopButton.setPadding(0,0,0,0);stopButton.setContentDescription("Penanda Bacaan");stopButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams stopParams=new LinearLayout.LayoutParams(dp(30),dp(32));stopParams.leftMargin=dp(3);bar.addView(stopButton,stopParams);applyTouchFeedback(stopButton);stopButton.setOnClickListener(v->showScrollStops(key,sideBookScroll,true));
   TextView crossButton=text("↔",19);crossButton.setGravity(Gravity.CENTER);crossButton.setPadding(0,0,0,0);crossButton.setContentDescription("Pautan Ilmu");crossButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams crossParams=new LinearLayout.LayoutParams(dp(34),dp(32));crossParams.leftMargin=dp(3);bar.addView(crossButton,crossParams);applyTouchFeedback(crossButton);crossButton.setOnClickListener(v->showCrossLinks(key));
+ TextView aiButton=text("✦",19);aiButton.setGravity(Gravity.CENTER);aiButton.setPadding(0,0,0,0);aiButton.setTextColor(themeTextInk(ui(4)));aiButton.setContentDescription("Bantuan AI Kitab");aiButton.setTooltipText("Bantuan AI Kitab");aiButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams aiParams=new LinearLayout.LayoutParams(dp(34),dp(32));aiParams.leftMargin=dp(3);bar.addView(aiButton,aiParams);applyTouchFeedback(aiButton);aiButton.setOnClickListener(v->showInteractiveAiPicker(key));
  final long[] titleTap={0};heading.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(titleTap[0]>0&&now-titleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){titleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setText(heading.getText());new AlertDialog.Builder(this).setTitle("Tukar nama tajuk").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{String value=name.getText().toString().trim();prefs.edit().putString("scroll_title_"+key,value.isEmpty()?"Tajuk":value).putString("title_"+key,value.isEmpty()?"Tajuk":value).apply();showMatanBook(key,index);}).show();}else titleTap[0]=now;});
  final TextView completionReport=null;
  // Fixed boundary between the kitab header and scrolling content.
@@ -965,7 +1022,7 @@ public class MainActivity extends Activity {
  // Reverse the three existing controls without changing their handlers or sizes.
  int firstControl=tools.indexOfChild(sideBadge);android.view.ViewGroup.LayoutParams masteryParams=mastery.getLayoutParams(),badgeParams=sideBadge.getLayoutParams();tools.removeView(mastery);tools.removeView(sideBadge);tools.addView(mastery,firstControl,masteryParams);tools.addView(sideBadge,firstControl+2,badgeParams);
  View toggle=new View(this){final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);paint.setColor(ui(4));paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(getResources().getDisplayMetrics().density*1.7f);paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);float cx=getWidth()/2f,cy=getHeight()/2f,w=dp(5),h=dp(3);float sign=isSelected()?-1:1;android.graphics.Path path=new android.graphics.Path();path.moveTo(cx-w,cy-sign*h);path.lineTo(cx,cy+sign*h);path.lineTo(cx+w,cy-sign*h);canvas.drawPath(path,paint);}};toggle.setContentDescription("Buka huraian");tools.addView(toggle,new LinearLayout.LayoutParams(dp(24),dp(33)));
- View more=action("⋮",tools,()->{});more.setOnClickListener(anchor->scrollMatanMenu(anchor,new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board"},w->{if(w==6){chooseScrollMatanBoard(anchor,key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian dan Nota Sampingan?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(25),dp(30)));myNoteFlatIcon(more,20);
+ View more=action("⋮",tools,()->{});more.setOnClickListener(anchor->scrollMatanMenu(anchor,new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board","Bantuan AI"},w->{if(w==7){showInteractiveAiMenu(key,pos);return;}if(w==6){chooseScrollMatanBoard(anchor,key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian dan Nota Sampingan?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(25),dp(30)));myNoteFlatIcon(more,20);
  View accent=new View(this);accent.setBackgroundColor(uiPreset()==1?(green?0xfffd8c73:0xff00b0ff):ui(2));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));card.addView(accent,ap);
  LinearLayout main=new LinearLayout(this);main.setOrientation(1);card.addView(main);collectionSource=key;renderSideSections(main,key,pos,false,scrollMatanValue(item,false),scrollMatanKey(key,pos,false));
  compactScrollMatanEdges(main);
@@ -12204,6 +12261,7 @@ public class MainActivity extends Activity {
    zoom.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(lastTap[0]!=0&&now-lastTap[0]<=android.view.ViewConfiguration.getDoubleTapTimeout()){zoomHandler.removeCallbacks(enlarge);lastTap[0]=0;changeDutReadingSize(body,-1);}else{lastTap[0]=now;zoomHandler.postDelayed(enlarge,android.view.ViewConfiguration.getDoubleTapTimeout());}});
    zoom.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){}public void onViewDetachedFromWindow(View v){zoomHandler.removeCallbacks(enlarge);}});
    matanAction("⚙","Tetapan bacaan",navigation,()->new AlertDialog.Builder(this).setTitle("Tetapan DUT").setItems(new String[]{"Penamaan Subjek","Tetapan bacaan","Open Last Read","Latar belakang (BG)"},(d,w)->{if(w==0)showDutLabels(key,visibleIndex[0]);else if(w==1)showReaderSettings(key);else if(w==3)new AlertDialog.Builder(this).setTitle("Latar belakang DUT").setSingleChoiceItems(new String[]{"BG 1 — Putih (Default)","BG 2 — Nota"},prefs.getBoolean("dut_note_bg",false)?1:0,(dg,i)->{prefs.edit().putBoolean("dut_note_bg",i==1).apply();dg.dismiss();showMatanBook(key,visibleIndex[0]);}).setNegativeButton("Batal",null).show();else new AlertDialog.Builder(this).setTitle("Open Last Read").setMultiChoiceItems(new String[]{"Open Last Read"},new boolean[]{prefs.getBoolean("matan_resume_"+key,true)},(dg,i,checked)->prefs.edit().putBoolean("matan_resume_"+key,checked).apply()).setPositiveButton("Selesai",null).show();}).show());
+   matanAction("✦","Bantuan AI matan semasa",navigation,()->showInteractiveAiMenu(key,visibleIndex[0]));
    matanAction("☰",dutLabels(key)[6],navigation,()->{if(popup.isShowing())popup.dismiss();else{popup.setWidth(Math.min(page.getWidth(),dp(360)));popup.showAtLocation(page,Gravity.BOTTOM|Gravity.RIGHT,dp(12),dp(100)+Math.max(0,page.getRootView().getHeight()-page.getHeight()-page.getTop()));}});
    matanAction("+","Tambah "+dutLabels(key)[7],navigation,()->dutAddPage(key,visibleIndex[0],count));
   }
