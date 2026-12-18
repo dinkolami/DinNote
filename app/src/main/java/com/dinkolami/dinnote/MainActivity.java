@@ -156,12 +156,12 @@ public class MainActivity extends Activity {
   root.animate().alpha(1f).setDuration(140L).start();
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
   header.setPadding(dp(8),dp(3),dp(8),dp(3));header.setBackgroundColor(Color.TRANSPARENT);
-  ImageView menu=headerIcon("⌂",0xff9daeb9,"Halaman utama DinNote");header.addView(menu);
-  menu.setOnClickListener(v->home());
+  ImageView menu=headerIcon("calendar",0xff216e4e,"Kalendar Kuliah");header.addView(menu);
+  menu.setOnClickListener(v->showLectureCalendar());
   menu.setOnLongClickListener(v->{showMainMenu();return true;});
   ImageView settingsMenu=headerIcon("⚙",0xff216e4e,"Tetapan DinNote");
   settingsMenu.setOnClickListener(v->showSettings());
-  ImageView logo=new ImageView(this);logo.setImageBitmap(transparentHeaderLogo());logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setContentDescription("Logo DinNote");logo.setClickable(true);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(rounded(0xfffdfefe,0xffb89543,50));logo.setClipToOutline(true);
+  ImageView logo=new ImageView(this);logo.setImageBitmap(transparentHeaderLogo());logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setContentDescription("Logo DinNote, halaman utama");logo.setClickable(true);logo.setPadding(dp(3),dp(3),dp(3),dp(3));logo.setBackground(rounded(0xfffdfefe,0xffb89543,50));logo.setClipToOutline(true);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(34),dp(34));lp.leftMargin=dp(6);lp.rightMargin=dp(5);header.addView(logo,lp);
   logo.setOnClickListener(v->home());
   TextView name=text("DinNote",16);name.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));name.setTextColor(themeTextInk(0xff075033));
@@ -237,6 +237,15 @@ public class MainActivity extends Activity {
    house.moveTo(px*.28f,px*.43f);house.lineTo(px*.28f,px*.78f);house.lineTo(px*.72f,px*.78f);house.lineTo(px*.72f,px*.43f);
    house.moveTo(px*.44f,px*.78f);house.lineTo(px*.44f,px*.57f);house.lineTo(px*.56f,px*.57f);house.lineTo(px*.56f,px*.78f);
    canvas.drawPath(house,paint);
+  }else if("calendar".equals(symbol)){
+   paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(dp(1.5f));paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+   canvas.drawRoundRect(px*.16f,px*.26f,px*.84f,px*.87f,px*.08f,px*.08f,paint);
+   canvas.drawLine(px*.34f,px*.14f,px*.34f,px*.36f,paint);
+   canvas.drawLine(px*.66f,px*.14f,px*.66f,px*.36f,paint);
+   canvas.drawLine(px*.16f,px*.46f,px*.84f,px*.46f,paint);
+   paint.setStyle(android.graphics.Paint.Style.FILL);
+   for(int row=0;row<2;row++)for(int col=0;col<3;col++)
+    canvas.drawCircle(px*(.32f+col*.18f),px*(.58f+row*.15f),px*.035f,paint);
   }else if("▦".equals(symbol)){
    paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(px*.045f);
    for(int row=0;row<2;row++)for(int col=0;col<2;col++){
