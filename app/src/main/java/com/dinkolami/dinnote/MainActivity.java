@@ -12,7 +12,7 @@ public class MainActivity extends Activity {
  private static final String[] UI_PRESET_NAMES={"Soft Gold (Kalendar)","Emerald (Asal)","Red Pearl Soft"};
  // pearl, field, border, field line, accent, tint, page top, page bottom
  private static final int[][] UI_PRESETS={
-  {0xfffffef9,0xfffcfcf8,0xffcbb77e,0xffdeded6,0xff176b47,0xfff6edd5,0xfffdf9ed,0xfff7efd9},
+  {0xfffffef9,0xfffcfcf8,0xffcbb77e,0xffe2d7bc,0xff176b47,0xfff6edd5,0xfffdf9ed,0xfff7efd9},
   {UI_PEARL,UI_FIELD,UI_GOLD,UI_FIELD_LINE,UI_EMERALD,UI_MINT,UI_PAGE_TOP,UI_PAGE_BOTTOM},
   {0xfffffdfd,0xfffffafa,0xffdfb9bd,0xfff1e3e4,0xff913f49,0xfffdf0f1,0xfffff1f2,0xffffedef}
  };
@@ -4213,7 +4213,7 @@ public class MainActivity extends Activity {
   boolean pinned=prefs.getBoolean("pinned_"+key,false);
   if(uiPreset()==0){
    // Keep the inner posting tiles quieter than their dropdown-style outer panel.
-   int stroke=pinned||opened?ui(2):0xffd5ceba;
+   int stroke=pinned||opened?ui(2):0xffd9c9a4;
    GoldGlowDrawable frame=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{opened?ui(5):ui(0),fill,ui(0)},10);
    frame.thinHomeBorder=pinned||opened;frame.ultraThinHomeBorder=!frame.thinHomeBorder;
    frame.setCornerRadius(dp(10));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(frame.thinHomeBorder?0.75f:0.5f))),stroke);
@@ -4545,7 +4545,7 @@ public class MainActivity extends Activity {
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
- android.graphics.drawable.GradientDrawable homeFlatBadge(){if(uiPreset()==0)return editorFlatFrame(ui(1),0xffd5ceba,4);GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(uiPreset()==1?0xffe5f0e5:ui(5));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),uiPreset()==1?0xffc5ae76:ui(2));return d;}
+ android.graphics.drawable.GradientDrawable homeFlatBadge(){if(uiPreset()==0)return editorFlatFrame(ui(1),0xffd9c9a4,4);GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(uiPreset()==1?0xffe5f0e5:ui(5));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),uiPreset()==1?0xffc5ae76:ui(2));return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
   GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:uiPreset()==0?new int[]{ui(0),ui(1),0xfff8f2e3}:new int[]{ui(0),ui(1),ui(5)},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
  }
@@ -4768,7 +4768,7 @@ public class MainActivity extends Activity {
  {View dot=new View(this);android.graphics.drawable.GradientDrawable circle=new android.graphics.drawable.GradientDrawable();circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);circle.setColor(new int[]{0xff9ca3af,0xff21865b,0xffb58916,0xffd45151}[status]);dot.setBackground(circle);dot.setContentDescription(noteStatusLabels[status]);LinearLayout.LayoutParams dotParams=new LinearLayout.LayoutParams(dp(8),dp(8));dotParams.leftMargin=dp(2);dotParams.rightMargin=dp(4);titleRow.addView(dot,dotParams);}
  card.setPadding(dp(6),dp(showPreview?3:2),dp(6),dp(showPreview?3:2));
  android.widget.ImageView listIcon=new android.widget.ImageView(this);listIcon.setImageDrawable(postingOutlineFor(k));listIcon.setContentDescription(postingKindLabel(k));listIcon.setColorFilter(prefs.getBoolean("pinned_"+k,false)?0xff8b6925:0xff536a5c);listIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams listIconParams=new LinearLayout.LayoutParams(dp(17),dp(17));listIconParams.rightMargin=dp(9);titleRow.addView(listIcon,listIconParams);headingView.setPadding(0,0,dp(4),0);headingView.setGravity(Gravity.CENTER_VERTICAL);titleRow.setMinimumHeight(dp(38));titleRow.addView(headingView,new LinearLayout.LayoutParams(0,-2,1f));
- if(!showPreview&&stamp>0){java.util.Calendar cal=java.util.Calendar.getInstance();int currentYear=cal.get(java.util.Calendar.YEAR);cal.setTimeInMillis(stamp);String[] months={"Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogo","Sep","Okt","Nov","Dis"};String shortDate=cal.get(java.util.Calendar.YEAR)==currentYear?String.format(java.util.Locale.ROOT,"%02d %s",cal.get(java.util.Calendar.DAY_OF_MONTH),months[cal.get(java.util.Calendar.MONTH)]):new java.text.SimpleDateFormat("dd.MM.yy",java.util.Locale.ROOT).format(new java.util.Date(stamp));TextView sideDate=dashboardText(shortDate,9,false);sideDate.setSingleLine(true);sideDate.setIncludeFontPadding(false);sideDate.setTextColor(themeTextInk(0xff174d37));sideDate.setGravity(Gravity.CENTER);sideDate.setPadding(dp(4),dp(1),dp(4),dp(1));android.graphics.drawable.GradientDrawable dateFrame=uiPreset()==0?editorFlatFrame(ui(1),0xffd5ceba,20):homeGlossy(0,20);dateFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(uiPreset()==0?0.5f:0.7f))),uiPreset()==1?0xffc5ae76:uiPreset()==0?0xffd5ceba:ui(2));sideDate.setBackground(dateFrame);titleRow.addView(sideDate,new LinearLayout.LayoutParams(-2,-2));}
+ if(!showPreview&&stamp>0){java.util.Calendar cal=java.util.Calendar.getInstance();int currentYear=cal.get(java.util.Calendar.YEAR);cal.setTimeInMillis(stamp);String[] months={"Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogo","Sep","Okt","Nov","Dis"};String shortDate=cal.get(java.util.Calendar.YEAR)==currentYear?String.format(java.util.Locale.ROOT,"%02d %s",cal.get(java.util.Calendar.DAY_OF_MONTH),months[cal.get(java.util.Calendar.MONTH)]):new java.text.SimpleDateFormat("dd.MM.yy",java.util.Locale.ROOT).format(new java.util.Date(stamp));TextView sideDate=dashboardText(shortDate,9,false);sideDate.setSingleLine(true);sideDate.setIncludeFontPadding(false);sideDate.setTextColor(themeTextInk(0xff174d37));sideDate.setGravity(Gravity.CENTER);sideDate.setPadding(dp(4),dp(1),dp(4),dp(1));android.graphics.drawable.GradientDrawable dateFrame=uiPreset()==0?editorFlatFrame(ui(1),0xffd9c9a4,20):homeGlossy(0,20);dateFrame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(uiPreset()==0?0.5f:0.7f))),uiPreset()==1?0xffc5ae76:uiPreset()==0?0xffd9c9a4:ui(2));sideDate.setBackground(dateFrame);titleRow.addView(sideDate,new LinearLayout.LayoutParams(-2,-2));}
  LinearLayout.LayoutParams compactTitleParams=new LinearLayout.LayoutParams(-1,-2);compactTitleParams.bottomMargin=showPreview?-dp(8):0;card.addView(titleRow,compactTitleParams);
  TextView previewView=text(previewText,15);previewView.setTextColor(0xff30343b);
  previewView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);previewView.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
