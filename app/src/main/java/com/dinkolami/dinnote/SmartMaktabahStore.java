@@ -66,6 +66,22 @@ final class SmartMaktabahStore extends SQLiteOpenHelper {
         StringBuilder where=new StringBuilder();for(int i=0;i<terms.length;i++)where.append(i==0?" WHERE ":" AND ").append("instr(p.search,?)>0");
         ArrayList<Page> out=new ArrayList<>();try(Cursor c=getReadableDatabase().rawQuery(sql+where+" ORDER BY b.title,p._id LIMIT "+LIMIT,terms)){while(c.moveToNext())out.add(new Page(c));}return out;
     }
+
+    /** Ranked keyword matches across imported books; no external access. */
+    ArrayList<Page> related(String[] terms,boolean exact){
+        ArrayList<Page> out=new ArrayList<>();
+        if(terms.length==0)return out;
+        if(terms.length>AiHybridPrompt.MAX_TERMS)throw new IllegalArgumentException("Terlalu banyak kata kunci");
+        StringBuilder score=new StringBuilder();
+        for(int i=0;i<terms.length;i++){
+            if(i>0)score.append("+");
+            score.append("CASE WHEN instr(p.search,?)>0 THEN 1 ELSE 0 END");
+        }
+        String sql="SELECT * FROM (SELECT b.id,b.title,b.author,b.edition,p.volume,p.page,p.body,p.url,("+score+") AS hits,p._id AS order_id FROM pages p JOIN books b ON b.id=p.book_id) WHERE hits>="+(exact?terms.length:Math.min(2,terms.length))+" ORDER BY hits DESC, title, order_id LIMIT "+AiHybridPrompt.MAX_RESULTS;
+        try(Cursor c=getReadableDatabase().rawQuery(sql,terms)){while(c.moveToNext())out.add(new Page(c));}
+        return out;
+    }
+
     String exportJson()throws Exception{
         JSONObject result=new JSONObject();result.put("format",FORMAT);JSONArray books=new JSONArray();result.put("books",books);SQLiteDatabase db=getReadableDatabase();
         try(Cursor b=db.rawQuery("SELECT id,title,author,edition FROM books ORDER BY title",null)){while(b.moveToNext()){

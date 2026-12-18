@@ -31,3 +31,9 @@
   ]
 }
 ```
+
+## Syarah AI Hibrid
+
+Pilihan sumber lalai ialah Offline + Online. DinNote membuat padanan kata kunci Arab/Rumi terhadap SQLite setempat, bukan carian semantik. Cadangan automatik memerlukan sekurang-kurangnya dua padanan jika terdapat lebih daripada satu kata kunci. Carian manual memerlukan semua kata kunci sepadan. Maksimum 6 cadangan; 3 yang pertama dipilih secara awal, dan boleh disemak/dinyahpilih sebelum membuka ChatGPT atau menyalin arahan. Setiap petikan tambahan dihadkan sekitar 1,400 aksara; petikan panjang mengekalkan sebahagian teks asal dengan penanda \x5b...\x5d.
+
+Pilihan Kitab tempatan sahaja mengarahkan ChatGPT menggunakan bahan terpilih tanpa carian web, tetapi jawapan masih memerlukan perkhidmatan ChatGPT melalui internet. Pilihan Online sahaja tidak melampirkan petikan SQLite tambahan. Mod Online dan Hibrid meminta semakan web hanya jika kemudahan carian web tersedia di ChatGPT; DinNote sendiri tidak melakukan permintaan web ke Syamilah atau menjamin pengesahan sumber. Tiada perubahan dibuat kepada kitab atau nota asal.
