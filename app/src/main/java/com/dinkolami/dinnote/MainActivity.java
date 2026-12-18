@@ -1183,13 +1183,79 @@ public class MainActivity extends Activity {
   String actual=aiAnswerSource(source);if(actual==null)return null;String excerpt=aiBoxExcerpt(raw);if(excerpt.isEmpty())return null;
   TextView mark=text("✦",14);mark.setGravity(Gravity.CENTER);mark.setPadding(0,0,0,0);mark.setTextColor(themeTextInk(ui(4)));mark.setBackground(editorFlatFrame(ui(5),ui(2),6));mark.setContentDescription("Buka Nota Sampingan AI");mark.setOnClickListener(v->openAiBoxMark(actual,excerpt));aiViewMarks.put(mark,new AiBoxMark(actual,excerpt,0,0));mark.setVisibility(aiSavedExcerpts(aiAnswerData(actual)).contains(excerpt)?View.VISIBLE:View.GONE);return mark;
  }
- void showAiAnswerDetail(String source,String id,String filter){
+ // Derived index: reads existing AI side notes, without duplicating or modifying them.
+ void showGlobalAiIndex(String initialQuery,int initialFilter){
+  Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,"Indeks Syarah AI");
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk, petikan atau jawapan…");search.setBackground(uiField(uiPreset(),8));search.setPadding(dp(9),dp(5),dp(9),dp(5));search.setText(initialQuery==null?"":initialQuery);panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
+  final String[] types={"Semua sumber","Nota","Maktabah"};final int[] filter={Math.max(0,Math.min(2,initialFilter))};
+  TextView choose=dalilFilterChip(types[filter[0]]);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(36));cp.topMargin=dp(4);panel.addView(choose,cp);
+  TextView info=text("Menyediakan indeks…",12);info.setTextColor(themeTextInk(0xff68766d));info.setPadding(dp(4),dp(4),dp(4),dp(4));panel.addView(info);
+  ListView results=new ListView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(450),Math.round(getResources().getDisplayMetrics().heightPixels*.47f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
+  results.setDivider(null);results.setCacheColorHint(Color.TRANSPARENT);results.setPadding(0,0,0,0);panel.addView(results,new LinearLayout.LayoutParams(-1,-2));
+  ArrayList<AiAnswerIndex.Entry> all=new ArrayList<>(),visible=new ArrayList<>();final boolean[] loading={true},failed={false};final int[] unreadable={0};
+  BaseAdapter adapter=new BaseAdapter(){
+   public int getCount(){return visible.size();}public Object getItem(int pos){return visible.get(pos);}public long getItemId(int pos){return pos;}
+   public View getView(int pos,View convert,ViewGroup parent){
+    AiAnswerIndex.Entry entry=visible.get(pos);
+    LinearLayout outer=new LinearLayout(MainActivity.this);outer.setOrientation(1);outer.setPadding(0,0,0,dp(4));outer.setLayoutParams(new AbsListView.LayoutParams(-1,-2));
+    LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(6),dp(6),dp(6));row.setBackground(floatingActionItem(false));outer.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    LinearLayout labels=new LinearLayout(MainActivity.this);labels.setOrientation(1);row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+    TextView title=text(entry.title,15);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(ui(4)));title.setPadding(0,0,0,dp(3));title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(title);
+    TextView source=text((entry.book()?"Maktabah":"Nota")+" · "+entry.sourceTitle,12);source.setTextColor(themeTextInk(0xff68766d));source.setPadding(0,0,0,dp(3));source.setMaxLines(2);source.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(source);
+    TextView quote=text(aiAnswerExcerptLabel(entry.excerpt),13);quote.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);quote.setTextColor(themeTextInk(0xff303c43));quote.setPadding(0,0,0,0);quote.setMaxLines(2);quote.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(quote);
+    TextView arrow=text("›",20);arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);row.addView(arrow,new LinearLayout.LayoutParams(dp(22),-2));return outer;
+   }
+  };results.setAdapter(adapter);
+  Runnable render=()->{
+   if(loading[0])return;visible.clear();String[] terms=AiAnswerIndex.terms(search.getText().toString());HashSet<String> sources=new HashSet<>();
+   for(AiAnswerIndex.Entry entry:all)if(entry.matches(terms,filter[0])){visible.add(entry);sources.add(entry.source);}
+   if(failed[0])info.setText("Indeks tidak dapat dibaca. Cuba buka semula.");else info.setText(visible.size()+" jawapan · "+sources.size()+" sumber"+(visible.isEmpty()?(all.isEmpty()?" · Belum ada jawapan AI":" · Tiada hasil"):"")+(unreadable[0]>0?" · "+unreadable[0]+" data tidak dapat dibaca":""));
+   adapter.notifyDataSetChanged();results.setSelection(0);
+  };
+  choose.setOnClickListener(v->showDalilFilterDropdown(choose,types,filter[0],n->{filter[0]=n;choose.setText(types[n]+"  ▾");render.run();}));
+  search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){render.run();}public void afterTextChanged(Editable e){}});
+  results.setOnItemClickListener((parent,v,pos,id)->{
+   if(pos<0||pos>=visible.size())return;AiAnswerIndex.Entry entry=visible.get(pos);String query=search.getText().toString();int chosen=filter[0];Runnable back=()->showGlobalAiIndex(query,chosen);
+   if(aiAnswerSource(entry.source)==null){d.dismiss();back.run();return;}org.json.JSONArray latest=aiAnswerItems(entry.source);if(latest==null||sideIndex(latest,"id",entry.id)<0){d.dismiss();back.run();return;}
+   android.view.inputmethod.InputMethodManager imm=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(imm!=null)imm.hideSoftInputFromWindow(search.getWindowToken(),0);d.dismiss();showAiAnswerDetail(entry.source,entry.id,null,back,true);
+  });
+  panel.setFocusableInTouchMode(true);panel.requestFocus();displayLectureDiaryDialog(d,panel);
+  final java.util.Map<String,?> snapshot=prefs.getAll();
+  new Thread(()->{
+   ArrayList<AiAnswerIndex.Entry> loaded=new ArrayList<>();int invalid=0;boolean failure=false;
+   try{
+    final String prefix="ai_side_notes_";
+    for(java.util.Map.Entry<String,?> pref:snapshot.entrySet()){
+     if(!pref.getKey().startsWith(prefix))continue;String source=pref.getKey().substring(prefix.length());
+     if(!AiAnswerLink.postingKey(source)||!(snapshot.get(source) instanceof String)||Boolean.TRUE.equals(snapshot.get("deleted_"+source)))continue;
+     if(!(pref.getValue() instanceof String)){invalid++;continue;}
+     Object name=snapshot.get("title_"+source);String sourceTitle=name instanceof String&&!((String)name).trim().isEmpty()?(String)name:"Tanpa tajuk";
+     try{
+      org.json.JSONArray records=new org.json.JSONArray((String)pref.getValue());for(int i=0;i<records.length();i++){
+       org.json.JSONObject item=records.optJSONObject(i);if(item==null||item.optString("id").isEmpty()){invalid++;continue;}
+       loaded.add(new AiAnswerIndex.Entry(source,item.optString("id"),item.optString("title","Jawapan AI"),sourceTitle,item.optString("excerpt"),item.optString("answer"),item.optLong("updated",item.optLong("created",0L))));
+      }
+     }catch(org.json.JSONException malformed){invalid++;}
+    }
+    Collections.sort(loaded,AiAnswerIndex.NEWEST_FIRST);
+   }catch(RuntimeException error){failure=true;}
+   final int skipped=invalid;final boolean error=failure;
+   runOnUiThread(()->{if(isFinishing()||isDestroyed()||!d.isShowing())return;all.addAll(loaded);unreadable[0]=skipped;failed[0]=error;loading[0]=false;render.run();});
+  }).start();
+ }
+ void showAiAnswerDetail(String source,String id,String filter){showAiAnswerDetail(source,id,filter,null,false);}
+ void showAiAnswerDetail(String source,String id,String filter,Runnable returnTo,boolean sourceLink){
   org.json.JSONArray items=aiAnswerItems(source);if(items==null)return;org.json.JSONObject item=items.optJSONObject(sideIndex(items,"id",id));if(item==null)return;
   String excerpt=item.optString("excerpt"),title=item.optString("title","Jawapan AI"),answer=item.optString("answer");
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,title);TextView context=text("Petikan asal: "+aiAnswerExcerptLabel(excerpt),13);context.setTextColor(themeTextInk(ui(4)));context.setPadding(dp(4),dp(2),dp(4),dp(4));p.addView(context);
   ScrollView scroll=lectureDiaryScroll(p);TextView body=text("",16);body.setText(mixedReaderDirection(readerLabelText(AiAnswerLink.displayMarkdown(answer))));body.setTextColor(themeTextInk(0xff303c43));body.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);body.setTextIsSelectable(true);body.setPadding(dp(8),dp(6),dp(8),dp(6));applySharedTextMetrics(body);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));scroll.setBackground(uiField(uiPreset(),8));
-  Runnable back=()->showAiAnswerList(source,filter);
-  LinearLayout bar=(LinearLayout)p.getChildAt(0);TextView goBack=lectureDiaryButton("‹");goBack.setContentDescription("Kembali ke Nota Sampingan AI");goBack.setTextSize(22);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(34),dp(32));bp.rightMargin=dp(5);bar.addView(goBack,0,bp);goBack.setOnClickListener(v->{d.dismiss();back.run();});
+  Runnable back=returnTo==null?()->showAiAnswerList(source,filter):returnTo;
+  if(returnTo!=null)d.setOnCancelListener(cancel->back.run());
+  if(sourceLink)aiAnswerButton(p,"↗ Buka sumber asal",()->{
+   if(aiAnswerSource(source)==null){Toast.makeText(this,"Sumber asal tidak ditemui",Toast.LENGTH_SHORT).show();return;}
+   d.dismiss();maktabah=source.startsWith("m_");openMyNoteSource(source,excerpt);
+  });
+  LinearLayout bar=(LinearLayout)p.getChildAt(0);TextView goBack=lectureDiaryButton("‹");goBack.setContentDescription(returnTo==null?"Kembali ke Nota Sampingan AI":"Kembali ke Indeks Syarah AI");goBack.setTextSize(22);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(34),dp(32));bp.rightMargin=dp(5);bar.addView(goBack,0,bp);goBack.setOnClickListener(v->{d.dismiss();back.run();});
   LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(38));fp.topMargin=dp(5);p.addView(footer,fp);
   TextView edit=aiAnswerFooter(footer,"Edit",()->{d.dismiss();showAiAnswerEditor(source,excerpt,title,id,back);});
   aiAnswerFooter(footer,"Salin",()->{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(c!=null)c.setPrimaryClip(android.content.ClipData.newPlainText("Jawapan AI",answer));});
@@ -2381,7 +2447,7 @@ public class MainActivity extends Activity {
 
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah","Indeks Syarah AI"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
@@ -2389,6 +2455,7 @@ public class MainActivity extends Activity {
     else if(which==5)showDalilIndex();
     else if(which==6)showLectureDiary();
     else if(which==7)showLectureCalendar();
+    else if(which==8)showGlobalAiIndex("",AiAnswerIndex.ALL);
     else showSettings();
    }).show();
  }
@@ -3388,6 +3455,7 @@ public class MainActivity extends Activity {
   myNoteIcon.setBackground(homeGlossy(0,12));myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
   LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(2);myNoteParams.rightMargin=dp(2);actions.addView(myNoteIcon,myNoteParams);
   TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setTextColor(themeTextInk(0xff47745d));dalilIcon.setBackground(homeGlossy(0,12));dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(38),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
+  TextView aiIndexIcon=dashboardText("✦",19,true);aiIndexIcon.setGravity(Gravity.CENTER);aiIndexIcon.setTextColor(themeTextInk(0xff47745d));aiIndexIcon.setBackground(homeGlossy(0,12));aiIndexIcon.setContentDescription("Indeks Syarah AI");aiIndexIcon.setTooltipText("Indeks Syarah AI");aiIndexIcon.setFocusable(true);aiIndexIcon.setOnClickListener(v->showGlobalAiIndex("",AiAnswerIndex.ALL));applyTouchFeedback(aiIndexIcon);LinearLayout.LayoutParams aiIndexParams=new LinearLayout.LayoutParams(dp(34),-1);aiIndexParams.leftMargin=dp(2);aiIndexParams.rightMargin=dp(2);actions.addView(aiIndexIcon,aiIndexParams);
   add.setPadding(dp(2),0,dp(2),0);add.setSingleLine(true);add.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   TextView addBook=dashboardText("＋ Kitab",15,false);addBook.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
