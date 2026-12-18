@@ -14,6 +14,10 @@ final class AiAnswerLink {
     static boolean matches(String saved, String selected) {
         return saved != null && selected != null && saved.trim().equals(selected.trim());
     }
+    // Match matan candidates exactly; never attach another posting's unrelated answer.
+    static boolean matchesAny(String saved, java.util.Set<String> excerpts) {
+        return saved != null && !saved.trim().isEmpty() && excerpts != null && excerpts.contains(saved.trim());
+    }
     // Only the reading copy changes: retain the exact original for copying/editing.
     static String displayMarkdown(String answer) {
         return answer.replaceAll("(?m)^[ \\t]*#{1,6}[ \\t]+([^\\r\\n]+)$", "## $1");

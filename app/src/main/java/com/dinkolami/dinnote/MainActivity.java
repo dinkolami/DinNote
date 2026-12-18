@@ -584,6 +584,50 @@ public class MainActivity extends Activity {
   org.json.JSONArray a=matanEntries(book);org.json.JSONObject block=a.optJSONObject(pos);if(block==null)return;
   String id=block.optString("side_block_id");if(id.isEmpty()){try{id=java.util.UUID.randomUUID().toString();block.put("side_block_id",id);if(!sideSave(book,a))return;}catch(org.json.JSONException e){return;}}sideOpen(book,id,refresh);
  }
+ // AI answers are stored by book and exact excerpt. Derive candidates for this matan only.
+ void addSideAiExcerpt(HashSet<String> out,String raw){
+  String excerpt=aiBoxExcerpt(raw);if(!excerpt.isEmpty())out.add(excerpt);
+ }
+ void addSideAiFieldExcerpts(HashSet<String> out,String raw){
+  if(raw==null||raw.trim().isEmpty())return;
+  addSideAiExcerpt(out,raw);
+  ArrayList<SideSection> sections=sideSections(raw);
+  if(!sections.isEmpty()&&sections.get(0).start>0)addSideAiExcerpt(out,raw.substring(0,sections.get(0).start));
+  for(SideSection section:sections){
+   if(section.start<0||section.end<=section.start||section.end>raw.length())continue;
+   addSideAiExcerpt(out,raw.substring(section.start,section.end));
+   if(section.headEnd>=section.start&&section.headEnd<section.end)addSideAiExcerpt(out,raw.substring(section.headEnd,section.end));
+  }
+  NoteBoxes.Document boxes=NoteBoxes.parse(normalizeStructuralMarkers(raw));
+  for(NoteBoxes.Box box:boxes.boxes){
+   if(box.start>=0&&box.end>box.start&&box.end<=boxes.text.length())addSideAiExcerpt(out,boxes.text.substring(box.start,box.end));
+   if(box.bodyStart>=0&&box.bodyEnd>box.bodyStart&&box.bodyEnd<=boxes.text.length())addSideAiExcerpt(out,boxes.text.substring(box.bodyStart,box.bodyEnd));
+  }
+ }
+ ArrayList<org.json.JSONObject> sideAiAnswers(String book,org.json.JSONObject block){
+  ArrayList<org.json.JSONObject> result=new ArrayList<>();
+  if(block==null||!book.equals(aiAnswerSource(book))||!prefs.contains(AiAnswerLink.storageKey(book)))return result;
+  org.json.JSONArray saved=aiAnswerItems(book);if(saved==null||saved.length()==0)return result;
+  String main=scrollMatanValue(block,false),detail=scrollMatanValue(block,true);
+  HashSet<String> excerpts=new HashSet<>();addSideAiFieldExcerpts(excerpts,main);addSideAiFieldExcerpts(excerpts,detail);
+  if(!main.trim().isEmpty()&&!detail.trim().isEmpty())addSideAiExcerpt(excerpts,main+"\n\n"+detail);
+  HashSet<String> seen=new HashSet<>();
+  for(int i=saved.length()-1;i>=0;i--){
+   org.json.JSONObject item=saved.optJSONObject(i);if(item==null)continue;
+   String answerId=item.optString("id");if(!answerId.isEmpty()&&AiAnswerLink.matchesAny(item.optString("excerpt"),excerpts)&&seen.add(answerId))result.add(item);
+  }
+  return result;
+ }
+ void addSideAiAnswerRows(LinearLayout panel,Dialog dialog,String book,String blockId,String scope,Runnable refresh,org.json.JSONObject block){
+  ArrayList<org.json.JSONObject> answers=sideAiAnswers(book,block);if(answers.isEmpty())return;
+  TextView heading=text("Nota Sampingan AI",14);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(themeTextInk(ui(4)));heading.setPadding(dp(5),dp(5),dp(5),dp(3));panel.addView(heading);
+  Runnable back=()->sideOpen(book,blockId,scope,refresh);
+  for(org.json.JSONObject item:answers){
+   String answerId=item.optString("id"),title=item.optString("title","Jawapan AI");
+   TextView row=sideRow(panel,title+"\n"+aiAnswerExcerptLabel(item.optString("excerpt")),false,()->{dialog.dismiss();showAiAnswerDetail(book,answerId,null,back,false);});
+   row.setMaxLines(3);row.setEllipsize(android.text.TextUtils.TruncateAt.END);row.setContentDescription(title+" · Buka Nota Sampingan AI");
+  }
+ }
  void sideOpen(String book,String id,Runnable refresh){sideOpen(book,id,"",refresh);}
  void sideOpen(String book,String id,String scope,Runnable refresh){
   org.json.JSONArray a=matanEntries(book);int pos=sideIndex(a,"side_block_id",id);org.json.JSONObject block=a.optJSONObject(pos);if(block==null)return;org.json.JSONArray n=sideNotes(block);
@@ -594,6 +638,7 @@ public class MainActivity extends Activity {
   ArrayList<org.json.JSONObject> ordered=new ArrayList<>();for(int i=0;i<n.length();i++){org.json.JSONObject item=n.optJSONObject(i);if(item!=null&&scope.equals(item.optString("scope","")))ordered.add(item);}
   Collections.sort(ordered,(x,y)->Boolean.compare(y.optBoolean("pinned"),x.optBoolean("pinned")));
   for(org.json.JSONObject item:ordered){SideRef ref=new SideRef(book,id,item.optString("id"),scope);TextView row=sideRow(p,(item.optBoolean("pinned")?"📌  ":"")+item.optString("title","Tanpa tajuk")+"  ›",false,()->{d.dismiss();sideRead(ref,refresh);});row.setOnLongClickListener(v->{d.dismiss();sideActions(ref,refresh);return true;});}
+  addSideAiAnswerRows(p,d,book,id,scope,refresh,block);
   if(scope.isEmpty()){
    org.json.JSONArray meta=sideSectionMeta(block);int total=0,complete=0;
    for(int j=0;j<meta.length();j++){org.json.JSONObject s=meta.optJSONObject(j);if(s==null||!s.optBoolean("active",true)||s.optString("id").isEmpty())continue;total++;if(sideScopeCount(block,s.optString("id"))>0)complete++;}
@@ -612,7 +657,6 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);p.addView(row,lp);applyTouchFeedback(row);row.setOnClickListener(v->{d.dismiss();sideOpen(book,id,sectionId,refresh);});
    }
   }
-  if(scope.isEmpty()&&prefs.contains(AiAnswerLink.storageKey(book)))sideRow(p,"Nota Sampingan AI · Kitab",false,()->{d.dismiss();showAiAnswerList(book,null);});
   TextView add=sideRow(p,"＋ Tambah Nota",false,()->{d.dismiss();sideName(book,id,null,scope,refresh);});add.setMinHeight(dp(36));add.setGravity(Gravity.CENTER);add.setPadding(dp(10),dp(3),dp(10),dp(3));sideShow(d);
  }
  void sideName(String book,String blockId,String noteId,String scope,Runnable refresh){sideName(book,blockId,noteId,scope,refresh,()->sideOpen(book,blockId,scope,refresh));}
@@ -1556,7 +1600,7 @@ public class MainActivity extends Activity {
    d.dismiss();maktabah=source.startsWith("m_");openMyNoteSource(source,excerpt);
   });
   aiAnswerButton(p,"Kajian Lanjutan AI",()->showAiSuiteForm(AiSuitePrompt.FOLLOWUP,"","Petikan asal: "+excerpt+"\n\nJawapan terdahulu:\n"+answer,"",source,excerpt));
-  LinearLayout bar=(LinearLayout)p.getChildAt(0);TextView goBack=lectureDiaryButton("‹");goBack.setContentDescription(returnTo==null?"Kembali ke Nota Sampingan AI":"Kembali ke Indeks Syarah AI");goBack.setTextSize(22);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(34),dp(32));bp.rightMargin=dp(5);bar.addView(goBack,0,bp);goBack.setOnClickListener(v->{d.dismiss();back.run();});
+  LinearLayout bar=(LinearLayout)p.getChildAt(0);TextView goBack=lectureDiaryButton("‹");goBack.setContentDescription(returnTo==null?"Kembali ke Nota Sampingan AI":"Kembali ke senarai catatan");goBack.setTextSize(22);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(dp(34),dp(32));bp.rightMargin=dp(5);bar.addView(goBack,0,bp);goBack.setOnClickListener(v->{d.dismiss();back.run();});
   LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(-1,dp(38));fp.topMargin=dp(5);p.addView(footer,fp);
   TextView edit=aiAnswerFooter(footer,"Edit",()->{d.dismiss();showAiAnswerEditor(source,excerpt,title,id,back);});
   aiAnswerFooter(footer,"Salin",()->{android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(c!=null)c.setPrimaryClip(android.content.ClipData.newPlainText("Jawapan AI",answer));});

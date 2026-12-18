@@ -25,6 +25,17 @@ public class AiAnswerLinkTest {
         assertFalse(AiAnswerLink.matches(raw, AiAnswerLink.displayExcerpt(raw)));
         assertEquals("", AiAnswerLink.displayExcerpt(null));
     }
+    @Test public void matchesCurrentMatanCandidatesOnly() {
+        java.util.Set<String> quotes = new java.util.HashSet<>(java.util.Arrays.asList(
+                "##Tajuk matan\nPetikan utama", "Huraian matan", "Subtopik yang disimpan"));
+        assertTrue(AiAnswerLink.matchesAny("  ##Tajuk matan\nPetikan utama  ", quotes));
+        assertTrue(AiAnswerLink.matchesAny("Huraian matan", quotes));
+        assertTrue(AiAnswerLink.matchesAny("Subtopik yang disimpan", quotes));
+        assertFalse(AiAnswerLink.matchesAny("Petikan utama", quotes));
+        assertFalse(AiAnswerLink.matchesAny("Matan lain", quotes));
+        assertFalse(AiAnswerLink.matchesAny("", quotes));
+        assertFalse(AiAnswerLink.matchesAny(null, quotes));
+    }
     @Test public void rejectEmptyOversizedOrOutgoingPrompt() {
         assertTrue(AiAnswerLink.answerError("  ") != null);
         assertTrue(AiAnswerLink.answerError(new String(new char[100001]).replace('\0','a')) != null);
