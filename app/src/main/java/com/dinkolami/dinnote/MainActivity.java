@@ -1779,6 +1779,34 @@ public class MainActivity extends Activity {
   return places;
  }
  void addLectureDiaryPlace(ArrayList<String> places,String value){value=value.trim();if(value.isEmpty())return;for(String p:places)if(p.equalsIgnoreCase(value))return;places.add(value);}
+ void editLectureDiaryPlace(ArrayList<String> places,String[] chosenPlace,Runnable onRenamed){
+  final String oldName=chosenPlace[0].trim();
+  if(oldName.isEmpty()){Toast.makeText(this,"Pilih tempat dahulu",Toast.LENGTH_SHORT).show();return;}
+  Dialog dialog=new Dialog(this);LinearLayout panel=lectureDiaryPanel(dialog,"Edit Nama Tempat");
+  EditText name=lectureDiaryField(panel,"Nama tempat",oldName,false);name.selectAll();
+  TextView note=text("Nama baharu akan digunakan pada semua rekod kuliah di tempat ini.",12);note.setTextColor(themeTextInk(ui(4)));note.setPadding(dp(4),dp(5),dp(4),dp(5));panel.addView(note,new LinearLayout.LayoutParams(-1,-2));
+  TextView save=lectureDiaryButton("✓ Simpan Nama");save.setBackground(homeGlossy(0,9));panel.addView(save,new LinearLayout.LayoutParams(-1,dp(38)));
+  save.setOnClickListener(v->{
+   String entered=name.getText().toString().trim();if(entered.isEmpty()){name.setError("Masukkan nama tempat");return;}
+   if(entered.equals(oldName)){dialog.dismiss();return;}
+   ArrayList<String> current=lectureDiaryPlaces();for(String value:places)addLectureDiaryPlace(current,value);
+   String existing="";for(String value:current)if(!value.equalsIgnoreCase(oldName)&&value.equalsIgnoreCase(entered)){existing=value;break;}
+   final boolean merge=!existing.isEmpty();final String target=merge?existing:entered;
+   Runnable apply=()->{
+    try{
+     org.json.JSONArray entries=lectureDiaryEntries();
+     for(int i=0;i<entries.length();i++){org.json.JSONObject item=entries.optJSONObject(i);if(item!=null&&item.optString("place").trim().equalsIgnoreCase(oldName))item.put("place",target);}
+     ArrayList<String> updated=new ArrayList<>();for(String value:lectureDiaryPlaces())addLectureDiaryPlace(updated,value.equalsIgnoreCase(oldName)?target:value);addLectureDiaryPlace(updated,target);
+     org.json.JSONArray saved=new org.json.JSONArray();for(String value:updated)saved.put(value);
+     if(!prefs.edit().putString(LECTURE_DIARY_KEY,entries.toString()).putString(LECTURE_DIARY_PLACES,saved.toString()).commit())throw new java.io.IOException("Simpanan gagal");
+     for(String value:places)addLectureDiaryPlace(updated,value.equalsIgnoreCase(oldName)?target:value);
+     places.clear();places.addAll(updated);chosenPlace[0]=target;dialog.dismiss();onRenamed.run();Toast.makeText(this,"Nama tempat dikemas kini",Toast.LENGTH_SHORT).show();
+    }catch(Exception ex){Toast.makeText(this,"Nama tempat gagal dikemas kini",Toast.LENGTH_LONG).show();}
+   };
+   if(merge)new AlertDialog.Builder(this).setTitle("Gabungkan nama tempat?").setMessage("Nama "+target+" sudah wujud. Semua rekod "+oldName+" akan menggunakan nama "+target+". Rekod kuliah tidak akan dipadam.").setNegativeButton("Batal",null).setPositiveButton("Gabungkan",(x,n)->apply.run()).show();else apply.run();
+  });
+  displayLectureDiaryDialog(dialog,panel);
+ }
 
  LinearLayout lectureDiaryPanel(Dialog d,String heading){
   d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
@@ -1871,8 +1899,10 @@ public class MainActivity extends Activity {
   final ArrayList<String> places=lectureDiaryPlaces();final String[] chosenPlace={""},chosenTime={""};
   LinearLayout placeRow=new LinearLayout(this);placeRow.setGravity(Gravity.CENTER_VERTICAL);fields.addView(placeRow,new LinearLayout.LayoutParams(-1,dp(38)));
   TextView place=dalilFilterChip("Pilih masjid / tempat  ▾");placeRow.addView(place,new LinearLayout.LayoutParams(0,-1,1));
-  TextView addPlace=lectureDiaryButton("+");addPlace.setContentDescription("Tambah tempat baharu");placeRow.addView(addPlace,new LinearLayout.LayoutParams(dp(40),-1));
+  TextView editPlace=lectureDiaryButton("✎");editPlace.setContentDescription("Edit nama tempat");placeRow.addView(editPlace,new LinearLayout.LayoutParams(dp(36),-1));
+  TextView addPlace=lectureDiaryButton("+");addPlace.setContentDescription("Tambah tempat baharu");placeRow.addView(addPlace,new LinearLayout.LayoutParams(dp(36),-1));
   Runnable updatePlace=()->place.setText(chosenPlace[0]+"  ▾");
+  editPlace.setOnClickListener(v->editLectureDiaryPlace(places,chosenPlace,()->{updatePlace.run();refresh.accept(initialYear);}));
   place.setOnClickListener(v->{if(places.isEmpty()){addPlace.performClick();return;}showDalilFilterDropdown(place,places.toArray(new String[0]),places.indexOf(chosenPlace[0]),i->{chosenPlace[0]=places.get(i);updatePlace.run();});});
   addPlace.setOnClickListener(v->{EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Nama tempat");new AlertDialog.Builder(this).setTitle("Tambah tempat").setView(field).setNegativeButton("Batal",null).setPositiveButton("Tambah",(x,n)->{String value=field.getText().toString().trim();if(value.isEmpty())return;addLectureDiaryPlace(places,value);for(String location:places)if(location.equalsIgnoreCase(value)){chosenPlace[0]=location;break;}updatePlace.run();}).show();});
   final String[] days={"Ahad","Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu"};
@@ -2001,8 +2031,12 @@ public class MainActivity extends Activity {
   final ArrayList<String> places=lectureDiaryPlaces();final String[] chosenPlace={old==null?"":old.optString("place")};addLectureDiaryPlace(places,chosenPlace[0]);
   LinearLayout placeRow=new LinearLayout(this);placeRow.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams pr=new LinearLayout.LayoutParams(-1,dp(38));pr.topMargin=dp(5);fields.addView(placeRow,pr);
   TextView place=dalilFilterChip(chosenPlace[0].isEmpty()?"Tempat (pilihan)":chosenPlace[0]);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(0,-1,1);pp.rightMargin=dp(4);placeRow.addView(place,pp);
-  TextView addPlace=lectureDiaryButton("+");addPlace.setContentDescription("Tambah tempat baharu");placeRow.addView(addPlace,new LinearLayout.LayoutParams(dp(40),-1));
+  TextView editPlace=lectureDiaryButton("✎");editPlace.setContentDescription("Edit nama tempat");placeRow.addView(editPlace,new LinearLayout.LayoutParams(dp(36),-1));
+  TextView addPlace=lectureDiaryButton("+");addPlace.setContentDescription("Tambah tempat baharu");placeRow.addView(addPlace,new LinearLayout.LayoutParams(dp(36),-1));
   Runnable updatePlace=()->place.setText((chosenPlace[0].isEmpty()?"Tempat (pilihan)":chosenPlace[0])+"  ▾");
+  final boolean[] renamedPlace={false};
+  editPlace.setOnClickListener(v->editLectureDiaryPlace(places,chosenPlace,()->{renamedPlace[0]=true;updatePlace.run();if(calendarRefresh!=null)calendarRefresh.run();}));
+  if(calendarRefresh==null&&parent!=null)d.setOnDismissListener(ignored->{if(renamedPlace[0]&&parent.isShowing()){parent.dismiss();showLectureDiary();}});
   place.setOnClickListener(v->{ArrayList<String> options=new ArrayList<>();options.add("Tiada tempat");options.addAll(places);int current=chosenPlace[0].isEmpty()?0:options.indexOf(chosenPlace[0]);showDalilFilterDropdown(place,options.toArray(new String[0]),current,n->{chosenPlace[0]=n==0?"":options.get(n);updatePlace.run();});});
   addPlace.setOnClickListener(v->{EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Nama tempat");new AlertDialog.Builder(this).setTitle("Tambah tempat").setView(field).setNegativeButton("Batal",null).setPositiveButton("Tambah",(x,n)->{String value=field.getText().toString().trim();if(value.isEmpty())return;addLectureDiaryPlace(places,value);for(String location:places)if(location.equalsIgnoreCase(value)){chosenPlace[0]=location;break;}updatePlace.run();}).show();});
   EditText notes=lectureDiaryField(fields,"Catatan (pilihan)",old==null?"":old.optString("notes"),true);
