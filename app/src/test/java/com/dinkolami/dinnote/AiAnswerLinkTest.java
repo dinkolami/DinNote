@@ -18,6 +18,13 @@ public class AiAnswerLinkTest {
         assertEquals("## Tajuk\n## Terjemahan\n## Syarah\nنِعْمَتَانِ\nAyat # bukan tajuk", AiAnswerLink.displayMarkdown(raw));
         assertEquals("# Tajuk", raw.substring(0, 7));
     }
+    @Test public void excerptPreviewHidesOnlyHeadingMarkers() {
+        String raw = "##SIAPA LEBIH LAYAK?\n  ## Terjemahan\n### Syarah\n\u2063#Matan\nنِعْمَتَانِ\nAyat ## kekal\n# label kekal";
+        assertEquals("SIAPA LEBIH LAYAK?\nTerjemahan\nSyarah\nMatan\nنِعْمَتَانِ\nAyat ## kekal\n# label kekal", AiAnswerLink.displayExcerpt(raw));
+        assertTrue(AiAnswerLink.matches(raw, raw));
+        assertFalse(AiAnswerLink.matches(raw, AiAnswerLink.displayExcerpt(raw)));
+        assertEquals("", AiAnswerLink.displayExcerpt(null));
+    }
     @Test public void rejectEmptyOversizedOrOutgoingPrompt() {
         assertTrue(AiAnswerLink.answerError("  ") != null);
         assertTrue(AiAnswerLink.answerError(new String(new char[100001]).replace('\0','a')) != null);

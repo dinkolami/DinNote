@@ -18,6 +18,11 @@ final class AiAnswerLink {
     static String displayMarkdown(String answer) {
         return answer.replaceAll("(?m)^[ \\t]*#{1,6}[ \\t]+([^\\r\\n]+)$", "## $1");
     }
+    // Compact previews hide heading control markers without changing the linked excerpt.
+    static String displayExcerpt(String excerpt) {
+        if (excerpt == null) return "";
+        return excerpt.replaceAll("(?m)^[ \\t]*(?:#{2,6}(?!#)|\\u2063#?)[ \\t]*(?=[^#\\r\\n])", "");
+    }
     static String answerError(String answer) {
         if (answer == null || answer.trim().isEmpty()) return "Masukkan jawapan AI";
         if (answer.length() > MAX_ANSWER) return "Jawapan melebihi 100,000 aksara";

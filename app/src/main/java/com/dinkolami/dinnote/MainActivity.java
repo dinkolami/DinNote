@@ -969,7 +969,7 @@ public class MainActivity extends Activity {
   TextView context=text(name+" · "+(position+1)+". "+matanTitle,13);context.setTextColor(themeTextInk(ui(4)));context.setPadding(dp(4),dp(3),dp(4),dp(4));p.addView(context);
   final int[] selected={0};TextView scope=dalilFilterChip(labels.get(0));scope.setContentDescription("Pilih matan, huraian atau subtopik");p.addView(scope,new LinearLayout.LayoutParams(-1,dp(38)));
   TextView preview=text("",14);preview.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);preview.setMaxLines(4);preview.setEllipsize(android.text.TextUtils.TruncateAt.END);preview.setPadding(dp(6),dp(5),dp(6),dp(5));preview.setBackground(uiField(uiPreset(),8));p.addView(preview,new LinearLayout.LayoutParams(-1,-2));
-  final String[] excerpt={""};Runnable refresh=()->{String raw=values.get(selected[0]);excerpt[0]=aiBoxExcerpt(raw);preview.setText(excerpt[0].isEmpty()&&raw.length()>60000?"Petikan terlalu panjang; pilih subtopik atau salin bahagian pendek.":excerpt[0].isEmpty()?"Tiada teks":excerpt[0]);};
+  final String[] excerpt={""};Runnable refresh=()->{String raw=values.get(selected[0]);excerpt[0]=aiBoxExcerpt(raw);preview.setText(excerpt[0].isEmpty()&&raw.length()>60000?"Petikan terlalu panjang; pilih subtopik atau salin bahagian pendek.":excerpt[0].isEmpty()?"Tiada teks":AiAnswerLink.displayExcerpt(excerpt[0]));};
   scope.setOnClickListener(v->showDalilFilterDropdown(scope,labels.toArray(new String[0]),selected[0],n->{selected[0]=n;scope.setText(labels.get(n)+"  ▾");refresh.run();}));refresh.run();
   java.util.function.Supplier<String> chosen=()->{
    if(!prefs.contains(book)||prefs.getBoolean("deleted_"+book,false)){smartKitabToast("Kitab asal tidak tersedia");return null;}
@@ -1150,7 +1150,7 @@ public class MainActivity extends Activity {
   TextView b=lectureDiaryButton(label);b.setSingleLine(true);b.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);if(row.getChildCount()>0)lp.leftMargin=dp(4);row.addView(b,lp);b.setOnClickListener(v->run.run());return b;
  }
  String aiAnswerExcerptLabel(String excerpt){
-  String line=excerpt.replaceAll("\\s+"," ").trim();int count=line.codePointCount(0,line.length());return count>90?line.substring(0,line.offsetByCodePoints(0,90))+"…":line;
+  String line=AiAnswerLink.displayExcerpt(excerpt).replaceAll("\\s+"," ").trim();int count=line.codePointCount(0,line.length());return count>90?line.substring(0,line.offsetByCodePoints(0,90))+"…":line;
  }
  void showAiAnswerEditor(String source,String excerpt,String defaultTitle,String id,Runnable done){
   if(!source.equals(aiAnswerSource(source))){Toast.makeText(this,"Sumber asal tidak tersedia",Toast.LENGTH_LONG).show();return;}
@@ -1609,7 +1609,7 @@ public class MainActivity extends Activity {
   };
   ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(300),Math.round(getResources().getDisplayMetrics().heightPixels*0.36f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
   LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(5);panel.addView(scroll,sp);scroll.setBackground(uiField(uiPreset(),8));
-  TextView preview=text(excerpt,16);preview.setTextColor(0xff303c43);preview.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);preview.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);preview.setPadding(dp(8),dp(6),dp(8),dp(6));applySharedTextMetrics(preview);scroll.addView(preview,new ScrollView.LayoutParams(-1,-2));
+  TextView preview=text(AiAnswerLink.displayExcerpt(excerpt),16);preview.setTextColor(0xff303c43);preview.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);preview.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);preview.setPadding(dp(8),dp(6),dp(8),dp(6));applySharedTextMetrics(preview);scroll.addView(preview,new ScrollView.LayoutParams(-1,-2));
   TextView launch=aiGridButton(panel,"Buka ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
   aiGridButton(panel,"Salin arahan AI",()->{String command=prompt.get();if(command==null)return;copyAiSyarahPrompt(command);Toast.makeText(this,"Arahan AI disalin",Toast.LENGTH_SHORT).show();});
   final String target=aiAnswerSource(source);
