@@ -5820,6 +5820,13 @@ public class MainActivity extends Activity {
  String hafazanEditKey;
  int hafazanEditScroll;
 
+ Button hafazanAction(LinearLayout row,String label,int width,boolean primary,Runnable callback){
+  Button button=action(label,row,callback);button.setTextColor(themeTextInk(ui(4)));button.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.NORMAL);
+  button.setTextSize(13);button.setGravity(Gravity.CENTER);button.setIncludeFontPadding(false);button.setPadding(dp(5),0,dp(5),0);button.setSingleLine(true);
+  button.setElevation(0);button.setStateListAnimator(null);button.setBackground(primary?editorFlatFrame(ui(5),ui(2),8):uiField(uiPreset(),8));
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(width),dp(34));lp.setMargins(dp(2),0,dp(2),0);button.setLayoutParams(lp);applyTouchFeedback(button);
+  return button;
+ }
  void showHafazan(String key){
   showHafazan(key,0,false);
  }
@@ -5834,17 +5841,17 @@ public class MainActivity extends Activity {
   readerScroll=null;
   selected=key;
   cleanBase();root.setTag("hafazan_reader");
-  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);
-  action("‹",bar,()->resumeReading(key)).setContentDescription("Kembali ke posting asal");
-  TextView title=text("Indeks Hafazan",18);title.setTextColor(themeTextInk(0xff176b47));bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(3),0,dp(3),0);root.addView(bar,new LinearLayout.LayoutParams(-1,dp(42)));
+  hafazanAction(bar,"‹",34,false,()->resumeReading(key)).setContentDescription("Kembali ke posting asal");
+  TextView title=text("Indeks Hafazan",18);title.setTextColor(themeTextInk(ui(4)));title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(6),0,dp(3),0);title.setSingleLine(true);title.setAutoSizeTextTypeUniformWithConfiguration(12,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   TextView info=text(prefs.getString("title_"+key,"")+" · "+entries.size()+" kotak",13);
-  info.setPadding(dp(12),dp(4),dp(12),dp(8));root.addView(info);
+  info.setTextColor(themeTextInk(ui(4)));info.setIncludeFontPadding(false);info.setPadding(dp(9),dp(1),dp(9),dp(4));root.addView(info);
   final ArrayList<MurajaahItem> study=postingMurajaahItems(key,snapshot,boxes);final java.util.HashMap<Integer,MurajaahItem> byIndex=new java.util.HashMap<>();final java.util.HashMap<Integer,TextView> stageViews=new java.util.HashMap<>();
   for(MurajaahItem item:study)byIndex.put(item.editIndex,item);
   Runnable refreshMastery=()->{org.json.JSONObject stages=hafazanMastery(key);int[] counts=new int[3];for(MurajaahItem item:study){int stage=hafazanStage(stages,item);counts[stage]++;TextView view=stageViews.get(item.editIndex);if(view!=null)updateMyNoteMastery(view,stage);}info.setText(prefs.getString("title_"+key,"")+" · "+entries.size()+" kotak\n○ "+counts[0]+"   ◉ "+counts[1]+"   ✓ "+counts[2]);};
-  Button review=action("Murajaah",bar,()->showMurajaahSetup(key,refreshMastery));review.setContentDescription("Murajaah Pintar kotak dalam posting ini");review.setEnabled(!study.isEmpty());
+  Button review=hafazanAction(bar,"Murajaah",86,true,()->showMurajaahSetup(key,refreshMastery));review.setContentDescription("Murajaah Pintar kotak dalam posting ini");review.setEnabled(!study.isEmpty());review.setAlpha(study.isEmpty()?0.5f:1f);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(5),dp(4),dp(5),dp(16));scroll.addView(body);
+  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(4),0,dp(4),dp(12));scroll.addView(body);
   int level=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int size=new int[]{14,16,18,22}[level];
   java.util.function.IntConsumer editBox=index->{
@@ -5864,13 +5871,13 @@ public class MainActivity extends Activity {
     continue;
    }
    LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
-   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head);
-   TextView label=text("Kotak "+(i+1),12);label.setTextColor(themeTextInk(ui(4)));head.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   TextView mark=text("",18);mark.setGravity(Gravity.CENTER);mark.setPadding(0,0,0,0);head.addView(mark,new LinearLayout.LayoutParams(dp(32),dp(36)));mastery.accept(entry.editIndex,mark);
-   action("Edit",head,()->editBox.accept(entry.editIndex)).setContentDescription("Edit kotak");
+   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(5),0,dp(3),0);panel.addView(head,new LinearLayout.LayoutParams(-1,dp(34)));
+   TextView label=text("Kotak "+(i+1),12);label.setTextColor(themeTextInk(ui(4)));label.setIncludeFontPadding(false);label.setPadding(0,0,0,0);head.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   TextView mark=text("",18);mark.setGravity(Gravity.CENTER);mark.setPadding(0,0,0,0);mark.setIncludeFontPadding(false);head.addView(mark,new LinearLayout.LayoutParams(dp(34),dp(34)));mastery.accept(entry.editIndex,mark);
+   hafazanAction(head,"Edit",48,false,()->editBox.accept(entry.editIndex)).setContentDescription("Edit kotak");
    LinearLayout preview=new LinearLayout(this);preview.setOrientation(1);panel.addView(preview);
    renderBoxReading(preview,boxes.text.substring(entry.start,entry.end),size,key);makeMurajaahReadOnly(preview);
-   body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+   LinearLayout.LayoutParams boxParams=new LinearLayout.LayoutParams(-1,-2);boxParams.bottomMargin=dp(4);body.addView(panel,boxParams);
   }
   refreshMastery.run();
   if(scrollY>0)scroll.post(()->scroll.scrollTo(0,scrollY));
@@ -9729,9 +9736,11 @@ public class MainActivity extends Activity {
   if(editBox==null)panel.addView(label,new LinearLayout.LayoutParams(-1,-2));
   else{
    LinearLayout heading=new LinearLayout(this);heading.setGravity(Gravity.CENTER_VERTICAL);
+   if(mastery!=null)label.setPadding(0,0,0,0);
    heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   if(mastery!=null){TextView mark=text("",18);mark.setGravity(Gravity.CENTER);mark.setPadding(0,0,0,0);mark.setIncludeFontPadding(false);heading.addView(mark,new LinearLayout.LayoutParams(dp(32),dp(36)));mastery.accept(box.index,mark);}
-   action("Edit",heading,()->editBox.accept(box.index)).setContentDescription("Edit kotak "+box.kind.label);
+   if(mastery!=null){TextView mark=text("",18);mark.setGravity(Gravity.CENTER);mark.setPadding(0,0,0,0);mark.setIncludeFontPadding(false);heading.addView(mark,new LinearLayout.LayoutParams(dp(34),dp(34)));mastery.accept(box.index,mark);}
+   Button editAction=mastery!=null?hafazanAction(heading,"Edit",48,false,()->editBox.accept(box.index)):action("Edit",heading,()->editBox.accept(box.index));
+   editAction.setContentDescription("Edit kotak "+box.kind.label);
    panel.addView(heading,new LinearLayout.LayoutParams(-1,-2));
   }
 
