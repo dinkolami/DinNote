@@ -2447,7 +2447,7 @@ public class MainActivity extends Activity {
 
  void showMainMenu(){
   new AlertDialog.Builder(this).setTitle("Menu DinNote")
-   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah","Indeks Syarah AI"},(dialog,which)->{
+   .setItems(new String[]{"Halaman utama","Nota","Maktabah","Tetapan","MyNote","Himpunan Dalil Pintar","Diari Kuliah Pintar","Kalendar Kuliah","Indeks Syarah AI","Maktabah Pintar"},(dialog,which)->{
     if(which==0)home();
     else if(which==1)openSection(false);
     else if(which==2)openSection(true);
@@ -2456,6 +2456,7 @@ public class MainActivity extends Activity {
     else if(which==6)showLectureDiary();
     else if(which==7)showLectureCalendar();
     else if(which==8)showGlobalAiIndex("",AiAnswerIndex.ALL);
+    else if(which==9)showSmartMaktabah("");
     else showSettings();
    }).show();
  }
@@ -11342,15 +11343,16 @@ public class MainActivity extends Activity {
   }).show()).setNeutralButton("Susunan asal",(dg,w)->{prefs.edit().putBoolean("book_manual_order",false).apply();notesPage();}).setNegativeButton("Selesai",(dg,w)->notesPage()).show();
  }
  void showHomeBookTemplates(){
-  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab Interaktif","Import / urus kitab","Template Kosong")),i->{
+  showCreationChoices("Pilih Template Kitab",new ArrayList<>(java.util.Arrays.asList("Kitab Interaktif","Import / urus kitab","Template Kosong","Maktabah Pintar")),i->{
    maktabah=true;
    if(i==0)createMatanBook(true);
    else if(i==1)showBookAddMenu();
    else if(i==2)edit(null);
+   else if(i==3)showSmartMaktabah("");
   });
  }
  void showBookAddMenu(){
-  showCreationChoices("Tambah kitab",new ArrayList<>(java.util.Arrays.asList("Tulis / tampal teks","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual")),position->{
+  showCreationChoices("Tambah kitab",new ArrayList<>(java.util.Arrays.asList("Tulis / tampal teks","Import TXT / HTML / DOCX / EPUB / PDF","Import DinNote JSON","Buka Maktabah Syamilah","Banding dua kitab","Tampal petikan Syamilah","Koleksi petikan ulama","Penyusun Kuliah Pintar","Indeks Tematik Pintar","Urus kitab & tag","Susun kitab manual","Maktabah Pintar (Offline)")),position->{
    int i=position;
    if(i==0)edit(null);
    else if(i==1){Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","text/html","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/epub+zip","application/pdf","application/zip","application/octet-stream"});startActivityForResult(intent,BOOK_TEXT_IMPORT);}
@@ -11363,8 +11365,109 @@ public class MainActivity extends Activity {
    else if(i==8)showThematicIndex();
    else if(i==9)showBookManagement();
    else if(i==10)showManualBookOrder();
+   else if(i==11)showSmartMaktabah("");
   });
  }
+
+ private static final int SMART_KITAB_IMPORT=4206,SMART_KITAB_EXPORT=4207,SMART_KITAB_MAX_BYTES=32*1024*1024;
+ void smartKitabToast(String message){Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+ void showSmartMaktabah(String initialQuery){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Maktabah Pintar");
+  LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+  EditText query=new EditText(this);query.setSingleLine(true);query.setHint("Cari ibarah / nama kitab…");query.setTextSize(15);query.setText(initialQuery);query.setBackground(uiField(uiPreset(),8));query.setPadding(dp(8),0,dp(8),0);query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);row.addView(query,new LinearLayout.LayoutParams(0,dp(40),1));
+  TextView search=lectureDiaryButton("Cari");LinearLayout.LayoutParams searchLp=new LinearLayout.LayoutParams(dp(65),dp(40));searchLp.leftMargin=dp(4);row.addView(search,searchLp);p.addView(row);
+  TextView info=text("Pangkalan data offline",12);info.setPadding(dp(4),dp(5),dp(4),dp(5));p.addView(info);
+  ScrollView scroll=lectureDiaryScroll(p);LinearLayout results=new LinearLayout(this);results.setOrientation(1);scroll.addView(results,new ScrollView.LayoutParams(-1,-2));
+  final int[] generation={0};final boolean[] loading={false};
+  Runnable refresh=()->{
+   final String q=query.getText().toString().trim();final int token=++generation[0];
+   info.setText("Mencari…");results.removeAllViews();
+   new Thread(()->{
+    SmartMaktabahStore db=new SmartMaktabahStore(this);
+    try{
+     int[] count=db.counts();ArrayList<SmartMaktabahStore.Page> pages=db.search(q);boolean sample=db.hasBook(SmartMaktabahStore.SAMPLE_ID);
+     runOnUiThread(()->{
+      if(!d.isShowing()||token!=generation[0])return;
+      info.setText(count[0]+" kitab · "+count[1]+" rekod halaman · "+pages.size()+" hasil"+(pages.size()==SmartMaktabahStore.LIMIT?" (had 80)":""));
+      if(pages.isEmpty()){
+       TextView empty=text(count[0]==0?"Muat contoh kitab atau import fail JSON dahulu.":"Tiada padanan carian.",14);empty.setPadding(dp(5),dp(10),dp(5),dp(10));results.addView(empty);
+      }
+      for(SmartMaktabahStore.Page page:pages){
+       TextView result=sideRow(results,page.title+"\n"+page.location()+"\n"+aiAnswerExcerptLabel(page.body),false,()->showSmartMaktabahPage(page));result.setMaxLines(5);result.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      }
+      if(sample){info.append(" · contoh tersedia");}
+     });
+    }catch(Exception e){runOnUiThread(()->{if(d.isShowing()&&token==generation[0])info.setText("Carian gagal: "+e.getMessage());});}
+    finally{db.close();}
+   }).start();
+  };
+  search.setOnClickListener(v->{android.view.inputmethod.InputMethodManager keyboard=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(query.getWindowToken(),0);refresh.run();});
+  query.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){search.performClick();return true;}return false;});
+  aiAnswerButton(p,"Muat contoh Fathul Mu‘in",()->{
+   if(loading[0])return;loading[0]=true;info.setText("Memuatkan contoh…");
+   new Thread(()->{
+    SmartMaktabahStore db=new SmartMaktabahStore(this);
+    try{boolean exists=db.hasBook(SmartMaktabahStore.SAMPLE_ID);int n=exists?0:db.importJson(SmartMaktabahStore.SAMPLE);runOnUiThread(()->{loading[0]=false;smartKitabToast(exists?"Contoh sudah tersedia":n+" petikan contoh diimport");if(d.isShowing()){query.setText("");refresh.run();}});}
+    catch(Exception e){runOnUiThread(()->{loading[0]=false;smartKitabToast("Import gagal: "+e.getMessage());if(d.isShowing())refresh.run();});}
+    finally{db.close();}
+   }).start();
+  });
+  LinearLayout files=new LinearLayout(this);p.addView(files,new LinearLayout.LayoutParams(-1,dp(36)));
+  aiAnswerFooter(files,"Import JSON",()->{try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,SMART_KITAB_IMPORT);d.dismiss();}catch(Exception e){smartKitabToast("Pemilih fail tidak tersedia");}});
+  aiAnswerFooter(files,"Eksport JSON",()->{try{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"DinNote-Maktabah-Pintar.json");startActivityForResult(i,SMART_KITAB_EXPORT);}catch(Exception e){smartKitabToast("Pemilih fail tidak tersedia");}});
+  TextView hint=text("Contoh: 3 petikan, bukan kitab lengkap. Eksport kitab secara berasingan daripada backup nota.",11);hint.setPadding(dp(4),dp(5),dp(4),0);p.addView(hint);
+  p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,p);refresh.run();
+ }
+ String smartKitabPostingKey(SmartMaktabahStore.Page page){
+  return "m_"+java.util.UUID.nameUUIDFromBytes(("smart-maktabah\n"+page.bookId+"\n"+page.volume+"\n"+page.page).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+ }
+ String saveSmartKitabSource(SmartMaktabahStore.Page page){
+  String key=smartKitabPostingKey(page);
+  if(prefs.getBoolean("deleted_"+key,false)){smartKitabToast("Salinan sumber berada dalam Tong Sampah. Pulihkan dahulu.");return null;}
+  if(!prefs.contains(key)){
+   long now=System.currentTimeMillis();
+   if(!prefs.edit().putString(key,page.citationText()).putString("title_"+key,page.title+" · "+page.location()).putString("cat_"+key,"Kitab-Kitab").putLong("created_"+key,now).putLong("updated_"+key,now).commit()){smartKitabToast("Gagal menyimpan sumber");return null;}
+  }
+  return key;
+ }
+ void showSmartMaktabahPage(SmartMaktabahStore.Page page){
+  Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,page.location());
+  TextView ref=text(page.reference(),12);ref.setTextIsSelectable(true);ref.setPadding(dp(5),dp(3),dp(5),dp(6));p.addView(ref);
+  ScrollView scroll=lectureDiaryScroll(p);TextView body=text("",16);body.setText(mixedReaderDirection(readerLabelText(page.body)));body.setTextIsSelectable(true);body.setPadding(dp(6),dp(5),dp(6),dp(5));applySharedTextMetrics(body);body.setTextColor(themeTextInk(0xff303c43));scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout actions=new LinearLayout(this);p.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
+  aiAnswerFooter(actions,"Salin",()->{copyAiSyarahPrompt(page.citationText());smartKitabToast("Petikan dan rujukan disalin");});
+  aiAnswerFooter(actions,"MyNote",()->{String key=smartKitabPostingKey(page);collectionAddFormatted(aiAnswerSource(key),page.citationText(),true);});
+  aiAnswerButton(p,"Syarah AI",()->showAiSyarah(page.citationText(),aiAnswerSource(smartKitabPostingKey(page))));
+  aiAnswerButton(p,"Simpan sumber & Syarah AI",()->{
+   if(page.citationText().length()>30000){smartKitabToast("Petikan terlalu panjang untuk Syarah AI. Salin bahagian yang diperlukan.");return;}
+   String key=saveSmartKitabSource(page);if(key!=null)showAiSyarah(page.citationText(),key);
+  });
+  if(!page.url.isEmpty())aiAnswerButton(p,"Semak sumber asal (online)",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(page.url)));}catch(Exception e){smartKitabToast("Pelayar tidak tersedia");}});
+  displayLectureDiaryDialog(d,p);
+ }
+ void smartKitabImport(android.net.Uri uri){
+  smartKitabToast("Mengimport data kitab…");
+  new Thread(()->{
+   SmartMaktabahStore db=new SmartMaktabahStore(this);
+   try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+    if(in==null)throw new java.io.IOException("Fail tidak dapat dibaca");byte[] buf=new byte[16384];int n;while((n=in.read(buf))!=-1){if(out.size()+n>SMART_KITAB_MAX_BYTES)throw new java.io.IOException("Had import 32 MB setiap fail");out.write(buf,0,n);}
+    String json=new String(out.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);if(json.startsWith("\uFEFF"))json=json.substring(1);int count=db.importJson(json);
+    runOnUiThread(()->{smartKitabToast(count+" rekod halaman diimport");if(!isFinishing()&&!isDestroyed())showSmartMaktabah("");});
+   }catch(Exception e){runOnUiThread(()->smartKitabToast("Import gagal: "+e.getMessage()));}finally{db.close();}
+  }).start();
+ }
+ void smartKitabExport(android.net.Uri uri){
+  new Thread(()->{
+   SmartMaktabahStore db=new SmartMaktabahStore(this);
+   try{
+    byte[] bytes=db.exportJson().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    if(bytes.length>SMART_KITAB_MAX_BYTES)throw new java.io.IOException("Koleksi melebihi had fail 32 MB; simpan fail import dalam arkib");
+    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new java.io.IOException("Fail tidak dapat ditulis");out.write(bytes);}
+    runOnUiThread(()->smartKitabToast("Eksport Maktabah Pintar selesai"));
+   }catch(Exception e){runOnUiThread(()->smartKitabToast("Eksport gagal: "+e.getMessage()));}finally{db.close();}
+  }).start();
+ }
+
  private org.json.JSONArray tafsirQuran;
  org.json.JSONArray loadTafsirQuran() throws Exception {
   if(tafsirQuran!=null)return tafsirQuran;
@@ -12903,6 +13006,8 @@ public class MainActivity extends Activity {
   if(request==DIN_PHOTO_CAMERA){android.net.Uri uri=pendingDinPhoto;pendingDinPhoto=null;if(result==RESULT_OK)insertDinPhoto(uri);else if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   android.net.Uri uri=data.getData();
+  if(request==SMART_KITAB_IMPORT){smartKitabImport(uri);return;}
+  if(request==SMART_KITAB_EXPORT){smartKitabExport(uri);return;}
   if(request==4917){previewRestoreBackup(uri,true);return;}
   if(request==PDF_EXPORT_CREATE){try{writePdfExport(uri);Toast.makeText(this,"PDF berjaya disimpan",Toast.LENGTH_LONG).show();}catch(Exception e){android.util.Log.e("DinNote","PDF export failed",e);new AlertDialog.Builder(this).setTitle("Eksport PDF gagal").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK",null).show();}finally{pdfExportTitle="";pdfExportBody="";}return;} if(request==BOOK_TEXT_IMPORT){importBookText(uri);return;}
   if(request==BACKUP_CREATE){
