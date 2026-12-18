@@ -18,6 +18,18 @@ public class MainActivity extends Activity {
  };
  int uiPreset(){try{int value=prefs.getInt("ui_scheme_preset",1);return value>=0&&value<=2?value:1;}catch(ClassCastException ex){return 1;}}
  int ui(int slot){return UI_PRESETS[uiPreset()][slot];}
+ // Soft Gold uses warm champagne, muted yellow gold and pearl highlights only.
+ // The original emerald/gold flare palettes remain unchanged in the other presets.
+ private static final int[][] SOFT_GOLD_FLARES={
+  {0xffdfc27a,0xb3dfc27a,0x00dfc27a},
+  {0xfff4d98d,0xccebd18e,0x00ebd18e},
+  {0xfffff8dd,0xbcefe0b2,0x00efe0b2}
+ };
+ private int[] borderFlareColors(int index,boolean pearlCore){
+  if(uiPreset()==0)return SOFT_GOLD_FLARES[index%3];
+  if(pearlCore){int colorIndex=index%3;return new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df};}
+  return index%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
+ }
  // Theme only application-controlled text ink; never rewrite saved user color spans.
  int themeTextInk(int color){return themeTextInk(color,uiPreset());}
  int themeTextInk(int color,int preset){
@@ -182,7 +194,7 @@ public class MainActivity extends Activity {
     float phase=(android.os.SystemClock.uptimeMillis()%15000L)/15000f;
     for(int i=0;i<6;i++){
      float x=((phase+i/6f)%1f)*w;
-     int c=i%3==0?0xff39a875:i%3==1?0xfff8da85:0xfff8fff9;
+     int c=uiPreset()==0?SOFT_GOLD_FLARES[i%3][0]:i%3==0?0xff39a875:i%3==1?0xfff8da85:0xfff8fff9;
      ink.setShader(new android.graphics.RadialGradient(x,h*0.5f,dp(22),new int[]{c,c&0x00ffffff},null,android.graphics.Shader.TileMode.CLAMP));
      canvas.drawRect(0,h*0.25f,w,h*0.85f,ink);
     }
@@ -3292,7 +3304,7 @@ public class MainActivity extends Activity {
    float glowRadius=dp(62);
    for(int i=0;i<4;i++){
     float offset=((phase+i*0.25f)%1f)*length;measure.getPosTan(offset,pos,null);
-    int[] colors=i%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
+    int[] colors=borderFlareColors(i%2,false);
     paint.setShader(new android.graphics.RadialGradient(pos[0],pos[1],glowRadius,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));
     paint.setStrokeWidth(Math.max(1.5f,dp(1)*1.15f));canvas.drawPath(path,paint);
    }
@@ -4000,7 +4012,7 @@ public class MainActivity extends Activity {
     else if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
-    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,new int[]{0xff8bb8a0,UI_FIELD_LINE,UI_GOLD},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
+    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,uiPreset()==0?new int[]{0xffddca99,0xfff3e9ca,ui(2)}:new int[]{0xff8bb8a0,UI_FIELD_LINE,UI_GOLD},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStrokeWidth(w*1.5f);
     float reach=dp(24);
@@ -4033,7 +4045,7 @@ public class MainActivity extends Activity {
      // Skip gradient allocation and drawing for lights outside the visible area.
      if(readerColors!=null&&(x+reach<visibleClip.left||x-reach>visibleClip.right||y+reach<visibleClip.top||y-reach>visibleClip.bottom))continue;
      int colorIndex=i%3;
-     paint.setShader(new android.graphics.RadialGradient(x,y,reach,new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+     paint.setShader(new android.graphics.RadialGradient(x,y,reach,borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
@@ -4374,7 +4386,7 @@ public class MainActivity extends Activity {
    float reach=Math.max(dp(4),Math.min(dp(62),length*0.12f));
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
    for(int i=0;i<4;i++){measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
-    int[] colors=i%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
+    int[] colors=borderFlareColors(i%2,false);
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
    }
    glow.setShader(null);if(isVisible()&&getCallback()!=null)scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+80L);
@@ -4718,7 +4730,7 @@ public class MainActivity extends Activity {
    for(int i=0;i<6;i++){
     int colorIndex=i%3;
     measure.getPosTan(((phase+i/6f)%1f)*length,pos,null);
-    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(24),new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df},new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(24),borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
@@ -9194,7 +9206,7 @@ public class MainActivity extends Activity {
   glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(Math.max(1f,getResources().getDisplayMetrics().density*0.6f));
   for(int i=0;i<4;i++){
    measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
-   int[] colors=i%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
+   int[] colors=borderFlareColors(i%2,false);
    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));c.drawPath(path,glow);
   }
  }
