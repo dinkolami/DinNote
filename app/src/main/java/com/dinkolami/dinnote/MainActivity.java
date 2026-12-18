@@ -6600,7 +6600,7 @@ public class MainActivity extends Activity {
   content.setPadding(readingSide,dp(10),readingSide,dp(12));content.setLineSpacing(readerLineExtra(),readerLineMultiplier());content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
-  boolean hasBoxes=hasNoteBoxes||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
+  boolean hasBoxes=hasNoteBoxes||hasLegacyBoxes||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
   if(hasBoxes||isLectureTemplate(fullReadingText))vocabularySelectionScopes.put(body,key);
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---|---")){hasLists=true;break;}
