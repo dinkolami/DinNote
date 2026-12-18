@@ -2113,18 +2113,21 @@ public class MainActivity extends Activity {
   else for(String id:groups){org.json.JSONArray arr=collectionItems(id);for(int i=0;i<arr.length();i++){org.json.JSONObject row=arr.optJSONObject(i);if(row==null||row.optString("text").trim().isEmpty())continue;MurajaahItem item=new MurajaahItem(id,i,row);items.put(item.resumeId(),item);}}
   return items;
  }
+ String murajaahDueKey(MurajaahItem item){return "murajaah_due_v1_"+item.resumeId();}
+ long murajaahDue(MurajaahItem item){return prefs.getLong(murajaahDueKey(item),0L);}
+ long murajaahNextDue(int days){java.util.Calendar date=java.util.Calendar.getInstance();if(days==0)return date.getTimeInMillis();date.add(java.util.Calendar.DAY_OF_YEAR,days);date.set(java.util.Calendar.HOUR_OF_DAY,0);date.set(java.util.Calendar.MINUTE,0);date.set(java.util.Calendar.SECOND,0);date.set(java.util.Calendar.MILLISECOND,0);return date.getTimeInMillis();}
  void showMurajaahSetup(){showMurajaahSetup(null,null);}
  void showMurajaahSetup(String postingKey,Runnable onFinished){
   final boolean posting=postingKey!=null;final String snapshot=posting?prefs.getString(postingKey,""):"";
   final ArrayList<MurajaahItem> originalBoxes=posting?postingMurajaahItems(postingKey,snapshot,NoteBoxes.parse(normalizeStructuralMarkers(snapshot))):new ArrayList<>();
   if(posting&&originalBoxes.isEmpty()){Toast.makeText(this,"Tiada kotak berisi untuk murajaah",Toast.LENGTH_SHORT).show();return;}
-  final ArrayList<String> groups=posting?new ArrayList<>():collectionIds();final int[] group={0},mode={0},order={0};final String[] names=new String[groups.size()+1];names[0]="Semua MyNote";for(int i=0;i<groups.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+groups.get(i),"MyNote");
+  final ArrayList<String> groups=posting?new ArrayList<>():collectionIds();final int[] group={0},mode={3},order={0};final String[] names=new String[groups.size()+1];names[0]="Semua MyNote";for(int i=0;i<groups.size();i++)names[i+1]=prefs.getString("smart_collection_name_"+groups.get(i),"MyNote");
   final MurajaahBookmark saved=readMurajaahBookmark(postingKey);
   final java.util.HashMap<String,MurajaahItem> available=saved==null?new java.util.HashMap<>():availableMurajaahItems(posting,originalBoxes,groups);
   final MurajaahBookmark resumed=saved==null?null:saved.retainPending(available.keySet());
   final boolean canResume=resumed!=null&&!resumed.complete();
   final int removed=saved==null?0:saved.ids.size()-resumed.ids.size();
-  String[] modes={"Belum / sedang dikuasai",posting?"Semua kotak":"Semua petikan","Telah dikuasai"};
+  String[] modes={"Belum / sedang dikuasai",posting?"Semua kotak":"Semua petikan","Telah dikuasai","Murajaah hari ini"};
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(6),dp(10),dp(8));
   TextView title=text("Murajaah Pintar",18);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(0xff176b47));title.setPadding(0,dp(4),0,dp(4));panel.addView(title);
@@ -2146,7 +2149,7 @@ public class MainActivity extends Activity {
   }
   TextView groupChip=dalilFilterChip(names[0]);
   if(posting){TextView sourceTitle=text(prefs.getString("title_"+postingKey,"Indeks Hafazan"),14);sourceTitle.setTextColor(themeTextInk(ui(4)));sourceTitle.setPadding(dp(4),dp(3),dp(4),dp(3));panel.addView(sourceTitle);}else panel.addView(groupChip,new LinearLayout.LayoutParams(-1,dp(38)));
-  TextView modeChip=dalilFilterChip(modes[0]);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(38));mp.topMargin=dp(5);panel.addView(modeChip,mp);
+  TextView modeChip=dalilFilterChip(modes[mode[0]]);LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(38));mp.topMargin=dp(5);panel.addView(modeChip,mp);
   String[] orders={posting?"Ikut susunan kotak":"Ikut susunan MyNote","Susunan rawak"};
   TextView orderChip=dalilFilterChip(orders[0]);LinearLayout.LayoutParams op=new LinearLayout.LayoutParams(-1,dp(38));op.topMargin=dp(5);panel.addView(orderChip,op);
   orderChip.setOnClickListener(v->showDalilFilterDropdown(orderChip,orders,order[0],n->{order[0]=n;orderChip.setText(orders[n]+"  ▾");}));
@@ -2154,9 +2157,9 @@ public class MainActivity extends Activity {
   final ArrayList<MurajaahItem> queue=new ArrayList<>();
   Runnable refresh=()->{
    queue.clear();int[] counts=new int[3];
-   if(posting){org.json.JSONObject stages=hafazanMastery(postingKey);for(MurajaahItem item:originalBoxes){int stage=hafazanStage(stages,item);counts[stage]++;if(mode[0]==1||(mode[0]==0&&stage<2)||(mode[0]==2&&stage==2))queue.add(item);}}
+   if(posting){org.json.JSONObject stages=hafazanMastery(postingKey);for(MurajaahItem item:originalBoxes){int stage=hafazanStage(stages,item);counts[stage]++;if(mode[0]==1||(mode[0]==0&&stage<2)||(mode[0]==2&&stage==2)||(mode[0]==3&&murajaahDue(item)<=System.currentTimeMillis()))queue.add(item);}}
    else for(String id:groups){if(group[0]>0&&!id.equals(groups.get(group[0]-1)))continue;org.json.JSONArray arr=collectionItems(id);
-    for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item==null||item.optString("text").trim().isEmpty())continue;int stage=murajaahStage(item);counts[stage]++;if(mode[0]==1||(mode[0]==0&&stage<2)||(mode[0]==2&&stage==2))queue.add(new MurajaahItem(id,i,item));}
+    for(int i=0;i<arr.length();i++){org.json.JSONObject item=arr.optJSONObject(i);if(item==null||item.optString("text").trim().isEmpty())continue;int stage=murajaahStage(item);counts[stage]++;MurajaahItem ref=new MurajaahItem(id,i,item);if(mode[0]==1||(mode[0]==0&&stage<2)||(mode[0]==2&&stage==2)||(mode[0]==3&&murajaahDue(ref)<=System.currentTimeMillis()))queue.add(ref);}
    }
    stats.setText("○ Belum: "+counts[0]+"   ◉ Sedang: "+counts[1]+"   ✓ Dikuasai: "+counts[2]+"\n"+queue.size()+(posting?" kotak":" petikan")+" untuk sesi ini");
    groupChip.setText(names[group[0]]+"  ▾");modeChip.setText(modes[mode[0]]+"  ▾");
@@ -2166,7 +2169,7 @@ public class MainActivity extends Activity {
   TextView start=lectureDiaryButton(canResume?"Mulakan Sesi Baharu":"Mula Murajaah");panel.addView(start,new LinearLayout.LayoutParams(-1,dp(38)));
   Runnable startNew=()->{
    if(queue.isEmpty()){Toast.makeText(this,posting?"Tiada kotak dalam pilihan ini":"Tiada petikan dalam pilihan ini",Toast.LENGTH_SHORT).show();return;}
-   ArrayList<MurajaahItem> session=new ArrayList<>(queue);if(order[0]==1)java.util.Collections.shuffle(session);
+   ArrayList<MurajaahItem> session=new ArrayList<>(queue);if(order[0]==1)java.util.Collections.shuffle(session);else if(mode[0]==3)java.util.Collections.sort(session,(a,b)->Long.compare(murajaahDue(a),murajaahDue(b)));
    MurajaahBookmark bookmark=newMurajaahBookmark(session);
    if(!murajaahBookmarkEditor(postingKey,bookmark).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}
    d.dismiss();showMurajaahSession(session,postingKey,bookmark,onFinished);
@@ -2215,11 +2218,13 @@ public class MainActivity extends Activity {
   LinearLayout formatted=new LinearLayout(this);formatted.setOrientation(1);formatted.setVisibility(View.GONE);reading.addView(formatted,new LinearLayout.LayoutParams(-1,-2));
   TextView hint=dalilFilterChip("Petunjuk awal");hint.setText("Petunjuk awal");hint.setGravity(Gravity.CENTER);panel.addView(hint,new LinearLayout.LayoutParams(-1,dp(34)));
   TextView reveal=dalilFilterChip("Tunjukkan petikan");reveal.setGravity(Gravity.CENTER);panel.addView(reveal,new LinearLayout.LayoutParams(-1,dp(38)));
-  LinearLayout ratings=new LinearLayout(this);ratings.setGravity(Gravity.CENTER_VERTICAL);panel.addView(ratings,new LinearLayout.LayoutParams(-1,dp(42)));
+  LinearLayout ratings=new LinearLayout(this);ratings.setOrientation(1);ratings.setGravity(Gravity.CENTER_VERTICAL);panel.addView(ratings,new LinearLayout.LayoutParams(-1,-2));
   final boolean postingSession=postingKey!=null;
   final MurajaahBookmark[] bookmark={initial};final boolean[] shown={false};final Runnable[] render={null};
-  String[] stages={"○ Belum","◉ Sedang","✓ Dikuasai"};
-  for(int i=0;i<3;i++){final int stage=i;TextView rate=dalilFilterChip(stages[i]);rate.setText(stages[i]);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratings.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||bookmark[0].next>=queue.size())return;MurajaahBookmark next=bookmark[0].advance(true);if(!saveMurajaahStage(queue.get(bookmark[0].next),stage,murajaahBookmarkEditor(postingKey,next))){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();});}
+  String[] labels={"Belum · Hari ini","Sukar · Esok","Hampir lancar · 3 hari","Lancar · 7 hari","Sangat lancar · 30 hari"};
+  int[] days={0,1,3,7,30},mastery={0,1,1,2,2};
+  LinearLayout ratingRow=null;
+  for(int i=0;i<labels.length;i++){final int stage=mastery[i],delay=days[i];if(i%2==0){ratingRow=new LinearLayout(this);ratings.addView(ratingRow,new LinearLayout.LayoutParams(-1,dp(42)));}TextView rate=dalilFilterChip(labels[i]);rate.setText(labels[i]);rate.setTextSize(12);rate.setGravity(Gravity.CENTER);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(4),dp(2),0);ratingRow.addView(rate,lp);rate.setOnClickListener(v->{if(!shown[0]||bookmark[0].next>=queue.size())return;MurajaahItem item=queue.get(bookmark[0].next);MurajaahBookmark next=bookmark[0].advance(true);android.content.SharedPreferences.Editor update=murajaahBookmarkEditor(postingKey,next).putLong(murajaahDueKey(item),murajaahNextDue(delay));if(!saveMurajaahStage(item,stage,update)){Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();});}
   TextView skip=dalilFilterChip("Langkau ›");skip.setText("Langkau ›");skip.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(34));sp.topMargin=dp(5);panel.addView(skip,sp);skip.setOnClickListener(v->{if(bookmark[0].next<queue.size()){MurajaahBookmark next=bookmark[0].advance(false);if(!murajaahBookmarkEditor(postingKey,next).commit()){Toast.makeText(this,"Sesi tidak dapat disimpan",Toast.LENGTH_SHORT).show();return;}bookmark[0]=next;render[0].run();}});
   render[0]=()->{
    shown[0]=false;formatted.removeAllViews();formatted.setVisibility(View.GONE);body.setVisibility(View.VISIBLE);ratings.setVisibility(View.GONE);hint.setVisibility(View.VISIBLE);scroll.scrollTo(0,0);
