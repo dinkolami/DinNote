@@ -962,16 +962,16 @@ public class MainActivity extends Activity {
    if(!prefs.contains(book)||prefs.getBoolean("deleted_"+book,false)){smartKitabToast("Kitab asal tidak tersedia");return null;}
    String value=excerpt[0];if(value.isEmpty()||value.length()>AiSuitePrompt.MAX_INPUT){smartKitabToast("Pilih subtopik yang lebih pendek atau salin petikan pilihan");return null;}return value;
   };
-  aiAnswerButton(p,"Syarah AI",()->{String value=chosen.get();if(value!=null)showAiSyarah(values.get(selected[0]),book);});
-  aiAnswerButton(p,"Carian Dalil AI",()->showDalilAiSearch(topicForMatanAi(matanTitle,excerpt[0])));
+  aiGridButton(p,"Syarah AI",()->{String value=chosen.get();if(value!=null)showAiSyarah(values.get(selected[0]),book);});
+  aiGridButton(p,"Carian Dalil AI",()->showDalilAiSearch(topicForMatanAi(matanTitle,excerpt[0])));
   int[] modes={AiSuitePrompt.LECTURE,AiSuitePrompt.COMPARE,AiSuitePrompt.TAHQIQ,AiSuitePrompt.MURAJAAH};
-  for(int mode:modes)aiAnswerButton(p,AiSuitePrompt.LABELS[mode],()->{
+  for(int mode:modes)aiGridButton(p,AiSuitePrompt.LABELS[mode],()->{
    String value=chosen.get();if(value==null)return;
    String material=mode==AiSuitePrompt.COMPARE?"Sumber pengguna: "+name+" · "+matanTitle+"\n\n"+value:value;
    showAiSuiteForm(mode,mode==AiSuitePrompt.LECTURE?matanTitle:"",material,"",book,value);
   });
-  aiAnswerButton(p,"Nota Sampingan / Kajian Lanjutan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerList(book,value);});
-  aiAnswerButton(p,"Terima Jawapan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerEditor(book,value,"Jawapan AI · "+labels.get(selected[0]),null,()->{});});
+  aiGridButton(p,"Nota Sampingan / Kajian Lanjutan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerList(book,value);});
+  aiGridButton(p,"Terima Jawapan AI",()->{String value=chosen.get();if(value!=null)showAiAnswerEditor(book,value,"Jawapan AI · "+labels.get(selected[0]),null,()->{});});
   displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  String topicForMatanAi(String title,String excerpt){
@@ -1116,6 +1116,20 @@ public class MainActivity extends Activity {
  LinearLayout aiScrollablePanel(LinearLayout panel){
   LinearLayout shell=new LinearLayout(this);shell.setOrientation(1);shell.setFocusableInTouchMode(true);ScrollView outer=new ScrollView(this);outer.addView(panel,new ScrollView.LayoutParams(-1,-2));shell.addView(outer,new LinearLayout.LayoutParams(-1,-2));shell.requestFocus();return shell;
  }
+
+ /** Compact pairs for AI actions only; inputs and dropdowns remain full width. */
+ TextView aiGridButton(LinearLayout panel,String label,Runnable run){
+  View last=panel.getChildCount()==0?null:panel.getChildAt(panel.getChildCount()-1);
+  LinearLayout row;
+  if(last instanceof LinearLayout&&"ai_pair_row".equals(last.getTag())&&((LinearLayout)last).getChildCount()==1)row=(LinearLayout)last;
+  else{
+   row=new LinearLayout(this);row.setTag("ai_pair_row");row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.CENTER_VERTICAL);
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(44));rp.topMargin=dp(4);panel.addView(row,rp);
+  }
+  TextView button=lectureDiaryButton(label);button.setSingleLine(false);button.setMaxLines(2);button.setEllipsize(android.text.TextUtils.TruncateAt.END);button.setGravity(Gravity.CENTER);button.setIncludeFontPadding(false);button.setPadding(dp(5),dp(2),dp(5),dp(2));button.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);button.setContentDescription(label);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);if(row.getChildCount()>0)lp.leftMargin=dp(4);row.addView(button,lp);button.setOnClickListener(v->run.run());return button;
+ }
+
  TextView aiAnswerButton(LinearLayout panel,String label,Runnable run){
   TextView button=lectureDiaryButton(label);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(36));lp.topMargin=dp(4);panel.addView(button,lp);button.setOnClickListener(v->run.run());return button;
  }
@@ -1315,39 +1329,39 @@ public class MainActivity extends Activity {
   if(mode==AiSuitePrompt.MURAJAAH){aiSuiteChoice(p,"",AiSuitePrompt.MURAJAAH_MODES,option);aiSuiteChoice(p,"Sehingga ",AiSuitePrompt.COUNTS,count);}
   String hintA=mode==AiSuitePrompt.COMPARE?"Kitab / pandangan A atau petikan…":mode==AiSuitePrompt.TAHQIQ?"Teks Arab asal…":mode==AiSuitePrompt.FOLLOWUP?"Jawapan terdahulu / petikan asal…":"Bahan Nota atau Maktabah…";
   EditText material=aiSuiteField(p,hintA,initialMaterial,3,6);
-  if(mode==AiSuitePrompt.FOLLOWUP)aiAnswerButton(p,"Pilih jawapan AI tersimpan",()->aiSuiteAttachAnswer(material));
-  else aiAnswerButton(p,mode==AiSuitePrompt.COMPARE?"Pilih kitab A":"Tambah bahan Nota / Maktabah",()->aiSuiteAttachPosting(material,mode==AiSuitePrompt.COMPARE));
+  if(mode==AiSuitePrompt.FOLLOWUP)aiGridButton(p,"Pilih jawapan AI tersimpan",()->aiSuiteAttachAnswer(material));
+  else aiGridButton(p,mode==AiSuitePrompt.COMPARE?"Pilih kitab A":"Tambah bahan Nota / Maktabah",()->aiSuiteAttachPosting(material,mode==AiSuitePrompt.COMPARE));
   final EditText materialB=mode==AiSuitePrompt.COMPARE?aiSuiteField(p,"Kitab / pandangan B atau petikan…",initialB,3,6):null;
-  if(materialB!=null)aiAnswerButton(p,"Pilih kitab B",()->aiSuiteAttachPosting(materialB,true));
+  if(materialB!=null)aiGridButton(p,"Pilih kitab B",()->aiSuiteAttachPosting(materialB,true));
   TextView info=text("Online · Hanya bahan yang dipaparkan dalam ruangan ini dihantar apabila anda membuka ChatGPT. Nota asal tidak diubah.",12);info.setPadding(dp(4),dp(4),dp(4),dp(2));p.addView(info);
   java.util.function.Supplier<String> prompt=()->{
    String q=question.getText().toString(),a=material.getText().toString(),b=materialB==null?"":materialB.getText().toString();
    String error=AiSuitePrompt.validate(mode,q,a,b,option[0],count[0]);if(error!=null){smartKitabToast(error);return null;}
    return AiSuitePrompt.build(mode,q,a,b,option[0],count[0]);
   };
-  TextView launch=aiAnswerButton(p,"Buka ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
-  aiAnswerButton(p,"Salin arahan AI",()->{String command=prompt.get();if(command!=null){copyAiSyarahPrompt(command);smartKitabToast("Arahan AI disalin");}});
-  aiAnswerButton(p,"Simpan hasil AI",()->{
+  TextView launch=aiGridButton(p,"Buka ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
+  aiGridButton(p,"Salin arahan AI",()->{String command=prompt.get();if(command!=null){copyAiSyarahPrompt(command);smartKitabToast("Arahan AI disalin");}});
+  aiGridButton(p,"Simpan hasil AI",()->{
    String topic=question.getText().toString().trim();String title=AiSuitePrompt.LABELS[mode]+(topic.isEmpty()?"":" · "+aiAnswerExcerptLabel(topic));
    showAiResultSave(title,"");
   });
-  if(source!=null&&excerpt!=null&&aiAnswerSource(source)!=null)aiAnswerButton(p,"Simpan sebagai Nota Sampingan AI",()->showAiAnswerEditor(source,excerpt,AiSuitePrompt.LABELS[mode]+" · AI",null,()->{}));
+  if(source!=null&&excerpt!=null&&aiAnswerSource(source)!=null)aiGridButton(p,"Simpan sebagai Nota Sampingan AI",()->showAiAnswerEditor(source,excerpt,AiSuitePrompt.LABELS[mode]+" · AI",null,()->{}));
   p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  void showSharedTextChoice(String content,String subject){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Terima Teks");
   TextView info=text(AiSuitePrompt.linkOnly(content)?"Perkongsian mengandungi pautan sahaja. Untuk jawapan AI, salin teks penuh daripada ChatGPT.":"Pilih cara menyimpan teks yang dikongsi.",13);info.setPadding(dp(4),dp(4),dp(4),dp(4));p.addView(info);
-  aiAnswerButton(p,"Jawapan AI · Nota / MyNote",()->{d.dismiss();showAiResultSave(subject==null||subject.trim().isEmpty()?"Jawapan AI":subject,AiSuitePrompt.linkOnly(content)?"":content);});
-  aiAnswerButton(p,"Import teks kitab / Syamilah",()->{d.dismiss();showSharedBookImport(content,subject);});
+  aiGridButton(p,"Jawapan AI · Nota / MyNote",()->{d.dismiss();showAiResultSave(subject==null||subject.trim().isEmpty()?"Jawapan AI":subject,AiSuitePrompt.linkOnly(content)?"":content);});
+  aiGridButton(p,"Import teks kitab / Syamilah",()->{d.dismiss();showSharedBookImport(content,subject);});
   displayLectureDiaryDialog(d,p);
  }
 
  void showAiTools(){
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Bantuan AI");
-  aiAnswerButton(p,"Carian Dalil AI",()->{d.dismiss();showDalilAiSearch("");});
-  aiAnswerButton(p,"Indeks Syarah AI",()->{d.dismiss();showGlobalAiIndex("",AiAnswerIndex.ALL);});
-  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiAnswerButton(p,AiSuitePrompt.LABELS[i],()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
-  aiAnswerButton(p,"Terima Jawapan AI",()->{d.dismiss();showAiResultSave("Jawapan AI","");});
+  aiGridButton(p,"Carian Dalil AI",()->{d.dismiss();showDalilAiSearch("");});
+  aiGridButton(p,"Indeks Syarah AI",()->{d.dismiss();showGlobalAiIndex("",AiAnswerIndex.ALL);});
+  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiGridButton(p,AiSuitePrompt.LABELS[i],()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
+  aiGridButton(p,"Terima Jawapan AI",()->{d.dismiss();showAiResultSave("Jawapan AI","");});
   displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  void showDalilAiSearch(String initialTopic){
@@ -1360,9 +1374,9 @@ public class MainActivity extends Activity {
   amount.setContentDescription("Bilangan dalil");amount.setOnClickListener(v->showDalilFilterDropdown(amount,DalilAiPrompt.COUNTS,number[0],n->{number[0]=n;amount.setText("Sehingga "+DalilAiPrompt.COUNTS[n]+"  ▾");}));
   TextView info=text("Online · ChatGPT mencari dalil dan rujukan. Semak sumber sebelum digunakan.",12);info.setTextColor(themeTextInk(ui(4)));info.setPadding(dp(4),dp(5),dp(4),dp(2));p.addView(info);
   java.util.function.Supplier<String> prompt=()->{String value=topic.getText().toString();String error=DalilAiPrompt.topicError(value);if(error!=null){topic.setError(error);topic.requestFocus();return null;}return DalilAiPrompt.build(value,type[0],number[0]);};
-  TextView launch=aiAnswerButton(p,"Cari dengan ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
-  aiAnswerButton(p,"Salin arahan AI",()->{String command=prompt.get();if(command!=null){copyAiSyarahPrompt(command);Toast.makeText(this,"Arahan carian disalin",Toast.LENGTH_SHORT).show();}});
-  aiAnswerButton(p,"Simpan hasil carian",()->showDalilAiSave(topic.getText().toString()));
+  TextView launch=aiGridButton(p,"Cari dengan ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
+  aiGridButton(p,"Salin arahan AI",()->{String command=prompt.get();if(command!=null){copyAiSyarahPrompt(command);Toast.makeText(this,"Arahan carian disalin",Toast.LENGTH_SHORT).show();}});
+  aiGridButton(p,"Simpan hasil carian",()->showDalilAiSave(topic.getText().toString()));
   p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
  void showDalilAiSave(String topic){showAiResultSave(topic.trim().isEmpty()?"Carian Dalil AI":"Dalil AI · "+aiAnswerExcerptLabel(topic),"");}
@@ -1371,7 +1385,7 @@ public class MainActivity extends Activity {
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Simpan Jawapan AI");
   EditText title=new EditText(this);title.setSingleLine(true);title.setTextSize(15);title.setHint("Tajuk nota");title.setText(initialTitle);title.setBackground(uiField(uiPreset(),8));title.setPadding(dp(8),0,dp(8),0);p.addView(title,new LinearLayout.LayoutParams(-1,dp(40)));
   EditText answer=new EditText(this);answer.setTextSize(15);answer.setHint("Tampal hasil carian daripada ChatGPT…");answer.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);answer.setGravity(Gravity.TOP|Gravity.START);answer.setMinLines(5);answer.setMaxLines(9);answer.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);answer.setBackground(uiField(uiPreset(),8));answer.setPadding(dp(8),dp(7),dp(8),dp(7));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(4);p.addView(answer,ap);if(initialAnswer!=null){if(initialAnswer.length()>AiAnswerLink.MAX_ANSWER)smartKitabToast("Jawapan terlalu panjang; salin bahagian yang diperlukan");else answer.setText(initialAnswer);}
-  aiAnswerButton(p,"Tampal jawapan",()->{
+  aiGridButton(p,"Tampal jawapan",()->{
    android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);android.content.ClipData clip=c==null?null:c.getPrimaryClip();CharSequence value=clip==null||clip.getItemCount()==0?null:clip.getItemAt(0).getText();
    if(value==null){Toast.makeText(this,"Tiada teks pada clipboard",Toast.LENGTH_SHORT).show();return;}
    String pasted=value.toString(),error=aiSuiteResultError(pasted);if(error!=null){answer.setError(error);return;}
@@ -1379,14 +1393,14 @@ public class MainActivity extends Activity {
   });
   TextView info=text("Sahkan lafaz, sumber dan status hadis sebelum menyimpan atau menggunakannya dalam kuliah.",12);info.setPadding(dp(4),dp(4),dp(4),0);p.addView(info);
   java.util.function.Supplier<String> validated=()->{String raw=answer.getText().toString().trim();String error=aiSuiteResultError(raw);if(error!=null){answer.setError(error);return null;}return AiAnswerLink.displayMarkdown(raw);};
-  TextView save=aiAnswerButton(p,"Simpan ke Nota",()->{
+  TextView save=aiGridButton(p,"Simpan ke Nota",()->{
    String name=title.getText().toString().trim();if(name.isEmpty()){title.setError("Masukkan tajuk");return;}if(name.length()>300){title.setError("Tajuk terlalu panjang");return;}
    String value=validated.get();if(value==null)return;
    String key="n_"+java.util.UUID.randomUUID();long now=System.currentTimeMillis();
    boolean ok=prefs.edit().putString(key,value).putString("title_"+key,name).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,now).putLong("updated_"+key,now).commit();
    if(ok){d.dismiss();Toast.makeText(this,"Jawapan AI disimpan ke Nota",Toast.LENGTH_LONG).show();}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   });save.setBackground(editorFlatFrame(ui(5),ui(2),8));
-  aiAnswerButton(p,"Simpan ke MyNote",()->{String value=validated.get();if(value!=null)collectionAddFormatted(null,value,true);});
+  aiGridButton(p,"Simpan ke MyNote",()->{String value=validated.get();if(value!=null)collectionAddFormatted(null,value,true);});
   p.setFocusableInTouchMode(true);p.requestFocus();displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
 
@@ -1583,14 +1597,12 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this){@Override protected void onMeasure(int w,int h){int cap=Math.min(dp(300),Math.round(getResources().getDisplayMetrics().heightPixels*0.36f));if(View.MeasureSpec.getMode(h)!=View.MeasureSpec.UNSPECIFIED)cap=Math.min(cap,View.MeasureSpec.getSize(h));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(Math.max(0,cap),View.MeasureSpec.AT_MOST));}};
   LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(5);panel.addView(scroll,sp);scroll.setBackground(uiField(uiPreset(),8));
   TextView preview=text(excerpt,16);preview.setTextColor(0xff303c43);preview.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);preview.setTextAlignment(View.TEXT_ALIGNMENT_GRAVITY);preview.setPadding(dp(8),dp(6),dp(8),dp(6));applySharedTextMetrics(preview);scroll.addView(preview,new ScrollView.LayoutParams(-1,-2));
-  TextView launch=lectureDiaryButton("Buka ChatGPT");launch.setBackground(editorFlatFrame(ui(5),ui(2),8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(38));lp.topMargin=dp(6);panel.addView(launch,lp);
-  launch.setOnClickListener(v->{String command=prompt.get();if(command==null)return;openAiSyarahChat(command);});
-  TextView copy=lectureDiaryButton("Salin arahan AI");LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(34));cp.topMargin=dp(3);panel.addView(copy,cp);
-  copy.setOnClickListener(v->{String command=prompt.get();if(command==null)return;copyAiSyarahPrompt(command);Toast.makeText(this,"Arahan AI disalin",Toast.LENGTH_SHORT).show();});
+  TextView launch=aiGridButton(panel,"Buka ChatGPT",()->{String command=prompt.get();if(command!=null)openAiSyarahChat(command);});launch.setBackground(editorFlatFrame(ui(5),ui(2),8));
+  aiGridButton(panel,"Salin arahan AI",()->{String command=prompt.get();if(command==null)return;copyAiSyarahPrompt(command);Toast.makeText(this,"Arahan AI disalin",Toast.LENGTH_SHORT).show();});
   final String target=aiAnswerSource(source);
   if(target!=null){
-   aiAnswerButton(panel,"Simpan jawapan AI",()->showAiAnswerEditor(target,excerpt,AiStudyPrompt.LABELS[mode[0]]+" · AI",null,()->{}));
-   aiAnswerButton(panel,"Nota Sampingan AI",()->showAiAnswerList(target,excerpt));
+   aiGridButton(panel,"Simpan jawapan AI",()->showAiAnswerEditor(target,excerpt,AiStudyPrompt.LABELS[mode[0]]+" · AI",null,()->{}));
+   aiGridButton(panel,"Nota Sampingan AI",()->showAiAnswerList(target,excerpt));
   }
   displayLectureDiaryDialog(d,aiScrollablePanel(panel));
   if(local.scope!=AiHybridPrompt.ONLINE)searchAiLocalReferences(d,local,excerpt,"",null);
