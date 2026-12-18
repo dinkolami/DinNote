@@ -1307,9 +1307,9 @@ public class MainActivity extends Activity {
  }
 
  static final class MurajaahItem {
-  final String group,styleId,body,postingKey,boxId,sourceSnapshot;final int position;
-  MurajaahItem(String group,int position,org.json.JSONObject item){this.group=group;this.position=position;this.styleId=item.optString("styleId");this.body=item.optString("text");this.postingKey="";this.boxId="";this.sourceSnapshot="";}
-  MurajaahItem(String key,int position,String body,String boxId,String snapshot){this.group="";this.styleId="";this.position=position;this.body=body;this.postingKey=key;this.boxId=boxId;this.sourceSnapshot=snapshot;}
+  final String group,styleId,body,postingKey,boxId,sourceSnapshot;final int position,editIndex;
+  MurajaahItem(String group,int position,org.json.JSONObject item){this.group=group;this.position=position;this.editIndex=-1;this.styleId=item.optString("styleId");this.body=item.optString("text");this.postingKey="";this.boxId="";this.sourceSnapshot="";}
+  MurajaahItem(String key,int position,int editIndex,String body,String boxId,String snapshot){this.group="";this.styleId="";this.position=position;this.editIndex=editIndex;this.body=body;this.postingKey=key;this.boxId=boxId;this.sourceSnapshot=snapshot;}
   boolean fromPosting(){return !postingKey.isEmpty();}
  }
  int murajaahStage(org.json.JSONObject item){return Math.max(0,Math.min(2,item.optInt("mastery",0)));}
@@ -1320,11 +1320,11 @@ public class MainActivity extends Activity {
  }
  int hafazanStage(org.json.JSONObject stages,MurajaahItem item){return Math.max(0,Math.min(2,stages.optInt(item.boxId,0)));}
  ArrayList<MurajaahItem> postingMurajaahItems(String key,String snapshot,NoteBoxes.Document boxes){
-  ArrayList<MurajaahItem> items=new ArrayList<>();String[] ids=HafazanIdentity.boxIds(boxes);
-  for(NoteBoxes.Box box:boxes.boxes){
-   String block=boxes.text.substring(box.start,box.end);
+  ArrayList<MurajaahItem> items=new ArrayList<>();int position=0;
+  for(HafazanIdentity.StudyBox box:HafazanIdentity.studyBoxes(boxes)){
+   String block=boxes.text.substring(box.start,box.end);int index=position++;
    if(cleanSelectableReadingText(block).trim().isEmpty())continue;
-   items.add(new MurajaahItem(key,box.index,block,ids[box.index],snapshot));
+   items.add(new MurajaahItem(key,index,box.editIndex,block,box.id,snapshot));
   }
   return items;
  }
@@ -5825,7 +5825,8 @@ public class MainActivity extends Activity {
  }
  void showHafazan(String key,int scrollY,boolean returningFromEdit){
   String snapshot=prefs.getString(key,"");NoteBoxes.Document boxes=NoteBoxes.parse(normalizeStructuralMarkers(snapshot));
-  if(boxes.boxes.isEmpty()&&!returningFromEdit){
+  final ArrayList<HafazanIdentity.StudyBox> entries=HafazanIdentity.studyBoxes(boxes);
+  if(entries.isEmpty()&&!returningFromEdit){
    Toast.makeText(this,"Tiada kotak untuk ulangan dan hafazan",Toast.LENGTH_LONG).show();return;
   }
   stopAutoReading();
@@ -5836,25 +5837,41 @@ public class MainActivity extends Activity {
   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);root.addView(bar);
   action("‹",bar,()->resumeReading(key)).setContentDescription("Kembali ke posting asal");
   TextView title=text("Indeks Hafazan",18);title.setTextColor(themeTextInk(0xff176b47));bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView info=text(prefs.getString("title_"+key,"")+" · "+boxes.boxes.size()+" kotak",13);
+  TextView info=text(prefs.getString("title_"+key,"")+" · "+entries.size()+" kotak",13);
   info.setPadding(dp(12),dp(4),dp(12),dp(8));root.addView(info);
   final ArrayList<MurajaahItem> study=postingMurajaahItems(key,snapshot,boxes);final java.util.HashMap<Integer,MurajaahItem> byIndex=new java.util.HashMap<>();final java.util.HashMap<Integer,TextView> stageViews=new java.util.HashMap<>();
-  for(MurajaahItem item:study)byIndex.put(item.position,item);
-  Runnable refreshMastery=()->{org.json.JSONObject stages=hafazanMastery(key);int[] counts=new int[3];for(MurajaahItem item:study){int stage=hafazanStage(stages,item);counts[stage]++;TextView view=stageViews.get(item.position);if(view!=null)updateMyNoteMastery(view,stage);}info.setText(prefs.getString("title_"+key,"")+" · "+boxes.boxes.size()+" kotak\n○ "+counts[0]+"   ◉ "+counts[1]+"   ✓ "+counts[2]);};
+  for(MurajaahItem item:study)byIndex.put(item.editIndex,item);
+  Runnable refreshMastery=()->{org.json.JSONObject stages=hafazanMastery(key);int[] counts=new int[3];for(MurajaahItem item:study){int stage=hafazanStage(stages,item);counts[stage]++;TextView view=stageViews.get(item.editIndex);if(view!=null)updateMyNoteMastery(view,stage);}info.setText(prefs.getString("title_"+key,"")+" · "+entries.size()+" kotak\n○ "+counts[0]+"   ◉ "+counts[1]+"   ✓ "+counts[2]);};
   Button review=action("Murajaah",bar,()->showMurajaahSetup(key,refreshMastery));review.setContentDescription("Murajaah Pintar kotak dalam posting ini");review.setEnabled(!study.isEmpty());
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(5),dp(4),dp(5),dp(16));scroll.addView(body);
   int level=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int size=new int[]{14,16,18,22}[level];
-  for(NoteBoxes.Box box:boxes.roots)renderNoteBox(body,boxes.text,box,size,index->{
+  java.util.function.IntConsumer editBox=index->{
    int position=scroll.getScrollY();
    edit(key,index);
    if(editor!=null&&key.equals(selected)){hafazanEditKey=key;hafazanEditScroll=position;}
-  },(index,view)->{
+  };
+  java.util.function.BiConsumer<Integer,TextView> mastery=(index,view)->{
    MurajaahItem item=byIndex.get(index);if(item==null){view.setVisibility(View.GONE);return;}
    stageViews.put(index,view);
    view.setOnClickListener(v->{int next=(hafazanStage(hafazanMastery(key),item)+1)%3;if(saveMurajaahStage(item,next))refreshMastery.run();else Toast.makeText(this,"Tahap tidak dapat disimpan",Toast.LENGTH_SHORT).show();});
-  });
+  };
+  for(int i=0;i<entries.size();i++){
+   HafazanIdentity.StudyBox entry=entries.get(i);
+   if(entry.modern!=null){
+    if(entry.modern.depth==0)renderNoteBox(body,boxes.text,entry.modern,size,editBox,mastery);
+    continue;
+   }
+   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+   LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head);
+   TextView label=text("Kotak "+(i+1),12);label.setTextColor(themeTextInk(ui(4)));head.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+   TextView mark=text("",18);mark.setGravity(Gravity.CENTER);mark.setPadding(0,0,0,0);head.addView(mark,new LinearLayout.LayoutParams(dp(32),dp(36)));mastery.accept(entry.editIndex,mark);
+   action("Edit",head,()->editBox.accept(entry.editIndex)).setContentDescription("Edit kotak");
+   LinearLayout preview=new LinearLayout(this);preview.setOrientation(1);panel.addView(preview);
+   renderBoxReading(preview,boxes.text.substring(entry.start,entry.end),size,key);makeMurajaahReadOnly(preview);
+   body.addView(panel,new LinearLayout.LayoutParams(-1,-2));
+  }
   refreshMastery.run();
   if(scrollY>0)scroll.post(()->scroll.scrollTo(0,scrollY));
  }
@@ -8203,6 +8220,9 @@ public class MainActivity extends Activity {
   if(boxIndex>=0){
    java.util.List<NoteBoxes.Box> boxes=NoteBoxes.parse(activeBody.getText().toString()).boxes;
    if(boxIndex<boxes.size())cursor=boxes.get(boxIndex).bodyStart;
+  }else if(boxIndex<=-2){
+   java.util.List<HafazanIdentity.StudyBox> legacy=HafazanIdentity.legacyBoxes(activeBody.getText().toString());
+   int ordinal=-2-boxIndex;if(ordinal<legacy.size())cursor=legacy.get(ordinal).bodyStart;
   }
   final int resumeCursor=Math.max(0,Math.min(cursor,activeBody.length()));
   activeBody.post(()->{if(editor!=activeBody||activeBody.getParent()==null)return;activeBody.requestFocus();activeBody.setSelection(Math.min(resumeCursor,activeBody.length()));restoringEditorCursor=false;persistEditorPosition();revealEditorCursor(activeBody);});
