@@ -1264,7 +1264,7 @@ public class MainActivity extends Activity {
  }
 
  static final class AiLocalState{
-  int scope=AiHybridPrompt.HYBRID, generation=0;
+  int scope=AiHybridPrompt.ONLINE, generation=0;
   boolean loading=false,manual=false;
   String query="",error="";
   ArrayList<AiHybridPrompt.Reference> matches=new ArrayList<>();
@@ -1336,7 +1336,7 @@ public class MainActivity extends Activity {
   if(raw==null)return;if(raw.length()>60000){Toast.makeText(this,"Pilih petikan lebih pendek (maksimum 30,000 aksara)",Toast.LENGTH_LONG).show();return;}String excerpt=aiBoxExcerpt(raw);
   if(excerpt.isEmpty()){Toast.makeText(this,"Pilih ibarah untuk disyarahkan",Toast.LENGTH_SHORT).show();return;}
   if(excerpt.length()>30000){Toast.makeText(this,"Pilih petikan lebih pendek (maksimum 30,000 aksara)",Toast.LENGTH_LONG).show();return;}
-  Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,"Syarah AI · Hibrid");
+  Dialog d=new Dialog(this);LinearLayout panel=lectureDiaryPanel(d,"Syarah AI");
   TextView info=text("Petikan dan rujukan dipilih dihantar ke ChatGPT. Internet diperlukan untuk jawapan.",13);info.setTextColor(themeTextInk(ui(4)));info.setPadding(dp(3),dp(2),dp(3),dp(5));panel.addView(info);
   final int[] mode={0};TextView modeChip=dalilFilterChip(AiStudyPrompt.LABELS[0]);modeChip.setContentDescription("Pilihan arahan AI");panel.addView(modeChip,new LinearLayout.LayoutParams(-1,dp(38)));
   EditText question=new EditText(this);question.setHint("Taip soalan sendiri…");question.setTextSize(14);question.setTextColor(themeTextInk(0xff303c43));question.setHintTextColor(themeTextInk(0xff68766d));question.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);question.setMinLines(2);question.setMaxLines(3);question.setGravity(Gravity.TOP|Gravity.START);question.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2000)});question.setBackground(uiField(uiPreset(),8));question.setPadding(dp(8),dp(6),dp(8),dp(6));question.setVisibility(View.GONE);
@@ -1350,7 +1350,7 @@ public class MainActivity extends Activity {
    refs.setVisibility(local.scope==AiHybridPrompt.ONLINE?View.GONE:View.VISIBLE);
    refs.setText(local.loading?"Mencari rujukan kitab…":!local.error.isEmpty()?"Carian gagal · cuba lagi":"Rujukan kitab: "+local.picked.size()+" dipilih · semak ›");
   };
-  local.changed=refreshRefs;
+  local.changed=refreshRefs;refreshRefs.run();
   refs.setOnClickListener(v->showAiReferencePicker(d,local,excerpt,question,refreshRefs));
   scope.setOnClickListener(v->showDalilFilterDropdown(scope,AiHybridPrompt.LABELS,local.scope,n->{
    int old=local.scope;local.scope=n;scope.setText("Rujukan: "+AiHybridPrompt.LABELS[n]+"  ▾");
@@ -1386,7 +1386,7 @@ public class MainActivity extends Activity {
    aiAnswerButton(panel,"Nota Sampingan AI",()->showAiAnswerList(target,excerpt));
   }
   displayLectureDiaryDialog(d,aiScrollablePanel(panel));
-  searchAiLocalReferences(d,local,excerpt,"",null);
+  if(local.scope!=AiHybridPrompt.ONLINE)searchAiLocalReferences(d,local,excerpt,"",null);
  }
  LinearLayout compactBlockPopupTile(String icon,String label,int fill,int border,int ink){
   LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(2),dp(3),dp(2));tile.setBackground(rounded(fill,border,8));tile.setContentDescription(label);
