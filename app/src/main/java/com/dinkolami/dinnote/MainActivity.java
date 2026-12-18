@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
   if(choice<0||choice>=UI_PRESETS.length||choice==uiPreset())return;
   prefs.edit().putInt("ui_scheme_preset",choice).apply();
   if(root!=null&&root.findViewWithTag("dinnote_home")!=null){home();}
+  else if(root!=null&&"board_management".equals(root.getTag())){manageCategories();}
   else if(root!=null&&editor==null){root.setBackground(pageShade());}
   refreshSettingsScreen();
  }
@@ -11709,7 +11710,7 @@ public class MainActivity extends Activity {
   addBoardToolbarIcon(boardTitle,2,"Lipat semua",()->setAllBoardBranches(panel,false));
   addBoardToolbarIcon(boardTitle,3,"Kembang semua",()->setAllBoardBranches(panel,true));
   ScrollView scroll=new ScrollView(this);scroll.setVerticalFadingEdgeEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.addView(panel);
-  android.widget.FrameLayout boardShell=new android.widget.FrameLayout(this);boardShell.setBackground(pageGlow(ui(0),UI_GOLD,12));boardShell.setPadding(dp(5),dp(5),dp(5),dp(5));boardShell.setClipToPadding(true);boardShell.setClipToOutline(true);boardShell.setElevation(dp(7));if(android.os.Build.VERSION.SDK_INT>=28){boardShell.setOutlineAmbientShadowColor(0xffa8a49a);boardShell.setOutlineSpotShadowColor(0xff8d8b80);}boardShell.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
+  android.widget.FrameLayout boardShell=new android.widget.FrameLayout(this);boardShell.setBackground(pageGlow(uiPreset()==0?0xfffffcf3:uiPreset()==2?0xfffff8f9:ui(0),UI_GOLD,12));boardShell.setPadding(dp(5),dp(5),dp(5),dp(5));boardShell.setClipToPadding(true);boardShell.setClipToOutline(true);boardShell.setElevation(dp(7));if(android.os.Build.VERSION.SDK_INT>=28){boardShell.setOutlineAmbientShadowColor(0xffa8a49a);boardShell.setOutlineSpotShadowColor(0xff8d8b80);}boardShell.addView(scroll,new android.widget.FrameLayout.LayoutParams(-1,-1));
   LinearLayout.LayoutParams frameParams=new LinearLayout.LayoutParams(-1,0,1);frameParams.setMargins(dp(6),dp(4),dp(6),dp(9));root.setClipChildren(false);root.setClipToPadding(false);root.addView(boardShell,frameParams);root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
   renderBoardRows(panel,null,nodes,"",0,boardPostingCounts(maktabah));
   rememberBoardScroll(scroll,maktabah?"board_scroll_manage_m":"board_scroll_manage_n");
@@ -11752,7 +11753,7 @@ public class MainActivity extends Activity {
   storeCategories(ordered);manageCategories();
  }
  android.graphics.drawable.GradientDrawable boardTreeSlimFrame(){
-  return rounded(listPearl(),ui(3),8);
+  return rounded(uiPreset()==0?0xfffaf5e6:uiPreset()==2?0xfffdf0f1:listPearl(),ui(3),8);
  }
  void renderBoardRows(LinearLayout panel,AlertDialog dialog,LinkedHashSet<String> nodes,String parent,int depth,java.util.Map<String,Integer> counts){
   panel.setClipChildren(false);panel.setClipToPadding(false);
