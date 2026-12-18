@@ -1024,7 +1024,7 @@ public class MainActivity extends Activity {
   aiMenuTile(p,AI_MENU_SYARAH,"Syarah AI",true,()->{String value=chosen.get();if(value!=null)showAiSyarah(values.get(selected[0]),book);});
   aiMenuTile(p,AI_MENU_SEARCH,"Carian Dalil AI",false,()->showDalilAiSearch(topicForMatanAi(matanTitle,excerpt[0])));
   int[] modes={AiSuitePrompt.LECTURE,AiSuitePrompt.COMPARE,AiSuitePrompt.TAHQIQ,AiSuitePrompt.MURAJAAH};
-  for(int mode:modes)aiMenuTile(p,aiSuiteMenuGlyph(mode),AiSuitePrompt.LABELS[mode],false,()->{
+  for(int mode:modes)aiMenuTile(p,aiSuiteMenuGlyph(mode),aiSuiteMenuLabel(mode),false,()->{
    String value=chosen.get();if(value==null)return;
    String material=mode==AiSuitePrompt.COMPARE?"Sumber pengguna: "+name+" · "+matanTitle+"\n\n"+value:value;
    showAiSuiteForm(mode,mode==AiSuitePrompt.LECTURE?matanTitle:"",material,"",book,value);
@@ -1179,6 +1179,7 @@ public class MainActivity extends Activity {
  // AI launcher tiles share one compact two-column menu on phone and tablet.
  private static final int AI_MENU_SYARAH=0, AI_MENU_SEARCH=1, AI_MENU_INDEX=2, AI_MENU_LECTURE=3,
   AI_MENU_COMPARE=4, AI_MENU_TAHQIQ=5, AI_MENU_FOLLOWUP=6, AI_MENU_REVIEW=7, AI_MENU_RECEIVE=8, AI_MENU_NOTES=9;
+ String aiSuiteMenuLabel(int mode){return mode==AiSuitePrompt.COMPARE?"Banding Kitab AI":AiSuitePrompt.LABELS[mode];}
  int aiSuiteMenuGlyph(int mode){
   switch(mode){
    case AiSuitePrompt.LECTURE:return AI_MENU_LECTURE;
@@ -1486,7 +1487,7 @@ public class MainActivity extends Activity {
   Dialog d=new Dialog(this);LinearLayout p=lectureDiaryPanel(d,"Bantuan AI");
   aiMenuTile(p,AI_MENU_SEARCH,"Carian Dalil AI",true,()->{d.dismiss();showDalilAiSearch("");});
   aiMenuTile(p,AI_MENU_INDEX,"Indeks Syarah AI",false,()->{d.dismiss();showGlobalAiIndex("",AiAnswerIndex.ALL);});
-  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiMenuTile(p,aiSuiteMenuGlyph(mode),AiSuitePrompt.LABELS[i],false,()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
+  for(int i=0;i<AiSuitePrompt.LABELS.length;i++){final int mode=i;aiMenuTile(p,aiSuiteMenuGlyph(mode),aiSuiteMenuLabel(mode),false,()->{d.dismiss();showAiSuiteForm(mode,"","","",null,null);});}
   aiMenuTile(p,AI_MENU_RECEIVE,"Terima Jawapan AI",false,()->{d.dismiss();showAiResultSave("Jawapan AI","");});
   displayLectureDiaryDialog(d,aiScrollablePanel(p));
  }
