@@ -3521,7 +3521,13 @@ public class MainActivity extends Activity {
  void homeCalendarCard(LinearLayout card){
   // A very shallow, low-opacity shadow restores depth without a dark band between cards.
   final int corner=uiPreset()==1?10:12;
-  card.setBackground(uiPreset()==1?homeSectionGlow(false,null,10,0xfff5faf4):softPresetFrame(corner));
+  if(uiPreset()==0){
+   // Gold dashboard: let the title shade continue behind the rows to the bottom of the card.
+   android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffff7e3,0xfffffbef,ui(0)});
+   fill.setCornerRadius(dp(corner));card.setBackground(fill);
+   // Draw the gold outline over the children so no header or row can hide the moving flare.
+   PageGlowDrawable frame=new PageGlowDrawable(corner);frame.softPreset=true;frame.homeGoldGlow=true;frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(corner));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.8f)),ui(2));card.setForeground(frame);
+  }else card.setBackground(uiPreset()==1?homeSectionGlow(false,null,10,0xfff5faf4):softPresetFrame(corner));
   card.setStateListAnimator(null);card.setElevation(0.75f*getResources().getDisplayMetrics().density);card.setTranslationZ(0);card.setClipToPadding(false);
   if(android.os.Build.VERSION.SDK_INT>=28){card.setOutlineAmbientShadowColor(0xffc5c3b9);card.setOutlineSpotShadowColor(0xffaaa99f);}
   // Clip child fills to the rounded card, independently of the animated border drawable.
@@ -3531,6 +3537,11 @@ public class MainActivity extends Activity {
    }
   });
   card.setClipToOutline(true);
+ }
+ // Gold headers share their card's continuous shade instead of ending in a separate color band.
+ void styleHomeDashboardHeader(LinearLayout header,android.graphics.drawable.GradientDrawable fill){
+  if(uiPreset()==0){header.setBackgroundColor(Color.TRANSPARENT);header.setPadding(header.getPaddingLeft(),dp(1),header.getPaddingRight(),dp(1));}
+  else header.setBackground(fill);
  }
  // Each dashboard header blends into its own pearl card fill; Emerald remains unchanged.
  void styleHomeInfoHeader(android.graphics.drawable.GradientDrawable fill){
@@ -3694,7 +3705,7 @@ public class MainActivity extends Activity {
   LinearLayout latestHeader=new LinearLayout(this);
   latestHeader.setGravity(Gravity.CENTER_VERTICAL);
   android.graphics.drawable.GradientDrawable latestFill=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(latestFill);
-  latestHeader.setBackground(latestFill);
+  styleHomeDashboardHeader(latestHeader,latestFill);
   View latestAccent=new View(this);latestAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams latestAccentParams=new LinearLayout.LayoutParams(dp(1),dp(15));
   latestAccentParams.leftMargin=dp(5);latestAccent.setVisibility(View.GONE);latestHeader.addView(latestAccent,latestAccentParams);
@@ -4358,7 +4369,7 @@ public class MainActivity extends Activity {
  void dashboardMatanHistory(LinearLayout parent){
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);cp.bottomMargin=dp(1);parent.addView(card,cp);
-  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(bg);header.setBackground(bg);LinearLayout.LayoutParams headerParams=new LinearLayout.LayoutParams(-1,-2);headerParams.topMargin=dp(2);headerParams.bottomMargin=dp(2);card.addView(header,headerParams);
+  LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(bg);styleHomeDashboardHeader(header,bg);LinearLayout.LayoutParams headerParams=new LinearLayout.LayoutParams(-1,-2);headerParams.topMargin=dp(2);headerParams.bottomMargin=dp(2);card.addView(header,headerParams);
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
   TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(themeTextInk(ui(4)));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
@@ -4422,7 +4433,7 @@ public class MainActivity extends Activity {
   title.setTextColor(themeTextInk(ui(4)));
   title.setElevation(0);title.setPadding(dp(8),dp(folded?3:5),0,dp(folded?3:5));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
   LinearLayout headingRow=new LinearLayout(this);headingRow.setGravity(Gravity.CENTER_VERTICAL);
-  android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(headingFill);headingRow.setBackground(headingFill);headingRow.setPadding(0,0,dp(5),0);
+  android.graphics.drawable.GradientDrawable headingFill=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(headingFill);headingRow.setPadding(0,0,dp(5),0);styleHomeDashboardHeader(headingRow,headingFill);
   View goldAccent=new View(this);goldAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams accentParams=new LinearLayout.LayoutParams(dp(1),dp(15));accentParams.leftMargin=dp(5);goldAccent.setVisibility(View.GONE);headingRow.addView(goldAccent,accentParams);
   ImageView sectionIcon=new ImageView(this);sectionIcon.setImageResource(pin?R.drawable.home_icon_pin:R.drawable.home_icon_clock);
@@ -4836,14 +4847,14 @@ public class MainActivity extends Activity {
   return new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,uiPreset()==1?new int[]{0xffe6f2e9,0xfffdfdf9,0xfffff5d9}:new int[]{ui(6),ui(0),ui(7)});
  }
  class PageGlowDrawable extends android.graphics.drawable.GradientDrawable {
-  final int radius;boolean softPreset=false;final android.graphics.Paint glow=new android.graphics.Paint(3);
+  final int radius;boolean softPreset=false,homeGoldGlow=false;final android.graphics.Paint glow=new android.graphics.Paint(3);
   final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
   final Runnable tick=()->invalidateSelf();
   PageGlowDrawable(int radius){this.radius=radius;}
   PageGlowDrawable(Orientation orientation,int[] colors,int radius){super(orientation,colors);this.radius=radius;}
   @Override public void draw(android.graphics.Canvas canvas){
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
-   float w=Math.max(1f,getResources().getDisplayMetrics().density*0.85f),inset=w/2f+0.5f;
+   float w=Math.max(1f,getResources().getDisplayMetrics().density*(homeGoldGlow?1.2f:0.85f)),inset=w/2f+0.5f;
    android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
    float rad=Math.min(dp(radius),Math.min(frame.width(),frame.height())/2f);
    path.reset();path.addRoundRect(frame,rad,rad,android.graphics.Path.Direction.CW);measure.setPath(path,true);
@@ -4852,7 +4863,7 @@ public class MainActivity extends Activity {
    for(int i=0;i<6;i++){
     int colorIndex=i%3;
     measure.getPosTan(((phase+i/6f)%1f)*length,pos,null);
-    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(24),borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(homeGoldGlow?30:24),borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
