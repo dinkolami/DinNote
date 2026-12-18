@@ -21,9 +21,11 @@ public class MainActivity extends Activity {
  // Soft Gold uses warm champagne, muted yellow gold and pearl highlights only.
  // The original emerald/gold flare palettes remain unchanged in the other presets.
  private static final int[][] SOFT_GOLD_FLARES={
-  {0xffdfc27a,0xb3dfc27a,0x00dfc27a},
-  {0xfff4d98d,0xccebd18e,0x00ebd18e},
-  {0xffecd49a,0xbce2c78b,0x00e2c78b}
+  // A richer honey-amber accent alternates with luminous yellow gold.
+  // All cores stay golden against the champagne base; no near-white break.
+  {0xffbd8c32,0xd9c99b42,0x00c99b42},
+  {0xffe4ad36,0xd9dfae52,0x00dfae52},
+  {0xffd2a54d,0xccc99c48,0x00c99c48}
  };
  private int softGoldRule(int defaultColor){return uiPreset()==0?0xffdfcca0:defaultColor;}
  private int[] borderFlareColors(int index,boolean pearlCore){
@@ -4525,11 +4527,14 @@ public class MainActivity extends Activity {
   GoldGlowDrawable(Orientation orientation,int[] colors,int radius){super(orientation,colors);corner=radius;}
   @Override public void draw(android.graphics.Canvas canvas){
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
-   float inset=Math.max(1f,dp(1)/2f),radius=Math.min(dp(corner),Math.min(b.width(),b.height())/2f);
+   boolean gold=uiPreset()==0;float density=getResources().getDisplayMetrics().density;
+   float goldWidth=Math.max(1f,density*(ultraThinHomeBorder?0.65f:thinHomeBorder?1.1f:1.25f));
+   float inset=gold?Math.max(1f,goldWidth/2f+0.5f):Math.max(1f,dp(1)/2f);
+   float radius=Math.min(dp(corner),Math.min(b.width(),b.height())/2f);
    path.reset();android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);if(getShape()==android.graphics.drawable.GradientDrawable.OVAL)path.addOval(frame,android.graphics.Path.Direction.CW);else path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%8500L)/8500f;
    float reach=Math.max(dp(4),Math.min(dp(62),length*0.12f));
-   glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
+   glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(gold?goldWidth:ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
    for(int i=0;i<4;i++){measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
     int[] colors=borderFlareColors(i%2,false);
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
@@ -4866,16 +4871,19 @@ public class MainActivity extends Activity {
   PageGlowDrawable(Orientation orientation,int[] colors,int radius){super(orientation,colors);this.radius=radius;}
   @Override public void draw(android.graphics.Canvas canvas){
    super.draw(canvas);android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
-   float w=Math.max(1f,getResources().getDisplayMetrics().density*(homeGoldGlow?1.2f:0.85f)),inset=w/2f+0.5f;
+   boolean gold=uiPreset()==0;
+   float w=Math.max(1f,getResources().getDisplayMetrics().density*(gold?(homeGoldGlow?1.35f:1.1f):0.85f));
+   float inset=gold?w*(softPreset?1.05f:1.5f)/2f+0.5f:w/2f+0.5f;
    android.graphics.RectF frame=new android.graphics.RectF(b.left+inset,b.top+inset,b.right-inset,b.bottom-inset);
    float rad=Math.min(dp(radius),Math.min(frame.width(),frame.height())/2f);
    path.reset();path.addRoundRect(frame,rad,rad,android.graphics.Path.Direction.CW);measure.setPath(path,true);
    float length=measure.getLength(),phase=(android.os.SystemClock.uptimeMillis()%15000L)/15000f;
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(w*(softPreset?1.05f:1.5f));
+   float reach=gold?Math.max(dp(24),Math.min(dp(58),length*0.085f)):dp(24);
    for(int i=0;i<6;i++){
     int colorIndex=i%3;
     measure.getPosTan(((phase+i/6f)%1f)*length,pos,null);
-    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],dp(homeGoldGlow?30:24),borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+    glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
