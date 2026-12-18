@@ -5710,7 +5710,7 @@ public class MainActivity extends Activity {
   TextView info=text(prefs.getString("title_"+key,"")+" · "+boxes.boxes.size()+" kotak",13);
   info.setPadding(dp(12),dp(4),dp(12),dp(8));root.addView(info);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(12),dp(4),dp(12),dp(16));scroll.addView(body);
+  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(5),dp(4),dp(5),dp(16));scroll.addView(body);
   int level=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int size=new int[]{14,16,18,22}[level];
   for(NoteBoxes.Box box:boxes.roots)renderNoteBox(body,boxes.text,box,size,index->{
@@ -6397,13 +6397,16 @@ public class MainActivity extends Activity {
   String readingCategory=prefs.getString("cat_"+key,"Tanpa kategori");
   if(readingCategory.trim().isEmpty())readingCategory="Tanpa kategori";
   String fullReadingText=selectedReadingText(key);
+  boolean hasNoteBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty();
+  boolean hasLegacyBoxes=java.util.regex.Pattern.compile("(?m)^---(?:BERKOTAK|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN)---[ \\t]*$").matcher(fullReadingText).find();
+  int readingBodySide=(hasNoteBoxes||hasLegacyBoxes)?4:8;
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;boolean bgEnabled=prefs.getBoolean("posting_background",true);if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    scroll.setBackground(postingToneDrawable(12,key));body.setBackgroundColor(Color.TRANSPARENT);
   }else {scroll.setBackground(readerPaperDrawable(paperColor,12));body.setBackgroundColor(Color.TRANSPARENT);}
-  body.setPadding(dp(8),dp(2),dp(8),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
+  body.setPadding(dp(readingBodySide),dp(2),dp(readingBodySide),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
   LinearLayout.LayoutParams readingFrame=new LinearLayout.LayoutParams(-1,-2);
   readingFrame.setMargins(dp(4),dp(4),dp(4),dp(2));scroll.addView(body,readingFrame);
   LinearLayout metaRow=new LinearLayout(this);metaRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -6455,11 +6458,11 @@ public class MainActivity extends Activity {
   int fontLevel=Math.max(0,Math.min(3,prefs.getInt("reader_font_level",1)));
   int[] readingSizes=new int[]{14,16,18,22}; // Match editor for both Nota and Maktabah.
   TextView content=text("",readingSizes[fontLevel]);content.setText(mixedReaderDirection(readerLabelText(fullReadingText)));boolean containsArabic=java.util.regex.Pattern.compile("[\\u0600-\\u06FF]").matcher(fullReadingText).find();
-  content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);collectionSelection(content,key);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // 12dp frame + 8dp body + 4dp content = 24dp editor inset.
+  content.setTextColor(0xff303c43);content.setGravity(Gravity.TOP);content.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);content.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);content.setTextIsSelectable(true);collectionSelection(content,key);content.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);int readingSide=dp(4); // Preserve text padding within the slimmer boxed posting.
   content.setPadding(readingSide,dp(10),readingSide,dp(12));content.setLineSpacing(readerLineExtra(),readerLineMultiplier());content.setIncludeFontPadding(true);applySharedTextMetrics(content);
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
-  boolean hasBoxes=!NoteBoxes.parse(normalizeStructuralMarkers(fullReadingText)).boxes.isEmpty()||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
+  boolean hasBoxes=hasNoteBoxes||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
   if(hasBoxes||isLectureTemplate(fullReadingText))vocabularySelectionScopes.put(body,key);
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---|---")){hasLists=true;break;}
@@ -6531,7 +6534,7 @@ public class MainActivity extends Activity {
        if(start<rich.length())blocks.add(copyLectureColumnText(original,rich.subSequence(start,rich.length())));
       }else blocks.add(child);
      }
-     int columnWidth=Math.max(dp(80),(readerBuiltWidthPx-dp(72))/2);
+     int columnWidth=Math.max(dp(80),(readerBuiltWidthPx-dp(72-2*(8-readingBodySide)))/2);
      int totalHeight=0;
      int[] heights=new int[blocks.size()];
      for(int i=0;i<blocks.size();i++){
@@ -8264,8 +8267,9 @@ public class MainActivity extends Activity {
  boolean drawPaddedBoxFrames(TextView view,android.graphics.Canvas c){
   android.text.Layout layout=view.getLayout();
   if(layout==null||!hasPaddedBoxFrames(layout.getText()))return false;
-  int leftRoom=Math.min(dp(8),Math.max(0,view.getCompoundPaddingLeft()-dp(1)));
-  int rightRoom=Math.min(dp(8),Math.max(0,view.getCompoundPaddingRight()-dp(1)));
+  // Extend the frame into the available padding, leaving 1dp for the stroke.
+  int leftRoom=Math.min(dp(14),Math.max(0,view.getCompoundPaddingLeft()-dp(1)));
+  int rightRoom=Math.min(dp(14),Math.max(0,view.getCompoundPaddingRight()-dp(1)));
   if(leftRoom==0||rightRoom==0)return false;
   Spanned sp=(Spanned)layout.getText();
   int save=c.save();
@@ -9558,7 +9562,7 @@ public class MainActivity extends Activity {
   border.setColor(plainFrame?Color.TRANSPARENT:legacyBoxBackground(box.kind));
   border.setCornerRadius(dp(radius));
   border.setStroke(Math.max(1,Math.round(0.5f*getResources().getDisplayMetrics().density)),plainFrame?QUOTE_BORDER:0xffc3cad1);
-  panel.setBackground(border);panel.setPadding(dp(14),dp(plainFrame?6:3),dp(14),dp(plainFrame?6:3));
+  panel.setBackground(border);panel.setPadding(dp(8),dp(plainFrame?6:3),dp(8),dp(plainFrame?6:3));
 
   TextView label=text((plainFrame?"":"❖  ")+boxLabel(box),11);
   label.setTextColor(themeTextInk(plainFrame?QUOTE_LABEL:legacyBoxInk(box.kind)));
@@ -9579,7 +9583,7 @@ public class MainActivity extends Activity {
   }
   addNoteBoxText(panel,source.substring(previous,box.bodyEnd),box,fontSize,true);
   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-  lp.setMargins(dp(2),dp(3),dp(2),dp(3));body.addView(panel,lp);
+  lp.setMargins(dp(1),dp(3),dp(1),dp(3));body.addView(panel,lp);
  }
  void addNoteBoxText(LinearLayout panel,String content,NoteBoxes.Box box,int fontSize,boolean lastPart){
   java.util.regex.Matcher diagrams=MERMAID_FENCE.matcher(content);
