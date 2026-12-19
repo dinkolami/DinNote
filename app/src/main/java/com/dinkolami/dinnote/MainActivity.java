@@ -1881,6 +1881,7 @@ public class MainActivity extends Activity {
  int vocabularyOffset(TextView t,float x,float y){
   int[] pos=new int[2];t.getLocationOnScreen(pos);
   int offset=Math.max(0,Math.min(t.getText().length(),t.getOffsetForPosition(x-pos[0],y-pos[1])));
+  if(vocabularyDragging&&t.getLayout()!=null){float localY=y-pos[1]-t.getTotalPaddingTop()+t.getScrollY();if(localY<0)return 0;if(localY>=t.getLayout().getHeight())return t.getText().length();}
   android.text.Layout layout=t.getLayout();
   if(layout!=null&&t.getText() instanceof Spanned){
    Spanned sp=(Spanned)t.getText();int line=layout.getLineForVertical(Math.round(y-pos[1]-t.getTotalPaddingTop()+t.getScrollY()));
@@ -2009,9 +2010,10 @@ public class MainActivity extends Activity {
     int hs=sp.getSpanStart(heading);
     for(ReadingSectionFrame frame:sp.getSpans(hs,sp.getSpanEnd(heading),ReadingSectionFrame.class)){
      int fs=sp.getSpanStart(frame),fe=sp.getSpanEnd(frame);
-     if(fs<0||fe<=hs||!unlabelledSection(sp,fs,fe))continue;
+     if(fs<0||fe<=hs)continue;
      int first=TextUtils.indexOf(sp,'\n',fs,fe);
-     if(first<0||layout.getLineForOffset(first+1)!=line)continue;
+     if(first<0||hs<first+1)continue;
+     boolean leading=true;for(int p=first+1;p<hs;p++){char ch=sp.charAt(p);if(!Character.isWhitespace(ch)&&ch!='\u2063'&&ch!='#'){leading=false;break;}}if(!leading)continue;
      vocabularyStartView=vocabularyEndView=index;vocabularyStartOffset=hs;vocabularyEndOffset=fe;
      audioHeadingDown="";vocabularyWholeBox=true;vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
      t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return;
@@ -2042,7 +2044,8 @@ public class MainActivity extends Activity {
   vocabularyPaintSelection();
  }
  ScrollView vocabularyScroller(){
-  for(View p=vocabularyScope;p!=null;){if(p instanceof ScrollView)return (ScrollView)p;ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}return null;
+  View anchor=vocabularySelectionViews.isEmpty()?vocabularyScope:vocabularySelectionViews.get(Math.max(0,Math.min(vocabularySelectionViews.size()-1,vocabularyDragSide==0?vocabularyStartView:vocabularyEndView)));
+  for(View p=anchor;p!=null;){if(p instanceof ScrollView)return (ScrollView)p;ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}return null;
  }
  final Runnable vocabularyAutoScroll=new Runnable(){public void run(){
   if(!vocabularyDragging||vocabularyScope==null)return;
@@ -8354,7 +8357,7 @@ public class MainActivity extends Activity {
  return false;}
   @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
   if(vocabularyWholeBox&&vocabularyDragging){if(vocabularyTouch(event))return true;}
-  if(audioHeadingTouch(event))return true;
+  // Heading long presses belong exclusively to text selection; audio remains in explicit menus.
   // Legacy double-tap box gesture retired; use explicit Box action.
   if(handleAiMarkTouch(event))return true;
   if(vocabularyHeadingTap(event))return true;
