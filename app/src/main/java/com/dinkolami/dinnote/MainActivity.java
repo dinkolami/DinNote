@@ -4231,13 +4231,26 @@ public class MainActivity extends Activity {
    android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
    android.graphics.RectF r=new android.graphics.RectF(b.left+1,b.top+1,b.right-1,b.bottom-1);
    float rad=dp(12);
-   p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(Color.WHITE);
-   p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.bottom,new int[]{ui(6),ui(0),ui(7)},null,android.graphics.Shader.TileMode.CLAMP));
-   c.drawRoundRect(r,rad,rad,p);p.setShader(null);
+   p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(ui(6));c.drawRoundRect(r,rad,rad,p);
    c.save();android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);c.clipPath(clip);
-   p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.top+dp(5),new int[]{(ui(4)&0xffffff)|0x26000000,0x00000000},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.top,r.right,r.top+dp(5),p);p.setShader(null);c.restore();
-   p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,dp(0.5f)));p.setColor((ui(2)&0xffffff)|0x99000000);c.drawRoundRect(r,rad,rad,p);
-   r.inset(dp(1),dp(1));p.setColor(0x99ffffff);c.drawRoundRect(r,rad-dp(1),rad-dp(1),p);
+   // Nested rounded contours create a soft recessed bevel on every side.
+   int depth=Math.max(2,dp(9));
+   for(int i=0;i<depth;i++){
+    float f=1f-i/(float)depth;
+    android.graphics.RectF edge=new android.graphics.RectF(r);edge.inset(i+0.5f,i+0.5f);
+    int shade=(ui(4)&0xffffff)|((int)(35*f*f)<<24);
+    int gold=0x00a88b4c|((int)(65*f*f)<<24);
+    int pearl=0x00ffffff|((int)(155*f*f)<<24);
+    p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.5f);
+    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{gold,shade,pearl},new float[]{0f,0.43f,1f},android.graphics.Shader.TileMode.CLAMP));
+    c.drawRoundRect(edge,Math.max(1,rad-i),Math.max(1,rad-i),p);
+   }
+   p.setStyle(android.graphics.Paint.Style.FILL);
+   p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.top+dp(12),new int[]{0x32a88b4c,0x00a88b4c},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.top,r.right,r.top+dp(12),p);
+   p.setShader(new android.graphics.LinearGradient(r.left,0,r.left+dp(9),0,new int[]{0x26908055,0x00908055},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.top,r.left+dp(9),r.bottom,p);
+   p.setShader(new android.graphics.LinearGradient(0,r.bottom-dp(8),0,r.bottom,new int[]{0x00ffffff,0x88ffffff},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.bottom-dp(8),r.right,r.bottom,p);
+   p.setShader(null);c.restore();
+   p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.7f,getResources().getDisplayMetrics().density*0.5f));p.setColor((ui(2)&0xffffff)|0x77000000);c.drawRoundRect(r,rad,rad,p);
   }
   @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
   @Override public void setColorFilter(android.graphics.ColorFilter filter){p.setColorFilter(filter);}
