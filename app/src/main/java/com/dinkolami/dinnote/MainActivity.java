@@ -2000,6 +2000,24 @@ public class MainActivity extends Activity {
   vocabularyClearSelection();vocabularyScope=scope;vocabularyCollect(scope);
   int index=vocabularySelectionViews.indexOf(t);if(index<0){vocabularyClearSelection();return;}
   CharSequence content=t.getText();int at=vocabularyOffset(t,vocabularyDownX,vocabularyDownY);
+  // A long press on a floating box heading selects its complete framed content.
+  if(content instanceof Spanned&&t.getLayout()!=null){
+   Spanned sp=(Spanned)content;int[] xy=new int[2];t.getLocationOnScreen(xy);
+   android.text.Layout layout=t.getLayout();int line=layout.getLineForVertical(Math.round(vocabularyDownY-xy[1]-t.getTotalPaddingTop()+t.getScrollY()));
+   int ls=layout.getLineStart(line),le=layout.getLineEnd(line);
+   for(PagedLectureHeadingSpan heading:sp.getSpans(ls,le,PagedLectureHeadingSpan.class)){
+    int hs=sp.getSpanStart(heading);
+    for(ReadingSectionFrame frame:sp.getSpans(hs,sp.getSpanEnd(heading),ReadingSectionFrame.class)){
+     int fs=sp.getSpanStart(frame),fe=sp.getSpanEnd(frame);
+     if(fs<0||fe<=hs||!unlabelledSection(sp,fs,fe))continue;
+     int first=TextUtils.indexOf(sp,'\n',fs,fe);
+     if(first<0||layout.getLineForOffset(first+1)!=line)continue;
+     vocabularyStartView=vocabularyEndView=index;vocabularyStartOffset=hs;vocabularyEndOffset=fe;
+     audioHeadingDown="";vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
+     t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return;
+    }
+   }
+  }
   if(at==content.length()&&at>0)at--;
   int a=at,b=Math.min(at+1,content.length());
   while(a>0&&!Character.isWhitespace(content.charAt(a-1)))a--;
