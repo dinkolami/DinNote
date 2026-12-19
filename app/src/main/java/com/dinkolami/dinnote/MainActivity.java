@@ -4095,7 +4095,7 @@ public class MainActivity extends Activity {
   // independent of dashboard scrolling and window size.
   LinearLayout footer=new LinearLayout(this);
   footer.setOrientation(LinearLayout.VERTICAL);
-  footer.setPadding(dp(splitHome?2:6),dp(3),dp(6),dp(4));
+  footer.setPadding(dp(splitHome?1:3),dp(1),dp(3),dp(4));
   footer.setBackgroundColor(Color.TRANSPARENT);
   footer.setElevation(0);footer.setClipChildren(false);footer.setClipToPadding(false);
   dashboardHost.addView(footer,new LinearLayout.LayoutParams(-1,-2));
@@ -4108,11 +4108,11 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   wisdomCard.setBackground(uiPreset()==1?pageGlow(ui(0),ui(2),12):softPresetFrame(12));wisdomCard.setElevation(dp(uiPreset()==2?1.5f:2));wisdomCard.setClipToPadding(false);
+   wisdomCard.setBackground(new HomeWisdomInsetDrawable());wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
-   wisdomParams.bottomMargin=dp(5);footer.addView(wisdomCard,wisdomParams);
+   wisdomParams.bottomMargin=dp(2);footer.addView(wisdomCard,wisdomParams);
    TextView wisdomHeading=dashboardText("❀  Mutiara Hikmah  ❀",14,true);applyAllura(wisdomHeading,19);
    wisdomHeading.setTextColor(themeTextInk(ui(4)));wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
    wisdomCard.addView(wisdomHeading);
@@ -4167,14 +4167,14 @@ public class MainActivity extends Activity {
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
    applyTouchFeedback(wisdomCard);
   }
-  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,19));
-  footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(38)));
+  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20));applyOuterFlare(actions,20);
+  footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
   LinearLayout.LayoutParams noteActionParams=new LinearLayout.LayoutParams(0,-1,1);noteActionParams.rightMargin=dp(2);
   actions.addView(add,noteActionParams);
   String resumeKey=prefs.getString("last_edited_key","");
   if(!resumeKey.isEmpty()&&prefs.contains(resumeKey)&&!prefs.getBoolean("deleted_"+resumeKey,false)){
    TextView resumeIcon=dashboardText("✎",19,true);
-   resumeIcon.setGravity(Gravity.CENTER);
+   resumeIcon.setGravity(Gravity.CENTER);resumeIcon.setIncludeFontPadding(false);resumeIcon.setTranslationY(-dp(2));
    resumeIcon.setTextColor(themeTextInk(0xff47745d));
    resumeIcon.setBackgroundColor(Color.TRANSPARENT);
    LinearLayout.LayoutParams resumeIconParams=new LinearLayout.LayoutParams(dp(38),-1);
@@ -4196,7 +4196,7 @@ public class MainActivity extends Activity {
   };
   myNoteIcon.setBackgroundColor(Color.TRANSPARENT);myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
   LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(2);myNoteParams.rightMargin=dp(2);actions.addView(myNoteIcon,myNoteParams);
-  TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setTextColor(themeTextInk(0xff47745d));dalilIcon.setBackgroundColor(Color.TRANSPARENT);dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(38),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
+  TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setIncludeFontPadding(false);dalilIcon.setTranslationY(-dp(2));dalilIcon.setTextColor(themeTextInk(0xff47745d));dalilIcon.setBackgroundColor(Color.TRANSPARENT);dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(38),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
   View aiIndexIcon=new View(this){
    final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path sparkle=new android.graphics.Path();
@@ -4224,6 +4224,24 @@ public class MainActivity extends Activity {
    View button=actions.getChildAt(i);button.setElevation(0);
    if(button instanceof TextView)((TextView)button).setTextColor(themeTextInk(0xff365c48));
   }
+ }
+ class HomeWisdomInsetDrawable extends android.graphics.drawable.Drawable {
+  final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  @Override public void draw(android.graphics.Canvas c){
+   android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
+   android.graphics.RectF r=new android.graphics.RectF(b.left+1,b.top+1,b.right-1,b.bottom-1);
+   float rad=dp(12);
+   p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(Color.WHITE);
+   p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.bottom,new int[]{ui(6),ui(0),ui(7)},null,android.graphics.Shader.TileMode.CLAMP));
+   c.drawRoundRect(r,rad,rad,p);p.setShader(null);
+   c.save();android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);c.clipPath(clip);
+   p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.top+dp(5),new int[]{(ui(4)&0xffffff)|0x26000000,0x00000000},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.top,r.right,r.top+dp(5),p);p.setShader(null);c.restore();
+   p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(1,dp(0.5f)));p.setColor((ui(2)&0xffffff)|0x99000000);c.drawRoundRect(r,rad,rad,p);
+   r.inset(dp(1),dp(1));p.setColor(0x99ffffff);c.drawRoundRect(r,rad-dp(1),rad-dp(1),p);
+  }
+  @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
+  @Override public void setColorFilter(android.graphics.ColorFilter filter){p.setColorFilter(filter);}
+  @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  void applyUnifiedToolbarDividers(LinearLayout bar){
   android.graphics.drawable.GradientDrawable divider=new android.graphics.drawable.GradientDrawable();
