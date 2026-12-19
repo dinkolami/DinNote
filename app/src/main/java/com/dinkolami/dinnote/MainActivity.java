@@ -4108,11 +4108,10 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   homeCalendarCard(wisdomCard);wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
-   wisdomCard.setClipToOutline(false);
+   homeCalendarCard(wisdomCard);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
-   wisdomParams.bottomMargin=dp(2);footer.addView(wisdomCard,wisdomParams);
+   wisdomParams.leftMargin=dp(3);wisdomParams.rightMargin=dp(3);wisdomParams.bottomMargin=dp(2);footer.addView(wisdomCard,wisdomParams);
    TextView wisdomHeading=dashboardText("❀  Mutiara Hikmah  ❀",14,true);applyAllura(wisdomHeading,19);
    wisdomHeading.setTextColor(themeTextInk(ui(4)));wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
    wisdomCard.addView(wisdomHeading);
@@ -4165,16 +4164,13 @@ public class MainActivity extends Activity {
    wisdomCard.setContentDescription("Mutiara Hikmah. Ketik untuk petikan lain. Ketik dua kali untuk buka topik. Tekan lama untuk edit posting");
    wisdomCard.setOnClickListener(wisdomTap);
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
+   android.graphics.drawable.Drawable originalFrame=wisdomCard.getForeground();
    applyTouchFeedback(wisdomCard);
-   // Reuse the dashboard card frame as a live foreground, above the inset shading.
-   int wisdomCorner=uiPreset()==1?10:12;
-   android.graphics.drawable.Drawable wisdomFrame;
-   if(uiPreset()==1)wisdomFrame=homeSectionGlow(false,null,wisdomCorner,Color.TRANSPARENT);
-   else {PageGlowDrawable frame=new PageGlowDrawable(wisdomCorner);frame.softPreset=true;frame.homeGoldGlow=uiPreset()==0;frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(wisdomCorner));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(uiPreset()==0?0.8f:0.6f))),ui(2));wisdomFrame=frame;}
-   android.graphics.drawable.Drawable rim=new android.graphics.drawable.InsetDrawable(wisdomFrame,dp(3));
-   android.graphics.drawable.Drawable ripple=wisdomCard.getForeground();
-   android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(ripple==null?new android.graphics.drawable.Drawable[]{rim}:new android.graphics.drawable.Drawable[]{ripple,rim});layers.setPaddingMode(android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK);wisdomCard.setForeground(layers);
-   wisdomCard.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(wisdomCorner+3));}});wisdomCard.setClipToOutline(true);
+   if(originalFrame!=null){
+    android.graphics.drawable.Drawable ripple=wisdomCard.getForeground();
+    if(ripple==null)wisdomCard.setForeground(originalFrame);
+    else {android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ripple,originalFrame});layers.setPaddingMode(android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK);wisdomCard.setForeground(layers);}
+   }
   }
   actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20));applyOuterFlare(actions,20);
   footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
