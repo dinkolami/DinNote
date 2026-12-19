@@ -2563,7 +2563,7 @@ public class MainActivity extends Activity {
    for(int col=0;col<2;col++){
     int i=row*2+col;boolean danger=i==5;final int choice=choices[i];
     TextView tile=blockActionTile(icons[i],labels[i],danger?0xfffbefed:ui(5),danger?0xffd8b6b0:ui(2),danger?0xffb34b40:ui(4));
-    if(!danger)tile.setBackground(rounded(ui(5),ui(2),8));tile.setTextSize(13);tile.setPadding(dp(4),0,dp(4),0);
+    if(!danger)tile.setBackground(pageGlow(ui(5),ui(2),8));tile.setTextSize(13);tile.setPadding(dp(4),0,dp(4),0);
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);if(col==0)lp.rightMargin=dp(2);else lp.leftMargin=dp(2);line.addView(tile,lp);
     tile.setOnClickListener(v->{dialog.dismiss();callback.accept(choice);});
    }
