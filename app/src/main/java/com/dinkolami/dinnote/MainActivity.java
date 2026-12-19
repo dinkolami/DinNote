@@ -3538,8 +3538,6 @@ public class MainActivity extends Activity {
    float goldX=w*(0.55f-0.45f*(float)Math.sin(theta));
    float goldY=h*(0.64f+0.24f*(float)Math.cos(theta));
    paint.setShader(new android.graphics.RadialGradient(goldX,goldY,radius*0.85f,uiPreset()==1?new int[]{0xd9ffe59a,0x78fff2c8,0x00fff2c8}:new int[]{uiAlpha(ui(7),155),uiAlpha(ui(5),80),uiAlpha(ui(7),0)},null,android.graphics.Shader.TileMode.CLAMP));canvas.drawRect(b,paint);paint.setShader(null);
-   // Static, subtle mosque silhouette in the shared lower background.
-   canvas.save();canvas.translate(w*0.72f,h*0.99f);float u=Math.min(w,h)*0.12f;paint.setColor(uiPreset()==1?0x23619b80:uiAlpha(ui(4),35));canvas.drawRect(-u,-u*0.55f,u,0,paint);android.graphics.Path dome=new android.graphics.Path();dome.moveTo(-u,-u*0.55f);dome.cubicTo(-u,-u*1.12f,-u*0.32f,-u*1.12f,0,-u*1.45f);dome.cubicTo(u*0.32f,-u*1.12f,u,-u*1.12f,u,-u*0.55f);dome.close();canvas.drawPath(dome,paint);for(int side:new int[]{-1,1}){float cx=side*u*1.45f;canvas.drawRect(cx-u*0.12f,-u*1.4f,cx+u*0.12f,0,paint);android.graphics.Path tip=new android.graphics.Path();tip.moveTo(cx-u*0.17f,-u*1.4f);tip.lineTo(cx,-u*1.75f);tip.lineTo(cx+u*0.17f,-u*1.4f);tip.close();canvas.drawPath(tip,paint);}canvas.restore();
   }
   @Override public void setAlpha(int alpha){} @Override public void setColorFilter(android.graphics.ColorFilter filter){} @Override public int getOpacity(){return android.graphics.PixelFormat.OPAQUE;}
  }
