@@ -8176,15 +8176,15 @@ public class MainActivity extends Activity {
   return false;
  }
  void convertSmartBox(String key,String heading){
-  String raw=prefs.getString(key,"");String chosen=key.equals(smartBoxSource)&&raw.equals(smartBoxSnapshot)?smartBoxSelection:"";smartBoxSelection="";smartBoxSource="";
+  String raw=prefs.getString(key,"");if(!smartBoxSelection.isEmpty()&&(!key.equals(smartBoxSource)||!raw.equals(smartBoxSnapshot))){smartBoxSelection="";smartBoxSource="";Toast.makeText(this,"Pilihan telah berubah. Pilih semula teks.",Toast.LENGTH_SHORT).show();return;}String chosen=key.equals(smartBoxSource)&&raw.equals(smartBoxSnapshot)?smartBoxSelection:"";smartBoxSelection="";smartBoxSource="";
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*##[ \\t]*(.+)$").matcher(raw);int start=-1,headEnd=-1,end=raw.length(),count=0;while(m.find()){if(m.group(1).trim().equals(heading)){count++;start=m.start();headEnd=m.end();}}
   if(count!=1){Toast.makeText(this,"Tajuk tidak dapat dipadankan dengan tepat",Toast.LENGTH_SHORT).show();return;}
   java.util.regex.Matcher boundary=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:##|---[A-Z]+---|---KOTAK[^\\n]*---)").matcher(raw);if(boundary.find(headEnd))end=boundary.start();
   String prefix=raw.substring(0,start);java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^---([A-Z]+)---").matcher(prefix);boolean inside=false;while(marks.find())inside=!marks.group(1).equals("TAMAT");if(inside||isLectureTemplate(raw)){Toast.makeText(this,"Tajuk dalam kotak atau template sedia ada",Toast.LENGTH_SHORT).show();return;}
   int from=start,to=end;String block=raw.substring(start,end);String remainder="";
-  if(!chosen.isEmpty()){int p=raw.indexOf(chosen,headEnd);if(p<0||p+chosen.length()>end||raw.indexOf(chosen,p+1)>=0){Toast.makeText(this,"Pilihan teks tidak sepadan tepat. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}if(!raw.substring(headEnd,p).trim().isEmpty()){Toast.makeText(this,"Pilih teks bermula selepas tajuk",Toast.LENGTH_LONG).show();return;}to=p+chosen.length();block=raw.substring(start,to);}
-  if(block.substring(Math.min(headEnd-start,block.length())).trim().isEmpty())return;
-  final String updated=raw.substring(0,from)+"---KOSONG---\n"+block+(block.endsWith("\n")?"":"\n")+"---TAMAT---\n"+raw.substring(to);
+  if(!chosen.isEmpty()){int p=raw.indexOf(chosen,headEnd);if(p<0||p+chosen.length()>end||(raw.indexOf(chosen,p+1)>=0&&raw.indexOf(chosen,p+1)<end)){Toast.makeText(this,"Pilihan teks tidak sepadan tepat. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}if(!raw.substring(headEnd,p).trim().isEmpty()){from=p;}to=p+chosen.length();block=raw.substring(from,to);}
+  if((from==start?block.substring(Math.min(headEnd-start,block.length())):block).trim().isEmpty())return;
+  final String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+block+(block.endsWith("\n")?"":"\n")+"---TAMAT---\n"+raw.substring(to);
   new AlertDialog.Builder(this).setTitle("Jadikan kotak?").setMessage(chosen.isEmpty()?"Kandungan tajuk ini sahaja akan dimasukkan ke kotak.":"Teks terpilih sahaja akan dimasukkan ke kotak.").setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{if(!raw.equals(prefs.getString(key,"")))return;snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));if(prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).commit()){vocabularyClearSelection();readContentSafely(key);}}).show();
  }
  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
