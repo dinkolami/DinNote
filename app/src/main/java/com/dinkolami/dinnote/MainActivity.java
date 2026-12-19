@@ -8273,13 +8273,13 @@ public class MainActivity extends Activity {
   String raw=prefs.getString(key,""),chosen=value.trim();if(chosen.isEmpty())return;
   // Match visible heading text to its original source, preserving ## and whitespace.
   String[] lines=chosen.split("\\r?\\n",-1);StringBuilder pattern=new StringBuilder();
-  for(int i=0;i<lines.length;i++){String line=lines[i].trim();if(line.isEmpty())continue;if(pattern.length()>0)pattern.append("\\s+");if(line.startsWith("##"))line=line.substring(2).trim();if(line.isEmpty())continue;pattern.append("(?:(?m:^[ \\t]*##[ \\t]*))?");String[] words=line.split("\\s+");for(int j=0;j<words.length;j++){if(j>0)pattern.append("[\\s\\u00a0]+");pattern.append(java.util.regex.Pattern.quote(words[j]));}}
+  for(int i=0;i<lines.length;i++){String line=lines[i].trim();if(line.isEmpty())continue;if(pattern.length()>0)pattern.append("\\s+");line=line.replaceFirst("^#{2,}[ \\t]*","");if(line.isEmpty())continue;pattern.append("(?:(?m:^[ \\t]*#{2,}[ \\t]*))?");String[] words=line.split("\\s+");for(int j=0;j<words.length;j++){if(j>0)pattern.append("[\\s\\u00a0]+");pattern.append(java.util.regex.Pattern.quote(words[j]));}}
   if(pattern.length()==0)return;
   java.util.regex.Matcher match=java.util.regex.Pattern.compile(pattern.toString()).matcher(raw);
   if(!match.find()){Toast.makeText(this,"Pilihan tidak sepadan tepat. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}
   int from=match.start(),to=match.end();if(match.find()){Toast.makeText(this,"Pilihan berulang. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}
-  int lineStart=raw.lastIndexOf('\n',Math.max(0,from-1))+1;
-  if(raw.substring(lineStart,from).trim().matches("##"))from=lineStart;
+  int lineStart=raw.lastIndexOf('\n',from-1)+1;
+  if(raw.substring(lineStart,from).trim().matches("#{2,}"))from=lineStart;
   chosen=raw.substring(from,to);
   if(chosen.contains("---")||chosen.contains(NoteBoxes.MARKER)||chosen.indexOf('\u2063')>=0||NoteBoxes.parse(raw).at(from)!=null||NoteBoxes.parse(raw).at(to-1)!=null){Toast.makeText(this,"Pilih teks di luar kotak.",Toast.LENGTH_SHORT).show();return;}
   // Do not split a heading midway or cross an existing structural marker.
@@ -8288,7 +8288,7 @@ public class MainActivity extends Activity {
   if(raw.substring(lastLine,endLine).trim().startsWith("##")&&to<endLine&&!raw.substring(to,endLine).trim().isEmpty()){Toast.makeText(this,"Pilih tajuk penuh.",Toast.LENGTH_SHORT).show();return;}
   java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marks.find()&&marks.start()<from)inside=!marks.group(1).equals("TAMAT");
   if(inside){Toast.makeText(this,"Teks sudah dalam kotak.",Toast.LENGTH_SHORT).show();return;}
-  String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+chosen+"\n---TAMAT---\n"+raw.substring(to);
+  String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+chosen.replaceAll("(?m)^([ \\t]*)#{2,}[ \\t]*(?=[^#\\s])","$1##")+"\n---TAMAT---\n"+raw.substring(to);
   snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));
   if(raw.equals(prefs.getString(key,""))&&prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).commit()){vocabularyClearSelection();readContentSafely(key);}
  }
@@ -10508,6 +10508,7 @@ public class MainActivity extends Activity {
   editor.setSelection(cursor+prefix.length(),selectionEnd+prefix.length());
  }
  String normalizeStructuralMarkers(String source){
+  source=source.replaceAll("(?m)^([ \\t]*)#{3,}[ \\t]*(?=[^#\\s])","$1##");
   if(!source.contains("---"))return source;
   String[] lines=source.split("\\n",-1);
   for(int i=0;i<lines.length;i++){
