@@ -73,7 +73,38 @@ public class MainActivity extends Activity {
 
  LinearLayout root,items,compactSummary; ScrollView listScroll,readerScroll; int savedNotesScroll=0,savedBooksScroll=0; String lastOpenedCard=null; android.view.GestureDetector readerDetector; Runnable lectureBackReveal; EditText editor,titleEditor; TextView saveIndicator; Spinner categoryPicker; String categoryFilter="Semua"; String sortMode="Terbaru"; String selected=null; boolean maktabah=false, sectionOpen=false; android.content.SharedPreferences prefs;
  int green=UI_EMERALD, gold=Color.rgb(197,166,107); static final int BACKUP_CREATE=4201, BACKUP_OPEN=4202, CONTENT_IMPORT=4203, BOOK_TEXT_IMPORT=4204, PDF_EXPORT_CREATE=4205; String pdfExportTitle="",pdfExportBody="";
- public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
+ void installCrashDiagnostic(){
+  final java.io.File report=new java.io.File(getFilesDir(),"last_crash_diagnostic.txt");
+  final Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
+  Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
+   try(java.io.FileOutputStream out=new java.io.FileOutputStream(report)){
+    StringBuilder trace=new StringBuilder("DinNote crash | "+new java.util.Date()+"\n");
+    Throwable cause=error;
+    for(int depth=0;cause!=null&&depth<8;depth++){
+     trace.append(cause.getClass().getName()).append('\n');
+     StackTraceElement[] frames=cause.getStackTrace();
+     for(int i=0;i<Math.min(frames.length,150);i++)trace.append("  at ").append(frames[i]).append('\n');
+     Throwable next=cause.getCause();if(next==cause)break;cause=next;
+    }
+    out.write(trace.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+   }catch(Throwable ignored){}
+   finally{if(previous!=null)previous.uncaughtException(thread,error);else{android.os.Process.killProcess(android.os.Process.myPid());System.exit(10);}}
+  });
+  if(report.isFile())new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->{
+   if(isFinishing()||isDestroyed()||!report.isFile())return;
+   try{
+    StringBuilder body=new StringBuilder();
+    try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(report),java.nio.charset.StandardCharsets.UTF_8))){
+     String line;while(body.length()<48000&&(line=in.readLine())!=null)body.append(line).append('\n');
+    }
+    final String diagnostic=body.toString();
+    new android.app.AlertDialog.Builder(this).setTitle("Laporan Ralat DinNote").setMessage("Crash sebelumnya direkodkan. Salin laporan untuk semakan pembangun. Kandungan nota dan mesej pengecualian tidak disertakan.")
+     .setPositiveButton("Salin Laporan Ralat",(d,w)->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote crash",diagnostic));})
+     .setNeutralButton("Padam laporan",(d,w)->report.delete()).setNegativeButton("Kemudian",null).show();
+   }catch(Exception e){android.util.Log.w("DinNote","Cannot display crash diagnostic",e);}
+  },1200);
+ }
+ public void onCreate(Bundle b){super.onCreate(b);installCrashDiagnostic();prefs=getSharedPreferences("notes",0);if(!recoverInterruptedRestore())return;if(!migrateLegacyHashHeadings())return;if(!prefs.getBoolean("font_14_16_18_22_migrated",false)){android.content.SharedPreferences.Editor migration=prefs.edit();for(String fontKey:new String[]{"reader_font_level","editor_font_level"}){if(prefs.getInt(fontKey,1)>3)migration.putInt(fontKey,3);}migration.putBoolean("font_14_16_18_22_migrated",true).apply();}if(!prefs.getBoolean("font_defaults_13_15_16_18_applied",false)){prefs.edit().putInt("reader_font_level",2).putInt("editor_font_level",2).putBoolean("font_defaults_13_15_16_18_applied",true).apply();}if(!prefs.getBoolean("fasa4_default_besar_applied",false)){android.content.SharedPreferences.Editor fontUpgrade=prefs.edit();if(prefs.getInt("reader_font_level",1)==1)fontUpgrade.putInt("reader_font_level",2);if(prefs.getInt("editor_font_level",1)==1)fontUpgrade.putInt("editor_font_level",2);fontUpgrade.putBoolean("fasa4_default_besar_applied",true).apply();}if(prefs.contains("security_pin_hash"))promptUnlock();else {openHomeSafely();receiveBookShare();}} // User content and categories are local; import them explicitly.}
  void openHomeSafely(){
   try{installMindmapDemoOnce();home();autoBackupReady=true;scheduleAutomaticBackupCheck(15000L);offerSmartDraftRecovery();}
   catch(Exception problem){
