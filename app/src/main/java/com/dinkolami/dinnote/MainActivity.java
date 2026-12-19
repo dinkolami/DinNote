@@ -3684,7 +3684,7 @@ public class MainActivity extends Activity {
     paint.setStrokeWidth(Math.max(1.5f,dp(1)*1.15f));canvas.drawPath(path,paint);
    }
    paint.setShader(null);
-   if(isVisible()&&getCallback()!=null)scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+50L);
+   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+60L);}
   }
   final Runnable tick=()->invalidateSelf();
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
@@ -4502,7 +4502,7 @@ public class MainActivity extends Activity {
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
-    if(isVisible()&&getCallback()!=null){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+40L);}
+    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+60L);}
    }
    @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
@@ -4875,7 +4875,7 @@ public class MainActivity extends Activity {
     int[] colors=borderFlareColors(i%(gold?3:2),false);
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
    }
-   glow.setShader(null);if(isVisible()&&getCallback()!=null)scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+80L);
+   glow.setShader(null);if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+80L);}
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
@@ -5223,7 +5223,7 @@ public class MainActivity extends Activity {
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
-   if(isVisible()&&getCallback()!=null){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+40L);}
+   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+60L);}
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
@@ -14900,6 +14900,14 @@ public class MainActivity extends Activity {
  private final Handler screenTimerHandler=new Handler(Looper.getMainLooper());
  private final Runnable screenTimerEnd=()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
  private boolean screenTimerActive=false;
+ private boolean flareCanAnimate(android.graphics.drawable.Drawable drawable){
+  if(!screenTimerActive||!drawable.isVisible())return false;
+  android.graphics.drawable.Drawable.Callback callback=drawable.getCallback();
+  while(callback instanceof android.graphics.drawable.Drawable)callback=((android.graphics.drawable.Drawable)callback).getCallback();
+  if(callback instanceof View){View v=(View)callback;return v.isShown()&&v.getWindowVisibility()==View.VISIBLE&&v.getLocalVisibleRect(new android.graphics.Rect());}
+  return callback!=null;
+ }
+
  private int screenTimerIndex(){Object v=prefs.getAll().get("screen_on_timer_index");int n=v instanceof Number?((Number)v).intValue():3;return n==8?4:n>=0&&n<=4?n:0;}
  private void restartScreenTimer(){
   screenTimerHandler.removeCallbacks(screenTimerEnd);
@@ -14909,7 +14917,7 @@ public class MainActivity extends Activity {
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(minutes>0)screenTimerHandler.postDelayed(screenTimerEnd,minutes*60000L);
  }
- @Override protected void onResume(){super.onResume();screenTimerActive=true;restartScreenTimer();autoBackupForeground=true;scheduleAutomaticBackupCheck(15000L);}
+ @Override protected void onResume(){super.onResume();screenTimerActive=true;if(root!=null)root.invalidate();restartScreenTimer();autoBackupForeground=true;scheduleAutomaticBackupCheck(15000L);}
  @Override public void onUserInteraction(){super.onUserInteraction();restartScreenTimer();}
  @Override protected void onPause(){
   autoBackupForeground=false;autoBackupHandler.removeCallbacks(autoBackupCheck);
