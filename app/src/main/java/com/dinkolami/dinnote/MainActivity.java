@@ -4925,7 +4925,7 @@ public class MainActivity extends Activity {
   if(keys.isEmpty())return;
   String[] labels=new String[keys.size()];boolean[] checked=new boolean[keys.size()];
   for(int i=0;i<keys.size();i++){String k=keys.get(i);labels[i]=prefs.getString("title_"+k,"Tanpa tajuk")+" — "+prefs.getString("cat_"+k,"Tanpa kategori");}
-  AlertDialog picker=new AlertDialog.Builder(this).setTitle("Pilih posting").setMultiChoiceItems(labels,checked,(d,i,on)->checked[i]=on).setNeutralButton("Pilih semua",null).setNegativeButton("Batal",null).setPositiveButton("Seterusnya",(d,w)->{
+  AlertDialog picker=new TransferPopup().setTitle("Pilih posting").setMultiChoiceItems(labels,checked,(d,i,on)->checked[i]=on).setNeutralButton("Pilih semua",null).setNegativeButton("Batal",null).setPositiveButton("Seterusnya",(d,w)->{
    ArrayList<String> chosen=new ArrayList<>();for(int i=0;i<keys.size();i++)if(checked[i])chosen.add(keys.get(i));
    if(chosen.isEmpty()){Toast.makeText(this,"Tiada posting dipilih",Toast.LENGTH_SHORT).show();return;}
    new TransferPopup().setTitle(chosen.size()+" posting dipilih").setItems(new String[]{"Pindah","Padam"},(action,which)->{
@@ -4953,7 +4953,7 @@ public class MainActivity extends Activity {
    }).setNegativeButton("Batal",null).show();
   }).create();
   picker.setOnShowListener(d->picker.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{boolean all=true;for(boolean on:checked)if(!on){all=false;break;}for(int i=0;i<checked.length;i++){checked[i]=!all;picker.getListView().setItemChecked(i,!all);}}));
-  picker.show();
+  picker.show();styleTransferPopup(picker);
  }
  int postingPage=0; String postingPageContext="";
  
@@ -5004,7 +5004,7 @@ public class MainActivity extends Activity {
  int noteStatus(String k){return Math.max(0,Math.min(3,prefs.getInt("note_status_"+k,0)));}
  boolean matchesNoteStatus(String k){int f=activeStatusFilter();return f==0||noteStatus(k)==(f==4?0:f);}
  void chooseNoteStatus(String k,String filter){showPostingStatusPopup(k,()->listPage(filter,false));}
- void chooseNoteStatusFilter(String filter){new AlertDialog.Builder(this).setTitle(maktabah?"Tapis status kitab":"Tapis status nota").setSingleChoiceItems(new String[]{"Semua status","Sedia disampaikan","Dalam penyediaan","Belum lengkap","Tanpa status"},activeStatusFilter(),(d,i)->{if(maktabah)bookStatusFilter=i;else noteStatusFilter=i;d.dismiss();listPage(filter,true);}).setNegativeButton("Batal",null).show();}
+ void chooseNoteStatusFilter(String filter){new TransferPopup().setTitle(maktabah?"Tapis status kitab":"Tapis status nota").setSingleChoiceItems(new String[]{"Semua status","Sedia disampaikan","Dalam penyediaan","Belum lengkap","Tanpa status"},activeStatusFilter(),(d,i)->{if(maktabah)bookStatusFilter=i;else noteStatusFilter=i;d.dismiss();listPage(filter,true);}).setNegativeButton("Batal",null).show();}
  void list(String filter){listPage(filter,false);}
  void listPage(String filter,boolean pageNavigation){filter=filter.trim();String context=maktabah+"|"+categoryFilter+"|"+sortMode+"|"+filter+"|"+activeStatusFilter();if(!context.equals(postingPageContext)){postingPage=0;postingPageContext=context;}final String pageFilter=filter;final boolean showPreview=prefs.getBoolean("show_list_preview",true);String query=normalizeCompareText(filter.replaceAll("\\s+"," "));String[] terms=query.isEmpty()?new String[0]:query.split(" ");items.removeAllViews();ArrayList<String> keys=new ArrayList<>();java.util.Map<String,?> listSnapshot=prefs.getAll();for(String k:listSnapshot.keySet())if(k.startsWith(maktabah?"m_":"n_")&&listSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);Collections.sort(keys,(a,b)->{
    boolean pinA=prefs.getBoolean("pinned_"+a,false),pinB=prefs.getBoolean("pinned_"+b,false);
@@ -8604,6 +8604,7 @@ public class MainActivity extends Activity {
   }
   @Override public AlertDialog show(){AlertDialog popup=super.show();styleTransferPopup(popup);return popup;}
  }
+ void styleBoardPopupInput(EditText field){field.setBackground(floatingActionItem(false));field.setTextColor(themeTextInk(ui(4)));field.setPadding(dp(12),dp(8),dp(12),dp(8));field.setTextSize(15);}
  void styleTransferPopup(AlertDialog popup){
   Window window=popup.getWindow();if(window==null)return;
   styleFloatingActionWindow(window);
@@ -11984,13 +11985,13 @@ public class MainActivity extends Activity {
   LinkedHashSet<String> nodes=new LinkedHashSet<>();
   for(String name:prefs.getString(books?"categories_m":"categories_n","").split("\\|")){ArrayList<String> chain=new ArrayList<>();for(String n=name.trim();!n.isEmpty();n=boardParent(n))chain.add(0,n);nodes.addAll(chain);}
   LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(12),dp(6),dp(12),0);
-  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Cari Board atau Sub-board");content.addView(field);
+  EditText field=new EditText(this);field.setSingleLine(true);styleBoardPopupInput(field);field.setHint("Cari Board atau Sub-board");content.addView(field);
   android.widget.ListView results=new android.widget.ListView(this);content.addView(results,new LinearLayout.LayoutParams(-1,dp(280)));
   ArrayList<String> matches=new ArrayList<>();
-  ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,matches);results.setAdapter(adapter);
+  ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,matches){@Override public View getView(int position,View recycled,ViewGroup parent){String path=getItem(position);TextView row=text(path,14);row.setTextColor(themeTextInk(ui(4)));row.setPadding(dp(10),dp(6),dp(10),dp(6));row.setBackground(floatingActionItem(false));return row;}};results.setAdapter(adapter);
   Runnable refresh=()->{matches.clear();String q=field.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);for(String n:nodes)if(n.toLowerCase(java.util.Locale.ROOT).contains(q))matches.add(n);adapter.notifyDataSetChanged();};
   field.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){refresh.run();}public void afterTextChanged(Editable e){}});
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Cari Board "+(books?"Maktabah":"Nota")).setView(content).setNegativeButton("Tutup",null).create();
+  AlertDialog dialog=new TransferPopup().setTitle("Cari Board "+(books?"Maktabah":"Nota")).setView(content).setNegativeButton("Tutup",null).create();
   results.setOnItemClickListener((p,v,i,id)->{
    String target=matches.get(i);dialog.dismiss();sectionOpen=true;maktabah=books;categoryFilter=target;
    android.content.SharedPreferences.Editor changes=prefs.edit();changes.putString(books?"board_last_m":"board_last_n",target);
@@ -11998,7 +11999,7 @@ public class MainActivity extends Activity {
    changes.apply();if(books)savedBooksScroll=0;else savedNotesScroll=0;notesPage();
    View row=root.findViewWithTag("board_row:"+(books?"m:":"n:")+target);
    if(row!=null)row.post(()->row.requestRectangleOnScreen(new android.graphics.Rect(0,0,row.getWidth(),row.getHeight()),true));
-  });refresh.run();dialog.show();
+  });refresh.run();dialog.show();styleTransferPopup(dialog);
  }
  void renderHomeBoards(LinearLayout outer,boolean books){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(2),dp(1),dp(2),dp(2));panel.setBackground(pageGlow(uiPreset()==1?0xfffdfefe:ui(0),ui(2),8));
@@ -12151,7 +12152,7 @@ public class MainActivity extends Activity {
     }
    });
    Button more=new Button(this);more.setText("⋮");styleBoardButton(more,false);more.setBackgroundColor(android.graphics.Color.TRANSPARENT);applyTouchFeedback(more);row.addView(more,new LinearLayout.LayoutParams(dp(32),dp(28)));
-   more.setOnClickListener(v->{if(dialog!=null)dialog.dismiss();new AlertDialog.Builder(this).setTitle(name).setItems(new String[]{"Tambah Sub-board","Pindah Board","Urus kategori"},(d,w)->{if(w==0)addBoardChild(name);else if(w==1)chooseBoardDestination(name);else categoryActions(name);}).setNegativeButton("Batal",null).show();});
+   more.setOnClickListener(v->{if(dialog!=null)dialog.dismiss();new TransferPopup().setTitle(name).setItems(new String[]{"Tambah Sub-board","Pindah Board","Urus kategori"},(d,w)->{if(w==0)addBoardChild(name);else if(w==1)chooseBoardDestination(name);else categoryActions(name);}).setNegativeButton("Batal",null).show();});
    LinearLayout nested=new LinearLayout(this);nested.setOrientation(1);panel.addView(nested);
    label.setOnClickListener(v->{if(dialog!=null)dialog.dismiss();sectionOpen=true;categoryFilter=name;prefs.edit().putString(maktabah?"board_last_m":"board_last_n",name).apply();if(maktabah)savedBooksScroll=0;else savedNotesScroll=0;notesPage();});
    if(hasChildren){restoreBoardBranch(arrow,nested,"board_expand_"+(maktabah?"m:":"n:")+name);renderBoardRows(nested,dialog,nodes,name,depth+1,counts);arrow.setContentDescription("Kembang atau lipat "+boardLeaf(name));arrow.setOnClickListener(v->{boolean show=nested.getVisibility()!=View.VISIBLE;nested.setVisibility(show?View.VISIBLE:View.GONE);saveBoardBranch(nested,show);arrow.setText(show?"▾":"▸");});}
@@ -12208,8 +12209,8 @@ public class MainActivity extends Activity {
   manageCategories();
  }
  void addBoardChild(String parent){
-  EditText field=new EditText(this);field.setSingleLine(true);field.setHint("Nama Sub-board");
-  new AlertDialog.Builder(this).setTitle("Sub-board dalam "+parent).setView(field).setPositiveButton("Simpan",(d,w)->{
+  EditText field=new EditText(this);field.setSingleLine(true);styleBoardPopupInput(field);field.setHint("Nama Sub-board");
+  new TransferPopup().setTitle("Sub-board dalam "+parent).setView(field).setPositiveButton("Simpan",(d,w)->{
    String child=field.getText().toString().trim().replace("|","").replace("/","").trim();
    if(child.isEmpty()||child.equals("Semua")||child.equals("Tanpa kategori"))return;
    ArrayList<String> all=categories();String full=parent+" / "+child;
@@ -12218,12 +12219,12 @@ public class MainActivity extends Activity {
    categoryFilter="Semua";openSection(maktabah);manageCategories();
   }).setNegativeButton("Batal",null).show();
  }
- void categoryActions(String old){new AlertDialog.Builder(this).setTitle(old).setItems(new String[]{"Ubah nama","Padam kategori"},(d,which)->{if(which==0)categoryDialog(old);else new AlertDialog.Builder(this).setMessage("Padam kategori? Nota tidak akan dipadam.").setPositiveButton("Padam",(a,b)->{ArrayList<String> c=categories();c.remove(old);storeCategories(c);for(String k:prefs.getAll().keySet())if(k.startsWith(maktabah?"m_":"n_")&&old.equals(prefs.getString("cat_"+k,"")))prefs.edit().putString("cat_"+k,"Tanpa kategori").apply();categoryFilter="Semua";openSection(maktabah);}).setNegativeButton("Batal",null).show();}).show();}
+ void categoryActions(String old){new TransferPopup().setTitle(old).setItems(new String[]{"Ubah nama","Padam kategori"},(d,which)->{if(which==0)categoryDialog(old);else new AlertDialog.Builder(this).setMessage("Padam kategori? Nota tidak akan dipadam.").setPositiveButton("Padam",(a,b)->{ArrayList<String> c=categories();c.remove(old);storeCategories(c);for(String k:prefs.getAll().keySet())if(k.startsWith(maktabah?"m_":"n_")&&old.equals(prefs.getString("cat_"+k,"")))prefs.edit().putString("cat_"+k,"Tanpa kategori").apply();categoryFilter="Semua";openSection(maktabah);}).setNegativeButton("Batal",null).show();}).show();}
  void categoryDialog(String old){
-  EditText field=new EditText(this);field.setSingleLine(true);
+  EditText field=new EditText(this);field.setSingleLine(true);styleBoardPopupInput(field);
   field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
   field.setHint("Nama kategori");if(old!=null)field.setText(old);
-  new AlertDialog.Builder(this).setTitle(old==null?"Kategori baharu":"Ubah nama kategori")
+  new TransferPopup().setTitle(old==null?"Kategori baharu":"Ubah nama kategori")
    .setView(field).setPositiveButton("Simpan",(d,w)->{
     String name=field.getText().toString().trim().replace("|","");
     if(name.isEmpty()||name.equals("Semua")||name.equals("Tanpa kategori"))return;
