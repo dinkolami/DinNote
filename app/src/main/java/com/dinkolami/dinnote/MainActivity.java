@@ -4227,27 +4227,37 @@ public class MainActivity extends Activity {
  }
  class HomeWisdomInsetDrawable extends android.graphics.drawable.Drawable {
   final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  android.graphics.Bitmap cache;int cachedTheme=-1;
   @Override public void draw(android.graphics.Canvas c){
-   android.graphics.Rect b=getBounds();if(b.width()<4||b.height()<4)return;
-   android.graphics.RectF r=new android.graphics.RectF(b.left+1,b.top+1,b.right-1,b.bottom-1);
-   float rad=dp(12);
-   p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(ui(6));c.drawRoundRect(r,rad,rad,p);
-   c.save();android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);c.clipPath(clip);
-   // Recessed surface: progressively fading inner edge, never an external shadow.
-   p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
-   for(int i=0;i<8;i++){
-    float d=dp(i+0.5f);android.graphics.RectF edge=new android.graphics.RectF(r);edge.inset(d,d);
-    if(edge.width()<=0||edge.height()<=0)break;
-    int alpha=Math.round(55*(1-i/8f)*(1-i/8f));
-    int dark=(ui(4)&0xffffff)|(alpha<<24),gold=(ui(2)&0xffffff)|(alpha<<24);
-    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{dark,gold,0x00ffffff,((alpha*2)<<24)|0xffffff},new float[]{0f,0.28f,0.55f,1f},android.graphics.Shader.TileMode.CLAMP));
-    c.drawRoundRect(edge,Math.max(0,rad-d),Math.max(0,rad-d),p);
+   android.graphics.Rect b=getBounds();int w=b.width(),h=b.height();if(w<dp(20)||h<dp(20))return;
+   if(cache==null||cache.getWidth()!=w||cache.getHeight()!=h||cachedTheme!=uiPreset()){
+    cache=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);cachedTheme=uiPreset();
+    android.graphics.Canvas layer=new android.graphics.Canvas(cache);
+    float inset=dp(2),rad=dp(12),blur=dp(3);
+    android.graphics.RectF r=new android.graphics.RectF(inset,inset,w-inset,h-inset);
+    android.graphics.Path shape=new android.graphics.Path();shape.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);
+    p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x55000000);
+    p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
+    layer.save();layer.translate(0,dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
+    p.setColor(ui(6));layer.drawPath(shape,p);
+    layer.save();layer.clipPath(shape);
+    // Blur the inverse shape into the recess, with opposing light directions.
+    for(int i=0;i<2;i++){
+     float offset=dp(1.5f)*(i==0?1:-1);
+     android.graphics.RectF shifted=new android.graphics.RectF(r);shifted.offset(offset,offset);
+     android.graphics.Path inverse=new android.graphics.Path();inverse.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+     inverse.addRect(-w,-h,w*2f,h*2f,android.graphics.Path.Direction.CW);
+     inverse.addRoundRect(shifted,rad,rad,android.graphics.Path.Direction.CW);
+     p.setColor(i==0?((ui(4)&0xffffff)|0x46000000):0xaaffffff);
+     p.setMaskFilter(new android.graphics.BlurMaskFilter(blur,android.graphics.BlurMaskFilter.Blur.NORMAL));layer.drawPath(inverse,p);
+    }
+    layer.restore();p.setMaskFilter(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.5f,getResources().getDisplayMetrics().density*0.5f));
+    p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.bottom,new int[]{0xaaffffff,(ui(2)&0xffffff)|0x33000000,0xaaffffff},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);
    }
-   p.setShader(null);c.restore();
-   p.setStrokeWidth(Math.max(1,dp(0.5f)));p.setColor((ui(2)&0xffffff)|0x55000000);c.drawRoundRect(r,rad,rad,p);
+   c.drawBitmap(cache,b.left,b.top,null);
   }
-  @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
-  @Override public void setColorFilter(android.graphics.ColorFilter filter){p.setColorFilter(filter);}
+  @Override public void setAlpha(int alpha){}
+  @Override public void setColorFilter(android.graphics.ColorFilter filter){}
   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  void applyUnifiedToolbarDividers(LinearLayout bar){
