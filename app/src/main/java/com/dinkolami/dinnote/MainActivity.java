@@ -4108,7 +4108,7 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   wisdomCard.setBackground(new HomeWisdomInsetDrawable());wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
+   homeCalendarCard(wisdomCard);wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
@@ -4233,40 +4233,6 @@ public class MainActivity extends Activity {
    View button=actions.getChildAt(i);button.setElevation(0);
    if(button instanceof TextView)((TextView)button).setTextColor(themeTextInk(0xff365c48));
   }
- }
- class HomeWisdomInsetDrawable extends android.graphics.drawable.Drawable {
-  final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-  android.graphics.Bitmap cache;int cachedTheme=-1;
-  @Override public void draw(android.graphics.Canvas c){
-   android.graphics.Rect b=getBounds();int w=b.width(),h=b.height();if(w<dp(20)||h<dp(20))return;
-   if(cache==null||cache.getWidth()!=w||cache.getHeight()!=h||cachedTheme!=uiPreset()){
-    cache=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);cachedTheme=uiPreset();
-    android.graphics.Canvas layer=new android.graphics.Canvas(cache);
-    float inset=dp(3),rad=dp(uiPreset()==1?10:12),blur=dp(2.5f);
-    android.graphics.RectF r=new android.graphics.RectF(inset,inset,w-inset,h-inset);
-    android.graphics.Path shape=new android.graphics.Path();shape.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);
-    p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x6b000000);
-    p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
-    layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();layer.save();layer.translate(-dp(1),-dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
-    p.setColor(Color.WHITE);layer.drawPath(shape,p);layer.save();layer.clipPath(shape);android.graphics.drawable.GradientDrawable field=homeCalendarField();field.setColors(uiPreset()==1?new int[]{0xffe2f2df,0xfff3faf2,UI_PEARL}:uiPreset()==0?new int[]{0xfff8f2e3,ui(1),ui(0)}:new int[]{ui(5),ui(1),ui(0)});field.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);field.setCornerRadius(rad);field.setBounds((int)r.left,(int)r.top,(int)r.right,(int)r.bottom);field.draw(layer);layer.restore();p.setShader(null);
-    layer.save();layer.clipPath(shape);
-    // Blur the inverse shape into the recess, with opposing light directions.
-    for(int i=0;i<2;i++){
-     float offset=dp(1.5f)*(i==0?1:-1);
-     android.graphics.RectF shifted=new android.graphics.RectF(r);shifted.offset(offset,offset);
-     android.graphics.Path inverse=new android.graphics.Path();inverse.setFillType(android.graphics.Path.FillType.EVEN_ODD);
-     inverse.addRect(-w,-h,w*2f,h*2f,android.graphics.Path.Direction.CW);
-     inverse.addRoundRect(shifted,rad,rad,android.graphics.Path.Direction.CW);
-     p.setColor(i==0?((ui(2)&0xffffff)|0x40000000):0xddffffff);
-     p.setMaskFilter(new android.graphics.BlurMaskFilter(blur,android.graphics.BlurMaskFilter.Blur.NORMAL));layer.drawPath(inverse,p);
-    }
-    layer.restore();p.setMaskFilter(null);
-   }
-   c.drawBitmap(cache,b.left,b.top,null);
-  }
-  @Override public void setAlpha(int alpha){}
-  @Override public void setColorFilter(android.graphics.ColorFilter filter){}
-  @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  void applyUnifiedToolbarDividers(LinearLayout bar){
   android.graphics.drawable.GradientDrawable divider=new android.graphics.drawable.GradientDrawable();
