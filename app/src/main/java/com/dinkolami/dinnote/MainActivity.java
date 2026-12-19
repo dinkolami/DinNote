@@ -2113,6 +2113,22 @@ public class MainActivity extends Activity {
   else for(String id:groups){org.json.JSONArray arr=collectionItems(id);for(int i=0;i<arr.length();i++){org.json.JSONObject row=arr.optJSONObject(i);if(row==null||row.optString("text").trim().isEmpty())continue;MurajaahItem item=new MurajaahItem(id,i,row);items.put(item.resumeId(),item);}}
   return items;
  }
+ java.io.File murajaahRecordingFile(MurajaahItem item){return new java.io.File(getFilesDir(),"murajaah_"+java.util.UUID.nameUUIDFromBytes(item.resumeId().getBytes(java.nio.charset.StandardCharsets.UTF_8))+".m4a");}
+ void showMurajaahRecording(MurajaahItem item,Runnable stopAudio){
+  java.io.File file=murajaahRecordingFile(item),temp=new java.io.File(file.getPath()+".tmp");String pref="murajaah_own_"+item.resumeId();
+  String[] choices=file.isFile()?new String[]{"Guna TTS","Guna rakaman sendiri","Dengar rakaman","Rakam semula","Padam rakaman"}:new String[]{"Guna TTS","Rakam suara sendiri"};
+  new android.app.AlertDialog.Builder(this).setTitle("Audio petikan").setItems(choices,(dd,index)->{
+   String choice=choices[index];if(choice.equals("Guna TTS")){prefs.edit().putBoolean(pref,false).apply();return;}
+   if(choice.equals("Guna rakaman sendiri")){prefs.edit().putBoolean(pref,true).apply();return;}
+   if(choice.equals("Padam rakaman")){new android.app.AlertDialog.Builder(this).setMessage("Padam rakaman ini?").setPositiveButton("Padam",(x,y)->{if(!file.exists()||file.delete())prefs.edit().remove(pref).apply();else Toast.makeText(this,"Rakaman tidak dapat dipadam",Toast.LENGTH_SHORT).show();}).setNegativeButton("Batal",null).show();return;}
+   if(choice.equals("Dengar rakaman")){final android.media.MediaPlayer[] player={null};android.app.AlertDialog preview=new android.app.AlertDialog.Builder(this).setMessage("Memainkan rakaman sendiri").setPositiveButton("Henti",null).create();preview.setOnDismissListener(x->{if(player[0]!=null){player[0].release();player[0]=null;}});try{player[0]=new android.media.MediaPlayer();player[0].setDataSource(file.getAbsolutePath());player[0].prepare();player[0].setOnCompletionListener(p->preview.dismiss());preview.show();player[0].start();}catch(Exception ex){if(player[0]!=null){player[0].release();player[0]=null;}preview.dismiss();Toast.makeText(this,"Rakaman tidak dapat dimainkan",Toast.LENGTH_SHORT).show();}return;}
+   if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},781);Toast.makeText(this,"Selepas izin diberikan, tekan lama Audio sekali lagi",Toast.LENGTH_LONG).show();return;}
+   final android.media.MediaRecorder[] recorder={null};final boolean[] saved={false};try{temp.delete();recorder[0]=new android.media.MediaRecorder();recorder[0].setAudioSource(android.media.MediaRecorder.AudioSource.MIC);recorder[0].setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);recorder[0].setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);recorder[0].setOutputFile(temp.getAbsolutePath());recorder[0].prepare();recorder[0].start();
+    android.app.AlertDialog recording=new android.app.AlertDialog.Builder(this).setTitle("Sedang merakam…").setMessage("Baca petikan, kemudian tekan Simpan.").setPositiveButton("Simpan",(x,y)->{try{recorder[0].stop();recorder[0].release();recorder[0]=null;if(temp.renameTo(file)){saved[0]=true;prefs.edit().putBoolean(pref,true).apply();}else Toast.makeText(this,"Rakaman tidak dapat disimpan",Toast.LENGTH_SHORT).show();}catch(Exception ex){Toast.makeText(this,"Rakaman terlalu pendek atau gagal",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Batal",null).create();
+    recording.setOnDismissListener(x->{if(recorder[0]!=null){try{recorder[0].stop();}catch(Exception ignored){}recorder[0].release();recorder[0]=null;}if(!saved[0])temp.delete();});recording.show();
+   }catch(Exception ex){if(recorder[0]!=null)recorder[0].release();temp.delete();Toast.makeText(this,"Mikrofon tidak tersedia",Toast.LENGTH_SHORT).show();}
+  }).setNegativeButton("Tutup",null).show();
+ }
  String murajaahDueKey(MurajaahItem item){return "murajaah_due_v1_"+item.resumeId();}
  long murajaahDue(MurajaahItem item){return prefs.getLong(murajaahDueKey(item),0L);}
  long murajaahNextDue(int days){java.util.Calendar date=java.util.Calendar.getInstance();if(days==0)return date.getTimeInMillis();date.add(java.util.Calendar.DAY_OF_YEAR,days);date.set(java.util.Calendar.HOUR_OF_DAY,0);date.set(java.util.Calendar.MINUTE,0);date.set(java.util.Calendar.SECOND,0);date.set(java.util.Calendar.MILLISECOND,0);return date.getTimeInMillis();}
@@ -2228,13 +2244,16 @@ public class MainActivity extends Activity {
   LinearLayout audioRow=new LinearLayout(this);panel.addView(audioRow,panel.indexOfChild(ratings),new LinearLayout.LayoutParams(-1,dp(38)));
   TextView play=dalilFilterChip("▶ Audio"),lang=dalilFilterChip("Arab"),repeat=dalilFilterChip("1×"),speed=dalilFilterChip("1.0×");
   for(TextView control:new TextView[]{play,lang,repeat,speed}){control.setGravity(Gravity.CENTER);control.setTextSize(12);audioRow.addView(control,new LinearLayout.LayoutParams(0,-1,1));}
-  Runnable stopAudio=()->{generation[0]++;if(audio[0]!=null)audio[0].stop();play.setText("▶ Audio");};
+  final android.media.MediaPlayer[] ownPlayer={null};
+  Runnable stopAudio=()->{generation[0]++;if(audio[0]!=null)audio[0].stop();if(ownPlayer[0]!=null){ownPlayer[0].release();ownPlayer[0]=null;}play.setText("▶ Audio");};
+  play.setOnLongClickListener(v->{if(bookmark[0].next>=queue.size())return true;stopAudio.run();MurajaahItem item=queue.get(bookmark[0].next);showMurajaahRecording(item,stopAudio);return true;});
   lang.setOnClickListener(v->{stopAudio.run();language[0]=(language[0]+1)%3;lang.setText(new String[]{"Arab","Melayu","Kedua-dua"}[language[0]]);});
   repeat.setOnClickListener(v->{stopAudio.run();repeatCount[0]=(repeatCount[0]+1)%repeats.length;repeat.setText(repeats[repeatCount[0]]==0?"∞":repeats[repeatCount[0]]+"×");});
   speed.setOnClickListener(v->{stopAudio.run();speedIndex[0]=(speedIndex[0]+1)%speeds.length;speed.setText(speeds[speedIndex[0]]+"×");});
   play.setOnClickListener(v->{
    if(bookmark[0].next>=queue.size())return;
    if(play.getText().toString().startsWith("■")){stopAudio.run();return;}
+   MurajaahItem current=queue.get(bookmark[0].next);java.io.File own=murajaahRecordingFile(current);if(own.isFile()&&prefs.getBoolean("murajaah_own_"+current.resumeId(),false)){try{android.media.MediaPlayer p=new android.media.MediaPlayer();ownPlayer[0]=p;p.setDataSource(own.getAbsolutePath());p.prepare();p.setPlaybackParams(p.getPlaybackParams().setSpeed(speeds[speedIndex[0]]));final int[] count={0};p.setOnCompletionListener(mp->{if(ownPlayer[0]!=mp)return;count[0]++;if(repeats[repeatCount[0]]==0||count[0]<repeats[repeatCount[0]]){mp.seekTo(0);mp.start();}else stopAudio.run();});p.start();play.setText("■ Henti");}catch(Exception ex){stopAudio.run();Toast.makeText(this,"Rakaman tidak dapat dimainkan",Toast.LENGTH_SHORT).show();}return;}
    if(audio[0]==null){audio[0]=new android.speech.tts.TextToSpeech(this,status->{ready[0]=status==android.speech.tts.TextToSpeech.SUCCESS;if(d.isShowing())Toast.makeText(this,ready[0]?"Audio tersedia. Tekan Audio sekali lagi.":"Enjin suara tidak tersedia",Toast.LENGTH_SHORT).show();});return;}
    if(!ready[0])return;
    String raw=murajaahCueText(cleanSelectableReadingText(queue.get(bookmark[0].next).body));ArrayList<String> phrases=new ArrayList<>();ArrayList<java.util.Locale> locales=new ArrayList<>();
