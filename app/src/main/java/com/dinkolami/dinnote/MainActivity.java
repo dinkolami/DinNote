@@ -1790,7 +1790,7 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(60),1);left.rightMargin=dp(3);
   LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(0,dp(60),1);middle.setMargins(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(60),1);right.leftMargin=dp(3);
-  actions.addView(copy,left);actions.addView(note,middle);actions.addView(ai,right);
+  actions.addView(copy,left);actions.addView(note,middle);actions.addView(ai,right);LinearLayout audio=compactBlockPopupTile("▶","Audio",ui(5),ui(2),ui(4));LinearLayout.LayoutParams audioLp=new LinearLayout.LayoutParams(0,dp(60),1);audioLp.leftMargin=dp(3);actions.addView(audio,audioLp);audio.setOnClickListener(v->{dialog.dismiss();startGlobalAudio(source,raw);});
   copy.setOnClickListener(v->{dialog.dismiss();android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));});
   note.setOnClickListener(v->{dialog.dismiss();collectionAddFormatted(source,raw,true);});
   ai.setOnClickListener(v->{dialog.dismiss();showAiSyarah(raw,source);});
@@ -7634,6 +7634,7 @@ public class MainActivity extends Activity {
   title.setPadding(dp(10),dp(5),dp(10),dp(5));
   title.setGravity(Gravity.CENTER);title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);title.setTextIsSelectable(true);
   title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setIncludeFontPadding(true);
+  title.setOnLongClickListener(v->{startGlobalAudio(key,prefs.getString(key,""));return true;});
   LinearLayout deferredLectureTitle=null;
   if(!cleanReading&&!heading.isEmpty()){
    LinearLayout titleRow=new LinearLayout(this){
@@ -8216,7 +8217,14 @@ public class MainActivity extends Activity {
   final String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+block+(block.endsWith("\n")?"":"\n")+"---TAMAT---\n"+raw.substring(to);
   new AlertDialog.Builder(this).setTitle("Jadikan kotak?").setMessage(chosen.isEmpty()?"Kandungan tajuk ini sahaja akan dimasukkan ke kotak.":"Teks terpilih sahaja akan dimasukkan ke kotak.").setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{if(!raw.equals(prefs.getString(key,"")))return;snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));if(prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).commit()){vocabularyClearSelection();readContentSafely(key);}}).show();
  }
- @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+ String audioHeadingDown="",audioHeadingSource="";float audioHeadingX,audioHeadingY;
+ boolean audioHeadingTouch(MotionEvent e){
+ int a=e.getActionMasked();if(a==MotionEvent.ACTION_DOWN){audioHeadingDown=editor==null?smartBoxHeadingAt(e.getRawX(),e.getRawY()):"";audioHeadingSource=selected;audioHeadingX=e.getRawX();audioHeadingY=e.getRawY();}
+ else if(a==MotionEvent.ACTION_CANCEL||a==MotionEvent.ACTION_POINTER_DOWN||(a==MotionEvent.ACTION_MOVE&&Math.hypot(e.getRawX()-audioHeadingX,e.getRawY()-audioHeadingY)>dp(8)))audioHeadingDown="";
+ else if(a==MotionEvent.ACTION_UP){String h=audioHeadingDown;audioHeadingDown="";if(!h.isEmpty()&&java.util.Objects.equals(selected,audioHeadingSource)&&selected!=null&&e.getEventTime()-e.getDownTime()>=ViewConfiguration.getLongPressTimeout()){String raw=prefs.getString(selected,"");java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*##[ \\t]*(.+)$").matcher(raw);int start=-1,end=raw.length(),count=0;while(m.find()){if(m.group(1).trim().equals(h)){start=m.end();count++;}}if(count!=1)return false;java.util.regex.Matcher boundary=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:##|\\u2063|---[A-Z]+---[ \\t]*$|"+NoteBoxes.MARKER+"[ \\t]*$)").matcher(raw);if(boundary.find(start))end=boundary.start();String value=raw.substring(start,end).trim();if(value.isEmpty())return false;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();smartBoxDown="";vocabularyClearSelection();startGlobalAudio(selected,value);return true;}}
+ return false;}
+  @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+  if(audioHeadingTouch(event))return true;
   if(smartBoxTouch(event))return true;
   if(handleAiMarkTouch(event))return true;
   if(vocabularyHeadingTap(event))return true;
