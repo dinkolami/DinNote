@@ -5043,7 +5043,7 @@ public class MainActivity extends Activity {
  int readerBuiltWidthPx=0;
  static final int READER_TWO_COLUMN_MIN_DP=500;
  static boolean readerColumnsFit(int widthDp){return widthDp>=READER_TWO_COLUMN_MIN_DP;}
- boolean useReaderTwoColumns(int widthDp){return readerColumnsFit(widthDp)&&prefs.getBoolean("reader_two_columns",true);}
+ boolean useReaderTwoColumns(int widthDp){int configured=getResources().getConfiguration().screenWidthDp;return readerColumnsFit(widthDp)&&(configured<=0||readerColumnsFit(configured))&&prefs.getBoolean("reader_two_columns",true);}
  void chooseReaderColumns(String key){
   int current=!prefs.contains("reader_two_columns")?0:prefs.getBoolean("reader_two_columns",true)?2:1;
   new AlertDialog.Builder(this).setTitle("Susunan Bacaan")
@@ -5152,7 +5152,7 @@ public class MainActivity extends Activity {
    // First layout can reveal a different width than the previous window/decor
    // measurement used to build the reader (common on Fold6 multi-window).
    boolean firstReaderWidthMismatch=previous==0&&editor==null&&selected!=null
-     &&readerBuiltWidthPx>0&&Math.abs(width-readerBuiltWidthPx)>=dp(16);
+     &&readerBuiltWidthPx>0&&(readerColumnsFit(Math.round(width/getResources().getDisplayMetrics().density))!=readerColumnsFit(Math.round(readerBuiltWidthPx/getResources().getDisplayMetrics().density)));
    if((firstReaderWidthMismatch||(previous>0&&Math.abs(width-previous)>=dp(16)))&&editor==null&&selected!=null&&!"hafazan_reader".equals(activeRoot.getTag())){
     final String readingKey=selected;
     activeRoot.post(()->{
@@ -7531,7 +7531,15 @@ public class MainActivity extends Activity {
   if(key!=null&&prefs.contains("pdf_original_"+key)){showOriginalPdf(key);return;}
   stopAutoReading();
   // Use the actual DinNote window width: Fold6 split-screen may be narrower than the display.
-  int windowWidthPx=root!=null&&root.getWidth()>0?root.getWidth():getWindow().getDecorView().getWidth();
+  int windowWidthPx;
+  int configuredWidthDp=getResources().getConfiguration().screenWidthDp;
+  if(android.os.Build.VERSION.SDK_INT>=30){
+   android.view.WindowMetrics metrics=getWindowManager().getCurrentWindowMetrics();
+   android.graphics.Insets insets=metrics.getWindowInsets().getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());
+   windowWidthPx=metrics.getBounds().width()-insets.left-insets.right;
+  }else windowWidthPx=configuredWidthDp>0?dp(configuredWidthDp):getWindow().getDecorView().getWidth();
+  // Configuration can arrive before the old landscape root has been remeasured.
+  if(configuredWidthDp>0&&configuredWidthDp<READER_TWO_COLUMN_MIN_DP)windowWidthPx=Math.min(windowWidthPx>0?windowWidthPx:dp(configuredWidthDp),dp(configuredWidthDp));
   final int availableReaderWidthDp=windowWidthPx>0?Math.round(windowWidthPx/getResources().getDisplayMetrics().density):getResources().getConfiguration().screenWidthDp;
   readerBuiltWidthPx=windowWidthPx;
   if(key==null||!prefs.contains(key)){
