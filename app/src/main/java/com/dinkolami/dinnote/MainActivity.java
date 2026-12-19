@@ -2235,6 +2235,33 @@ public class MainActivity extends Activity {
    }catch(Exception ex){if(recorder[0]!=null)recorder[0].release();temp.delete();Toast.makeText(this,"Mikrofon tidak tersedia",Toast.LENGTH_SHORT).show();}
   });
  }
+
+ // Compact themed choice dialogs; existing callbacks retain their original indices.
+ class DinChoiceMenu {
+  final String title; String[] choices; int checked=-1; boolean single=false; String cancelLabel;
+  android.content.DialogInterface.OnClickListener listener;
+  DinChoiceMenu(String title){this.title=title;}
+  DinChoiceMenu setItems(String[] values,android.content.DialogInterface.OnClickListener action){choices=values;listener=action;return this;}
+  DinChoiceMenu setSingleChoiceItems(String[] values,int selected,android.content.DialogInterface.OnClickListener action){choices=values;checked=selected;single=true;listener=action;return this;}
+  DinChoiceMenu setNegativeButton(String label,android.content.DialogInterface.OnClickListener action){cancelLabel=label;return this;}
+  void show(){
+   Dialog d=new Dialog(MainActivity.this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
+   LinearLayout outer=new LinearLayout(MainActivity.this);outer.setOrientation(1);outer.setPadding(dp(7),dp(7),dp(7),dp(7));outer.setBackground(homeSectionGlow());
+   LinearLayout inner=new LinearLayout(MainActivity.this);inner.setOrientation(1);inner.setPadding(dp(5),dp(5),dp(5),dp(5));homeCalendarCard(inner);outer.addView(inner,new LinearLayout.LayoutParams(-1,-2));
+   TextView heading=text(title,17);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(themeTextInk(ui(4)));heading.setPadding(dp(9),dp(5),dp(9),dp(8));inner.addView(heading);
+   ScrollView scroll=new ScrollView(MainActivity.this);scroll.setFillViewport(false);LinearLayout list=new LinearLayout(MainActivity.this);list.setOrientation(1);scroll.addView(list,new android.widget.FrameLayout.LayoutParams(-1,-2));
+   int maxHeight=Math.max(dp(80),getResources().getDisplayMetrics().heightPixels-dp(230));inner.addView(scroll,new LinearLayout.LayoutParams(-1,Math.min(maxHeight,choices.length*dp(44))));
+   int[] inks={0xff171717,0xffc62828,0xff1565c0,0xff087443,0xffb8860b,0xff7b1fa2,0xffe65100,0xff757575};
+   for(int i=0;i<choices.length;i++){final int index=i;TextView row;
+    if(single){android.widget.RadioButton radio=new android.widget.RadioButton(MainActivity.this);radio.setButtonTintList(android.content.res.ColorStateList.valueOf(themeTextInk(ui(4))));radio.setChecked(i==checked);row=radio;}else row=text("",15);
+    row.setText(choices[i]);row.setTextSize(15);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),0,dp(8),0);row.setTextColor("Warna tulisan".equals(title)&&i<inks.length?inks[i]:themeTextInk(ui(4)));row.setBackground(homeCalendarField());
+    if("Penjajaran teks".equals(title))row.setGravity(Gravity.CENTER_VERTICAL|(i==0?Gravity.LEFT:i==1?Gravity.CENTER_HORIZONTAL:Gravity.RIGHT));
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(42));lp.bottomMargin=dp(2);list.addView(row,lp);row.setOnClickListener(v->{d.dismiss();listener.onClick(d,index);});
+   }
+   if(cancelLabel!=null){TextView cancel=text(cancelLabel,14);cancel.setGravity(Gravity.CENTER);cancel.setTextColor(themeTextInk(ui(4)));cancel.setBackground(homeCalendarField());LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(36));cp.topMargin=dp(4);inner.addView(cancel,cp);cancel.setOnClickListener(v->d.dismiss());}
+   d.setContentView(outer);Window w=d.getWindow();if(w!=null)styleFloatingActionWindow(w);d.show();if(w!=null)w.setLayout(Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
+  }
+ }
  void showMurajaahAudioMenu(String[] choices,java.util.function.IntConsumer action){
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(7),dp(7),dp(7),dp(7));outer.setBackground(homeSectionGlow());
@@ -3377,7 +3404,7 @@ public class MainActivity extends Activity {
     else if(which==10)showRecoveryCenter();
      else if(which==12)showAutomaticBackupSettings();
     else if(which==13)showHistoryLimitSettings(()->refreshSettingsScreen());
-    else if(which==11){new AlertDialog.Builder(this).setTitle("Tempoh Skrin Hidup").setSingleChoiceItems(screenTimerLabels,screenTimerIndex(),(d,c)->{prefs.edit().putInt("screen_on_timer_index",c).apply();restartScreenTimer();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
+    else if(which==11){new DinChoiceMenu("Tempoh Skrin Hidup").setSingleChoiceItems(screenTimerLabels,screenTimerIndex(),(d,c)->{prefs.edit().putInt("screen_on_timer_index",c).apply();restartScreenTimer();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else{
      String version="Tidak diketahui";
@@ -5283,7 +5310,7 @@ public class MainActivity extends Activity {
  String[] postingBackgroundNames(){return new String[]{"Tema aktif (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
  void choosePostingBackground(String key){
   String[] names=postingBackgroundNames();
-  new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,temporaryPostingTone)),(d,choice)->{saveReaderPosition(key);temporaryPostingTone=choice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();
+  new DinChoiceMenu("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,temporaryPostingTone)),(d,choice)->{saveReaderPosition(key);temporaryPostingTone=choice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius,String key){
@@ -6102,7 +6129,7 @@ public class MainActivity extends Activity {
   final EditText target=editor;
   final int a=Math.min(target.getSelectionStart(),target.getSelectionEnd()),b=Math.max(target.getSelectionStart(),target.getSelectionEnd());
   if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
-  new AlertDialog.Builder(this).setTitle("Saiz tulisan terpilih").setItems(new String[]{"14 sp","16 sp","18 sp","20 sp","22 sp","Saiz asal"},(d,i)->{
+  new DinChoiceMenu("Saiz tulisan terpilih").setItems(new String[]{"14 sp","16 sp","18 sp","20 sp","22 sp","Saiz asal"},(d,i)->{
    if(editor!=target||b>target.length())return;
    android.text.Editable e=target.getText();
    for(UserFontSizeSpan span:e.getSpans(a,b,UserFontSizeSpan.class)){
@@ -7243,7 +7270,7 @@ public class MainActivity extends Activity {
     else if(option==convertIndex){if(book)showBookCopyToInteractive(key);else showNoteToInteractiveBook(key);}
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
     else if(option==backgroundIndex){temporaryPostingBackground=!temporaryPostingBackground;readContentSafely(key);}
-    else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,temporaryPostingTone));new AlertDialog.Builder(this).setTitle("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{temporaryPostingTone=bgChoice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,temporaryPostingTone));new DinChoiceMenu("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{temporaryPostingTone=bgChoice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==diaryIndex)editLectureDiary(key,null,null);
      else if(option==aiNotesIndex)showAiAnswerList(key,null);
     else if(option==hafazanIndex)showHafazan(key);
@@ -9466,7 +9493,7 @@ public class MainActivity extends Activity {
   italicButton.setTypeface(null,android.graphics.Typeface.ITALIC);italicButton.setContentDescription("Condong: tandakan teks terpilih");
   // Keep underline next to bold and italic, visible before horizontally scrolled list tools.
   Button underlineButton=action("U̲",formatBar,()->applyLiveStyle(4));
-  Button alignmentButton=action("≡",formatBar,()->new AlertDialog.Builder(this).setTitle("Penjajaran teks").setItems(new String[]{"Kiri","Tengah","Kanan"},(d,i)->{
+  Button alignmentButton=action("≡",formatBar,()->new DinChoiceMenu("Penjajaran teks").setItems(new String[]{"Kiri","Tengah","Kanan"},(d,i)->{
    if(editor==null)return;
    applyParagraphAlignment(i);
   }).show());
@@ -9479,7 +9506,7 @@ public class MainActivity extends Activity {
   Button tableButton=action("▦",formatBar,()->showColumnPicker());tableButton.setContentDescription("Column: dua kolum, tiga kolum, kesimpulan dan Huraian");
   Button boxButton=action("▣",formatBar,()->showTextBoxPicker());
   boxButton.setOnLongClickListener(v->{if(!manageCurrentBox(true))showTextBoxPicker();return true;});boxButton.setTextColor(themeTextInk(ui(4)));boxButton.setContentDescription("Format kotak atau tulisan biasa");
-  Button bulletButton=action("☷",formatBar,()->new AlertDialog.Builder(this).setTitle("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown","☐  Checklist"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else if(i==3)insertEditorText("@# ");else insertEditorText("☐ ");}).show());
+  Button bulletButton=action("☷",formatBar,()->new DinChoiceMenu("List").setItems(new String[]{"●  Bullet Pearl Gold","1.  Nombor biasa","1)  Nombor bulat","❖  Lambang dropdown","☐  Checklist"},(d,i)->{if(i==0)insertEditorText("• ");else if(i==1)insertEditorText("1. ");else if(i==2)insertNumberedList();else if(i==3)insertEditorText("@# ");else insertEditorText("☐ ");}).show());
   bulletButton.setContentDescription("Masukkan senarai");
   Button numberedButton=action("1)",formatBar,()->insertNumberedList());numberedButton.setVisibility(View.GONE);
   numberedButton.setTextColor(themeTextInk(0xff17814a));numberedButton.setContentDescription("Senarai bernombor automatik");
@@ -9511,7 +9538,7 @@ public class MainActivity extends Activity {
   italicButton.setOnClickListener(v->{applyLiveStyle(2);refreshFormatting.run();});
   underlineButton.setOnClickListener(v->{applyLiveStyle(4);refreshFormatting.run();});
   editor.setOnClickListener(v->refreshFormatting.run());
-  Button toolsButton=action("⌕",formatBar,()->new AlertDialog.Builder(this).setTitle("Alat penyuntingan")
+  Button toolsButton=action("⌕",formatBar,()->new DinChoiceMenu("Alat penyuntingan")
    .setItems(isTafsirVerseKey(key)?new String[]{"Cari dan ganti","Buang format terpilih"}:new String[]{"Cari dan ganti","Buang format terpilih","Preset format"},(d,i)->{
     if(i==0)showEditorFindReplace();else if(i==1){clearSelectedFormatting();refreshFormatting.run();}else showEditorFormatPresets();
    }).show());
@@ -11452,7 +11479,7 @@ public class MainActivity extends Activity {
   final int a=Math.min(target.getSelectionStart(),target.getSelectionEnd()),b=Math.max(target.getSelectionStart(),target.getSelectionEnd());
   if(a<0||a==b){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
   final int[] colors={0xff171717,0xffc62828,0xff1565c0,0xff087443,0xffb8860b,0xff7b1fa2,0xffe65100,0xff757575,0};
-  new AlertDialog.Builder(this).setTitle("Warna tulisan").setItems(new String[]{"Hitam","Merah","Biru","Hijau","Emas","Ungu","Jingga","Kelabu","Warna asal"},(d,i)->{
+  new DinChoiceMenu("Warna tulisan").setItems(new String[]{"Hitam","Merah","Biru","Hijau","Emas","Ungu","Jingga","Kelabu","Warna asal"},(d,i)->{
    if(editor!=target||b>target.length())return;android.text.Editable e=target.getText();
    for(UserFontColorSpan span:e.getSpans(a,b,UserFontColorSpan.class)){int x=e.getSpanStart(span),y=e.getSpanEnd(span),color=span.getForegroundColor();if(x>=b||y<=a)continue;e.removeSpan(span);if(x<a)e.setSpan(new UserFontColorSpan(color),x,a,33);if(y>b)e.setSpan(new UserFontColorSpan(color),b,y,33);}
    if(colors[i]!=0)e.setSpan(new UserFontColorSpan(colors[i]),a,b,33);target.setSelection(a,b);save();
@@ -12617,7 +12644,7 @@ public class MainActivity extends Activity {
   int a=Math.min(field.getSelectionStart(),field.getSelectionEnd()),b=Math.max(field.getSelectionStart(),field.getSelectionEnd());
   if(a<0||b<=a){Toast.makeText(this,"Pilih teks dahulu",Toast.LENGTH_SHORT).show();return;}
   String[] labels={"Asal","Hitam","Merah","Biru","Hijau"};int[] colors={0,0xff222222,0xffa42e2e,0xff1565c0,0xff176b47};
-  new AlertDialog.Builder(this).setTitle("Warna tulisan").setItems(labels,(d,w)->{
+  new DinChoiceMenu("Warna tulisan").setItems(labels,(d,w)->{
    android.text.Editable e=field.getText();if(b>e.length())return;
    for(UserFontColorSpan span:e.getSpans(a,b,UserFontColorSpan.class)){int x=e.getSpanStart(span),y=e.getSpanEnd(span),color=span.getForegroundColor();e.removeSpan(span);if(x<a)e.setSpan(new UserFontColorSpan(color),x,a,33);if(y>b)e.setSpan(new UserFontColorSpan(color),b,y,33);}
    if(colors[w]!=0)e.setSpan(new UserFontColorSpan(colors[w]),a,b,33);
