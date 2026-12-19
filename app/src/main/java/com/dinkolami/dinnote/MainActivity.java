@@ -5855,6 +5855,13 @@ public class MainActivity extends Activity {
  }
  android.text.SpannableStringBuilder readerLabelText(String source,boolean keepLastLineDescent){
   android.text.SpannableStringBuilder out=formattedReadingText(source);
+  // Canonicalize only the first heading of a custom box in the display copy.
+  // Legacy lecture headings may be bare names or carry a hidden marker.
+  java.util.regex.Matcher boxTitles=java.util.regex.Pattern.compile("(?m)^---(?:KOSONG|BERKOTAK)---[ \\t]*\\r?\\n((?:[ \\t]*\\r?\\n)*[ \\t]*)(?:(?:\\u2063#*|#+)[ \\t]*([^\\r\\n]+)|(Muqaddimah|Pra Topik|Isi Pertama|Isi Kedua|Isi Ketiga|Pengajaran|Iktibar|Khulasah|Penutup)[ \\t]*$)").matcher(out.toString());
+  java.util.ArrayList<int[]> boxTitleRanges=new java.util.ArrayList<>();
+  java.util.ArrayList<String> boxTitleNames=new java.util.ArrayList<>();
+  while(boxTitles.find()){String name=boxTitles.group(2)!=null?boxTitles.group(2):boxTitles.group(3);if(name.trim().isEmpty())continue;boxTitleRanges.add(new int[]{boxTitles.start(1),boxTitles.end()});boxTitleNames.add("##"+name.trim());}
+  for(int j=boxTitleRanges.size()-1;j>=0;j--){int[] range=boxTitleRanges.get(j);out.replace(range[0],range[1],boxTitleNames.get(j));}
   // Text-only fallback (pagination/selection): display the title, not its control markers.
   java.util.regex.Matcher vocabularyMarkers=java.util.regex.Pattern.compile("(?im)^[ \\t]*---(SYARAHKALIMAH|HURAIAN|HURAIANTAMAT|TAMATSYARAHKALIMAH)---[ \\t]*(?:\\r?\\n|$)").matcher(out.toString());
   java.util.ArrayList<int[]> vocabularyRanges=new java.util.ArrayList<>();
