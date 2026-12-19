@@ -4108,7 +4108,7 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   wisdomCard.setBackground(new HomeWisdomInsetDrawable());wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
+   wisdomCard.setBackground(new HomeWisdomInsetDrawable());wisdomCard.setForeground(new android.graphics.drawable.InsetDrawable(pageGlow(Color.TRANSPARENT,ui(2),12),dp(3)));wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
@@ -4238,8 +4238,8 @@ public class MainActivity extends Activity {
     android.graphics.Path shape=new android.graphics.Path();shape.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);
     p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x99000000);
     p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
-    layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
-    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{ui(6),ui(0)},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);
+    layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();layer.save();layer.translate(-dp(1),-dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
+    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{ui(0),ui(1)},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);
     layer.save();layer.clipPath(shape);
     // Blur the inverse shape into the recess, with opposing light directions.
     for(int i=0;i<2;i++){
@@ -4248,7 +4248,7 @@ public class MainActivity extends Activity {
      android.graphics.Path inverse=new android.graphics.Path();inverse.setFillType(android.graphics.Path.FillType.EVEN_ODD);
      inverse.addRect(-w,-h,w*2f,h*2f,android.graphics.Path.Direction.CW);
      inverse.addRoundRect(shifted,rad,rad,android.graphics.Path.Direction.CW);
-     p.setColor(i==0?((ui(4)&0xffffff)|0x65000000):0xddffffff);
+     p.setColor(i==0?((ui(4)&0xffffff)|0x40000000):0xddffffff);
      p.setMaskFilter(new android.graphics.BlurMaskFilter(blur,android.graphics.BlurMaskFilter.Blur.NORMAL));layer.drawPath(inverse,p);
     }
     layer.restore();p.setMaskFilter(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.5f,getResources().getDisplayMetrics().density*0.5f));
