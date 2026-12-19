@@ -1867,7 +1867,7 @@ public class MainActivity extends Activity {
  void vocabularyCollect(View v){
   if(v.getVisibility()!=View.VISIBLE)return;
   if(v instanceof TextView&&!(v instanceof EditText)&&collectionSelectable.containsKey(v)){
-   TextView t=(TextView)v;if(t.getText().length()>0)vocabularySelectionViews.add(t);return;
+   TextView t=(TextView)v;if(t.getText().length()>0&&java.util.Objects.equals(collectionSelectable.get(t),vocabularySelectionScopes.get(vocabularyScope)))vocabularySelectionViews.add(t);return;
   }
   if(v instanceof ViewGroup){
    ViewGroup g=(ViewGroup)v;
@@ -2016,6 +2016,20 @@ public class MainActivity extends Activity {
      boolean leading=true;for(int p=first+1;p<hs;p++){char ch=sp.charAt(p);if(!Character.isWhitespace(ch)&&ch!='\u2063'&&ch!='#'){leading=false;break;}}if(!leading)continue;
      vocabularyStartView=vocabularyEndView=index;vocabularyStartOffset=hs;vocabularyEndOffset=fe;
      audioHeadingDown="";vocabularyWholeBox=true;vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
+     t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return;
+    }
+    if(hs>=0){
+     int last=index,finish=content.length();boolean found=false;
+     for(int j=index;j<vocabularySelectionViews.size();j++){
+      CharSequence part=vocabularySelectionViews.get(j).getText();last=j;finish=part.length();
+      if(part instanceof Spanned){Spanned ps=(Spanned)part;int next=part.length();
+       for(PagedLectureHeadingSpan h:ps.getSpans(0,part.length(),PagedLectureHeadingSpan.class)){int p=ps.getSpanStart(h);if(p>=0&&(j!=index||p>hs))next=Math.min(next,p);}
+       if(next<part.length()){finish=next;found=true;}
+      }
+      if(found)break;
+     }
+     vocabularyStartView=index;vocabularyStartOffset=hs;vocabularyEndView=last;vocabularyEndOffset=finish;
+     vocabularyWholeBox=false;vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
      t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return;
     }
    }
@@ -7770,7 +7784,7 @@ public class MainActivity extends Activity {
   // Display list rows with subtle mint dividers; preserve the original stored text.
   String[] displayLines=fullReadingText.split("\\n",-1);
   boolean hasBoxes=hasNoteBoxes||hasLegacyBoxes||MERMAID_FENCE.matcher(fullReadingText).find()||SIMPLE_TABLE.matcher(fullReadingText).find()||VOCABULARY_HEADING.matcher(fullReadingText).find();
-  if(hasBoxes||isLectureTemplate(fullReadingText))vocabularySelectionScopes.put(body,key);
+  if(key!=null)vocabularySelectionScopes.put(body,key);
   boolean hasLists=hasBoxes;
   for(String line:displayLines)if(line.trim().matches("---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)?---|---")){hasLists=true;break;}
   for(String line:displayLines)if(line.matches("^\\s*(?:[•☐☑✓]\\s+|@#(?:\\s+|$)).*")){hasLists=true;break;}
