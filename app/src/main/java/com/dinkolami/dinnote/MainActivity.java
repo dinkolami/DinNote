@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
   {0xfffffdfd,0xfffffafa,0xffdfb9bd,0xfff1e3e4,0xff913f49,0xfffdf0f1,0xfffff1f2,0xffffedef}
  };
  int uiPreset(){try{int value=prefs.getInt("ui_scheme_preset",1);return value>=0&&value<=2?value:1;}catch(ClassCastException ex){return 1;}}
- int ui(int slot){return UI_PRESETS[uiPreset()][slot];}
+ int ui(int slot){int color=UI_PRESETS[uiPreset()][slot];if(slot==2||slot==3){int accent=UI_PRESETS[uiPreset()][4];return Color.rgb(Math.round(Color.red(color)*0.9f+Color.red(accent)*0.1f),Math.round(Color.green(color)*0.9f+Color.green(accent)*0.1f),Math.round(Color.blue(color)*0.9f+Color.blue(accent)*0.1f));}return color;}
  // Soft Gold borrows the approved dropdown's emerald, champagne and pearl flares.
  // Keep a continuous champagne base stroke, even under the luminous pearl core.
  private static final int[][] SOFT_GOLD_FLARES={
@@ -32,6 +32,10 @@ public class MainActivity extends Activity {
  };
  private int softGoldRule(int defaultColor){return uiPreset()==0?0xffdfcca0:defaultColor;}
  private int[] borderFlareColors(int index,boolean pearlCore){
+  int[] colors=originalBorderFlareColors(index,pearlCore).clone();
+  int alpha=colors[1]>>>24;colors[1]=(colors[1]&0x00ffffff)|(Math.min(255,Math.round(alpha*1.12f))<<24);return colors;
+ }
+ private int[] originalBorderFlareColors(int index,boolean pearlCore){
   if(uiPreset()==0)return (pearlCore?SOFT_GOLD_PEARL_FLARES:SOFT_GOLD_FLARES)[index%3];
   if(pearlCore){int colorIndex=index%3;return new int[]{colorIndex==2?0xfff8fff9:0xfffefef5,colorIndex==0?0xcc39a875:colorIndex==1?0xccd6ae48:0x99d8e5df,colorIndex==0?0x0039a875:colorIndex==1?0x00d6ae48:0x00d8e5df};}
   return index%2==0?new int[]{0xff07864d,0xcc35b77b,0x0035b77b}:new int[]{0xffc58b0b,0xeef3c342,0x00f3c342};
@@ -3533,7 +3537,7 @@ public class MainActivity extends Activity {
   }
   LinearLayout tabs=new LinearLayout(this);tabs.setPadding(dp(12),dp(3),dp(12),dp(2));tabs.setGravity(Gravity.CENTER_VERTICAL);int toolbarWidth=homeWindowWidthDp()>=440?(int)(homeWindowWidthDp()*(1f-Math.max(0.30f,Math.min(0.65f,prefs.getFloat("board_split_ratio",0.5f))))):getResources().getConfiguration().screenWidthDp;boolean narrowToolbar=toolbarWidth<370;int toolbarIconWidth=narrowToolbar?36:43;TextView notes=text(toolbarWidth<300?"✎":"✎ Nota",narrowToolbar?12:13);TextView books=text(toolbarWidth<300?"▤":"▤ Maktabah",narrowToolbar?12:13);notes.setSingleLine(true);books.setSingleLine(true);notes.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);books.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);notes.setGravity(Gravity.CENTER);books.setGravity(Gravity.CENTER);notes.setTypeface(null,maktabah?android.graphics.Typeface.NORMAL:android.graphics.Typeface.BOLD);books.setTypeface(null,maktabah?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);notes.setPadding(dp(3),0,dp(3),0);books.setPadding(dp(3),0,dp(3),0);notes.setBackground(maktabah?homeGlossy(0,12):listTabSurface());notes.setTextColor(themeTextInk(maktabah?0xff65777b:ui(4)));notes.setContentDescription(maktabah?"Buka Nota":"Nota, bahagian dipilih");books.setBackground(maktabah?listTabSurface():homeGlossy(0,12));books.setTextColor(themeTextInk(maktabah?ui(4):0xff65777b));books.setContentDescription(maktabah?"Maktabah, bahagian dipilih":"Buka Maktabah");LinearLayout.LayoutParams noteTabParams=new LinearLayout.LayoutParams(0,dp(36),1f);noteTabParams.rightMargin=dp(4);tabs.addView(notes,noteTabParams);
  LinearLayout.LayoutParams bookTabParams=new LinearLayout.LayoutParams(0,dp(36),1.25f);bookTabParams.rightMargin=dp(7);tabs.addView(books,bookTabParams);
- TextView quickSearch=new TextView(this){ final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1.6f));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);float x=getWidth()/2f-dp(2),y=getHeight()/2f-dp(2);canvas.drawCircle(x,y,dp(5),pen);canvas.drawLine(x+dp(4),y+dp(4),x+dp(8),y+dp(8),pen);} };quickSearch.setGravity(Gravity.CENTER);quickSearch.setPadding(0,0,0,0);quickSearch.setIncludeFontPadding(false);quickSearch.setTextColor(0xff566a70);quickSearch.setBackground(homeGlossy(0,12));quickSearch.setContentDescription("Cari tajuk, isi atau kategori");applyTouchFeedback(quickSearch);LinearLayout.LayoutParams quickSearchParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));quickSearchParams.rightMargin=dp(5);tabs.addView(quickSearch,quickSearchParams);
+ TextView quickSearch=new TextView(this){ final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1.6f));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);float x=getWidth()/2f-dp(3),y=getHeight()/2f-dp(3);canvas.drawCircle(x,y,dp(6),pen);canvas.drawLine(x+dp(4.8f),y+dp(4.8f),x+dp(9.6f),y+dp(9.6f),pen);} };quickSearch.setGravity(Gravity.CENTER);quickSearch.setPadding(0,0,0,0);quickSearch.setIncludeFontPadding(false);quickSearch.setTextColor(0xff566a70);quickSearch.setBackground(homeGlossy(0,12));quickSearch.setContentDescription("Cari tajuk, isi atau kategori");applyTouchFeedback(quickSearch);LinearLayout.LayoutParams quickSearchParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));quickSearchParams.rightMargin=dp(5);tabs.addView(quickSearch,quickSearchParams);
  TextView quickAdd=text("✚",20);quickAdd.setGravity(Gravity.CENTER);quickAdd.setPadding(0,0,0,0);quickAdd.setIncludeFontPadding(false);quickAdd.setTextColor(0xff566a70);quickAdd.setBackground(homeGlossy(0,12));quickAdd.setContentDescription(maktabah?"Kitab baharu":"Nota baharu");quickAdd.setOnClickListener(v->{if(maktabah)showHomeBookTemplates();else showNoteCreationMenu();});applyTouchFeedback(quickAdd);
  LinearLayout.LayoutParams quickParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));quickParams.rightMargin=dp(5);tabs.addView(quickAdd,quickParams);
  TextView quickCategory=text("⚙",19);quickCategory.setGravity(Gravity.CENTER);quickCategory.setPadding(0,0,0,0);quickCategory.setIncludeFontPadding(false);quickCategory.setTextColor(0xff596e75);quickCategory.setBackground(homeGlossy(0,12));quickCategory.setContentDescription("Urus kategori");quickCategory.setOnClickListener(v->manageCategories());applyTouchFeedback(quickCategory);
@@ -4461,7 +4465,7 @@ public class MainActivity extends Activity {
     else if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
-    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,uiPreset()==0?new int[]{0xffddca99,0xfff3e9ca,ui(2)}:new int[]{0xff8bb8a0,UI_FIELD_LINE,UI_GOLD},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
+    paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,uiPreset()==0?new int[]{0xffd9c38c,0xffe9ddba,ui(2)}:new int[]{0xff80af96,0xffbdcfc4,0xffc4ae70},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
     paint.setStrokeWidth(w*1.5f);
     float reach=dp(24);
@@ -10945,7 +10949,7 @@ public class MainActivity extends Activity {
   if(editor==null)return;
   final EditText target=editor;
   final int start=target.getSelectionStart(),end=target.getSelectionEnd();
-  new AlertDialog.Builder(this).setTitle("Column").setItems(new String[]{"Dua kolum","Tiga kolum","Kad Kesimpulan","Kolum bernombor dengan huraian","Huraian"},(d,i)->{
+  new DinChoiceMenu("Column").setItems(new String[]{"Dua kolum","Tiga kolum","Kad Kesimpulan","Kolum bernombor dengan huraian","Huraian"},(d,i)->{
    if(editor!=target)return;
    if(i==4){formatSelectedVocabulary(target,start,end);return;}
    if(i==0)insertSimpleTable();
