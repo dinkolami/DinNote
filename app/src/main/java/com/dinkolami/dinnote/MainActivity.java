@@ -9642,6 +9642,13 @@ public class MainActivity extends Activity {
  }
  class BoxFrameTextView extends TextView {
   BoxFrameTextView(){super(MainActivity.this);}
+  // A selectable replacement span may cause TextView to pan horizontally
+  // to its caret even though this reader is laid out at a fixed width.
+  @Override public void scrollTo(int x,int y){super.scrollTo(0,y);}
+  @Override protected void onScrollChanged(int x,int y,int oldX,int oldY){
+   super.onScrollChanged(x,y,oldX,oldY);
+   if(x!=0)super.scrollTo(0,y);
+  }
   @Override protected void onMeasure(int w,int h){
    if(hasPaddedBoxFrames(getText())&&(getPaddingLeft()<dp(12)||getPaddingRight()<dp(12)))
     setPadding(Math.max(getPaddingLeft(),dp(12)),getPaddingTop(),Math.max(getPaddingRight(),dp(12)),getPaddingBottom());
