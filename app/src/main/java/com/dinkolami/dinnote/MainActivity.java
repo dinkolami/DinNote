@@ -6884,10 +6884,10 @@ public class MainActivity extends Activity {
   LinearLayout card=new LinearLayout(this);card.setGravity(Gravity.CENTER_VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);card.setPadding(dp(6),dp(5),dp(5),dp(5));card.setBackground(pageGlow(uiPreset()==1?0xfffcfdfa:ui(0),uiPreset()==1?0xffc2d5c8:ui(2),9));
   TextView number=text(String.format(java.util.Locale.US,"%02d",serial),18);number.setTextColor(themeTextInk(ui(4)));number.setGravity(Gravity.CENTER);number.setPadding(dp(2),0,dp(2),0);number.setIncludeFontPadding(false);number.setSingleLine(true);number.setTextDirection(View.TEXT_DIRECTION_LTR);number.setMinWidth(dp(32));card.addView(number,new LinearLayout.LayoutParams(-2,-2));
   LinearLayout words=new LinearLayout(this);words.setOrientation(1);words.setPadding(dp(4),0,dp(3),0);card.addView(words,new LinearLayout.LayoutParams(0,-2,1));
-  String displayTitle=readingStopTitle(entry.mark);
+  String displayTitle=plainDisplayTitle(readingStopTitle(entry.mark));
   TextView title=text(displayTitle,14);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(ui(4)));title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setPadding(0,0,0,dp(2));title.setIncludeFontPadding(false);title.setMaxLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(title);
-  if(global){TextView source=text(crossType(entry.key)+" · "+crossTitle(entry.key),11);source.setTextColor(themeTextInk(0xff68766d));source.setPadding(0,0,0,dp(2));source.setIncludeFontPadding(false);source.setMaxLines(2);source.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(source);}
-  String anchor=readingStopDisplay(entry.mark.optString("anchor"));
+  if(global){TextView source=text(crossType(entry.key)+" · "+plainDisplayTitle(crossTitle(entry.key)),11);source.setTextColor(themeTextInk(0xff68766d));source.setPadding(0,0,0,dp(2));source.setIncludeFontPadding(false);source.setMaxLines(2);source.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(source);}
+  String anchor=plainDisplayTitle(readingStopDisplay(entry.mark.optString("anchor")));
   if(!anchor.isEmpty()&&!anchor.equals(displayTitle)){TextView excerpt=text(anchor,12);excerpt.setTextColor(themeTextInk(0xff68766d));excerpt.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);excerpt.setPadding(0,0,0,0);excerpt.setIncludeFontPadding(false);excerpt.setMaxLines(2);excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);words.addView(excerpt);}
   TextView arrow=text("›",19);arrow.setTextColor(themeTextInk(ui(4)));arrow.setGravity(Gravity.CENTER);arrow.setPadding(0,0,0,0);arrow.setIncludeFontPadding(false);card.addView(arrow,new LinearLayout.LayoutParams(dp(16),-2));return card;
  }
