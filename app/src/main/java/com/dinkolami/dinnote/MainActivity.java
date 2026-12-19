@@ -3837,7 +3837,7 @@ public class MainActivity extends Activity {
   final LivingGradient homeBackground=new LivingGradient();
   root.setBackground(homeBackground);
   homeHeader.setBackgroundColor(Color.TRANSPARENT);
-  root.getChildAt(1).setBackgroundColor(Color.TRANSPARENT);
+  root.getChildAt(1).setVisibility(View.GONE);
   final boolean splitHome=homeWindowWidthDp()>=440;
   LinearLayout dashboardHost=root;
   if(splitHome){
@@ -3877,7 +3877,7 @@ public class MainActivity extends Activity {
    if(postingKey.startsWith("n_"))noteCount++;
    else if(postingKey.startsWith("m_"))bookCount++;
   }
-  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeGlossy(0,18));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(3));dashboardHost.addView(tiles,splitHome?0:1,unifiedTop);
+  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeGlossy(0,18));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(1));dashboardHost.addView(tiles,splitHome?0:1,unifiedTop);
   for(int j=0;j<2;j++){
    final boolean isBook=j==1;
    LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);
