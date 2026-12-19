@@ -3877,12 +3877,12 @@ public class MainActivity extends Activity {
    if(postingKey.startsWith("n_"))noteCount++;
    else if(postingKey.startsWith("m_"))bookCount++;
   }
-  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(pageGlow(ui(0),ui(2),12));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(3));dashboardHost.addView(tiles,splitHome?0:1,unifiedTop);
+  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeGlossy(0,18));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(3));dashboardHost.addView(tiles,splitHome?0:1,unifiedTop);
   for(int j=0;j<2;j++){
    final boolean isBook=j==1;
    LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);
    tile.setPadding(dp(5),0,dp(5),0);
-   tile.setBackground(rounded(ui(5),Color.TRANSPARENT,8));tile.setElevation(0);
+   tile.setBackgroundColor(Color.TRANSPARENT);tile.setElevation(0);
    TextView symbol=dashboardText(isBook?"▤":"✎",20,false);
    symbol.setTextColor(themeTextInk(0xff174d37));symbol.setTextSize(15);symbol.setPadding(0,0,dp(3),0);tile.addView(symbol);
    TextView label=dashboardText(isBook?"Maktabah":"Nota",14,false);
@@ -3891,7 +3891,7 @@ public class MainActivity extends Activity {
    tile.addView(label,new LinearLayout.LayoutParams(0,-2,1));
    TextView count=dashboardText(String.valueOf(isBook?bookCount:noteCount),14,true);
    count.setTextColor(themeTextInk(0xff52725e));count.setGravity(Gravity.CENTER);count.setPadding(dp(3),0,dp(3),0);
-   count.setBackground(uiPreset()==1?floatingActionItem(false):homeCalendarField());
+   count.setBackgroundColor(Color.TRANSPARENT);
    tile.addView(count,new LinearLayout.LayoutParams(-2,dp(24)));
    LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(32),1);
    tp.rightMargin=dp(4);
@@ -3947,6 +3947,7 @@ public class MainActivity extends Activity {
   TextView stopIndexIcon=readingStopIcon();
   stopIndexIcon.setBackgroundColor(Color.TRANSPARENT);stopIndexIcon.setContentDescription("Indeks Penanda Bacaan");LinearLayout.LayoutParams stopIndexParams=new LinearLayout.LayoutParams(dp(32),dp(32));stopIndexParams.leftMargin=dp(4);utilityRow.addView(stopIndexIcon,stopIndexParams);stopIndexIcon.setOnClickListener(v->showGlobalReadingStops("",0));applyTouchFeedback(stopIndexIcon);
   if(uiPreset()==0){utilityRow.setClipChildren(false);utilityRow.setClipToPadding(false);for(int i=0;i<utilityRow.getChildCount();i++)utilityRow.getChildAt(i).setElevation(0);}
+  applyUnifiedToolbarDividers(utilityRow);
   // Compact GitHub-style shortcuts, without changing the approved header.
   LinearLayout shortcuts=new LinearLayout(this);shortcuts.setOrientation(1);
   shortcuts.setPadding(0,0,0,0);shortcuts.setClipChildren(false);shortcuts.setClipToPadding(false);page.addView(shortcuts);
@@ -4088,7 +4089,7 @@ public class MainActivity extends Activity {
   }
   dashboardMatanHistory(page);
   TextView add=dashboardText("＋ Nota",15,false);add.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));add.setGravity(Gravity.CENTER);
-  add.setBackground(rounded(ui(5),Color.TRANSPARENT,8));add.setTextColor(themeTextInk(0xff174d37));
+  add.setBackgroundColor(Color.TRANSPARENT);add.setTextColor(themeTextInk(0xff174d37));
   add.setPadding(dp(12),dp(8),dp(12),dp(8));
   // Fixed home footer: keep the primary action visible above Android navigation,
   // independent of dashboard scrolling and window size.
@@ -4166,7 +4167,7 @@ public class MainActivity extends Activity {
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
    applyTouchFeedback(wisdomCard);
   }
-  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(pageGlow(ui(0),ui(2),12));
+  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,19));
   footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(38)));
   LinearLayout.LayoutParams noteActionParams=new LinearLayout.LayoutParams(0,-1,1);noteActionParams.rightMargin=dp(2);
   actions.addView(add,noteActionParams);
@@ -4211,17 +4212,26 @@ public class MainActivity extends Activity {
   TextView addBook=dashboardText("＋ Kitab",15,false);addBook.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   addBook.setGravity(Gravity.CENTER);addBook.setTextColor(themeTextInk(0xff365c48));
-  addBook.setBackground(rounded(ui(5),Color.TRANSPARENT,8));
+  addBook.setBackgroundColor(Color.TRANSPARENT);
   LinearLayout.LayoutParams bookActionParams=new LinearLayout.LayoutParams(0,-1,1);bookActionParams.leftMargin=dp(2);
   actions.addView(addBook,bookActionParams);
   addBook.setContentDescription("Cipta kitab baharu");addBook.setOnClickListener(v->{maktabah=true;showHomeBookTemplates();});applyTouchFeedback(addBook);
   add.setContentDescription("Cipta nota baharu");add.setFocusable(true);
   add.setOnClickListener(v->{maktabah=false;showNoteCreationMenu();});
   applyTouchFeedback(add);
+  applyUnifiedToolbarDividers(actions);
   for(int i=0;i<actions.getChildCount();i++){
    View button=actions.getChildAt(i);button.setElevation(0);
    if(button instanceof TextView)((TextView)button).setTextColor(themeTextInk(0xff365c48));
   }
+ }
+ void applyUnifiedToolbarDividers(LinearLayout bar){
+  android.graphics.drawable.GradientDrawable divider=new android.graphics.drawable.GradientDrawable();
+  divider.setColor((ui(4)&0x00ffffff)|0x30000000);
+  divider.setSize(Math.max(1,dp(0.5f)),dp(16));
+  bar.setDividerDrawable(divider);
+  bar.setDividerPadding(dp(9));
+  bar.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
  }
  void styleStatusPopup(AlertDialog dialog){
   android.view.Window window=dialog.getWindow();if(window==null)return;
