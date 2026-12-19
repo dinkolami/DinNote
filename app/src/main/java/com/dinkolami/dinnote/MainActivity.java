@@ -1880,7 +1880,18 @@ public class MainActivity extends Activity {
  }
  int vocabularyOffset(TextView t,float x,float y){
   int[] pos=new int[2];t.getLocationOnScreen(pos);
-  return Math.max(0,Math.min(t.getText().length(),t.getOffsetForPosition(x-pos[0],y-pos[1])));
+  int offset=Math.max(0,Math.min(t.getText().length(),t.getOffsetForPosition(x-pos[0],y-pos[1])));
+  android.text.Layout layout=t.getLayout();
+  if(layout!=null&&t.getText() instanceof Spanned){
+   Spanned sp=(Spanned)t.getText();int line=layout.getLineForVertical(Math.round(y-pos[1]-t.getTotalPaddingTop()+t.getScrollY()));
+   for(PagedLectureHeadingSpan heading:sp.getSpans(layout.getLineStart(line),layout.getLineEnd(line),PagedLectureHeadingSpan.class)){
+    int start=sp.getSpanStart(heading),end=sp.getSpanEnd(heading);if(start<0||end<=start)continue;
+    float left=layout.getPrimaryHorizontal(start),right=layout.getPrimaryHorizontal(end);float local=x-pos[0]-t.getTotalPaddingLeft()+t.getScrollX();
+    if(vocabularyDragging)return vocabularyDragSide==0?start:end;
+    return local<(left+right)/2?start:Math.max(start,end-1);
+   }
+  }
+  return offset;
  }
  android.graphics.PointF vocabularyHandlePoint(int index,int offset){
   if(index<0||index>=vocabularySelectionViews.size())return null;
@@ -8272,25 +8283,25 @@ public class MainActivity extends Activity {
  boolean canSelectionBox(String key){return editor==null&&key!=null&&key.equals(selected)&&prefs.contains(key)&&!isMatanBook(key)&&!isTafsirBook(key);}
  void selectionToBox(String key,String value){
   if(!canSelectionBox(key))return;
-  String raw=prefs.getString(key,""),chosen=value.trim();if(chosen.isEmpty())return;
+  String raw=prefs.getString(key,""),chosen=value.replace("\u2063","").trim();if(chosen.isEmpty())return;
   // Match visible heading text to its original source, preserving ## and whitespace.
   String[] lines=chosen.split("\\r?\\n",-1);StringBuilder pattern=new StringBuilder();
-  for(int i=0;i<lines.length;i++){String line=lines[i].trim();if(line.isEmpty())continue;if(pattern.length()>0)pattern.append("\\s+");line=line.replaceFirst("^#{2,}[ \\t]*","");if(line.isEmpty())continue;pattern.append("(?:(?m:^[ \\t]*#{2,}[ \\t]*))?");String[] words=line.split("\\s+");for(int j=0;j<words.length;j++){if(j>0)pattern.append("[\\s\\u00a0]+");pattern.append(java.util.regex.Pattern.quote(words[j]));}}
+  for(int i=0;i<lines.length;i++){String line=lines[i].trim();if(line.isEmpty())continue;if(pattern.length()>0)pattern.append("\\s+");line=line.replaceFirst("^#+[ \\t]*","");if(line.isEmpty())continue;pattern.append("(?:(?m:^[ \\t]*\\u2063?#+[ \\t]*|^[ \\t]*\\u2063[ \\t]*))?");String[] words=line.split("\\s+");for(int j=0;j<words.length;j++){if(j>0)pattern.append("[\\s\\u00a0]+");pattern.append(java.util.regex.Pattern.quote(words[j]));}}
   if(pattern.length()==0)return;
   java.util.regex.Matcher match=java.util.regex.Pattern.compile(pattern.toString()).matcher(raw);
   if(!match.find()){Toast.makeText(this,"Pilihan tidak sepadan tepat. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}
   int from=match.start(),to=match.end();if(match.find()){Toast.makeText(this,"Pilihan berulang. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}
   int lineStart=raw.lastIndexOf('\n',from-1)+1;
-  if(raw.substring(lineStart,from).trim().matches("#{2,}"))from=lineStart;
+  if(raw.substring(lineStart,from).trim().matches("\\u2063?#+|\\u2063"))from=lineStart;
   chosen=raw.substring(from,to);
-  if(chosen.contains("---")||chosen.contains(NoteBoxes.MARKER)||chosen.indexOf('\u2063')>=0||NoteBoxes.parse(raw).at(from)!=null||NoteBoxes.parse(raw).at(to-1)!=null){Toast.makeText(this,"Pilih teks di luar kotak.",Toast.LENGTH_SHORT).show();return;}
+  if(chosen.contains("---")||chosen.contains(NoteBoxes.MARKER)||chosen.replaceAll("(?m)^[ \\t]*\\u2063(?=#+|[^\\s])","").indexOf('\u2063')>=0||NoteBoxes.parse(raw).at(from)!=null||NoteBoxes.parse(raw).at(to-1)!=null){Toast.makeText(this,"Pilih teks di luar kotak.",Toast.LENGTH_SHORT).show();return;}
   // Do not split a heading midway or cross an existing structural marker.
   int endLine=raw.indexOf('\n',to);if(endLine<0)endLine=raw.length();
   int lastLine=raw.lastIndexOf('\n',Math.max(0,to-1))+1;
   if(raw.substring(lastLine,endLine).trim().startsWith("##")&&to<endLine&&!raw.substring(to,endLine).trim().isEmpty()){Toast.makeText(this,"Pilih tajuk penuh.",Toast.LENGTH_SHORT).show();return;}
   java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marks.find()&&marks.start()<from)inside=!marks.group(1).equals("TAMAT");
   if(inside){Toast.makeText(this,"Teks sudah dalam kotak.",Toast.LENGTH_SHORT).show();return;}
-  String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+chosen.replaceAll("(?m)^([ \\t]*)#{2,}[ \\t]*(?=[^#\\s])","$1##")+"\n---TAMAT---\n"+raw.substring(to);
+  String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+normalizeStructuralMarkers(chosen).replaceAll("(?m)^([ \\t]*)\\u2063#*[ \\t]*(?=[^#\\s])","$1##")+"\n---TAMAT---\n"+raw.substring(to);
   snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));
   if(raw.equals(prefs.getString(key,""))&&prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).commit()){vocabularyClearSelection();readContentSafely(key);}
  }
@@ -10517,7 +10528,7 @@ public class MainActivity extends Activity {
   editor.setSelection(cursor+prefix.length(),selectionEnd+prefix.length());
  }
  String normalizeStructuralMarkers(String source){
-  source=source.replaceAll("(?m)^([ \\t]*)#{3,}[ \\t]*(?=[^#\\s])","$1##");
+  source=migrateLegacyHashText(source).replaceAll("(?m)^([ \\t]*\\u2063?)#{2,}[ \\t]*(?=[^#\\s])","$1##");
   if(!source.contains("---"))return source;
   String[] lines=source.split("\\n",-1);
   for(int i=0;i<lines.length;i++){
