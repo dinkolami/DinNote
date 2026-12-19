@@ -4233,13 +4233,13 @@ public class MainActivity extends Activity {
    if(cache==null||cache.getWidth()!=w||cache.getHeight()!=h||cachedTheme!=uiPreset()){
     cache=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);cachedTheme=uiPreset();
     android.graphics.Canvas layer=new android.graphics.Canvas(cache);
-    float inset=dp(2),rad=dp(12),blur=dp(3);
+    float inset=dp(3),rad=dp(12),blur=dp(2.5f);
     android.graphics.RectF r=new android.graphics.RectF(inset,inset,w-inset,h-inset);
     android.graphics.Path shape=new android.graphics.Path();shape.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);
-    p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x55000000);
+    p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x99000000);
     p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
-    layer.save();layer.translate(0,dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
-    p.setColor(ui(6));layer.drawPath(shape,p);
+    layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
+    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{ui(6),ui(0)},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);
     layer.save();layer.clipPath(shape);
     // Blur the inverse shape into the recess, with opposing light directions.
     for(int i=0;i<2;i++){
@@ -4248,11 +4248,11 @@ public class MainActivity extends Activity {
      android.graphics.Path inverse=new android.graphics.Path();inverse.setFillType(android.graphics.Path.FillType.EVEN_ODD);
      inverse.addRect(-w,-h,w*2f,h*2f,android.graphics.Path.Direction.CW);
      inverse.addRoundRect(shifted,rad,rad,android.graphics.Path.Direction.CW);
-     p.setColor(i==0?((ui(4)&0xffffff)|0x46000000):0xaaffffff);
+     p.setColor(i==0?((ui(4)&0xffffff)|0x65000000):0xddffffff);
      p.setMaskFilter(new android.graphics.BlurMaskFilter(blur,android.graphics.BlurMaskFilter.Blur.NORMAL));layer.drawPath(inverse,p);
     }
     layer.restore();p.setMaskFilter(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.5f,getResources().getDisplayMetrics().density*0.5f));
-    p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.bottom,new int[]{0xaaffffff,(ui(2)&0xffffff)|0x33000000,0xaaffffff},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);
+    p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.bottom,new int[]{0xccffffff,(ui(2)&0xffffff)|0x99000000,(ui(2)&0xffffff)|0xbb000000},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);
    }
    c.drawBitmap(cache,b.left,b.top,null);
   }
