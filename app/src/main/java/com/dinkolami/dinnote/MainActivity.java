@@ -4759,7 +4759,7 @@ public class MainActivity extends Activity {
   homeCalendarCard(target);
   target.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams outerParams=new LinearLayout.LayoutParams(-1,-2);
-  outerParams.topMargin=dp(2);outerParams.bottomMargin=0;
+  outerParams.topMargin=pin?0:dp(2);outerParams.bottomMargin=0;
   parent.addView(target,outerParams);
   // Keep folded rows compact; unfolded columns retain comfortable touch targets.
   boolean folded=homeWindowWidthDp()<440;
