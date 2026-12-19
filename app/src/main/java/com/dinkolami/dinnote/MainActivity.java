@@ -1862,7 +1862,7 @@ public class MainActivity extends Activity {
  class VocabularyHighlight extends android.text.style.BackgroundColorSpan {VocabularyHighlight(){super(0x664caa87);}}
  View vocabularyScopeFor(View v){
   View outer=null;String source=v instanceof TextView?collectionSelectable.get((TextView)v):null;
-  for(View p=v;p!=null;){if(vocabularySelectionScopes.containsKey(p)&&java.util.Objects.equals(source,vocabularySelectionScopes.get(p)))outer=p;ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}return outer;
+  for(View p=v;p!=null;){if(vocabularySelectionScopes.containsKey(p)&&java.util.Objects.equals(source,vocabularySelectionScopes.get(p)))outer=p;ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}if(editor==null&&selected!=null&&selected.equals(source)&&readerScroll!=null){for(View p=v;p!=null;){if(p==readerScroll){vocabularySelectionScopes.put(readerScroll,source);return readerScroll;}ViewParent parent=p.getParent();p=parent instanceof View?(View)parent:null;}}return outer;
  }
  void vocabularyCollect(View v){
   if(v.getVisibility()!=View.VISIBLE)return;
@@ -2027,6 +2027,19 @@ public class MainActivity extends Activity {
        if(next<part.length()){finish=next;found=true;}
       }
       if(found)break;
+     }
+     vocabularyStartView=index;vocabularyStartOffset=hs;vocabularyEndView=last;vocabularyEndOffset=finish;
+     vocabularyWholeBox=false;vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
+     t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return;
+    }
+    // A plain heading selects its section, including following paragraph views.
+    if(hs>=0){
+     int last=index,finish=content.length();boolean boundary=false;
+     for(int j=index;j<vocabularySelectionViews.size();j++){
+      CharSequence next=vocabularySelectionViews.get(j).getText();int from=j==index?sp.getSpanEnd(heading):0;
+      int stop=next.length();
+      if(next instanceof Spanned){Spanned ns=(Spanned)next;for(PagedLectureHeadingSpan nh:ns.getSpans(from,next.length(),PagedLectureHeadingSpan.class)){int p=ns.getSpanStart(nh);if(p>=from&&p<stop){stop=p;boundary=true;}}}
+      if(stop>0){last=j;finish=stop;}if(boundary)break;
      }
      vocabularyStartView=index;vocabularyStartOffset=hs;vocabularyEndView=last;vocabularyEndOffset=finish;
      vocabularyWholeBox=false;vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
