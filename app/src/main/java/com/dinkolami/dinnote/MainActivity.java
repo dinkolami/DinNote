@@ -5707,7 +5707,10 @@ public class MainActivity extends Activity {
   }
  }
  android.text.SpannableStringBuilder formattedReadingText(String source){
-  android.text.SpannableStringBuilder out=new android.text.SpannableStringBuilder(source==null?"":source);
+  // Remove only blank presentation lines between an unlabelled box marker and its first heading.
+  String displaySource=source==null?"":source;
+  displaySource=displaySource.replaceAll("(?m)^(---(?:KOSONG|BERKOTAK)---[ \\t]*\\r?\\n)(?:[ \\t]*\\r?\\n)+(?=[ \\t]*(?:\\u2063|#+))","$1");
+  android.text.SpannableStringBuilder out=new android.text.SpannableStringBuilder(displaySource);
   String[] patterns={"\\*\\*(.+?)\\*\\*","(?<!\\*)\\*(?!\\*)([^*]+?)\\*(?!\\*)","<u>(.*?)</u>","<b>(.*?)</b>","<i>(.*?)</i>"};
   for(int k=0;k<patterns.length;k++){
    java.util.regex.Matcher m=java.util.regex.Pattern.compile(patterns[k],java.util.regex.Pattern.DOTALL).matcher(out.toString());
