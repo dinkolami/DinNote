@@ -3793,7 +3793,7 @@ public class MainActivity extends Activity {
   View latestAccent=new View(this);latestAccent.setBackgroundColor(0xffc6ad70);
   LinearLayout.LayoutParams latestAccentParams=new LinearLayout.LayoutParams(dp(1),dp(15));
   latestAccentParams.leftMargin=dp(5);latestAccent.setVisibility(View.GONE);latestHeader.addView(latestAccent,latestAccentParams);
-  boolean latestCollapsed=prefs.getBoolean("home_latest_collapsed",false);
+  boolean latestCollapsed=false;
   TextView latestHeading=dashboardText("Terkini Dimasukkan",15,false);latestHeading.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   latestHeading.setTextColor(themeTextInk(ui(4)));
   latestHeading.setIncludeFontPadding(false);
@@ -3810,7 +3810,7 @@ public class MainActivity extends Activity {
   card.addView(latestHeader,latestHeadingParams);
   latestHeader.setContentDescription("Terkini Dimasukkan, ketik untuk buka atau lipat");
   latestHeader.setFocusable(true);applyTouchFeedback(latestHeader);
-  latestHeader.setOnClickListener(v->{prefs.edit().putBoolean("home_latest_collapsed",!latestCollapsed).apply();home();});
+  latestHeader.setOnClickListener(v->showHomeTopicPopup("Terkini Dimasukkan",dashboardKeys("created_",true),false));
   LinearLayout recentNotes=new LinearLayout(this);recentNotes.setOrientation(1);
   recentNotes.setPadding(0,0,0,0);card.addView(recentNotes);
   recentNotes.setVisibility(latestCollapsed?View.GONE:View.VISIBLE);
@@ -4465,7 +4465,7 @@ public class MainActivity extends Activity {
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
   ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true));icon.setColorFilter(0xff536a5c);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(16),dp(16));ip.leftMargin=dp(9);ip.rightMargin=dp(2);header.addView(icon,ip);
   TextView title=dashboardText("Maktabah Terakhir Dibaca",15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));title.setTextColor(themeTextInk(ui(4)));title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setIncludeFontPadding(false);title.setPadding(dp(8),dp(3),0,dp(3));header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  boolean collapsed=prefs.getBoolean("home_matan_collapsed",false);
+  boolean collapsed=false;
   LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);card.addView(rows);rows.setVisibility(collapsed?View.GONE:View.VISIBLE);
   org.json.JSONArray history=matanHistory();int count=0;
   // Merge existing interactive-topic history with the saved open times of ordinary books.
@@ -4479,8 +4479,9 @@ public class MainActivity extends Activity {
   }
   Collections.sort(recent,(a,b)->Long.compare(b.optLong("time"),a.optLong("time")));
   java.util.HashSet<String> shownBooks=new java.util.HashSet<>();
+  ArrayList<String> popupNames=new ArrayList<>();ArrayList<Runnable> popupActions=new ArrayList<>();
   for(org.json.JSONObject entry:recent){
-   if(count>=3)break;
+   if(popupNames.size()>=10)break;
    String key=entry.optString("book");if(!key.startsWith("m_")||!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false))continue;
    if(shownBooks.contains(key))continue;
    boolean ordinary=entry.optBoolean("ordinary",false);
@@ -4495,7 +4496,7 @@ public class MainActivity extends Activity {
     org.json.JSONObject item=items.optJSONObject(index);if(item==null)continue;
     name=prefs.getString("title_"+key,"").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,"").trim();if(name.isEmpty())name="Tanpa tajuk";
    }
-   shownBooks.add(key);count++;
+   shownBooks.add(key);popupNames.add(name);popupActions.add(()->{maktabah=true;if(ordinary)resumeReading(key);else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});if(count>=3)continue;count++;
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeCalendarField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(postingOutlineFor(key));ri.setContentDescription(postingKindLabel(key));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
@@ -4505,11 +4506,28 @@ public class MainActivity extends Activity {
   if(count==0){TextView empty=dashboardText("Belum ada topik dibaca",13,false);empty.setTextColor(themeTextInk(0xff68756c));empty.setPadding(dp(10),dp(6),dp(10),dp(8));rows.addView(empty);}
   TextView total=dashboardText(count+" Topik",10,true);total.setTextColor(themeTextInk(0xff416653));total.setPadding(dp(5),dp(3),dp(5),dp(3));total.setBackground(homeFlatBadge());header.addView(total);
   TextView arrow=dashboardText(collapsed?"▸":"▾",12,true);arrow.setTextColor(0xffb29a60);arrow.setPadding(dp(4),0,dp(5),0);header.addView(arrow);
-  header.setOnClickListener(v->{prefs.edit().putBoolean("home_matan_collapsed",!collapsed).apply();rows.setVisibility(collapsed?View.VISIBLE:View.GONE);arrow.setText(collapsed?"▾":"▸");home();});
+  header.setOnClickListener(v->showHomeTopicPopupRows("Maktabah Terakhir Dibaca",popupNames,popupActions));
  }
  String plainDisplayTitle(String raw){
   String value=android.text.Html.fromHtml(raw==null?"":raw,android.text.Html.FROM_HTML_MODE_LEGACY).toString();
   return value.replaceAll("[\\u2063\\u200B]","").trim().replaceFirst("^#+\\s*","").replaceAll("\\s+"," ").trim();
+ }
+ void showHomeTopicPopup(String heading,ArrayList<String> keys,boolean pin){
+  ArrayList<String> names=new ArrayList<>();ArrayList<Runnable> actions=new ArrayList<>();
+  for(int i=0;i<Math.min(10,keys.size());i++){String key=keys.get(i);String name=plainDisplayTitle(prefs.getString("title_"+key,""));if(name.isEmpty())name="Tanpa tajuk";names.add(name);actions.add(()->{maktabah=key.startsWith("m_");read(key);});}
+  showHomeTopicPopupRows(heading,names,actions);
+ }
+ void showHomeTopicPopupRows(String heading,ArrayList<String> names,ArrayList<Runnable> actions){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(10));
+  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head,new LinearLayout.LayoutParams(-1,dp(36)));
+  TextView title=text(heading,17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(ui(4)));head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView close=text("×",22);close.setGravity(Gravity.CENTER);head.addView(close,new LinearLayout.LayoutParams(dp(32),-1));close.setOnClickListener(v->d.dismiss());
+  panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
+  ScrollView scroll=studyScroll();panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);rows.setPadding(dp(4),dp(4),dp(4),dp(4));homeCalendarCard(rows);scroll.addView(rows);
+  for(int i=0;i<names.size();i++){final int pos=i;LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(5),dp(7),dp(5));row.setMinimumHeight(dp(38));row.setBackground(floatingActionItem(false));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(3);rows.addView(row,lp);TextView number=text(String.format(java.util.Locale.ROOT,"%02d",i+1),13);number.setTextColor(themeTextInk(ui(4)));row.addView(number,new LinearLayout.LayoutParams(dp(30),-2));TextView label=text(names.get(i),14);label.setTextColor(themeTextInk(ui(4)));label.setMaxLines(2);label.setEllipsize(android.text.TextUtils.TruncateAt.END);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));applyTouchFeedback(row);row.setOnClickListener(v->{d.dismiss();actions.get(pos).run();});}
+  if(names.isEmpty())rows.addView(text("Tiada topik",14));
+  d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setWindowAnimations(R.style.DalilPopupAnimation);}d.show();if(w!=null)w.setLayout(Math.min(dp(440),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);
  }
  void dashboardSection(LinearLayout parent,String heading,ArrayList<String> keys,boolean pin){
   LinearLayout target=new LinearLayout(this);target.setOrientation(LinearLayout.VERTICAL);
@@ -4520,7 +4538,7 @@ public class MainActivity extends Activity {
   parent.addView(target,outerParams);
   // Keep folded rows compact; unfolded columns retain comfortable touch targets.
   boolean folded=homeWindowWidthDp()<440;
-  boolean collapsed=prefs.getBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",false);
+  boolean collapsed=false;
   TextView title=dashboardText(heading,15,false);title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   title.setTextColor(themeTextInk(ui(4)));
   title.setElevation(0);title.setPadding(dp(8),dp(folded?3:5),0,dp(folded?3:5));title.setIncludeFontPadding(false);title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setContentDescription(heading+", ketik untuk buka atau lipat");title.setTooltipText(heading);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-1,-2);titleParams.topMargin=dp(2);titleParams.bottomMargin=dp(2);
@@ -4538,7 +4556,7 @@ public class MainActivity extends Activity {
   TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);
   headingRow.setOnClickListener(v->title.performClick());topicCount.setOnClickListener(v->title.performClick());
   title.setFocusable(true);applyTouchFeedback(title);
-  title.setOnClickListener(v->{prefs.edit().putBoolean(pin?"home_pinned_collapsed":"home_updated_collapsed",!collapsed).apply();home();});
+  title.setOnClickListener(v->showHomeTopicPopup(heading,keys,pin));
   if(collapsed)return;
   if(keys.isEmpty()){
    TextView empty=dashboardText(pin?"Belum ada nota disemat":"Belum ada nota dikemaskini",13,false);
