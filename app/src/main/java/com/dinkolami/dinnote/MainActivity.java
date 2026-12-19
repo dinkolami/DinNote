@@ -7234,6 +7234,7 @@ public class MainActivity extends Activity {
  }
  boolean resumeNextReading=false;
  void resumeReading(String key){resumeNextReading=true;read(key);}
+ long lastPostingAudioTap=-1000L;
  boolean postingOpenInProgress=false;
  long lastPostingOpenAt=-1000L;
  String lastPostingOpenKey=null;
@@ -7246,7 +7247,7 @@ public class MainActivity extends Activity {
   catch(Exception failure){
    android.util.Log.e("DinNote","Reader failed for "+key,failure);
    showReaderRecovery(key,failure);
-  }finally{postingOpenInProgress=false;}
+  }finally{lastPostingOpenAt=android.os.SystemClock.uptimeMillis();postingOpenInProgress=false;}
  }
  void showReaderRecovery(String key,Exception failure){
   editor=null;titleEditor=null;readerScroll=null;selected=null;
@@ -7653,7 +7654,7 @@ public class MainActivity extends Activity {
   title.setPadding(dp(10),dp(5),dp(10),dp(5));
   title.setGravity(Gravity.CENTER);title.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);title.setTextIsSelectable(true);
   title.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);title.setIncludeFontPadding(true);
-  title.setOnLongClickListener(v->{startGlobalAudio(key,prefs.getString(key,""));return true;});
+  title.setOnLongClickListener(v->{if(!v.isAttachedToWindow())return true;long now=android.os.SystemClock.uptimeMillis();if(now-lastPostingAudioTap<700L)return true;lastPostingAudioTap=now;try{startGlobalAudio(key,prefs.getString(key,""));}catch(RuntimeException failure){android.util.Log.e("DinNote","Posting audio action failed",failure);android.widget.Toast.makeText(this,"Audio tidak dapat dimulakan",android.widget.Toast.LENGTH_SHORT).show();}return true;});
   LinearLayout deferredLectureTitle=null;
   if(!cleanReading&&!heading.isEmpty()){
    LinearLayout titleRow=new LinearLayout(this){
