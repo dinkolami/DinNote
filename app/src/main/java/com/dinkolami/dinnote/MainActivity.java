@@ -4233,24 +4233,18 @@ public class MainActivity extends Activity {
    float rad=dp(12);
    p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(ui(6));c.drawRoundRect(r,rad,rad,p);
    c.save();android.graphics.Path clip=new android.graphics.Path();clip.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);c.clipPath(clip);
-   // Nested rounded contours create a soft recessed bevel on every side.
-   int depth=Math.max(2,dp(9));
-   for(int i=0;i<depth;i++){
-    float f=1f-i/(float)depth;
-    android.graphics.RectF edge=new android.graphics.RectF(r);edge.inset(i+0.5f,i+0.5f);
-    int shade=(ui(4)&0xffffff)|((int)(35*f*f)<<24);
-    int gold=0x00a88b4c|((int)(65*f*f)<<24);
-    int pearl=0x00ffffff|((int)(155*f*f)<<24);
-    p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.5f);
-    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{gold,shade,pearl},new float[]{0f,0.43f,1f},android.graphics.Shader.TileMode.CLAMP));
-    c.drawRoundRect(edge,Math.max(1,rad-i),Math.max(1,rad-i),p);
+   // Recessed surface: progressively fading inner edge, never an external shadow.
+   p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(1.5f));
+   for(int i=0;i<8;i++){
+    float d=dp(i+0.5f);android.graphics.RectF edge=new android.graphics.RectF(r);edge.inset(d,d);
+    if(edge.width()<=0||edge.height()<=0)break;
+    int alpha=Math.round(55*(1-i/8f)*(1-i/8f));
+    int dark=(ui(4)&0xffffff)|(alpha<<24),gold=(ui(2)&0xffffff)|(alpha<<24);
+    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{dark,gold,0x00ffffff,((alpha*2)<<24)|0xffffff},new float[]{0f,0.28f,0.55f,1f},android.graphics.Shader.TileMode.CLAMP));
+    c.drawRoundRect(edge,Math.max(0,rad-d),Math.max(0,rad-d),p);
    }
-   p.setStyle(android.graphics.Paint.Style.FILL);
-   p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.top+dp(12),new int[]{0x32a88b4c,0x00a88b4c},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.top,r.right,r.top+dp(12),p);
-   p.setShader(new android.graphics.LinearGradient(r.left,0,r.left+dp(9),0,new int[]{0x26908055,0x00908055},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.top,r.left+dp(9),r.bottom,p);
-   p.setShader(new android.graphics.LinearGradient(0,r.bottom-dp(8),0,r.bottom,new int[]{0x00ffffff,0x88ffffff},null,android.graphics.Shader.TileMode.CLAMP));c.drawRect(r.left,r.bottom-dp(8),r.right,r.bottom,p);
    p.setShader(null);c.restore();
-   p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.7f,getResources().getDisplayMetrics().density*0.5f));p.setColor((ui(2)&0xffffff)|0x77000000);c.drawRoundRect(r,rad,rad,p);
+   p.setStrokeWidth(Math.max(1,dp(0.5f)));p.setColor((ui(2)&0xffffff)|0x55000000);c.drawRoundRect(r,rad,rad,p);
   }
   @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
   @Override public void setColorFilter(android.graphics.ColorFilter filter){p.setColorFilter(filter);}
