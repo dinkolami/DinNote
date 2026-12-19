@@ -4165,7 +4165,7 @@ public class MainActivity extends Activity {
    wisdomCard.setContentDescription("Mutiara Hikmah. Ketik untuk petikan lain. Ketik dua kali untuk buka topik. Tekan lama untuk edit posting");
    wisdomCard.setOnClickListener(wisdomTap);
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
-   applyTouchFeedback(wisdomCard);android.graphics.drawable.Drawable wisdomRipple=wisdomCard.getForeground();PageGlowDrawable wisdomFlare=new PageGlowDrawable(12);wisdomFlare.setColor(Color.TRANSPARENT);wisdomFlare.setCornerRadius(dp(12));wisdomFlare.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),ui(2));android.graphics.drawable.Drawable wisdomRim=new android.graphics.drawable.InsetDrawable(wisdomFlare,dp(3));wisdomCard.setForeground(wisdomRipple==null?wisdomRim:new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{wisdomRipple,wisdomRim}));
+   applyTouchFeedback(wisdomCard);
   }
   actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20));applyOuterFlare(actions,20);
   footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -4236,10 +4236,10 @@ public class MainActivity extends Activity {
     float inset=dp(3),rad=dp(12),blur=dp(2.5f);
     android.graphics.RectF r=new android.graphics.RectF(inset,inset,w-inset,h-inset);
     android.graphics.Path shape=new android.graphics.Path();shape.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);
-    p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x99000000);
+    p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x6b000000);
     p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
     layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();layer.save();layer.translate(-dp(1),-dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
-    p.setColor(Color.WHITE);layer.drawPath(shape,p);layer.save();layer.clipPath(shape);android.graphics.drawable.Drawable field=homeCalendarField();field.setBounds((int)r.left,(int)r.top,(int)r.right,(int)r.bottom);field.draw(layer);layer.restore();p.setShader(null);
+    p.setColor(Color.WHITE);layer.drawPath(shape,p);layer.save();layer.clipPath(shape);android.graphics.drawable.GradientDrawable field=homeCalendarField();field.setColors(uiPreset()==1?new int[]{UI_MINT,0xfff3faf2,UI_PEARL}:uiPreset()==0?new int[]{0xfff8f2e3,ui(1),ui(0)}:new int[]{ui(5),ui(1),ui(0)});field.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);field.setCornerRadius(rad);field.setBounds((int)r.left,(int)r.top,(int)r.right,(int)r.bottom);field.draw(layer);layer.restore();p.setShader(null);
     layer.save();layer.clipPath(shape);
     // Blur the inverse shape into the recess, with opposing light directions.
     for(int i=0;i<2;i++){
@@ -4251,8 +4251,7 @@ public class MainActivity extends Activity {
      p.setColor(i==0?((ui(2)&0xffffff)|0x40000000):0xddffffff);
      p.setMaskFilter(new android.graphics.BlurMaskFilter(blur,android.graphics.BlurMaskFilter.Blur.NORMAL));layer.drawPath(inverse,p);
     }
-    layer.restore();p.setMaskFilter(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.5f,getResources().getDisplayMetrics().density*0.5f));
-    p.setShader(new android.graphics.LinearGradient(0,r.top,0,r.bottom,new int[]{0xccffffff,(ui(2)&0xffffff)|0x99000000,(ui(2)&0xffffff)|0xbb000000},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.FILL);
+    layer.restore();p.setMaskFilter(null);
    }
    c.drawBitmap(cache,b.left,b.top,null);
   }
