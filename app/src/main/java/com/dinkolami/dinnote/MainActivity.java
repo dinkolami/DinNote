@@ -2120,7 +2120,7 @@ public class MainActivity extends Activity {
  void showMurajaahRecording(MurajaahItem item,Runnable stopAudio){
   java.io.File file=murajaahRecordingFile(item),temp=new java.io.File(file.getPath()+".tmp");String pref="murajaah_own_"+item.resumeId();
   String[] choices=file.isFile()?new String[]{"Guna TTS","Guna rakaman sendiri","Dengar rakaman","Rakam semula","Padam rakaman"}:new String[]{"Guna TTS","Rakam suara sendiri"};
-  new android.app.AlertDialog.Builder(this).setTitle("Audio petikan").setItems(choices,(dd,index)->{
+  showMurajaahAudioMenu(choices,index->{
    String choice=choices[index];if(choice.equals("Guna TTS")){prefs.edit().putBoolean(pref,false).apply();return;}
    if(choice.equals("Guna rakaman sendiri")){prefs.edit().putBoolean(pref,true).apply();return;}
    if(choice.equals("Padam rakaman")){new android.app.AlertDialog.Builder(this).setMessage("Padam rakaman ini?").setPositiveButton("Padam",(x,y)->{if(!file.exists()||file.delete())prefs.edit().remove(pref).apply();else Toast.makeText(this,"Rakaman tidak dapat dipadam",Toast.LENGTH_SHORT).show();}).setNegativeButton("Batal",null).show();return;}
@@ -2130,7 +2130,14 @@ public class MainActivity extends Activity {
     android.app.AlertDialog recording=new android.app.AlertDialog.Builder(this).setTitle("Sedang merakam…").setMessage("Baca petikan, kemudian tekan Simpan.").setPositiveButton("Simpan",(x,y)->{try{recorder[0].stop();recorder[0].release();recorder[0]=null;if(temp.renameTo(file)){saved[0]=true;prefs.edit().putBoolean(pref,true).apply();}else Toast.makeText(this,"Rakaman tidak dapat disimpan",Toast.LENGTH_SHORT).show();}catch(Exception ex){Toast.makeText(this,"Rakaman terlalu pendek atau gagal",Toast.LENGTH_SHORT).show();}}).setNegativeButton("Batal",null).create();
     recording.setOnDismissListener(x->{if(recorder[0]!=null){try{recorder[0].stop();}catch(Exception ignored){}recorder[0].release();recorder[0]=null;}if(!saved[0])temp.delete();});recording.show();
    }catch(Exception ex){if(recorder[0]!=null)recorder[0].release();temp.delete();Toast.makeText(this,"Mikrofon tidak tersedia",Toast.LENGTH_SHORT).show();}
-  }).setNegativeButton("Tutup",null).show();
+  });
+ }
+ void showMurajaahAudioMenu(String[] choices,java.util.function.IntConsumer action){
+  Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
+  LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(7),dp(7),dp(7),dp(7));outer.setBackground(homeSectionGlow());
+  LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(3),dp(3),dp(3),dp(3));homeCalendarCard(list);outer.addView(list,new LinearLayout.LayoutParams(-1,-2));
+  for(int i=0;i<choices.length;i++){final int index=i;TextView row=text(choices[i],15);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(12),0,dp(8),0);row.setTextColor(themeTextInk(ui(4)));row.setBackground(homeCalendarField());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(40));lp.bottomMargin=dp(2);list.addView(row,lp);row.setOnClickListener(v->{d.dismiss();action.accept(index);});}
+  d.setContentView(outer);Window w=d.getWindow();if(w!=null)styleFloatingActionWindow(w);d.show();if(w!=null)w.setLayout(Math.min(dp(340),getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
  }
  String murajaahDueKey(MurajaahItem item){return "murajaah_due_v1_"+item.resumeId();}
  long murajaahDue(MurajaahItem item){return prefs.getLong(murajaahDueKey(item),0L);}
