@@ -4520,10 +4520,6 @@ public class MainActivity extends Activity {
  void showHomeTopicPopupRows(String heading,ArrayList<String> names,ArrayList<Runnable> actions,ArrayList<String> keys,String dateField,boolean pin){
   Dialog d=new Dialog(this);d.requestWindowFeature(Window.FEATURE_NO_TITLE);d.setCanceledOnTouchOutside(true);
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(8),dp(10),dp(10));
-  LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);panel.addView(head,new LinearLayout.LayoutParams(-1,dp(36)));
-  TextView title=text(heading,17);title.setTypeface(null,android.graphics.Typeface.BOLD);title.setTextColor(themeTextInk(ui(4)));head.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView close=text("×",22);close.setGravity(Gravity.CENTER);head.addView(close,new LinearLayout.LayoutParams(dp(32),-1));close.setOnClickListener(v->d.dismiss());
-  panel.addView(islamicOrnamentView("DIAMONDS"),new LinearLayout.LayoutParams(-1,dp(14)));
   ScrollView scroll=studyScroll();panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2));LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);rows.setPadding(dp(4),dp(4),dp(4),dp(4));homeCalendarCard(rows);scroll.addView(rows);
   for(int i=0;i<names.size();i++){
    final int pos=i;String key=keys.get(i);LinearLayout row=new LinearLayout(this);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);row.setBackground(homeCalendarField());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(38));lp.bottomMargin=dp(2);rows.addView(row,lp);
