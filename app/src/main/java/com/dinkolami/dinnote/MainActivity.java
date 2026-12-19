@@ -311,7 +311,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<icons.length;i++){ImageView icon=icons[i];icon.setImageBitmap(compactOutlineIcon(kinds[i],24));icon.setBackgroundColor(Color.TRANSPARENT);icon.setElevation(0);icon.setPadding(dp(3),dp(3),dp(3),dp(3));}
  }
  void myNoteOutlineAction(LinearLayout bar,String kind,String label,Runnable callback){
-  ImageView icon=new ImageView(this);icon.setImageBitmap(compactOutlineIcon(kind,28));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setPadding(dp(4),dp(4),dp(4),dp(4));icon.setBackgroundColor(Color.TRANSPARENT);icon.setContentDescription(label);icon.setFocusable(true);icon.setOnClickListener(v->callback.run());bar.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(36)));
+  ImageView icon=new ImageView(this);icon.setImageBitmap(compactOutlineIcon(kind,22));icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setPadding(dp(7),dp(7),dp(7),dp(7));icon.setBackgroundColor(Color.TRANSPARENT);icon.setContentDescription(label);icon.setFocusable(true);icon.setOnClickListener(v->callback.run());bar.addView(icon,new LinearLayout.LayoutParams(dp(36),dp(36)));
  }
  String collectionSource=null;
  final java.util.HashMap<String,String> myNoteEditGroups=new java.util.HashMap<>();
@@ -2055,12 +2055,12 @@ public class MainActivity extends Activity {
   myNoteOutlineAction(bar,"review","Murajaah Pintar",()->showMurajaahSetup());
   myNoteOutlineAction(bar,"book-plus","MyNote baharu",()->collectionNew(id->showCollection(id)));
   View rule=new View(this){final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);@Override protected void onDraw(android.graphics.Canvas canvas){drawTitleDiamonds(canvas,ink,dp(10),getWidth()-dp(10),getHeight()/2f);}};root.addView(rule,new LinearLayout.LayoutParams(-1,dp(14)));
-  ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(6),dp(4),dp(6),dp(8));scroll.addView(list);
+  ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(6),dp(4),dp(6),dp(8));scroll.addView(outer);LinearLayout frame=new LinearLayout(this);frame.setOrientation(1);frame.setPadding(dp(5),dp(5),dp(5),dp(5));frame.setBackground(homeSectionGlow());frame.setElevation(dp(3));outer.addView(frame,new LinearLayout.LayoutParams(-1,-2));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(3),dp(3),dp(3),dp(3));homeCalendarCard(list);frame.addView(list,new LinearLayout.LayoutParams(-1,-2));
   int columns=getResources().getConfiguration().screenWidthDp>=600?2:1;LinearLayout line=null;int index=0;
   for(String id:collectionIds()){
    if(index%columns==0){line=new LinearLayout(this);list.addView(line,new LinearLayout.LayoutParams(-1,-2));}
-   LinearLayout entry=new LinearLayout(this);entry.setGravity(Gravity.CENTER_VERTICAL);entry.setPadding(dp(12),dp(3),dp(4),dp(3));entry.setBackground(rounded(listPearl(),ui(3),10));
-   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,dp(42),1);ep.setMargins(dp(3),dp(3),dp(3),dp(3));line.addView(entry,ep);
+   LinearLayout entry=new LinearLayout(this);entry.setGravity(Gravity.CENTER_VERTICAL);entry.setPadding(dp(8),dp(2),dp(4),dp(2));entry.setBackground(homeCalendarField());
+   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(0,dp(40),1);ep.setMargins(dp(1),dp(1),dp(1),dp(1));line.addView(entry,ep);
    TextView count=text(String.format(java.util.Locale.US,"%02d",collectionItems(id).length()),20);count.setTypeface(count.getTypeface(),android.graphics.Typeface.BOLD);count.setTextColor(themeTextInk(ui(4)));count.setPadding(0,0,dp(10),0);count.setIncludeFontPadding(false);count.setContentDescription(collectionItems(id).length()+" kandungan");entry.addView(count,new LinearLayout.LayoutParams(-2,-2));LinearLayout labels=new LinearLayout(this);labels.setOrientation(1);labels.setGravity(Gravity.CENTER_VERTICAL);entry.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
    TextView name=text((prefs.getBoolean("smart_collection_pin_"+id,false)?"📌  ":"")+prefs.getString("smart_collection_name_"+id,""),14);name.setTextColor(themeTextInk(ui(4)));name.setIncludeFontPadding(false);name.setPadding(0,0,0,0);name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);labels.addView(name,new LinearLayout.LayoutParams(-1,-2));
    long stamp=prefs.getLong("smart_collection_updated_"+id,0L),created=prefs.getLong("smart_collection_created_"+id,0L);
