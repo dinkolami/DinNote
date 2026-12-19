@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
   });
   view.requestApplyInsets();
  }
- TextView text(String s,int size){TextView t=new BoxFrameTextView();t.setText(s);t.setTextSize(size);t.setTextColor(themeTextInk(green));t.setPadding(24,20,24,20);return t;}
+ TextView text(String s,int size){TextView t=new BoxFrameTextView();if(android.os.Build.VERSION.SDK_INT>=26)t.setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);t.setText(s);t.setTextSize(size);t.setTextColor(themeTextInk(green));t.setPadding(24,20,24,20);return t;}
 
  void base(String title){
   readerDetector=null;
@@ -2045,6 +2045,7 @@ public class MainActivity extends Activity {
   return false;
  }
  void collectionSelection(TextView t,String source){
+  if(android.os.Build.VERSION.SDK_INT>=26)t.setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);
   collectionSelectable.put(t,source==null?"":source);
   t.setLongClickable(true);
   t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
