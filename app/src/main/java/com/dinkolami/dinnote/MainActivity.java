@@ -3877,12 +3877,12 @@ public class MainActivity extends Activity {
    if(postingKey.startsWith("n_"))noteCount++;
    else if(postingKey.startsWith("m_"))bookCount++;
   }
-  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackgroundColor(Color.TRANSPARENT);dashboardHost.addView(tiles,splitHome?0:1,new LinearLayout.LayoutParams(-1,dp(44)));
+  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(pageGlow(ui(0),ui(2),12));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(38));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(3));dashboardHost.addView(tiles,splitHome?0:1,unifiedTop);
   for(int j=0;j<2;j++){
    final boolean isBook=j==1;
    LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);
    tile.setPadding(dp(5),0,dp(5),0);
-   tile.setBackground(homeGlossy(isBook?1:0,12));tile.setElevation(dp(1));
+   tile.setBackground(rounded(ui(5),Color.TRANSPARENT,8));tile.setElevation(0);
    TextView symbol=dashboardText(isBook?"▤":"✎",20,false);
    symbol.setTextColor(themeTextInk(0xff174d37));symbol.setTextSize(15);symbol.setPadding(0,0,dp(3),0);tile.addView(symbol);
    TextView label=dashboardText(isBook?"Maktabah":"Nota",14,false);
@@ -3893,7 +3893,7 @@ public class MainActivity extends Activity {
    count.setTextColor(themeTextInk(0xff52725e));count.setGravity(Gravity.CENTER);count.setPadding(dp(3),0,dp(3),0);
    count.setBackground(uiPreset()==1?floatingActionItem(false):homeCalendarField());
    tile.addView(count,new LinearLayout.LayoutParams(-2,dp(24)));
-   LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(38),1);
+   LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(34),1);
    tp.rightMargin=dp(4);
    tiles.addView(tile,tp);tile.setFocusable(true);
    tile.setContentDescription((isBook?"Maktabah, ":"Nota, ")+(isBook?bookCount:noteCount)+" topik");
@@ -3911,9 +3911,9 @@ public class MainActivity extends Activity {
     }
    };
   recentIcon.setGravity(Gravity.CENTER);recentIcon.setTextColor(themeTextInk(0xff174d37));
-  recentIcon.setBackground(homeGlossy(2,12));
+  recentIcon.setBackgroundColor(Color.TRANSPARENT);
   recentIcon.setContentDescription("Sejarah Bacaan Pintar");
-  LinearLayout.LayoutParams recentIconParams=new LinearLayout.LayoutParams(dp(36),dp(38));
+  LinearLayout.LayoutParams recentIconParams=new LinearLayout.LayoutParams(dp(36),dp(34));
   recentIconParams.leftMargin=dp(0);utilityRow.addView(recentIcon,recentIconParams);
   recentIcon.setOnClickListener(v->showSmartReadingHistory());
   applyTouchFeedback(recentIcon);
@@ -3925,9 +3925,9 @@ public class MainActivity extends Activity {
    }
   };
   searchIcon.setGravity(Gravity.CENTER);searchIcon.setTextColor(themeTextInk(0xff174d37));
-  searchIcon.setBackground(homeGlossy(2,12));
+  searchIcon.setBackgroundColor(Color.TRANSPARENT);
   searchIcon.setContentDescription("Cari nota atau kitab");
-  LinearLayout.LayoutParams searchIconParams=new LinearLayout.LayoutParams(dp(36),dp(38));
+  LinearLayout.LayoutParams searchIconParams=new LinearLayout.LayoutParams(dp(36),dp(34));
   searchIconParams.leftMargin=dp(4);utilityRow.addView(searchIcon,searchIconParams);
   searchIcon.setOnClickListener(v->{
    LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(16),dp(12),dp(16),dp(12));panel.setBackground(rounded(0xffffffff,0xffcbd8cf,16));
@@ -3945,8 +3945,8 @@ public class MainActivity extends Activity {
   });
   applyTouchFeedback(searchIcon);
   TextView stopIndexIcon=readingStopIcon();
-  stopIndexIcon.setBackground(homeGlossy(2,12));stopIndexIcon.setContentDescription("Indeks Penanda Bacaan");LinearLayout.LayoutParams stopIndexParams=new LinearLayout.LayoutParams(dp(32),dp(38));stopIndexParams.leftMargin=dp(4);utilityRow.addView(stopIndexIcon,stopIndexParams);stopIndexIcon.setOnClickListener(v->showGlobalReadingStops("",0));applyTouchFeedback(stopIndexIcon);
-  if(uiPreset()==0){utilityRow.setClipChildren(false);utilityRow.setClipToPadding(false);for(int i=0;i<utilityRow.getChildCount();i++)utilityRow.getChildAt(i).setElevation(dp(1.5f));}
+  stopIndexIcon.setBackgroundColor(Color.TRANSPARENT);stopIndexIcon.setContentDescription("Indeks Penanda Bacaan");LinearLayout.LayoutParams stopIndexParams=new LinearLayout.LayoutParams(dp(32),dp(34));stopIndexParams.leftMargin=dp(4);utilityRow.addView(stopIndexIcon,stopIndexParams);stopIndexIcon.setOnClickListener(v->showGlobalReadingStops("",0));applyTouchFeedback(stopIndexIcon);
+  if(uiPreset()==0){utilityRow.setClipChildren(false);utilityRow.setClipToPadding(false);for(int i=0;i<utilityRow.getChildCount();i++)utilityRow.getChildAt(i).setElevation(0);}
   // Compact GitHub-style shortcuts, without changing the approved header.
   LinearLayout shortcuts=new LinearLayout(this);shortcuts.setOrientation(1);
   shortcuts.setPadding(0,0,0,0);shortcuts.setClipChildren(false);shortcuts.setClipToPadding(false);page.addView(shortcuts);
@@ -4088,7 +4088,7 @@ public class MainActivity extends Activity {
   }
   dashboardMatanHistory(page);
   TextView add=dashboardText("＋ Nota",15,false);add.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));add.setGravity(Gravity.CENTER);
-  add.setBackground(homeGlossy(0,12));add.setTextColor(themeTextInk(0xff174d37));
+  add.setBackground(rounded(ui(5),Color.TRANSPARENT,8));add.setTextColor(themeTextInk(0xff174d37));
   add.setPadding(dp(12),dp(8),dp(12),dp(8));
   // Fixed home footer: keep the primary action visible above Android navigation,
   // independent of dashboard scrolling and window size.
@@ -4166,8 +4166,8 @@ public class MainActivity extends Activity {
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
    applyTouchFeedback(wisdomCard);
   }
-  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(0,0,0,dp(2));
-  footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
+  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(pageGlow(ui(0),ui(2),12));
+  footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(36)));
   LinearLayout.LayoutParams noteActionParams=new LinearLayout.LayoutParams(0,-1,1);noteActionParams.rightMargin=dp(2);
   actions.addView(add,noteActionParams);
   String resumeKey=prefs.getString("last_edited_key","");
@@ -4175,7 +4175,7 @@ public class MainActivity extends Activity {
    TextView resumeIcon=dashboardText("✎",19,true);
    resumeIcon.setGravity(Gravity.CENTER);
    resumeIcon.setTextColor(themeTextInk(0xff47745d));
-   resumeIcon.setBackground(homeGlossy(0,12));
+   resumeIcon.setBackgroundColor(Color.TRANSPARENT);
    LinearLayout.LayoutParams resumeIconParams=new LinearLayout.LayoutParams(dp(38),-1);
    resumeIconParams.leftMargin=dp(2);resumeIconParams.rightMargin=dp(2);
    actions.addView(resumeIcon,resumeIconParams);
@@ -4193,9 +4193,9 @@ public class MainActivity extends Activity {
     for(int y=0;y<=5;y+=5){path.reset();path.moveTo(-10,y);path.lineTo(0,y+5);path.lineTo(10,y);canvas.drawPath(path,ink);}canvas.restore();
    }
   };
-  myNoteIcon.setBackground(homeGlossy(0,12));myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
+  myNoteIcon.setBackgroundColor(Color.TRANSPARENT);myNoteIcon.setContentDescription("MyNote");myNoteIcon.setTooltipText("MyNote");myNoteIcon.setFocusable(true);myNoteIcon.setOnClickListener(v->showCollections());applyTouchFeedback(myNoteIcon);
   LinearLayout.LayoutParams myNoteParams=new LinearLayout.LayoutParams(dp(38),-1);myNoteParams.leftMargin=dp(2);myNoteParams.rightMargin=dp(2);actions.addView(myNoteIcon,myNoteParams);
-  TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setTextColor(themeTextInk(0xff47745d));dalilIcon.setBackground(homeGlossy(0,12));dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(38),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
+  TextView dalilIcon=dashboardText("❖",19,true);dalilIcon.setGravity(Gravity.CENTER);dalilIcon.setTextColor(themeTextInk(0xff47745d));dalilIcon.setBackgroundColor(Color.TRANSPARENT);dalilIcon.setContentDescription("Himpunan Dalil Pintar");dalilIcon.setTooltipText("Himpunan Dalil Pintar");dalilIcon.setFocusable(true);dalilIcon.setOnClickListener(v->showDalilIndex());applyTouchFeedback(dalilIcon);LinearLayout.LayoutParams dalilParams=new LinearLayout.LayoutParams(dp(38),-1);dalilParams.leftMargin=dp(2);dalilParams.rightMargin=dp(2);actions.addView(dalilIcon,dalilParams);
   View aiIndexIcon=new View(this){
    final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path sparkle=new android.graphics.Path();
@@ -4205,13 +4205,13 @@ public class MainActivity extends Activity {
     sparkle.reset();sparkle.moveTo(0,-r);sparkle.cubicTo(k,-k,k,-k,r,0);sparkle.cubicTo(k,k,k,k,0,r);sparkle.cubicTo(-k,k,-k,k,-r,0);sparkle.cubicTo(-k,-k,-k,-k,0,-r);sparkle.close();canvas.drawPath(sparkle,ink);canvas.restore();
    }
   };
-  aiIndexIcon.setBackground(homeGlossy(0,12));aiIndexIcon.setContentDescription("Bantuan AI");aiIndexIcon.setTooltipText("Bantuan AI");aiIndexIcon.setFocusable(true);aiIndexIcon.setOnClickListener(v->showAiTools());aiIndexIcon.setOnLongClickListener(v->{showGlobalAiIndex("",AiAnswerIndex.ALL);return true;});applyTouchFeedback(aiIndexIcon);
+  aiIndexIcon.setBackgroundColor(Color.TRANSPARENT);aiIndexIcon.setContentDescription("Bantuan AI");aiIndexIcon.setTooltipText("Bantuan AI");aiIndexIcon.setFocusable(true);aiIndexIcon.setOnClickListener(v->showAiTools());aiIndexIcon.setOnLongClickListener(v->{showGlobalAiIndex("",AiAnswerIndex.ALL);return true;});applyTouchFeedback(aiIndexIcon);
   LinearLayout.LayoutParams aiIndexParams=new LinearLayout.LayoutParams(dp(38),-1);aiIndexParams.leftMargin=dp(2);aiIndexParams.rightMargin=dp(2);actions.addView(aiIndexIcon,aiIndexParams);
   add.setPadding(dp(2),0,dp(2),0);add.setSingleLine(true);add.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   TextView addBook=dashboardText("＋ Kitab",15,false);addBook.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
   addBook.setSingleLine(true);addBook.setPadding(dp(2),0,dp(2),0);addBook.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
   addBook.setGravity(Gravity.CENTER);addBook.setTextColor(themeTextInk(0xff365c48));
-  addBook.setBackground(homeGlossy(0,12));
+  addBook.setBackground(rounded(ui(5),Color.TRANSPARENT,8));
   LinearLayout.LayoutParams bookActionParams=new LinearLayout.LayoutParams(0,-1,1);bookActionParams.leftMargin=dp(2);
   actions.addView(addBook,bookActionParams);
   addBook.setContentDescription("Cipta kitab baharu");addBook.setOnClickListener(v->{maktabah=true;showHomeBookTemplates();});applyTouchFeedback(addBook);
@@ -4219,7 +4219,7 @@ public class MainActivity extends Activity {
   add.setOnClickListener(v->{maktabah=false;showNoteCreationMenu();});
   applyTouchFeedback(add);
   for(int i=0;i<actions.getChildCount();i++){
-   View button=actions.getChildAt(i);button.setElevation(dp(1.5f));
+   View button=actions.getChildAt(i);button.setElevation(0);
    if(button instanceof TextView)((TextView)button).setTextColor(themeTextInk(0xff365c48));
   }
  }
