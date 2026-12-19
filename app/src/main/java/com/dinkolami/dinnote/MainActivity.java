@@ -1855,7 +1855,7 @@ public class MainActivity extends Activity {
  final ArrayList<TextView> vocabularySelectionViews=new ArrayList<>();
  View vocabularyScope; TextView vocabularyPendingText;
  float vocabularyDownX,vocabularyDownY,vocabularyDragX,vocabularyDragY;
- boolean vocabularyDragging; int vocabularyDragSide=1;
+ boolean vocabularyDragging; boolean vocabularyWholeBox; int vocabularyDragSide=1;
  int vocabularyStartView,vocabularyStartOffset,vocabularyEndView,vocabularyEndOffset;
  android.view.ActionMode vocabularyActionMode;
  android.graphics.drawable.Drawable vocabularyHandles;
@@ -1933,7 +1933,7 @@ public class MainActivity extends Activity {
  }
  void vocabularyClearSelection(){
   vocabularyTouchHandler.removeCallbacks(vocabularyBeginPress);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);
-  vocabularyPendingText=null;vocabularyDragging=false;
+  vocabularyPendingText=null;vocabularyDragging=false;vocabularyWholeBox=false;
   vocabularyRemoveHighlights();vocabularySelectionViews.clear();vocabularyScope=null;
   if(vocabularyHandles!=null){getWindow().getDecorView().getOverlay().remove(vocabularyHandles);vocabularyHandles=null;}
   android.view.ActionMode old=vocabularyActionMode;vocabularyActionMode=null;if(old!=null)old.finish();
@@ -1945,7 +1945,7 @@ public class MainActivity extends Activity {
     menu.add(0,android.R.id.copy,0,"Salin").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
     menu.add(0,9137,1,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);
     menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
-    if(canSelectionBox(vocabularySelectionScopes.get(vocabularyScope)))menu.add(0,9158,2,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,android.R.id.selectAll,4,"Pilih semua");return true;
+    if(!vocabularyWholeBox&&canSelectionBox(vocabularySelectionScopes.get(vocabularyScope)))menu.add(0,9158,2,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,android.R.id.selectAll,4,"Pilih semua");return true;
    }
    public boolean onPrepareActionMode(android.view.ActionMode m,android.view.Menu menu){return false;}
    public boolean onActionItemClicked(android.view.ActionMode m,android.view.MenuItem item){
@@ -2013,7 +2013,7 @@ public class MainActivity extends Activity {
      int first=TextUtils.indexOf(sp,'\n',fs,fe);
      if(first<0||layout.getLineForOffset(first+1)!=line)continue;
      vocabularyStartView=vocabularyEndView=index;vocabularyStartOffset=hs;vocabularyEndOffset=fe;
-     audioHeadingDown="";vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
+     audioHeadingDown="";vocabularyWholeBox=true;vocabularyDragSide=1;vocabularyDragging=true;vocabularyInstallHandles();vocabularyPaintSelection();
      t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);return;
     }
    }
@@ -2057,7 +2057,7 @@ public class MainActivity extends Activity {
    if(vocabularyScope!=null){
     android.graphics.PointF a=vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),b=vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset);
     double da=a==null?Double.MAX_VALUE:Math.hypot(x-a.x,y-a.y-dp(9)),db=b==null?Double.MAX_VALUE:Math.hypot(x-b.x,y-b.y-dp(9));
-    if(Math.min(da,db)<dp(28)){vocabularyDragging=true;vocabularyDragSide=da<db?0:1;return true;}
+    if(Math.min(da,db)<dp(28)){vocabularyWholeBox=false;vocabularyDragging=true;vocabularyDragSide=da<db?0:1;return true;}
     vocabularyClearSelection();
    }
    if(editor==null){
@@ -2065,7 +2065,7 @@ public class MainActivity extends Activity {
     if(t!=null&&!(t instanceof EditText)&&vocabularyScopeFor(t)!=null){vocabularyPendingText=t;vocabularyDownX=x;vocabularyDownY=y;vocabularyTouchHandler.postDelayed(vocabularyBeginPress,Math.max(100,android.view.ViewConfiguration.getLongPressTimeout()-50));}
    }
   }else if(vocabularyDragging&&vocabularyScope!=null){
-   if(action==android.view.MotionEvent.ACTION_MOVE){vocabularyDragX=x;vocabularyDragY=y;vocabularyMoveEndpoint(x,y);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyTouchHandler.postDelayed(vocabularyAutoScroll,40);return true;}
+   if(action==android.view.MotionEvent.ACTION_MOVE){if(vocabularyWholeBox)return true;vocabularyDragX=x;vocabularyDragY=y;vocabularyMoveEndpoint(x,y);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyTouchHandler.postDelayed(vocabularyAutoScroll,40);return true;}
    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){vocabularyDragging=false;vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyShowActions();return true;}
    return true;
   }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL||action==android.view.MotionEvent.ACTION_POINTER_DOWN||(action==android.view.MotionEvent.ACTION_MOVE&&Math.hypot(x-vocabularyDownX,y-vocabularyDownY)>dp(8))){
@@ -8353,6 +8353,7 @@ public class MainActivity extends Activity {
  else if(a==MotionEvent.ACTION_UP){String h=audioHeadingDown;audioHeadingDown="";if(!h.isEmpty()&&java.util.Objects.equals(selected,audioHeadingSource)&&selected!=null&&e.getEventTime()-e.getDownTime()>=ViewConfiguration.getLongPressTimeout()){String raw=prefs.getString(selected,"");java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*##[ \\t]*(.+)$").matcher(raw);int start=-1,end=raw.length(),count=0;while(m.find()){if(m.group(1).trim().equals(h)){start=m.end();count++;}}if(count!=1)return false;java.util.regex.Matcher boundary=java.util.regex.Pattern.compile("(?m)^[ \\t]*(?:##|\\u2063|---[A-Z]+---[ \\t]*$|"+NoteBoxes.MARKER+"[ \\t]*$)").matcher(raw);if(boundary.find(start))end=boundary.start();String value=raw.substring(start,end).trim();if(value.isEmpty())return false;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();smartBoxDown="";vocabularyClearSelection();startGlobalAudio(selected,value);return true;}}
  return false;}
   @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+  if(vocabularyWholeBox&&vocabularyDragging){if(vocabularyTouch(event))return true;}
   if(audioHeadingTouch(event))return true;
   // Legacy double-tap box gesture retired; use explicit Box action.
   if(handleAiMarkTouch(event))return true;
