@@ -4108,7 +4108,7 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   wisdomCard.setBackground(new HomeWisdomInsetDrawable());wisdomCard.setForeground(new android.graphics.drawable.InsetDrawable(pageGlow(Color.TRANSPARENT,ui(2),12),dp(3)));wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
+   wisdomCard.setBackground(new HomeWisdomInsetDrawable());wisdomCard.setElevation(0);wisdomCard.setTranslationZ(0);wisdomCard.setStateListAnimator(null);wisdomCard.setClipToPadding(false);
    wisdomCard.setClipToOutline(false);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
@@ -4165,7 +4165,7 @@ public class MainActivity extends Activity {
    wisdomCard.setContentDescription("Mutiara Hikmah. Ketik untuk petikan lain. Ketik dua kali untuk buka topik. Tekan lama untuk edit posting");
    wisdomCard.setOnClickListener(wisdomTap);
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
-   applyTouchFeedback(wisdomCard);
+   applyTouchFeedback(wisdomCard);android.graphics.drawable.Drawable wisdomRipple=wisdomCard.getForeground();PageGlowDrawable wisdomFlare=new PageGlowDrawable(12);wisdomFlare.setColor(Color.TRANSPARENT);wisdomFlare.setCornerRadius(dp(12));wisdomFlare.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),ui(2));android.graphics.drawable.Drawable wisdomRim=new android.graphics.drawable.InsetDrawable(wisdomFlare,dp(3));wisdomCard.setForeground(wisdomRipple==null?wisdomRim:new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{wisdomRipple,wisdomRim}));
   }
   actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20));applyOuterFlare(actions,20);
   footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -4239,7 +4239,7 @@ public class MainActivity extends Activity {
     p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x99000000);
     p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
     layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();layer.save();layer.translate(-dp(1),-dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
-    p.setShader(new android.graphics.LinearGradient(r.left,r.top,r.right,r.bottom,new int[]{ui(0),ui(1)},null,android.graphics.Shader.TileMode.CLAMP));layer.drawPath(shape,p);p.setShader(null);
+    p.setColor(Color.WHITE);layer.drawPath(shape,p);layer.save();layer.clipPath(shape);android.graphics.drawable.Drawable field=homeCalendarField();field.setBounds((int)r.left,(int)r.top,(int)r.right,(int)r.bottom);field.draw(layer);layer.restore();p.setShader(null);
     layer.save();layer.clipPath(shape);
     // Blur the inverse shape into the recess, with opposing light directions.
     for(int i=0;i<2;i++){
@@ -4248,7 +4248,7 @@ public class MainActivity extends Activity {
      android.graphics.Path inverse=new android.graphics.Path();inverse.setFillType(android.graphics.Path.FillType.EVEN_ODD);
      inverse.addRect(-w,-h,w*2f,h*2f,android.graphics.Path.Direction.CW);
      inverse.addRoundRect(shifted,rad,rad,android.graphics.Path.Direction.CW);
-     p.setColor(i==0?((ui(4)&0xffffff)|0x40000000):0xddffffff);
+     p.setColor(i==0?((ui(2)&0xffffff)|0x40000000):0xddffffff);
      p.setMaskFilter(new android.graphics.BlurMaskFilter(blur,android.graphics.BlurMaskFilter.Blur.NORMAL));layer.drawPath(inverse,p);
     }
     layer.restore();p.setMaskFilter(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(Math.max(0.5f,getResources().getDisplayMetrics().density*0.5f));
