@@ -9547,6 +9547,12 @@ public class MainActivity extends Activity {
     android.text.Spanned sp=(android.text.Spanned)text;
     int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
     if(a<0||start>=b||end<=a)return;
+    for(ReadingSectionFrame frame:sp.getSpans(start,end,ReadingSectionFrame.class)){
+     int fs=sp.getSpanStart(frame),fe=sp.getSpanEnd(frame);
+     if(!unlabelledSection(sp,fs,fe))continue;
+     int newline=TextUtils.indexOf(sp,'\n',fs,fe);
+     if(newline>=0&&start<=newline+1&&end>newline+1)return;
+    }
 
    }
    android.graphics.Paint rule=new android.graphics.Paint(paint);
@@ -10529,6 +10535,8 @@ public class MainActivity extends Activity {
  }
  String normalizeStructuralMarkers(String source){
   source=migrateLegacyHashText(source).replaceAll("(?m)^([ \\t]*\\u2063?)#{2,}[ \\t]*(?=[^#\\s])","$1##");
+  // A custom box title must immediately follow its opening marker in the reading layout.
+  source=source.replaceAll("(?m)^([ \\t]*---(?:KOSONG|BERKOTAK)---[ \\t]*\\r?\\n)(?:[ \\t]*\\r?\\n)+(?=[ \\t]*(?:\\u2063|(?:<b>)?##))","$1");
   if(!source.contains("---"))return source;
   String[] lines=source.split("\\n",-1);
   for(int i=0;i<lines.length;i++){
