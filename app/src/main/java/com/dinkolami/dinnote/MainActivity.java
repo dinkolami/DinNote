@@ -4166,6 +4166,15 @@ public class MainActivity extends Activity {
    wisdomCard.setOnClickListener(wisdomTap);
    wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
    applyTouchFeedback(wisdomCard);
+   // Reuse the dashboard card frame as a live foreground, above the inset shading.
+   int wisdomCorner=uiPreset()==1?10:12;
+   android.graphics.drawable.Drawable wisdomFrame;
+   if(uiPreset()==1)wisdomFrame=homeSectionGlow(false,null,wisdomCorner,Color.TRANSPARENT);
+   else {PageGlowDrawable frame=new PageGlowDrawable(wisdomCorner);frame.softPreset=true;frame.homeGoldGlow=uiPreset()==0;frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(wisdomCorner));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*(uiPreset()==0?0.8f:0.6f))),ui(2));wisdomFrame=frame;}
+   android.graphics.drawable.Drawable rim=new android.graphics.drawable.InsetDrawable(wisdomFrame,dp(3));
+   android.graphics.drawable.Drawable ripple=wisdomCard.getForeground();
+   android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(ripple==null?new android.graphics.drawable.Drawable[]{rim}:new android.graphics.drawable.Drawable[]{ripple,rim});layers.setPaddingMode(android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK);wisdomCard.setForeground(layers);
+   wisdomCard.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(wisdomCorner+3));}});wisdomCard.setClipToOutline(true);
   }
   actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20));applyOuterFlare(actions,20);
   footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
@@ -4233,13 +4242,13 @@ public class MainActivity extends Activity {
    if(cache==null||cache.getWidth()!=w||cache.getHeight()!=h||cachedTheme!=uiPreset()){
     cache=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);cachedTheme=uiPreset();
     android.graphics.Canvas layer=new android.graphics.Canvas(cache);
-    float inset=dp(3),rad=dp(12),blur=dp(2.5f);
+    float inset=dp(3),rad=dp(uiPreset()==1?10:12),blur=dp(2.5f);
     android.graphics.RectF r=new android.graphics.RectF(inset,inset,w-inset,h-inset);
     android.graphics.Path shape=new android.graphics.Path();shape.addRoundRect(r,rad,rad,android.graphics.Path.Direction.CW);
     p.reset();p.setAntiAlias(true);p.setColor((ui(2)&0xffffff)|0x6b000000);
     p.setMaskFilter(new android.graphics.BlurMaskFilter(dp(2),android.graphics.BlurMaskFilter.Blur.NORMAL));
     layer.save();layer.translate(dp(1),dp(1));layer.drawPath(shape,p);layer.restore();layer.save();layer.translate(-dp(1),-dp(1));layer.drawPath(shape,p);layer.restore();p.setMaskFilter(null);
-    p.setColor(Color.WHITE);layer.drawPath(shape,p);layer.save();layer.clipPath(shape);android.graphics.drawable.GradientDrawable field=homeCalendarField();field.setColors(uiPreset()==1?new int[]{UI_MINT,0xfff3faf2,UI_PEARL}:uiPreset()==0?new int[]{0xfff8f2e3,ui(1),ui(0)}:new int[]{ui(5),ui(1),ui(0)});field.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);field.setCornerRadius(rad);field.setBounds((int)r.left,(int)r.top,(int)r.right,(int)r.bottom);field.draw(layer);layer.restore();p.setShader(null);
+    p.setColor(Color.WHITE);layer.drawPath(shape,p);layer.save();layer.clipPath(shape);android.graphics.drawable.GradientDrawable field=homeCalendarField();field.setColors(uiPreset()==1?new int[]{0xffe2f2df,0xfff3faf2,UI_PEARL}:uiPreset()==0?new int[]{0xfff8f2e3,ui(1),ui(0)}:new int[]{ui(5),ui(1),ui(0)});field.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);field.setCornerRadius(rad);field.setBounds((int)r.left,(int)r.top,(int)r.right,(int)r.bottom);field.draw(layer);layer.restore();p.setShader(null);
     layer.save();layer.clipPath(shape);
     // Blur the inverse shape into the recess, with opposing light directions.
     for(int i=0;i<2;i++){
