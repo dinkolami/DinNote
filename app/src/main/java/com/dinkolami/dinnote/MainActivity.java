@@ -1933,8 +1933,8 @@ public class MainActivity extends Activity {
    public boolean onCreateActionMode(android.view.ActionMode m,android.view.Menu menu){
     menu.add(0,android.R.id.copy,0,"Salin").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
     menu.add(0,9137,1,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);
-    menu.add(0,AI_SYARAH_ACTION,2,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);
-    menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,android.R.id.selectAll,4,"Pilih semua");return true;
+    menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
+    if(canSelectionBox(vocabularySelectionScopes.get(vocabularyScope)))menu.add(0,9158,2,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,android.R.id.selectAll,4,"Pilih semua");return true;
    }
    public boolean onPrepareActionMode(android.view.ActionMode m,android.view.Menu menu){return false;}
    public boolean onActionItemClicked(android.view.ActionMode m,android.view.MenuItem item){
@@ -1945,7 +1945,7 @@ public class MainActivity extends Activity {
      vocabularyStartView=0;vocabularyStartOffset=0;vocabularyEndView=vocabularySelectionViews.size()-1;vocabularyEndOffset=vocabularySelectionViews.get(vocabularyEndView).getText().length();vocabularyPaintSelection();return true;}
     String value=vocabularySelectedText(),source=vocabularySelectionScopes.get(vocabularyScope);
     if(id==android.R.id.copy){android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));vocabularyClearSelection();return true;}
-    if(id==9149){vocabularyClearSelection();startGlobalAudio(source,value);return true;}
+    if(id==9158){vocabularyClearSelection();selectionToBox(source,value);return true;}if(id==9149){vocabularyClearSelection();startGlobalAudio(source,value);return true;}
     if(id==9137){vocabularyClearSelection();collectionAddFormatted(source,value,true);return true;}
     if(id==AI_SYARAH_ACTION){vocabularyClearSelection();showAiSyarah(value,source);return true;}return false;
    }
@@ -2049,9 +2049,9 @@ public class MainActivity extends Activity {
   collectionSelectable.put(t,source==null?"":source);
   t.setLongClickable(true);
   t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback(){
-   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,1,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,2,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);return true;}
-   public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,2,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);changed=true;}return changed;}
-   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9149){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();startGlobalAudio(source,value);}return true;}if(item.getItemId()==AI_SYARAH_ACTION){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();showAiSyarah(value,source);}return true;}if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
+   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);return true;}
+   public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);changed=true;}return changed;}
+   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9158){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();selectionToBox(source,value);}return true;}if(item.getItemId()==9149){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();startGlobalAudio(source,value);}return true;}if(item.getItemId()==AI_SYARAH_ACTION){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();showAiSyarah(value,source);}return true;}if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
    public void onDestroyActionMode(android.view.ActionMode mode){}
   });
  }
@@ -8256,6 +8256,19 @@ public class MainActivity extends Activity {
   else if(a==MotionEvent.ACTION_UP&&!smartBoxDown.isEmpty()){String heading=smartBoxDown;smartBoxDown="";long now=e.getEventTime();if(heading.equals(smartBoxLastHeading)&&now-smartBoxLastTap<=350){smartBoxLastTap=0;smartBoxLastHeading="";MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();convertSmartBox(selected,heading);return true;}smartBoxLastHeading=heading;smartBoxLastTap=now;}
   return false;
  }
+ boolean canSelectionBox(String key){return editor==null&&key!=null&&key.equals(selected)&&prefs.contains(key)&&!isMatanBook(key)&&!isTafsirBook(key);}
+ void selectionToBox(String key,String value){
+  if(!canSelectionBox(key))return;
+  String raw=prefs.getString(key,""),chosen=value.trim();if(chosen.isEmpty())return;
+  int from=raw.indexOf(chosen);if(from<0||raw.indexOf(chosen,from+1)>=0){Toast.makeText(this,"Pilihan tidak sepadan tepat atau berulang. Tiada perubahan.",Toast.LENGTH_LONG).show();return;}
+  int to=from+chosen.length();
+  if(chosen.contains("##")||chosen.contains("---")||chosen.contains(NoteBoxes.MARKER)||chosen.indexOf('\u2063')>=0||NoteBoxes.parse(raw).at(from)!=null||NoteBoxes.parse(raw).at(to-1)!=null){Toast.makeText(this,"Pilih teks biasa di luar kotak.",Toast.LENGTH_SHORT).show();return;}
+  java.util.regex.Matcher marks=java.util.regex.Pattern.compile("(?m)^[ \\t]*---(BERKOTAK|KOSONG|MATAN|SYARAHAN|DALIL|TERJEMAHAN|KHULASAH|DOA|IKTIBAR|SYAFII|HANAFI|MALIKI|HANBALI|MUQARAN|TAMAT)---[ \\t]*$").matcher(raw);boolean inside=false;while(marks.find()&&marks.start()<from)inside=!marks.group(1).equals("TAMAT");
+  if(inside){Toast.makeText(this,"Teks sudah dalam kotak.",Toast.LENGTH_SHORT).show();return;}
+  String updated=raw.substring(0,from)+(from>0&&raw.charAt(from-1)!='\n'?"\n":"")+"---KOSONG---\n"+chosen+"\n---TAMAT---\n"+raw.substring(to);
+  snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));
+  if(raw.equals(prefs.getString(key,""))&&prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).commit()){vocabularyClearSelection();readContentSafely(key);}
+ }
  void convertSmartBox(String key,String heading){
   String raw=prefs.getString(key,"");if(!smartBoxSelection.isEmpty()&&(!key.equals(smartBoxSource)||!raw.equals(smartBoxSnapshot))){smartBoxSelection="";smartBoxSource="";Toast.makeText(this,"Pilihan telah berubah. Pilih semula teks.",Toast.LENGTH_SHORT).show();return;}String chosen=key.equals(smartBoxSource)&&raw.equals(smartBoxSnapshot)?smartBoxSelection:"";smartBoxSelection="";smartBoxSource="";
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)^[ \\t]*##[ \\t]*(.+)$").matcher(raw);int start=-1,headEnd=-1,end=raw.length(),count=0;while(m.find()){if(m.group(1).trim().equals(heading)){count++;start=m.start();headEnd=m.end();}}
@@ -8277,7 +8290,7 @@ public class MainActivity extends Activity {
  return false;}
   @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
   if(audioHeadingTouch(event))return true;
-  if(smartBoxTouch(event))return true;
+  // Legacy double-tap box gesture retired; use explicit Box action.
   if(handleAiMarkTouch(event))return true;
   if(vocabularyHeadingTap(event))return true;
   if(vocabularyTouch(event))return true;
