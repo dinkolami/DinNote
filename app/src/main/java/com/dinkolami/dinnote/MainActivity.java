@@ -2750,8 +2750,20 @@ public class MainActivity extends Activity {
   TextView month=text("",17);month.setTextColor(themeTextInk(ui(4)));month.setGravity(Gravity.CENTER);month.setTypeface(null,android.graphics.Typeface.BOLD);month.setPadding(0,0,0,0);nav.addView(month,new LinearLayout.LayoutParams(0,-1,1));nav.addView(next,new LinearLayout.LayoutParams(dp(36),dp(34)));
   LinearLayout weekdays=new LinearLayout(this);panel.addView(weekdays,new LinearLayout.LayoutParams(-1,dp(27)));
   for(String name:new String[]{"Ahd","Isn","Sel","Rab","Kha","Jum","Sab"}){TextView label=text(name,11);label.setGravity(Gravity.CENTER);label.setPadding(0,0,0,0);label.setTextColor(themeTextInk(ui(4)));weekdays.addView(label,new LinearLayout.LayoutParams(0,-1,1));}
-  LinearLayout grid=new LinearLayout(this);grid.setOrientation(1);panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
   final java.util.Calendar shown=java.util.Calendar.getInstance();shown.set(java.util.Calendar.DAY_OF_MONTH,1);
+  final Runnable[] swipeMonth={null};final int[] swipeDirection={0};
+  LinearLayout grid=new LinearLayout(this){
+   float startX,startY;boolean tracking,swiping;
+   @Override public boolean dispatchTouchEvent(MotionEvent e){
+    int action=e.getActionMasked();
+    if(action==MotionEvent.ACTION_DOWN){startX=e.getX();startY=e.getY();tracking=true;swiping=false;}
+    if(action==MotionEvent.ACTION_POINTER_DOWN){tracking=false;if(swiping){swiping=false;return true;}}
+    if(action==MotionEvent.ACTION_MOVE&&tracking&&!swiping){float dx=e.getX()-startX,dy=e.getY()-startY;if(Math.abs(dx)>dp(24)&&Math.abs(dx)>Math.abs(dy)*1.5f){swiping=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}else if(Math.abs(dy)>dp(24)&&Math.abs(dy)>Math.abs(dx))tracking=false;}
+    if(swiping){if(action==MotionEvent.ACTION_UP){float dx=e.getX()-startX;swiping=false;tracking=false;if(Math.abs(dx)>=dp(48)){swipeDirection[0]=dx<0?1:-1;if(swipeMonth[0]!=null)swipeMonth[0].run();}}else if(action==MotionEvent.ACTION_CANCEL){swiping=false;tracking=false;}return true;}
+    if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)tracking=false;
+    return super.dispatchTouchEvent(e);
+   }
+  };grid.setOrientation(1);panel.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
   String[] months={"Januari","Februari","Mac","April","Mei","Jun","Julai","Ogos","September","Oktober","November","Disember"};
   final Runnable[] refresh={null};
   refresh[0]=()->{
@@ -2775,6 +2787,7 @@ public class MainActivity extends Activity {
     }
    }
   };
+  swipeMonth[0]=()->{shown.add(java.util.Calendar.MONTH,swipeDirection[0]);grid.animate().cancel();refresh[0].run();grid.setTranslationX(dp(20)*swipeDirection[0]);grid.setAlpha(0.65f);grid.animate().translationX(0f).alpha(1f).setDuration(180).start();};
   previous.setOnClickListener(v->{shown.add(java.util.Calendar.MONTH,-1);refresh[0].run();});next.setOnClickListener(v->{shown.add(java.util.Calendar.MONTH,1);refresh[0].run();});
   today.setOnClickListener(v->{shown.setTimeInMillis(System.currentTimeMillis());shown.set(java.util.Calendar.DAY_OF_MONTH,1);refresh[0].run();});
   add.setOnClickListener(v->{java.util.Calendar now=java.util.Calendar.getInstance();long date=now.get(java.util.Calendar.YEAR)==shown.get(java.util.Calendar.YEAR)&&now.get(java.util.Calendar.MONTH)==shown.get(java.util.Calendar.MONTH)?now.getTimeInMillis():shown.getTimeInMillis();editLectureDiary(null,null,calendar,date,refresh[0]);});
