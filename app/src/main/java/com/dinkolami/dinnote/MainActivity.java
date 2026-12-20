@@ -13589,17 +13589,34 @@ public class MainActivity extends Activity {
   if(key==null||!key.matches("[mn]_[A-Za-z0-9_-]+"))throw new IllegalArgumentException("ID PDF tidak sah");
   return new java.io.File(new java.io.File(getFilesDir(),"DinNote/PDF"),key+".pdf");
  }
- void saveOriginalPdf(byte[] bytes,String filename){
+ void saveOriginalPdf(android.net.Uri uri,String filename){
   EditText name=new EditText(this);name.setSingleLine(true);name.setText(filename.replaceFirst("\\.[^.]+$",""));
   new AlertDialog.Builder(this).setTitle("Simpan PDF asal").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{
+   final String title=name.getText().toString().trim();
    String key="m_"+java.util.UUID.randomUUID().toString();
    java.io.File file=storedPdf(key);
-   try{
-    if(!file.getParentFile().isDirectory()&&!file.getParentFile().mkdirs())throw new java.io.IOException("Folder PDF gagal dibuat");
-    try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(bytes);out.getFD().sync();}
-   }catch(Exception e){file.delete();Toast.makeText(this,"Simpan PDF gagal: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
-   boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,file.getName()).putString("title_"+key,name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
-   if(ok)openSection(true);else {file.delete();Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
+   android.app.ProgressDialog progress=new android.app.ProgressDialog(this);progress.setMessage("Mengimport PDF…");progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);progress.setMax(100);progress.setIndeterminate(true);progress.setCancelable(false);progress.show();
+   new Thread(()->{
+    java.io.File temp=null;String error=null;
+    try{
+     if(!file.getParentFile().isDirectory()&&!file.getParentFile().mkdirs())throw new java.io.IOException("Folder PDF gagal dibuat");
+     long size=-1;try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))size=c.getLong(0);}catch(Exception ignored){}
+     if(size>file.getParentFile().getUsableSpace())throw new java.io.IOException("Ruang storan tidak mencukupi");
+     temp=java.io.File.createTempFile("import_",".tmp",file.getParentFile());
+     try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){
+      if(in==null)throw new java.io.IOException("Fail tidak dapat dibaca");
+      byte[] header=new byte[5];for(int i=0;i<5;i++){int v=in.read();if(v<0)throw new java.io.IOException("PDF tidak sah");header[i]=(byte)v;}
+      if(header[0]!=37||header[1]!=80||header[2]!=68||header[3]!=70||header[4]!=45)throw new java.io.IOException("PDF tidak sah");
+      out.write(header);byte[] buf=new byte[65536];int n;long total=5;int last=-1;
+      while((n=in.read(buf))!=-1){out.write(buf,0,n);total+=n;if(size>0){int percent=(int)Math.min(99,total*100.0/size);if(percent!=last){last=percent;runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){progress.setIndeterminate(false);progress.setProgress(percent);}});}}}
+      out.getFD().sync();
+     }
+     if(!temp.renameTo(file))throw new java.io.IOException("Gagal menyimpan PDF");
+     boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,file.getName()).putString("title_"+key,title.isEmpty()?"PDF asal":title).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
+     if(!ok)throw new java.io.IOException("Simpan metadata gagal");
+    }catch(Exception e){file.delete();error=String.valueOf(e.getMessage());}finally{if(temp!=null)temp.delete();}
+    final String failure=error;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();if(failure==null)openSection(true);else Toast.makeText(this,"Import PDF gagal: "+failure,Toast.LENGTH_LONG).show();});
+   }).start();
   }).show();
  }
  void stylePdfNavButton(Button b,String description){b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setStateListAnimator(null);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setTextSize(22);b.setTextColor(new android.content.res.ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{ui(3),themeTextInk(ui(4))}));b.setContentDescription(description);}
@@ -13715,6 +13732,14 @@ public class MainActivity extends Activity {
  }
  void importBookText(android.net.Uri uri){
   try{
+   String filename=bookImportName(uri);
+   String mime=getContentResolver().getType(uri);
+   boolean pdfHeader=false;
+   try(java.io.InputStream probe=getContentResolver().openInputStream(uri)){
+    if(probe==null)throw new java.io.IOException("Fail tidak dapat dibaca");
+    pdfHeader=probe.read()==37&&probe.read()==80&&probe.read()==68&&probe.read()==70&&probe.read()==45;
+   }
+   if(pdfHeader){saveOriginalPdf(uri,filename);return;}
    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
     if(in==null)throw new java.io.IOException("Fail tidak dapat dibaca");
@@ -13722,12 +13747,8 @@ public class MainActivity extends Activity {
    }
    byte[] bytes=out.toByteArray();
    if(bytes.length==0)throw new java.io.IOException("Fail kosong; pilih dokumen yang mengandungi teks");
-   String filename=bookImportName(uri);
-   String mime=getContentResolver().getType(uri);
    final String body;
-   if(bytes.length>=5&&bytes[0]==37&&bytes[1]==80&&bytes[2]==68&&bytes[3]==70&&bytes[4]==45){
-    saveOriginalPdf(bytes,filename);return;
-   }else if(bytes.length>=4&&bytes[0]==80&&bytes[1]==75){
+   if(bytes.length>=4&&bytes[0]==80&&bytes[1]==75){
     java.util.Map<String,byte[]> entries=readBookZip(bytes);
     if(entries.containsKey("word/document.xml"))body=extractDocx(entries);
     else if(entries.containsKey("META-INF/container.xml"))body=extractEpub(entries);
