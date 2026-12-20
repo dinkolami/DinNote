@@ -13712,39 +13712,8 @@ public class MainActivity extends Activity {
    scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
    image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
    second.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
-   // Bounded high-resolution viewport overlays; base page remains available during gestures.
-   ImageView hdFirst=new ImageView(this),hdSecond=new ImageView(this);
-   ImageView[] hdViews={hdFirst,hdSecond};android.graphics.Bitmap[] hdBitmaps={null,null};
-   android.widget.FrameLayout[] hdFrames={sheet,secondSheet};ImageView[] baseImages={image,second};
-   for(int i=0;i<2;i++){hdViews[i].setScaleType(ImageView.ScaleType.FIT_XY);hdViews[i].setVisibility(View.GONE);hdFrames[i].addView(hdViews[i],new android.widget.FrameLayout.LayoutParams(1,1));}
-   android.os.Handler hdHandler=new android.os.Handler(android.os.Looper.getMainLooper());
-   Runnable clearHd=()->{for(int i=0;i<2;i++){hdViews[i].setVisibility(View.GONE);hdViews[i].setImageDrawable(null);if(hdBitmaps[i]!=null){hdBitmaps[i].recycle();hdBitmaps[i]=null;}}};
-   Runnable renderHd=()->{
-    if(!panel.isAttachedToWindow()||zoom[0]<=1.05f)return;
-    clearHd.run();
-    for(int i=0;i<(dual[0]?2:1);i++){
-     if(index[0]+i>=pdf.getPageCount()||hdFrames[i].getVisibility()!=View.VISIBLE)continue;
-     ImageView iv=baseImages[i];android.widget.FrameLayout frame=hdFrames[i];
-     if(iv.getWidth()==0||iv.getHeight()==0)continue;
-     float left=iv.getLeft()+iv.getTranslationX()+iv.getPivotX()*(1-zoom[0]),top=iv.getTop()+iv.getTranslationY()+iv.getPivotY()*(1-zoom[0]);
-     int l=Math.max(frame.getPaddingLeft(),(int)Math.ceil(left)),t=Math.max(frame.getPaddingTop(),(int)Math.ceil(top));
-     int r=Math.min(frame.getWidth()-frame.getPaddingRight(),(int)Math.floor(left+iv.getWidth()*zoom[0])),bottom=Math.min(frame.getHeight()-frame.getPaddingBottom(),(int)Math.floor(top+iv.getHeight()*zoom[0]));
-     int[] frameLoc=new int[2],panelLoc=new int[2];frame.getLocationOnScreen(frameLoc);panel.getLocationOnScreen(panelLoc);
-     t=Math.max(t,panelLoc[1]-frameLoc[1]);bottom=Math.min(bottom,panelLoc[1]+panel.getHeight()-frameLoc[1]);
-     int w=r-l,hh=bottom-t;if(w<=0||hh<=0)continue;
-     android.graphics.Bitmap tile=null;
-     try(android.graphics.pdf.PdfRenderer.Page pg=pdf.openPage(index[0]+i)){
-      float quality=(float)Math.min(1.0,Math.sqrt(1500000.0/((double)w*hh)));
-      tile=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(w*quality)),Math.max(1,Math.round(hh*quality)),android.graphics.Bitmap.Config.ARGB_8888);tile.eraseColor(android.graphics.Color.WHITE);
-      android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.setScale(iv.getWidth()*zoom[0]*quality/pg.getWidth(),iv.getHeight()*zoom[0]*quality/pg.getHeight());matrix.postTranslate((left-l)*quality,(top-t)*quality);
-      pg.render(tile,null,matrix,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-      android.widget.FrameLayout.LayoutParams lp=new android.widget.FrameLayout.LayoutParams(w,hh);lp.leftMargin=l-frame.getPaddingLeft();lp.topMargin=t-frame.getPaddingTop();hdViews[i].setLayoutParams(lp);hdViews[i].setImageBitmap(tile);hdBitmaps[i]=tile;tile=null;hdViews[i].setVisibility(View.VISIBLE);
-     }catch(Exception|OutOfMemoryError ignored){if(tile!=null)tile.recycle();}
-    }
-   };
-   Runnable scheduleHd=()->{hdHandler.removeCallbacks(renderHd);clearHd.run();if(zoom[0]>1.05f)hdHandler.postDelayed(renderHd,300);};
    Runnable draw=()->{
-    hdHandler.removeCallbacks(renderHd);clearHd.run();
+    panel.removeCallbacks(renderHd);clearHd.run();
     try(android.graphics.pdf.PdfRenderer.Page page=pdf.openPage(index[0])){
      // Bound bitmap memory on large scanned pages and narrow Fold screens.
      float scale=Math.min(2.5f,1800f/Math.max(page.getWidth(),page.getHeight()));
@@ -13793,7 +13762,7 @@ public class MainActivity extends Activity {
    View.OnTouchListener pdfTouch=(v,event)->{
     int action=event.getActionMasked();
     if(action==android.view.MotionEvent.ACTION_DOWN){
-     hdHandler.removeCallbacks(renderHd);clearHd.run();multi[0]=false;swipeDone[0]=false;down[0]=event.getX();down[1]=event.getY();
+     panel.removeCallbacks(renderHd);clearHd.run();multi[0]=false;swipeDone[0]=false;down[0]=event.getX();down[1]=event.getY();
      float mx=image.getWidth()*(zoom[0]-1f)/2f;edgeLeft[0]=panX[0]<=-mx+dp(3);edgeRight[0]=panX[0]>=mx-dp(3);
      v.getParent().requestDisallowInterceptTouchEvent(true);
     }
