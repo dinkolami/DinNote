@@ -13784,7 +13784,18 @@ public class MainActivity extends Activity {
    };
    sheet.setOnTouchListener(pdfTouch);secondSheet.setOnTouchListener(pdfTouch);
    spread.setOnClickListener(v->{if(!wide[0])return;dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.invalidate();draw.run();});
-   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(480);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();if(mode!=dual[0]){dual[0]=mode;draw.run();}});
+   Runnable refreshPdfSpread=()->{
+    if(!panel.isAttachedToWindow())return;
+    int width=panel.getWidth(),height=panel.getHeight();
+    android.content.res.Configuration config=getResources().getConfiguration();
+    boolean available=width>=dp(480)||config.screenWidthDp>=480||(width>0&&height>0&&width>=height*0.78f);
+    wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);
+    boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);
+    spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();
+    if(mode!=dual[0]){dual[0]=mode;draw.run();}
+   };
+   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->refreshPdfSpread.run());
+   controls.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->panel.post(refreshPdfSpread));
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
    Button back=new Button(this),menu=new Button(this);back.setText("‹");menu.setText("⋮");
@@ -13814,10 +13825,10 @@ public class MainActivity extends Activity {
     else confirmDelete(key);
    }).show());
    scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
-   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
+   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);panel.post(refreshPdfSpread);
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
-    public void onViewDetachedFromWindow(View v){panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++){if(current[i]!=null){current[i].recycle();current[i]=null;}}pdf.close();v.removeOnAttachStateChangeListener(this);}
+    public void onViewDetachedFromWindow(View v){panel.removeCallbacks(refreshPdfSpread);panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++){if(current[i]!=null){current[i].recycle();current[i]=null;}}pdf.close();v.removeOnAttachStateChangeListener(this);}
    });
    draw.run();
   }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
