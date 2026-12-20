@@ -13620,6 +13620,8 @@ public class MainActivity extends Activity {
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);pageLabel.setPadding(0,0,0,0);pageLabel.setIncludeFontPadding(true);
    controls.setGravity(Gravity.CENTER_VERTICAL);stylePdfNavButton(prev,"Halaman sebelumnya");stylePdfNavButton(next,"Halaman seterusnya");pageLabel.setTextColor(themeTextInk(ui(4)));controls.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(36)));controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-1,1));controls.addView(next,new LinearLayout.LayoutParams(dp(40),dp(36)));
    ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   final float[] zoom={1f},panX={0f},panY={0f};
+   Runnable transform=()->{image.setPivotX(image.getWidth()/2f);image.setPivotY(image.getHeight()/2f);float mx=image.getWidth()*(zoom[0]-1f)/2f,my=image.getHeight()*(zoom[0]-1f)/2f;panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(-my,Math.min(my,panY[0]));image.setScaleX(zoom[0]);image.setScaleY(zoom[0]);image.setTranslationX(panX[0]);image.setTranslationY(panY[0]);};
    ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setPadding(dp(5),dp(5),dp(5),dp(12));
    android.widget.FrameLayout sheet=new android.widget.FrameLayout(this);sheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));sheet.setPadding(dp(2),dp(2),dp(2),dp(2));sheet.setElevation(dp(6));sheet.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-2));scroll.addView(sheet,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(false);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
@@ -13632,13 +13634,40 @@ public class MainActivity extends Activity {
      if(pixels>3000000d)scale*=(float)Math.sqrt(3000000d/pixels);
      android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(page.getWidth()*scale)),Math.max(1,Math.round(page.getHeight()*scale)),android.graphics.Bitmap.Config.ARGB_8888);
      bmp.eraseColor(android.graphics.Color.WHITE);page.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-     image.setImageBitmap(bmp);if(current[0]!=null)current[0].recycle();current[0]=bmp;
+     zoom[0]=1f;panX[0]=panY[0]=0f;transform.run();image.setImageBitmap(bmp);if(current[0]!=null)current[0].recycle();current[0]=bmp;
      pageLabel.setText((index[0]+1)+" / "+pdf.getPageCount());prev.setEnabled(index[0]>0);next.setEnabled(index[0]+1<pdf.getPageCount());scroll.scrollTo(0,0);
      prefs.edit().putInt("pdf_page_"+key,index[0]).apply();
     }catch(Exception e){Toast.makeText(this,"Halaman gagal dibaca",Toast.LENGTH_SHORT).show();}
    };
    prev.setOnClickListener(v->{if(index[0]>0){index[0]--;draw.run();}});
    next.setOnClickListener(v->{if(index[0]+1<pdf.getPageCount()){index[0]++;draw.run();}});
+   pageLabel.setContentDescription("Pergi ke halaman");pageLabel.setOnClickListener(v->{
+    EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(index[0]+1));input.selectAll();
+    LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),dp(4));box.addView(input,new LinearLayout.LayoutParams(-1,-2));
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Pergi ke halaman (1–"+pdf.getPageCount()+")").setView(box).setNegativeButton("Batal",null).setPositiveButton("Pergi",null).create();
+    dialog.setOnShowListener(d->{if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);}input.requestFocus();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{int n=Integer.parseInt(input.getText().toString().trim());if(n<1||n>pdf.getPageCount())throw new NumberFormatException();index[0]=n-1;draw.run();dialog.dismiss();}catch(NumberFormatException e){input.setError("Masukkan halaman yang sah");}});});dialog.show();
+   });
+   android.view.ScaleGestureDetector pinch=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+    @Override public boolean onScale(android.view.ScaleGestureDetector d){zoom[0]=Math.max(1f,Math.min(4f,zoom[0]*d.getScaleFactor()));transform.run();return true;}
+   });
+   final boolean[] multi={false};
+   android.view.GestureDetector gestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
+    @Override public boolean onDown(android.view.MotionEvent e){return true;}
+    @Override public boolean onDoubleTap(android.view.MotionEvent e){zoom[0]=zoom[0]>1.01f?1f:2.5f;panX[0]=panY[0]=0f;transform.run();return true;}
+    @Override public boolean onScroll(android.view.MotionEvent e1,android.view.MotionEvent e2,float dx,float dy){if(!multi[0]&&zoom[0]>1.01f){panX[0]-=dx;panY[0]-=dy;transform.run();return true;}return false;}
+    @Override public boolean onFling(android.view.MotionEvent e1,android.view.MotionEvent e2,float vx,float vy){if(multi[0]||zoom[0]>1.01f||e1==null||e2==null)return false;float dx=e2.getX()-e1.getX(),dy=e2.getY()-e1.getY();if(Math.abs(dx)<dp(55)||Math.abs(dx)<Math.abs(dy)*1.4f)return false;int target=index[0]+(dx<0?1:-1);if(target>=0&&target<pdf.getPageCount()){index[0]=target;draw.run();}return true;}
+   });
+   final float[] down={0f,0f};
+   sheet.setOnTouchListener((v,event)->{
+    int action=event.getActionMasked();
+    if(action==android.view.MotionEvent.ACTION_DOWN){multi[0]=false;down[0]=event.getX();down[1]=event.getY();v.getParent().requestDisallowInterceptTouchEvent(true);}
+    if(event.getPointerCount()>1)multi[0]=true;
+    pinch.onTouchEvent(event);
+    if(!multi[0])gestures.onTouchEvent(event);
+    if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&zoom[0]<=1.01f&&Math.abs(event.getY()-down[1])>dp(12)&&Math.abs(event.getY()-down[1])>Math.abs(event.getX()-down[0])*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
+    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)v.getParent().requestDisallowInterceptTouchEvent(false);
+    return true;
+   });
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
    LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
