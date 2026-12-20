@@ -10725,8 +10725,27 @@ public class MainActivity extends Activity {
    if(!inner.contains(VOCABULARY_START)||!inner.contains(VOCABULARY_END))continue;
    if(!NoteBoxes.parse(inner).boxes.isEmpty())continue;
    addContinuousBoxReading(body,raw.substring(0,frame.start()),size,key,afterTable,true);
-   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(6),dp(3),dp(6),dp(4));
-   GoldGlowDrawable border=new GoldGlowDrawable(9);border.ultraThinHomeBorder=true;border.setColor(Color.TRANSPARENT);border.setCornerRadius(dp(9));border.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb9d0c1);panel.setBackground(border);
+   java.util.regex.Matcher titleMatch=java.util.regex.Pattern.compile("\\A\\s*(?:##(?!#)|\\u2063#?)[ \\t]*([^\\r\\n]+)\\r?(?:\\n|$)").matcher(inner);
+   final TextView frameTitle;
+   if(titleMatch.find()){
+    frameTitle=text("",15);frameTitle.setText(formattedReadingText(titleMatch.group(1).trim()));frameTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);frameTitle.setTextColor(themeTextInk(0xff18583e));frameTitle.setGravity(Gravity.CENTER);frameTitle.setPadding(dp(9),dp(2),dp(9),dp(2));frameTitle.setBackground(rounded(Color.TRANSPARENT,softGoldRule(0xff9bbda9),6));
+    inner=inner.substring(titleMatch.end());
+   }else frameTitle=null;
+   final GoldGlowDrawable border=new GoldGlowDrawable(9);border.ultraThinHomeBorder=true;border.setColor(Color.TRANSPARENT);border.setCornerRadius(dp(9));border.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb9d0c1);
+   LinearLayout panel=new LinearLayout(this){
+    @Override protected void dispatchDraw(android.graphics.Canvas canvas){
+     if(frameTitle!=null){
+      int save=canvas.save();
+      canvas.clipRect(frameTitle.getLeft(),frameTitle.getTop(),frameTitle.getRight(),frameTitle.getBottom(),android.graphics.Region.Op.DIFFERENCE);
+      border.setBounds(0,frameTitle.getTop()+frameTitle.getHeight()/2,getWidth(),getHeight());border.draw(canvas);canvas.restoreToCount(save);
+     }
+     super.dispatchDraw(canvas);
+    }
+   };
+   panel.setOrientation(1);panel.setPadding(dp(6),dp(3),dp(6),dp(4));
+   if(frameTitle==null)panel.setBackground(border);
+   else{LinearLayout.LayoutParams titleParams=new LinearLayout.LayoutParams(-2,-2);titleParams.gravity=Gravity.CENTER_HORIZONTAL;titleParams.setMargins(dp(10),0,dp(10),dp(2));panel.addView(frameTitle,titleParams);}
+
    collectionBlocks.put(panel,frame.group());collectionBlockSources.put(panel,key);
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(3);lp.bottomMargin=dp(3);body.addView(panel,lp);
    addContinuousBoxReading(panel,inner,size,key,false,false);
