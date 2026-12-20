@@ -13631,7 +13631,12 @@ public class MainActivity extends Activity {
    renderer=new android.graphics.pdf.PdfRenderer(fd);fd=null;
    final android.graphics.pdf.PdfRenderer pdf=renderer;
    if(pdf.getPageCount()==0)throw new java.io.IOException("PDF kosong");
-   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
+   LinearLayout panel=new LinearLayout(this){
+    @Override protected void dispatchDraw(android.graphics.Canvas canvas){
+     int save=canvas.save();
+     try{canvas.clipRect(0,0,getWidth(),getHeight());super.dispatchDraw(canvas);}finally{canvas.restoreToCount(save);}
+    }
+   };panel.setOrientation(1);
    LinearLayout controls=new LinearLayout(this);
    Button prev=new Button(this),next=new Button(this);prev.setText("‹");next.setText("›");
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);pageLabel.setPadding(0,0,0,0);pageLabel.setIncludeFontPadding(true);
@@ -13654,7 +13659,7 @@ public class MainActivity extends Activity {
    Runnable transform=()->{image.setPivotX(image.getWidth()/2f);image.setPivotY(image.getHeight()/2f);float mx=image.getWidth()*(zoom[0]-1f)/2f,my=image.getHeight()*(zoom[0]-1f)/2f;panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(-my,Math.min(my,panY[0]));image.setScaleX(zoom[0]);image.setScaleY(zoom[0]);image.setTranslationX(panX[0]);image.setTranslationY(panY[0]);second.setPivotX(second.getWidth()/2f);second.setPivotY(second.getHeight()/2f);second.setScaleX(zoom[0]);second.setScaleY(zoom[0]);second.setTranslationX(panX[0]);second.setTranslationY(panY[0]);};
    ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setPadding(dp(5),dp(5),dp(5),dp(12));
    android.widget.FrameLayout sheet=new android.widget.FrameLayout(this);sheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));sheet.setPadding(dp(2),dp(2),dp(2),dp(2));sheet.setElevation(dp(6));sheet.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-2));android.widget.FrameLayout secondSheet=new android.widget.FrameLayout(this);secondSheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));secondSheet.setPadding(dp(2),dp(2),dp(2),dp(2));secondSheet.setElevation(dp(6));secondSheet.addView(second,new android.widget.FrameLayout.LayoutParams(-1,-2));secondSheet.setVisibility(View.GONE);
-   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.leftMargin=dp(5);pages.addView(secondSheet,secondParams);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(false);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
+   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.leftMargin=dp(5);pages.addView(secondSheet,secondParams);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
    android.graphics.Bitmap[] current={null,null};
    Runnable draw=()->{
