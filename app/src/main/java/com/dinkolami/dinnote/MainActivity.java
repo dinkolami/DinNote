@@ -13620,7 +13620,16 @@ public class MainActivity extends Activity {
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);pageLabel.setPadding(0,0,0,0);pageLabel.setIncludeFontPadding(true);
    controls.setGravity(Gravity.CENTER_VERTICAL);stylePdfNavButton(prev,"Halaman sebelumnya");stylePdfNavButton(next,"Halaman seterusnya");pageLabel.setTextColor(themeTextInk(ui(4)));controls.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(36)));controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-1,1));controls.addView(next,new LinearLayout.LayoutParams(dp(40),dp(36)));
    final boolean[] dual={false};final boolean[] wide={false};
-   Button spread=new Button(this);spread.setText("▥");stylePdfNavButton(spread,"Pilihan satu atau dua halaman");spread.setVisibility(View.GONE);controls.addView(spread,new LinearLayout.LayoutParams(dp(40),dp(36)));
+   View spread=new View(this){
+    final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    @Override protected void onDraw(android.graphics.Canvas c){
+     super.onDraw(c);c.save();c.translate(getWidth()/2f-dp(12),getHeight()/2f-dp(12));c.scale(dp(24)/24f,dp(24)/24f);
+     ink.setColor(themeTextInk(ui(4)));ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.5f);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+     if(dual[0])c.drawRoundRect(6,3,18,21,1.5f,1.5f,ink);
+     else{c.drawRoundRect(1,3,10.5f,21,1.5f,1.5f,ink);c.drawRoundRect(13.5f,3,23,21,1.5f,1.5f,ink);}
+     c.restore();
+    }
+   };spread.setContentDescription("Dua halaman");spread.setFocusable(true);spread.setVisibility(View.GONE);controls.addView(spread,new LinearLayout.LayoutParams(dp(40),dp(36)));
    ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
    ImageView second=new ImageView(this);second.setAdjustViewBounds(true);second.setScaleType(ImageView.ScaleType.FIT_CENTER);
    LinearLayout pages=new LinearLayout(this);pages.setOrientation(0);pages.setGravity(Gravity.TOP);pages.setClipChildren(false);pages.setClipToPadding(false);
@@ -13681,8 +13690,8 @@ public class MainActivity extends Activity {
     return true;
    };
    sheet.setOnTouchListener(pdfTouch);secondSheet.setOnTouchListener(pdfTouch);
-   spread.setOnClickListener(v->{if(!wide[0])return;dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setText(dual[0]?"▯":"▥");draw.run();});
-   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(600);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setText(mode?"▯":"▥");if(mode!=dual[0]){dual[0]=mode;draw.run();}});
+   spread.setOnClickListener(v->{if(!wide[0])return;dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.invalidate();draw.run();});
+   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(600);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();if(mode!=dual[0]){dual[0]=mode;draw.run();}});
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
    LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
