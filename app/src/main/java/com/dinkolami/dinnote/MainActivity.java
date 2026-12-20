@@ -245,7 +245,11 @@ public class MainActivity extends Activity {
   };
   root.addView(border,new LinearLayout.LayoutParams(-1,dp(1)));
  }
+ private android.graphics.Bitmap cachedTransparentHeaderLogo;
+ private int cachedHeaderLogoDensity;
  android.graphics.Bitmap transparentHeaderLogo(){
+  int density=getResources().getDisplayMetrics().densityDpi;
+  if(cachedTransparentHeaderLogo!=null&&cachedHeaderLogoDensity==density)return cachedTransparentHeaderLogo;
   android.graphics.Bitmap original=android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.dinnote_header_logo);
   if(original==null)return null;
   android.graphics.Bitmap result=original.copy(android.graphics.Bitmap.Config.ARGB_8888,true);
@@ -271,6 +275,7 @@ public class MainActivity extends Activity {
    }
   }
   result.setPixels(pixels,0,w,0,0,w,h);
+  cachedTransparentHeaderLogo=result;cachedHeaderLogoDensity=density;
   return result;
  }
  boolean lightBackground(int color){
@@ -3923,8 +3928,9 @@ public class MainActivity extends Activity {
    });
   // The frontpage category tiles now begin directly beneath the search controls.
   int noteCount=0,bookCount=0;
-  for(String postingKey:prefs.getAll().keySet()){
-   if(!(prefs.getAll().get(postingKey) instanceof String)||prefs.getBoolean("deleted_"+postingKey,false))continue;
+  java.util.Map<String,?> homeCountSnapshot=prefs.getAll();
+  for(String postingKey:homeCountSnapshot.keySet()){
+   if(!(homeCountSnapshot.get(postingKey) instanceof String)||prefs.getBoolean("deleted_"+postingKey,false))continue;
    if(postingKey.startsWith("n_"))noteCount++;
    else if(postingKey.startsWith("m_"))bookCount++;
   }
@@ -4444,8 +4450,9 @@ public class MainActivity extends Activity {
  }
  ArrayList<String> dashboardKeys(String field,boolean includeBooks){
   ArrayList<String> out=new ArrayList<>();
-  for(String k:prefs.getAll().keySet())if((k.startsWith("n_")||(includeBooks&&k.startsWith("m_")))&&
-    prefs.getAll().get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false)&&!isMatanBook(k)&&
+  java.util.Map<String,?> dashboardSnapshot=prefs.getAll();
+  for(String k:dashboardSnapshot.keySet())if((k.startsWith("n_")||(includeBooks&&k.startsWith("m_")))&&
+    dashboardSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false)&&!isMatanBook(k)&&
     (field.equals("pinned_")?prefs.getBoolean(field+k,false):prefs.getLong(field+k,0L)>0))out.add(k);
   Collections.sort(out,(a,b)->{
    int comparison=field.equals("pinned_")?
@@ -4908,8 +4915,9 @@ public class MainActivity extends Activity {
  void populateDashboardNotes(LinearLayout target,boolean important){
   target.removeAllViews();
   ArrayList<String> keys=new ArrayList<>();
-  for(String k:prefs.getAll().keySet())
-   if(k.startsWith("n_")&&prefs.getAll().get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);
+  java.util.Map<String,?> notesSnapshot=prefs.getAll();
+  for(String k:notesSnapshot.keySet())
+   if(k.startsWith("n_")&&notesSnapshot.get(k) instanceof String&&!prefs.getBoolean("deleted_"+k,false))keys.add(k);
   Collections.sort(keys,(a,b)->{
    int byDate=Long.compare(prefs.getLong("updated_"+b,0L),prefs.getLong("updated_"+a,0L));
    return byDate!=0?byDate:a.compareTo(b);
