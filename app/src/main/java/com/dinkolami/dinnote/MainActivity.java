@@ -1975,7 +1975,7 @@ public class MainActivity extends Activity {
     if(id==9137){vocabularyClearSelection();collectionAddFormatted(source,value,true);return true;}
     if(id==AI_SYARAH_ACTION){vocabularyClearSelection();showAiSyarah(value,source);return true;}return false;
    }
-   public void onDestroyActionMode(android.view.ActionMode m){if(vocabularyActionMode==m){vocabularyActionMode=null;vocabularyClearSelection();}}
+   public void onDestroyActionMode(android.view.ActionMode m){if(vocabularyActionMode==m){vocabularyActionMode=null;if(!vocabularyDragging)vocabularyClearSelection();}}
    @Override public void onGetContentRect(android.view.ActionMode m,View v,android.graphics.Rect out){
     android.graphics.PointF a=vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),b=vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset);
     if(a==null||b==null){super.onGetContentRect(m,v,out);return;}
@@ -2101,8 +2101,9 @@ public class MainActivity extends Activity {
    if(vocabularyScope!=null){
     android.graphics.PointF a=vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),b=vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset);
     double da=a==null?Double.MAX_VALUE:Math.hypot(x-a.x,y-a.y-dp(9)),db=b==null?Double.MAX_VALUE:Math.hypot(x-b.x,y-b.y-dp(9));
-    if(Math.min(da,db)<dp(28)){vocabularyWholeBox=false;vocabularyDragging=true;vocabularyDragSide=da<db?0:1;return true;}
-    vocabularyClearSelection();
+    if(Math.min(da,db)<dp(44)){vocabularyWholeBox=false;vocabularyDragging=true;vocabularyDragSide=da<db?0:1;return true;}
+    // Preserve the reading selection during ordinary scrolling or a missed handle touch.
+    return false;
    }
    if(editor==null){
     TextView t=collectionTextAt(getWindow().getDecorView(),x,y);
