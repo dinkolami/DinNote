@@ -8775,7 +8775,7 @@ public class MainActivity extends Activity {
        .setPositiveButton("Padam kekal",(a,b)->{
         android.content.SharedPreferences.Editor tx=prefs.edit().remove(k).remove("title_"+k)
          .remove("cat_"+k).remove("viewed_"+k).remove("updated_"+k).remove("pinned_"+k)
-         .remove("trashed_at_"+k).remove("pdf_original_"+k).remove("pdf_page_"+k).remove("pdf_bookmarks_"+k).remove("ai_side_notes_"+k);
+         .remove("trashed_at_"+k).remove("pdf_original_"+k).remove("pdf_page_"+k).remove("pdf_bookmarks_"+k).remove("pdf_rtl_"+k).remove("ai_side_notes_"+k);
         if(!k.contains("_sample_"))tx.remove("deleted_"+k);
         boolean wasPdf=prefs.contains("pdf_original_"+k);
         if(tx.commit()){
@@ -13641,7 +13641,7 @@ public class MainActivity extends Activity {
    Button prev=new Button(this),next=new Button(this);prev.setText("‹");next.setText("›");
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);pageLabel.setPadding(0,0,0,0);pageLabel.setIncludeFontPadding(true);
    controls.setGravity(Gravity.CENTER_VERTICAL);stylePdfNavButton(prev,"Halaman sebelumnya");stylePdfNavButton(next,"Halaman seterusnya");pageLabel.setTextColor(themeTextInk(ui(4)));controls.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(36)));controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-1,1));controls.addView(next,new LinearLayout.LayoutParams(dp(40),dp(36)));
-   final boolean[] dual={prefs.getBoolean("pdf_dual_page",false)};
+   final boolean[] dual={prefs.getBoolean("pdf_dual_page",false)};final boolean[] rtl={prefs.getBoolean("pdf_rtl_"+key,false)};
    View spread=new View(this){
     final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     @Override protected void onDraw(android.graphics.Canvas c){
@@ -13662,7 +13662,7 @@ public class MainActivity extends Activity {
     frame.setClipChildren(true);frame.setClipToPadding(true);
     android.graphics.drawable.GradientDrawable rim=new android.graphics.drawable.GradientDrawable();rim.setColor(android.graphics.Color.TRANSPARENT);rim.setCornerRadius(dp(8));rim.setStroke(dp(1),uiPreset()==1?0xffc5a66b:ui(2));frame.setForeground(rim);
    }
-   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.leftMargin=dp(5);pages.addView(secondSheet,secondParams);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
+   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.setMarginStart(dp(5));pages.addView(secondSheet,secondParams);pages.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
    android.graphics.Bitmap[] current={null,null};
    android.widget.FrameLayout[] hdFrames={sheet,secondSheet};
@@ -13756,7 +13756,7 @@ public class MainActivity extends Activity {
     if(direction<0&&index[0]>0)target=Math.max(0,target);
     if(target<0||target>=pdf.getPageCount()||target==index[0])return;
     swipeDone[0]=true;index[0]=target;draw.run();
-    pages.animate().cancel();pages.setAlpha(0.97f);pages.setTranslationX(direction*dp(18));pages.animate().alpha(1f).translationX(0f).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).setDuration(260).start();
+    pages.animate().cancel();pages.setAlpha(0.97f);pages.setTranslationX(direction*(rtl[0]?-1:1)*dp(18));pages.animate().alpha(1f).translationX(0f).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).setDuration(260).start();
    };
    android.view.GestureDetector gestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
@@ -13777,7 +13777,7 @@ public class MainActivity extends Activity {
     if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&zoom[0]<=1.01f&&Math.abs(dy)>dp(12)&&Math.abs(dy)>Math.abs(dx)*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
     if(action==android.view.MotionEvent.ACTION_UP&&!multi[0]&&!swipeDone[0]){
      boolean zoomed=zoom[0]>1.01f;
-     if(Math.abs(dx)>=dp(zoomed?85:45)&&Math.abs(dx)>Math.abs(dy)*1.5f&&(!zoomed||(dx<0?edgeLeft[0]:edgeRight[0])))swipePage.accept(dx<0?1:-1);
+     if(Math.abs(dx)>=dp(zoomed?85:45)&&Math.abs(dx)>Math.abs(dy)*1.5f&&(!zoomed||(dx<0?edgeLeft[0]:edgeRight[0])))swipePage.accept((dx<0?1:-1)*(rtl[0]?-1:1));
     }
     if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);scheduleHd.run();}
     return true;
@@ -13808,11 +13808,13 @@ public class MainActivity extends Activity {
    prev.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));next.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));spread.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));pageLabel.setSingleLine(true);pageLabel.setTextSize(12);
    LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
    back.setOnClickListener(v->returnFromReader());
-   menu.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Urus PDF").setItems(new String[]{"Ubah tajuk","Ubah kategori","Alih ke tong sampah"},(d,w)->{
+   menu.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Urus PDF").setItems(new String[]{"Ubah tajuk","Ubah kategori","Arah bacaan ("+(rtl[0]?"RTL":"LTR")+")","Alih ke tong sampah"},(d,w)->{
     if(w==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(prefs.getString("title_"+key,""));new AlertDialog.Builder(this).setTitle("Ubah tajuk").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(x,y)->{prefs.edit().putString("title_"+key,input.getText().toString().trim()).apply();title.setText(input.getText().toString().trim());}).show();}
     else if(w==1){ArrayList<String> cats=new ArrayList<>(categories());if(!cats.contains("Tanpa kategori"))cats.add(0,"Tanpa kategori");new AlertDialog.Builder(this).setTitle("Ubah kategori").setItems(cats.toArray(new String[0]),(x,y)->prefs.edit().putString("cat_"+key,cats.get(y)).apply()).show();}
+    else if(w==2){new AlertDialog.Builder(this).setTitle("Arah bacaan").setSingleChoiceItems(new String[]{"LTR — Melayu / Inggeris","RTL — Kitab Arab"},rtl[0]?1:0,(q,z)->{rtl[0]=z==1;prefs.edit().putBoolean("pdf_rtl_"+key,rtl[0]).apply();pages.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);controls.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);prev.setText(rtl[0]?"›":"‹");next.setText(rtl[0]?"‹":"›");draw.run();q.dismiss();}).setNegativeButton("Batal",null).show();}
     else confirmDelete(key);
    }).show());
+   controls.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);prev.setText(rtl[0]?"›":"‹");next.setText(rtl[0]?"‹":"›");
    scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
    root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
