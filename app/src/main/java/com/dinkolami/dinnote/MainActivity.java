@@ -14959,5 +14959,15 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(keyCode,event);
  }
- public void onBackPressed(){if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ private long smartBackBlockedUntil=0L;
+ private boolean smartBackNavigating=false;
+ public void onBackPressed(){
+  if(smartBackNavigating||android.os.SystemClock.uptimeMillis()<smartBackBlockedUntil)return;
+  smartBackNavigating=true;
+  try{handleSmartBack();}finally{
+   smartBackBlockedUntil=android.os.SystemClock.uptimeMillis()+500L;
+   smartBackNavigating=false;
+  }
+ }
+ private void handleSmartBack(){if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
