@@ -2122,32 +2122,6 @@ public class MainActivity extends Activity {
   collectionSelectable.put(t,source==null?"":source);
   t.setLongClickable(true);
   t.setCustomSelectionActionModeCallback(new android.view.ActionMode.Callback2(){
-   LinearLayout selectionStrip;
-   final Runnable keepMenuClear=new Runnable(){public void run(){
-    if(selectionStrip==null||!t.isAttachedToWindow()||!t.hasSelection())return;
-    if(selectionMode!=null)selectionMode.hide(1000);
-    t.postDelayed(this,450);
-   }};
-   android.view.ActionMode selectionMode;
-   void attachEditorStrip(android.view.ActionMode mode){
-    if(!(t instanceof EditText)||t!=editor||selectionStrip!=null)return;
-    if(!(t.getParent() instanceof LinearLayout))return;
-    LinearLayout parent=(LinearLayout)t.getParent();
-    selectionMode=mode;
-    selectionStrip=new LinearLayout(MainActivity.this);selectionStrip.setGravity(Gravity.CENTER);selectionStrip.setBackground(editorFlatFrame(editorLightPaper(),ui(3),6));
-    String[] labels={"MyNote","Audio","Cut","Copy","⋯"};
-    int[] ids={9137,9149,android.R.id.cut,android.R.id.copy,0};
-    for(int i=0;i<labels.length;i++){
-     final int id=ids[i];TextView button=text(labels[i],13);button.setGravity(Gravity.CENTER);button.setPadding(dp(3),dp(7),dp(3),dp(7));selectionStrip.addView(button,new LinearLayout.LayoutParams(0,-2,1));
-     button.setOnClickListener(v->{
-      if(id==0){new AlertDialog.Builder(MainActivity.this).setItems(new String[]{"Syarah AI","Pilih semua","Paste"},(d,w)->{if(w==0){android.view.MenuItem item=mode.getMenu().findItem(AI_SYARAH_ACTION);if(item!=null)onActionItemClicked(mode,item);}else t.onTextContextMenuItem(w==1?android.R.id.selectAll:android.R.id.paste);}).show();}
-      else if(id==android.R.id.cut||id==android.R.id.copy){t.onTextContextMenuItem(id);mode.finish();}
-      else{android.view.MenuItem item=mode.getMenu().findItem(id);if(item!=null)onActionItemClicked(mode,item);}
-     });
-    }
-    parent.addView(selectionStrip,parent.indexOfChild(t),new LinearLayout.LayoutParams(-1,-2));
-    mode.hide(1000);t.post(keepMenuClear);
-   }
    @Override public void onGetContentRect(android.view.ActionMode mode,View view,android.graphics.Rect out){
     super.onGetContentRect(mode,view,out);
     if(!(t instanceof EditText)||t!=editor||!t.hasSelection())return;
@@ -2164,9 +2138,9 @@ public class MainActivity extends Activity {
     out.set(0,anchor,t.getWidth(),Math.min(height,anchor+dp(2)));
    }
    public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);return true;}
-   public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(t instanceof EditText&&t==editor)t.post(()->{if(t.hasSelection()&&t.isAttachedToWindow())attachEditorStrip(mode);});if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);changed=true;}return changed;}
+   public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);changed=true;}return changed;}
    public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9158){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();selectionToBox(source,value);}return true;}if(item.getItemId()==9149){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();startGlobalAudio(source,value);}return true;}if(item.getItemId()==AI_SYARAH_ACTION){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();showAiSyarah(value,source);}return true;}if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
-   public void onDestroyActionMode(android.view.ActionMode mode){t.removeCallbacks(keepMenuClear);selectionMode=null;if(selectionStrip!=null){if(selectionStrip.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)selectionStrip.getParent()).removeView(selectionStrip);selectionStrip=null;}}
+   public void onDestroyActionMode(android.view.ActionMode mode){}
   });
  }
  void showCollectionSelectionShortcut(TextView t,String source){
