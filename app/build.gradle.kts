@@ -46,39 +46,15 @@ val prepareAmiri by tasks.registering {
 android.sourceSets.getByName("main").assets.srcDir(amiriAssets)
 tasks.named("preBuild").configure { dependsOn(prepareAmiri) }
 
- // Shared Quran asset; downloaded at build time, available offline on device.
-val quranAssets = layout.buildDirectory.dir("generated/quranAssets")
-val prepareQuran by tasks.registering {
-    outputs.dir(quranAssets)
-    doLast {
-        val dir = quranAssets.get().asFile.resolve("quran")
-        dir.mkdirs()
-        val url = "https://quran-json.risanb.com/text/uthmani/quran.json"
-        val connection = URI(url).toURL().openConnection()
-        connection.connectTimeout = 30000
-        connection.readTimeout = 60000
-        val bytes = connection.getInputStream().use { it.readBytes() }
-        val parsed = groovy.json.JsonSlurper().parseText(bytes.toString(Charsets.UTF_8))
-        require(parsed is List<*> && parsed.size == 114) { "Unexpected Quran chapter structure" }
-        var total = 0
-        parsed.forEachIndexed { index, item ->
-            val chapter = item as Map<*, *>
-            require((chapter["id"] as Number).toInt() == index + 1)
-            val verses = chapter["verses"] as List<*>
-            verses.forEachIndexed { v, entry ->
-                val verse = entry as Map<*, *>
-                require((verse["id"] as Number).toInt() == v + 1)
-                require((verse["text"] as String).isNotBlank())
-            }
-            total += verses.size
-        }
-        require(total == 6236) { "Unexpected Quran verse count" }
-        dir.resolve("uthmani.json").writeBytes(bytes)
-        dir.resolve("SOURCE.txt").writeText("Quran JSON: https://github.com/risan/quran-json (CC BY-SA 4.0). Arabic text: Tanzil Project, https://tanzil.net (CC BY 3.0, verbatim only). Source: " + url + "\n")
-    }
+// Temporarily omit offline Quran datasets while retaining user tafsir and Matan data.
+val filteredMainAssets = layout.buildDirectory.dir("generated/filteredMainAssets")
+val prepareFilteredMainAssets by tasks.registering(Sync::class) {
+    from("src/main/assets")
+    exclude("quran/uthmani.json", "quran/malay_basumayyah.sqlite")
+    into(filteredMainAssets)
 }
-android.sourceSets.getByName("main").assets.srcDir(quranAssets)
-tasks.named("preBuild").configure { dependsOn(prepareQuran) }
+android.sourceSets.getByName("main").assets.setSrcDirs(listOf(filteredMainAssets, alluraAssets, amiriAssets))
+tasks.named("preBuild").configure { dependsOn(prepareFilteredMainAssets) }
 
 val amiriQuranAssets = layout.buildDirectory.dir("generated/amiriQuranAssets")
 val prepareAmiriQuran by tasks.registering {
