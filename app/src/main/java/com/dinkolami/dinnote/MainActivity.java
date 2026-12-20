@@ -13619,28 +13619,40 @@ public class MainActivity extends Activity {
    Button prev=new Button(this),next=new Button(this);prev.setText("‹");next.setText("›");
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);pageLabel.setPadding(0,0,0,0);pageLabel.setIncludeFontPadding(true);
    controls.setGravity(Gravity.CENTER_VERTICAL);stylePdfNavButton(prev,"Halaman sebelumnya");stylePdfNavButton(next,"Halaman seterusnya");pageLabel.setTextColor(themeTextInk(ui(4)));controls.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(36)));controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-1,1));controls.addView(next,new LinearLayout.LayoutParams(dp(40),dp(36)));
+   final boolean[] dual={false};final boolean[] wide={false};
+   Button spread=new Button(this);spread.setText("▥");stylePdfNavButton(spread,"Pilihan satu atau dua halaman");spread.setVisibility(View.GONE);controls.addView(spread,new LinearLayout.LayoutParams(dp(40),dp(36)));
    ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   ImageView second=new ImageView(this);second.setAdjustViewBounds(true);second.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   LinearLayout pages=new LinearLayout(this);pages.setOrientation(0);pages.setGravity(Gravity.TOP);pages.setClipChildren(false);pages.setClipToPadding(false);
    final float[] zoom={1f},panX={0f},panY={0f};
-   Runnable transform=()->{image.setPivotX(image.getWidth()/2f);image.setPivotY(image.getHeight()/2f);float mx=image.getWidth()*(zoom[0]-1f)/2f,my=image.getHeight()*(zoom[0]-1f)/2f;panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(-my,Math.min(my,panY[0]));image.setScaleX(zoom[0]);image.setScaleY(zoom[0]);image.setTranslationX(panX[0]);image.setTranslationY(panY[0]);};
+   Runnable transform=()->{image.setPivotX(image.getWidth()/2f);image.setPivotY(image.getHeight()/2f);float mx=image.getWidth()*(zoom[0]-1f)/2f,my=image.getHeight()*(zoom[0]-1f)/2f;panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(-my,Math.min(my,panY[0]));image.setScaleX(zoom[0]);image.setScaleY(zoom[0]);image.setTranslationX(panX[0]);image.setTranslationY(panY[0]);second.setPivotX(second.getWidth()/2f);second.setPivotY(second.getHeight()/2f);second.setScaleX(zoom[0]);second.setScaleY(zoom[0]);second.setTranslationX(panX[0]);second.setTranslationY(panY[0]);};
    ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setPadding(dp(5),dp(5),dp(5),dp(12));
-   android.widget.FrameLayout sheet=new android.widget.FrameLayout(this);sheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));sheet.setPadding(dp(2),dp(2),dp(2),dp(2));sheet.setElevation(dp(6));sheet.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-2));scroll.addView(sheet,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(false);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
+   android.widget.FrameLayout sheet=new android.widget.FrameLayout(this);sheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));sheet.setPadding(dp(2),dp(2),dp(2),dp(2));sheet.setElevation(dp(6));sheet.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-2));android.widget.FrameLayout secondSheet=new android.widget.FrameLayout(this);secondSheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));secondSheet.setPadding(dp(2),dp(2),dp(2),dp(2));secondSheet.setElevation(dp(6));secondSheet.addView(second,new android.widget.FrameLayout.LayoutParams(-1,-2));secondSheet.setVisibility(View.GONE);
+   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.leftMargin=dp(5);pages.addView(secondSheet,secondParams);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(false);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
-   android.graphics.Bitmap[] current={null};
+   android.graphics.Bitmap[] current={null,null};
    Runnable draw=()->{
     try(android.graphics.pdf.PdfRenderer.Page page=pdf.openPage(index[0])){
      // Bound bitmap memory on large scanned pages and narrow Fold screens.
      float scale=Math.min(2.5f,1800f/Math.max(page.getWidth(),page.getHeight()));
      double pixels=(double)page.getWidth()*page.getHeight()*scale*scale;
-     if(pixels>3000000d)scale*=(float)Math.sqrt(3000000d/pixels);
+     double limit=dual[0]?1500000d:3000000d;if(pixels>limit)scale*=(float)Math.sqrt(limit/pixels);
      android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(page.getWidth()*scale)),Math.max(1,Math.round(page.getHeight()*scale)),android.graphics.Bitmap.Config.ARGB_8888);
      bmp.eraseColor(android.graphics.Color.WHITE);page.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
      zoom[0]=1f;panX[0]=panY[0]=0f;transform.run();image.setImageBitmap(bmp);if(current[0]!=null)current[0].recycle();current[0]=bmp;
-     pageLabel.setText((index[0]+1)+" / "+pdf.getPageCount());prev.setEnabled(index[0]>0);next.setEnabled(index[0]+1<pdf.getPageCount());scroll.scrollTo(0,0);
+     scroll.scrollTo(0,0);
      prefs.edit().putInt("pdf_page_"+key,index[0]).apply();
-    }catch(Exception e){Toast.makeText(this,"Halaman gagal dibaca",Toast.LENGTH_SHORT).show();}
+    }catch(Exception e){Toast.makeText(this,"Halaman gagal dibaca",Toast.LENGTH_SHORT).show();return;}
+    second.setImageDrawable(null);if(current[1]!=null){current[1].recycle();current[1]=null;}
+    boolean pair=dual[0]&&index[0]+1<pdf.getPageCount();secondSheet.setVisibility(dual[0]?View.INVISIBLE:View.GONE);
+    if(pair)try(android.graphics.pdf.PdfRenderer.Page page=pdf.openPage(index[0]+1)){
+     float scale=Math.min(2.5f,1800f/Math.max(page.getWidth(),page.getHeight()));double pixels=(double)page.getWidth()*page.getHeight()*scale*scale;if(pixels>1500000d)scale*=(float)Math.sqrt(1500000d/pixels);
+     android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(page.getWidth()*scale)),Math.max(1,Math.round(page.getHeight()*scale)),android.graphics.Bitmap.Config.ARGB_8888);bmp.eraseColor(android.graphics.Color.WHITE);page.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);current[1]=bmp;second.setImageBitmap(bmp);secondSheet.setVisibility(View.VISIBLE);
+    }catch(Exception e){Toast.makeText(this,"Halaman kedua gagal dibaca",Toast.LENGTH_SHORT).show();}
+    pageLabel.setText((index[0]+1)+(pair?"–"+(index[0]+2):"")+" / "+pdf.getPageCount());prev.setEnabled(index[0]>0);next.setEnabled(index[0]+(dual[0]?2:1)<pdf.getPageCount());
    };
-   prev.setOnClickListener(v->{if(index[0]>0){index[0]--;draw.run();}});
-   next.setOnClickListener(v->{if(index[0]+1<pdf.getPageCount()){index[0]++;draw.run();}});
+   prev.setOnClickListener(v->{if(index[0]>0){index[0]=Math.max(0,index[0]-(dual[0]?2:1));draw.run();}});
+   next.setOnClickListener(v->{if(index[0]+(dual[0]?2:1)<pdf.getPageCount()){index[0]+=dual[0]?2:1;draw.run();}});
    pageLabel.setContentDescription("Pergi ke halaman");pageLabel.setOnClickListener(v->{
     EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(index[0]+1));input.selectAll();
     LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),dp(4));box.addView(input,new LinearLayout.LayoutParams(-1,-2));
@@ -13655,10 +13667,10 @@ public class MainActivity extends Activity {
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
     @Override public boolean onDoubleTap(android.view.MotionEvent e){zoom[0]=zoom[0]>1.01f?1f:2.5f;panX[0]=panY[0]=0f;transform.run();return true;}
     @Override public boolean onScroll(android.view.MotionEvent e1,android.view.MotionEvent e2,float dx,float dy){if(!multi[0]&&zoom[0]>1.01f){panX[0]-=dx;panY[0]-=dy;transform.run();return true;}return false;}
-    @Override public boolean onFling(android.view.MotionEvent e1,android.view.MotionEvent e2,float vx,float vy){if(multi[0]||zoom[0]>1.01f||e1==null||e2==null)return false;float dx=e2.getX()-e1.getX(),dy=e2.getY()-e1.getY();if(Math.abs(dx)<dp(55)||Math.abs(dx)<Math.abs(dy)*1.4f)return false;int target=index[0]+(dx<0?1:-1);if(target>=0&&target<pdf.getPageCount()){index[0]=target;draw.run();}return true;}
+    @Override public boolean onFling(android.view.MotionEvent e1,android.view.MotionEvent e2,float vx,float vy){if(multi[0]||zoom[0]>1.01f||e1==null||e2==null)return false;float dx=e2.getX()-e1.getX(),dy=e2.getY()-e1.getY();if(Math.abs(dx)<dp(55)||Math.abs(dx)<Math.abs(dy)*1.4f)return false;int target=index[0]+(dx<0?1:-1)*(dual[0]?2:1);if(dx>0&&index[0]>0)target=Math.max(0,target);if(target>=0&&target<pdf.getPageCount()){index[0]=target;draw.run();}return true;}
    });
    final float[] down={0f,0f};
-   sheet.setOnTouchListener((v,event)->{
+   View.OnTouchListener pdfTouch=(v,event)->{
     int action=event.getActionMasked();
     if(action==android.view.MotionEvent.ACTION_DOWN){multi[0]=false;down[0]=event.getX();down[1]=event.getY();v.getParent().requestDisallowInterceptTouchEvent(true);}
     if(event.getPointerCount()>1)multi[0]=true;
@@ -13667,7 +13679,10 @@ public class MainActivity extends Activity {
     if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&zoom[0]<=1.01f&&Math.abs(event.getY()-down[1])>dp(12)&&Math.abs(event.getY()-down[1])>Math.abs(event.getX()-down[0])*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
     if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)v.getParent().requestDisallowInterceptTouchEvent(false);
     return true;
-   });
+   };
+   sheet.setOnTouchListener(pdfTouch);secondSheet.setOnTouchListener(pdfTouch);
+   spread.setOnClickListener(v->{if(!wide[0])return;dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setText(dual[0]?"▯":"▥");draw.run();});
+   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(600);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setText(mode?"▯":"▥");if(mode!=dual[0]){dual[0]=mode;draw.run();}});
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
    LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
@@ -13684,7 +13699,7 @@ public class MainActivity extends Activity {
    root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
-    public void onViewDetachedFromWindow(View v){image.setImageDrawable(null);if(current[0]!=null){current[0].recycle();current[0]=null;}pdf.close();v.removeOnAttachStateChangeListener(this);}
+    public void onViewDetachedFromWindow(View v){image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++){if(current[i]!=null){current[i].recycle();current[i]=null;}}pdf.close();v.removeOnAttachStateChangeListener(this);}
    });
    draw.run();
   }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
