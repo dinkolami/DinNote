@@ -10701,6 +10701,7 @@ public class MainActivity extends Activity {
  }
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key,boolean afterTable,boolean beforeTable){
    if(text.trim().isEmpty())return;
+   if(addNestedVocabularyFrame(body,text,fontSize,key,afterTable,beforeTable))return;
    if(addVocabularySections(body,text,fontSize,key,afterTable,beforeTable))return;
    TextView continuous=text("",fontSize);
    android.text.SpannableStringBuilder rendered=readerLabelText(text);
@@ -10716,6 +10717,23 @@ public class MainActivity extends Activity {
    applySharedTextMetrics(continuous);
    collectionSelection(continuous,key);
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
+ }
+ boolean addNestedVocabularyFrame(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
+  java.util.regex.Matcher frame=java.util.regex.Pattern.compile("(?ims)^[ \\t]*---(?:BERKOTAK|KOSONG)---[ \\t]*\\r?\\n((?:(?!^[ \\t]*---(?:BERKOTAK|KOSONG|TAMAT)---[ \\t]*\\r?$).)*?)^[ \\t]*---TAMAT---[ \\t]*(?:\\r?\\n|$)").matcher(raw);
+  while(frame.find()){
+   String inner=frame.group(1);
+   if(!inner.contains(VOCABULARY_START)||!inner.contains(VOCABULARY_END))continue;
+   if(!NoteBoxes.parse(inner).boxes.isEmpty())continue;
+   addContinuousBoxReading(body,raw.substring(0,frame.start()),size,key,afterTable,true);
+   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(6),dp(3),dp(6),dp(4));
+   GoldGlowDrawable border=new GoldGlowDrawable(9);border.ultraThinHomeBorder=true;border.setColor(Color.TRANSPARENT);border.setCornerRadius(dp(9));border.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.6f)),0xffb9d0c1);panel.setBackground(border);
+   collectionBlocks.put(panel,frame.group());collectionBlockSources.put(panel,key);
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(3);lp.bottomMargin=dp(3);body.addView(panel,lp);
+   addContinuousBoxReading(panel,inner,size,key,false,false);
+   addContinuousBoxReading(body,raw.substring(frame.end()),size,key,true,beforeTable);
+   return true;
+  }
+  return false;
  }
  static final String VOCABULARY_START="---HURAIAN---",VOCABULARY_END="---HURAIANTAMAT---";
  static final java.util.regex.Pattern VOCABULARY_HEADING=java.util.regex.Pattern.compile("(?im)^[ \\t]*(?:---(?:SYARAHKALIMAH|HURAIAN)---|(?:##(?!#)|\\u2063#?)[ \\t]*(?:<b>)?[ \\t]*(?:Syarah[ \\t]+Kalima[ht](?:[ \\t]+(?:Hadis|Ayat))?|شرح الكلمات|شرح المفردات)(?:</b>)?)[ \\t]*\\r?$");
