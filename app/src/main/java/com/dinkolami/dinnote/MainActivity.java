@@ -13632,8 +13632,7 @@ public class MainActivity extends Activity {
    draw.run();
   }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}if(tmp!=null)tmp.delete();Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
  }
- void importBookText(android.net.Uri uri){importBookText(uri,false);}
- void importBookText(android.net.Uri uri,boolean extractPdf){
+ void importBookText(android.net.Uri uri){
   try{
    java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
@@ -13645,30 +13644,8 @@ public class MainActivity extends Activity {
    String filename=bookImportName(uri);
    String mime=getContentResolver().getType(uri);
    final String body;
-   int pdfPages=0,pdfSparsePages=0;
    if(bytes.length>=5&&bytes[0]==37&&bytes[1]==80&&bytes[2]==68&&bytes[3]==70&&bytes[4]==45){
-    if(!extractPdf){
-     new AlertDialog.Builder(this).setTitle("Cara import PDF").setItems(new String[]{"PDF asal · Kekalkan halaman dan tulisan Arab","Ekstrak teks · Boleh disunting"},(d,w)->{if(w==0)saveOriginalPdf(bytes,filename);else importBookText(uri,true);}).setNegativeButton("Batal",null).show();return;
-    }
-    com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(getApplicationContext());
-    try(com.tom_roush.pdfbox.pdmodel.PDDocument doc=com.tom_roush.pdfbox.pdmodel.PDDocument.load(bytes)){
-     if(!doc.getCurrentAccessPermission().canExtractContent())throw new java.io.IOException("PDF tidak membenarkan pengekstrakan teks");
-     if(doc.getNumberOfPages()==0)throw new java.io.IOException("PDF tidak mempunyai halaman");
-     if(doc.getNumberOfPages()>300)throw new java.io.IOException("Had 300 halaman; pecahkan PDF dahulu");
-     com.tom_roush.pdfbox.text.PDFTextStripper stripper=new com.tom_roush.pdfbox.text.PDFTextStripper();
-     stripper.setSortByPosition(true);
-     StringBuilder extracted=new StringBuilder();
-     pdfPages=doc.getNumberOfPages();
-     for(int page=1;page<=pdfPages;page++){
-      stripper.setStartPage(page);stripper.setEndPage(page);
-      String pageText=stripper.getText(doc);
-      if(pageText.trim().length()<25)pdfSparsePages++;
-      extracted.append(pageText).append("\n\n");
-      if(extracted.length()>500000)throw new java.io.IOException("Pecahkan kitab kepada jilid lebih kecil");
-     }
-     body=extracted.toString().trim();
-     if(body.isEmpty())throw new java.io.IOException("Tiada teks PDF; fail imbasan memerlukan OCR");
-    }
+    saveOriginalPdf(bytes,filename);return;
    }else if(bytes.length>=4&&bytes[0]==80&&bytes[1]==75){
     java.util.Map<String,byte[]> entries=readBookZip(bytes);
     if(entries.containsKey("word/document.xml"))body=extractDocx(entries);
@@ -13686,40 +13663,12 @@ public class MainActivity extends Activity {
    if(body.trim().isEmpty())throw new java.io.IOException("Teks kosong");
    EditText name=new EditText(this);name.setHint("Nama kitab");name.setSingleLine(true);name.setText(filename.replaceFirst("\\.[^.]+$",""));
    LinearLayout importPanel=new LinearLayout(this);importPanel.setOrientation(1);importPanel.addView(name);
-   if(extractPdf){String previewText=body.substring(0,Math.min(5000,body.length()));previewText=previewText.replace("\\r\\n","\n").replace("\\n","\n");TextView sample=text("Pratonton "+Math.min(5000,body.length())+" daripada "+body.length()+" aksara. Semak tulisan Arab/Jawi sebelum simpan:\n\n"+previewText,15);sample.setTextIsSelectable(true);sample.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);sample.setPadding(dp(12),dp(8),dp(12),dp(8));ScrollView preview=new ScrollView(this);preview.addView(sample);importPanel.addView(preview,new LinearLayout.LayoutParams(-1,dp(155)));TextView warning=text((pdfSparsePages>0?"Amaran: "+pdfSparsePages+" daripada "+pdfPages+" halaman mengandungi sangat sedikit teks yang dapat diekstrak. ":"")+"Jika Arab/Jawi rosak atau tidak lengkap, pilih Simpan PDF asal. Jangan simpan teks yang rosak.",12);warning.setTextColor(0xff875b25);warning.setPadding(dp(12),dp(6),dp(12),dp(8));importPanel.addView(warning);}
-   AlertDialog.Builder importDialog=new AlertDialog.Builder(this).setTitle(extractPdf?"Semak ekstrak PDF":"Import kitab").setView(importPanel).setNegativeButton("Batal",null).setPositiveButton("Simpan teks",(d,w)->{
+   AlertDialog.Builder importDialog=new AlertDialog.Builder(this).setTitle("Import kitab").setView(importPanel).setNegativeButton("Batal",null).setPositiveButton("Simpan teks",(d,w)->{
     String key="m_"+java.util.UUID.randomUUID().toString();
     boolean ok=prefs.edit().putString(key,body).putString("title_"+key,name.getText().toString().trim().isEmpty()?"Kitab import":name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
     if(ok)openSection(true);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
    });
-   if(extractPdf){
-    LinearLayout choices=new LinearLayout(this);choices.setOrientation(LinearLayout.HORIZONTAL);
-    choices.setPadding(dp(8),dp(4),dp(8),dp(4));
-    Button original=new Button(this);original.setText("Simpan PDF asal");original.setAllCaps(false);original.setTextSize(12);
-    original.setTextColor(themeTextInk(0xff176b47));original.setBackground(rounded(0xffeaf4ee,0xffc5d9ce,9));
-    LinearLayout.LayoutParams originalParams=new LinearLayout.LayoutParams(0,dp(42),1);originalParams.rightMargin=dp(8);
-    choices.addView(original,originalParams);
-    Button cancel=new Button(this);cancel.setText("Batal");cancel.setAllCaps(false);cancel.setTextSize(12);
-    cancel.setBackground(rounded(0xfff6f8f7,0xffd9e5dd,9));
-    choices.addView(cancel,new LinearLayout.LayoutParams(0,dp(42),1));
-    importPanel.addView(choices);
-    importDialog.setNegativeButton(null,null);
-    AlertDialog previewDialog=importDialog.create();
-    original.setOnClickListener(v->{previewDialog.dismiss();saveOriginalPdf(bytes,filename);});
-    cancel.setOnClickListener(v->previewDialog.dismiss());
-    previewDialog.show();
-    // Explicit confirmation prevents accidental saving of broken Arabic/Jawi extraction.
-    previewDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-     new AlertDialog.Builder(this).setTitle("Pastikan teks PDF betul")
-      .setMessage("Pratonton hanya menunjukkan sebahagian teks PDF. Adakah teks yang diperiksa jelas dan betul? Jika ragu-ragu, pilih Simpan PDF asal supaya kandungan tidak hilang.")
-      .setNegativeButton("Semak semula",null)
-      .setPositiveButton("Ya, simpan teks",(confirm,which)->{
-       String key="m_"+java.util.UUID.randomUUID().toString();
-       boolean ok=prefs.edit().putString(key,body).putString("title_"+key,name.getText().toString().trim().isEmpty()?"Kitab import":name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
-       if(ok){previewDialog.dismiss();openSection(true);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
-      }).show();
-    });
-   }else importDialog.show();
+   importDialog.show();
   }catch(Exception e){Toast.makeText(this,"Import gagal: "+e.getMessage(),Toast.LENGTH_LONG).show();}
  }
  // Tanzil plain-text Quran import: 114 independent surahs; original verse text is never normalized.
