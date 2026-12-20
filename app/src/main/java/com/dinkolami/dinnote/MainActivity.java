@@ -8775,7 +8775,12 @@ public class MainActivity extends Activity {
          .remove("cat_"+k).remove("viewed_"+k).remove("updated_"+k).remove("pinned_"+k)
          .remove("trashed_at_"+k).remove("pdf_original_"+k).remove("pdf_page_"+k).remove("ai_side_notes_"+k);
         if(!k.contains("_sample_"))tx.remove("deleted_"+k);
-        if(tx.commit())Toast.makeText(this,"Dipadam kekal",Toast.LENGTH_SHORT).show();
+        boolean wasPdf=prefs.contains("pdf_original_"+k);
+        if(tx.commit()){
+         boolean removed=true;
+         if(wasPdf){try{java.io.File f=storedPdf(k);removed=!f.exists()||f.delete();}catch(Exception e){removed=false;}}
+         Toast.makeText(this,removed?"Dipadam kekal":"Topik dipadam tetapi fail PDF gagal dipadam",Toast.LENGTH_LONG).show();
+        }
         else Toast.makeText(this,"Gagal memadam",Toast.LENGTH_LONG).show();
         showTrash();
        }).setNegativeButton("Batal",null).show();
@@ -13578,12 +13583,21 @@ public class MainActivity extends Activity {
    if(out.length()>500000)throw new java.io.IOException("Pecahkan kitab kepada jilid lebih kecil");
   }return out.toString();
  }
+ java.io.File storedPdf(String key){
+  if(key==null||!key.matches("[mn]_[A-Za-z0-9_-]+"))throw new IllegalArgumentException("ID PDF tidak sah");
+  return new java.io.File(new java.io.File(getFilesDir(),"DinNote/PDF"),key+".pdf");
+ }
  void saveOriginalPdf(byte[] bytes,String filename){
   EditText name=new EditText(this);name.setSingleLine(true);name.setText(filename.replaceFirst("\\.[^.]+$",""));
   new AlertDialog.Builder(this).setTitle("Simpan PDF asal").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{
    String key="m_"+java.util.UUID.randomUUID().toString();
-   boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP)).putString("title_"+key,name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
-   if(ok)openSection(true);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+   java.io.File file=storedPdf(key);
+   try{
+    if(!file.getParentFile().isDirectory()&&!file.getParentFile().mkdirs())throw new java.io.IOException("Folder PDF gagal dibuat");
+    try(java.io.FileOutputStream out=new java.io.FileOutputStream(file)){out.write(bytes);out.getFD().sync();}
+   }catch(Exception e){file.delete();Toast.makeText(this,"Simpan PDF gagal: "+e.getMessage(),Toast.LENGTH_LONG).show();return;}
+   boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,file.getName()).putString("title_"+key,name.getText().toString().trim()).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
+   if(ok)openSection(true);else {file.delete();Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}
   }).show();
  }
  void stylePdfNavButton(Button b,String description){b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setStateListAnimator(null);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setTextSize(22);b.setTextColor(new android.content.res.ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{ui(3),themeTextInk(ui(4))}));b.setContentDescription(description);}
@@ -13592,11 +13606,11 @@ public class MainActivity extends Activity {
   android.os.ParcelFileDescriptor fd=null;
   android.graphics.pdf.PdfRenderer renderer=null;
   try{
-   tmp=java.io.File.createTempFile("dinnote_pdf_",".pdf",getCacheDir());
-   try(java.io.FileOutputStream out=new java.io.FileOutputStream(tmp)){out.write(android.util.Base64.decode(prefs.getString("pdf_original_"+key,""),android.util.Base64.NO_WRAP));}
+   tmp=storedPdf(key);
+   if(!tmp.isFile())throw new java.io.IOException("Fail tiada dalam folder DinNote/PDF. Pulihkan fail PDF asal.");
    fd=android.os.ParcelFileDescriptor.open(tmp,android.os.ParcelFileDescriptor.MODE_READ_ONLY);
    renderer=new android.graphics.pdf.PdfRenderer(fd);fd=null;
-   final android.graphics.pdf.PdfRenderer pdf=renderer;final java.io.File cache=tmp;
+   final android.graphics.pdf.PdfRenderer pdf=renderer;
    if(pdf.getPageCount()==0)throw new java.io.IOException("PDF kosong");
    LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);
    LinearLayout controls=new LinearLayout(this);
@@ -13638,10 +13652,10 @@ public class MainActivity extends Activity {
    root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
-    public void onViewDetachedFromWindow(View v){image.setImageDrawable(null);if(current[0]!=null){current[0].recycle();current[0]=null;}pdf.close();cache.delete();v.removeOnAttachStateChangeListener(this);}
+    public void onViewDetachedFromWindow(View v){image.setImageDrawable(null);if(current[0]!=null){current[0].recycle();current[0]=null;}pdf.close();v.removeOnAttachStateChangeListener(this);}
    });
    draw.run();
-  }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}if(tmp!=null)tmp.delete();Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+  }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
  }
  void importBookText(android.net.Uri uri){
   try{
