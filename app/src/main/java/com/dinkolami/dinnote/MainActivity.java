@@ -8775,7 +8775,7 @@ public class MainActivity extends Activity {
        .setPositiveButton("Padam kekal",(a,b)->{
         android.content.SharedPreferences.Editor tx=prefs.edit().remove(k).remove("title_"+k)
          .remove("cat_"+k).remove("viewed_"+k).remove("updated_"+k).remove("pinned_"+k)
-         .remove("trashed_at_"+k).remove("pdf_original_"+k).remove("pdf_page_"+k).remove("ai_side_notes_"+k);
+         .remove("trashed_at_"+k).remove("pdf_original_"+k).remove("pdf_page_"+k).remove("pdf_bookmarks_"+k).remove("ai_side_notes_"+k);
         if(!k.contains("_sample_"))tx.remove("deleted_"+k);
         boolean wasPdf=prefs.contains("pdf_original_"+k);
         if(tx.commit()){
@@ -13716,10 +13716,26 @@ public class MainActivity extends Activity {
    panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(600);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();if(mode!=dual[0]){dual[0]=mode;draw.run();}});
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
-   LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
    Button back=new Button(this),menu=new Button(this);back.setText("‹");menu.setText("⋮");
-   TextView title=text(prefs.getString("title_"+key,"PDF asal"),16);title.setTypeface(null,android.graphics.Typeface.BOLD);
-   stylePdfNavButton(back,"Kembali");stylePdfNavButton(menu,"Urus PDF");title.setTextColor(themeTextInk(ui(4)));bar.addView(back,new LinearLayout.LayoutParams(dp(36),dp(36)));ImageView pdfIcon=new ImageView(this);pdfIcon.setImageDrawable(postingOutlineFor(key));pdfIcon.setContentDescription("PDF");LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(22),dp(22));iconParams.rightMargin=dp(6);bar.addView(pdfIcon,iconParams);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));bar.addView(menu,new LinearLayout.LayoutParams(dp(36),dp(36)));LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(6),dp(3),dp(6),dp(3));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));floating.addView(bar,new LinearLayout.LayoutParams(-1,-2));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(5),dp(6),dp(7));root.setClipChildren(false);root.setClipToPadding(false);root.addView(floating,floatingParams);
+   TextView title=text(prefs.getString("title_"+key,"PDF asal"),16);
+   stylePdfNavButton(back,"Kembali");stylePdfNavButton(menu,"Urus PDF");
+   ImageView pdfIcon=new ImageView(this);pdfIcon.setImageDrawable(postingOutlineFor(key));pdfIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);pdfIcon.setContentDescription("Tajuk PDF");pdfIcon.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("PDF").setMessage(title.getText()).setPositiveButton("Tutup",null).show());
+   View bookmark=new View(this){
+    final android.graphics.Paint ink=new android.graphics.Paint(3);
+    @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);c.save();c.translate(getWidth()/2f-dp(10),getHeight()/2f-dp(10));c.scale(dp(20)/24f,dp(20)/24f);ink.setColor(themeTextInk(ui(4)));ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.8f);android.graphics.Path shape=new android.graphics.Path();shape.moveTo(6,3);shape.lineTo(18,3);shape.lineTo(18,21);shape.lineTo(12,16);shape.lineTo(6,21);shape.close();c.drawPath(shape,ink);c.restore();}
+   };bookmark.setContentDescription("Penanda buku");bookmark.setFocusable(true);
+   bookmark.setOnClickListener(v->{
+    org.json.JSONArray marks;try{marks=new org.json.JSONArray(prefs.getString("pdf_bookmarks_"+key,"[]"));}catch(Exception e){marks=new org.json.JSONArray();}
+    final org.json.JSONArray saved=marks;String[] labels=new String[saved.length()+1];labels[0]="+ Tambah penanda halaman "+(index[0]+1);
+    for(int i=0;i<saved.length();i++){org.json.JSONObject item=saved.optJSONObject(i);labels[i+1]=item==null?"Penanda":item.optString("name")+" · "+(item.optInt("page")+1);}
+    new AlertDialog.Builder(this).setTitle("Penanda buku").setItems(labels,(d,w)->{
+     if(w==0){final int page=index[0];EditText input=new EditText(this);input.setSingleLine(true);input.setText("Halaman "+(page+1));new AlertDialog.Builder(this).setTitle("Nama penanda").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(q,z)->{try{org.json.JSONObject item=new org.json.JSONObject();item.put("name",input.getText().toString().trim());item.put("page",page);saved.put(item);prefs.edit().putString("pdf_bookmarks_"+key,saved.toString()).apply();}catch(Exception e){Toast.makeText(this,"Penanda gagal disimpan",Toast.LENGTH_SHORT).show();}}).show();}
+     else{org.json.JSONObject item=saved.optJSONObject(w-1);if(item==null)return;new AlertDialog.Builder(this).setTitle(item.optString("name")).setItems(new String[]{"Buka halaman","Padam penanda"},(q,z)->{if(z==0){index[0]=Math.max(0,Math.min(pdf.getPageCount()-1,item.optInt("page")));draw.run();}else{saved.remove(w-1);prefs.edit().putString("pdf_bookmarks_"+key,saved.toString()).apply();}}).show();}
+    }).show();
+   });
+   controls.addView(back,0,new LinearLayout.LayoutParams(dp(32),-1));controls.addView(pdfIcon,1,new LinearLayout.LayoutParams(dp(28),-1));controls.addView(bookmark,controls.indexOfChild(spread),new LinearLayout.LayoutParams(dp(32),-1));controls.addView(menu,new LinearLayout.LayoutParams(dp(32),-1));
+   prev.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));next.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));spread.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));pageLabel.setSingleLine(true);pageLabel.setTextSize(12);
+   LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
    back.setOnClickListener(v->returnFromReader());
    menu.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Urus PDF").setItems(new String[]{"Ubah tajuk","Ubah kategori","Alih ke tong sampah"},(d,w)->{
     if(w==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(prefs.getString("title_"+key,""));new AlertDialog.Builder(this).setTitle("Ubah tajuk").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(x,y)->{prefs.edit().putString("title_"+key,input.getText().toString().trim()).apply();title.setText(input.getText().toString().trim());}).show();}
@@ -13727,7 +13743,7 @@ public class MainActivity extends Activity {
     else confirmDelete(key);
    }).show());
    scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
-   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
+   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
     public void onViewDetachedFromWindow(View v){image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++){if(current[i]!=null){current[i].recycle();current[i]=null;}}pdf.close();v.removeOnAttachStateChangeListener(this);}
