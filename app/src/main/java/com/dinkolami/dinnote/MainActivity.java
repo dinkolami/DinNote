@@ -2129,10 +2129,13 @@ public class MainActivity extends Activity {
     int start=Math.min(t.getSelectionStart(),t.getSelectionEnd()),end=Math.max(t.getSelectionStart(),t.getSelectionEnd());if(start<0||end>t.length())return;
     int top=layout.getLineTop(layout.getLineForOffset(start))+t.getTotalPaddingTop()-t.getScrollY();
     int bottom=layout.getLineBottom(layout.getLineForOffset(end))+t.getTotalPaddingTop()-t.getScrollY();
-    int safeTop=Math.min(dp(64),Math.max(0,t.getHeight()/2));
-    top=Math.max(safeTop,Math.min(top,t.getHeight()-1));
-    bottom=Math.max(top+1,Math.min(bottom,t.getHeight()));
-    out.set(0,top,t.getWidth(),bottom);
+    // Anchor to a single visible line inside the editor, not the full selection.
+    // Android places its floating toolbar above this anchor when space permits.
+    int height=t.getHeight();if(height<=1)return;
+    int safeTop=Math.min(dp(112),Math.max(0,height-dp(24)));
+    int anchor=Math.max(safeTop,Math.min(bottom,height-dp(12)));
+    anchor=Math.max(0,Math.min(anchor,height-1));
+    out.set(0,anchor,t.getWidth(),Math.min(height,anchor+dp(2)));
    }
    public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);return true;}
    public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);changed=true;}return changed;}
