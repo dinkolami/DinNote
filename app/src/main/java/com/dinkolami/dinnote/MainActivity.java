@@ -13656,10 +13656,29 @@ public class MainActivity extends Activity {
    ImageView second=new ImageView(this);second.setAdjustViewBounds(true);second.setScaleType(ImageView.ScaleType.FIT_CENTER);
    LinearLayout pages=new LinearLayout(this);pages.setOrientation(0);pages.setGravity(Gravity.TOP);pages.setClipChildren(false);pages.setClipToPadding(false);
    final float[] zoom={1f},panX={0f},panY={0f};
-   Runnable transform=()->{image.setPivotX(image.getWidth()/2f);image.setPivotY(image.getHeight()/2f);float mx=image.getWidth()*(zoom[0]-1f)/2f,my=image.getHeight()*(zoom[0]-1f)/2f;panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(-my,Math.min(my,panY[0]));image.setScaleX(zoom[0]);image.setScaleY(zoom[0]);image.setTranslationX(panX[0]);image.setTranslationY(panY[0]);second.setPivotX(second.getWidth()/2f);second.setPivotY(second.getHeight()/2f);second.setScaleX(zoom[0]);second.setScaleY(zoom[0]);second.setTranslationX(panX[0]);second.setTranslationY(panY[0]);};
    ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setPadding(dp(5),dp(5),dp(5),dp(12));
    android.widget.FrameLayout sheet=new android.widget.FrameLayout(this);sheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));sheet.setPadding(dp(2),dp(2),dp(2),dp(2));sheet.setElevation(dp(6));sheet.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-2));android.widget.FrameLayout secondSheet=new android.widget.FrameLayout(this);secondSheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));secondSheet.setPadding(dp(2),dp(2),dp(2),dp(2));secondSheet.setElevation(dp(6));secondSheet.addView(second,new android.widget.FrameLayout.LayoutParams(-1,-2));secondSheet.setVisibility(View.GONE);
    pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.leftMargin=dp(5);pages.addView(secondSheet,secondParams);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
+   Runnable transform=()->{
+    boolean enlarged=zoom[0]>1.01f;
+    int viewport=Math.max(0,scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom());
+    ImageView[] images={image,second};android.widget.FrameLayout[] sheets={sheet,secondSheet};
+    for(int i=0;i<2;i++){
+     ImageView iv=images[i];android.widget.FrameLayout frame=sheets[i];
+     int natural=iv.getHeight()+frame.getPaddingTop()+frame.getPaddingBottom();
+     int desired=enlarged&&viewport>0?Math.max(natural,viewport):-2;
+     if(frame.getLayoutParams().height!=desired){frame.getLayoutParams().height=desired;frame.requestLayout();}
+     float w=iv.getWidth(),height=iv.getHeight(),scale=zoom[0];
+     float visibleHeight=enlarged?Math.max(height,viewport-frame.getPaddingTop()-frame.getPaddingBottom()):height;
+     float mx=w*(scale-1f)/2f,extra=height*(scale-1f)/2f;
+     float minY=Math.min(extra,visibleHeight-height-extra),maxY=extra;
+     if(i==0){panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(minY,Math.min(maxY,panY[0]));}
+     iv.setPivotX(w/2f);iv.setPivotY(height/2f);iv.setScaleX(scale);iv.setScaleY(scale);iv.setTranslationX(Math.max(-mx,Math.min(mx,panX[0])));iv.setTranslationY(Math.max(minY,Math.min(maxY,panY[0])));
+    }
+   };
+   scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
+   image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
+   second.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
    android.graphics.Bitmap[] current={null,null};
    Runnable draw=()->{
