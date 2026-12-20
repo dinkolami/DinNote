@@ -13658,6 +13658,10 @@ public class MainActivity extends Activity {
    final float[] zoom={1f},panX={0f},panY={0f};
    ScrollView scroll=new ScrollView(this);scroll.setClipToPadding(false);scroll.setClipChildren(false);scroll.setPadding(dp(5),dp(5),dp(5),dp(12));
    android.widget.FrameLayout sheet=new android.widget.FrameLayout(this);sheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));sheet.setPadding(dp(2),dp(2),dp(2),dp(2));sheet.setElevation(dp(6));sheet.addView(image,new android.widget.FrameLayout.LayoutParams(-1,-2));android.widget.FrameLayout secondSheet=new android.widget.FrameLayout(this);secondSheet.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));secondSheet.setPadding(dp(2),dp(2),dp(2),dp(2));secondSheet.setElevation(dp(6));secondSheet.addView(second,new android.widget.FrameLayout.LayoutParams(-1,-2));secondSheet.setVisibility(View.GONE);
+   for(android.widget.FrameLayout frame:new android.widget.FrameLayout[]{sheet,secondSheet}){
+    frame.setClipChildren(true);frame.setClipToPadding(true);
+    android.graphics.drawable.GradientDrawable rim=new android.graphics.drawable.GradientDrawable();rim.setColor(android.graphics.Color.TRANSPARENT);rim.setCornerRadius(dp(8));rim.setStroke(dp(1),uiPreset()==1?0xffc5a66b:ui(2));frame.setForeground(rim);
+   }
    pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.leftMargin=dp(5);pages.addView(secondSheet,secondParams);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
    android.graphics.Bitmap[] current={null,null};
@@ -13674,7 +13678,7 @@ public class MainActivity extends Activity {
      android.graphics.Rect visible=new android.graphics.Rect();if(!frame.getLocalVisibleRect(visible))continue;
      android.graphics.RectF pageRect=new android.graphics.RectF(0,0,iv.getDrawable().getIntrinsicWidth(),iv.getDrawable().getIntrinsicHeight());
      iv.getImageMatrix().mapRect(pageRect);iv.getMatrix().mapRect(pageRect);pageRect.offset(iv.getLeft(),iv.getTop());
-     android.graphics.RectF region=new android.graphics.RectF(visible);if(!region.intersect(pageRect))continue;
+     android.graphics.RectF region=new android.graphics.RectF(visible);if(!region.intersect(pageRect)||!region.intersect(frame.getPaddingLeft(),frame.getPaddingTop(),frame.getWidth()-frame.getPaddingRight(),frame.getHeight()-frame.getPaddingBottom()))continue;
      android.graphics.Rect bounds=new android.graphics.Rect((int)Math.ceil(region.left),(int)Math.ceil(region.top),(int)Math.floor(region.right),(int)Math.floor(region.bottom));
      if(bounds.width()<2||bounds.height()<2)continue;
      android.graphics.Bitmap tile=null;
@@ -13752,7 +13756,7 @@ public class MainActivity extends Activity {
     if(direction<0&&index[0]>0)target=Math.max(0,target);
     if(target<0||target>=pdf.getPageCount()||target==index[0])return;
     swipeDone[0]=true;index[0]=target;draw.run();
-    pages.animate().cancel();pages.setAlpha(0.82f);pages.setTranslationX(direction*dp(12));pages.animate().alpha(1f).translationX(0f).setDuration(140).start();
+    pages.animate().cancel();pages.setAlpha(0.97f);pages.setTranslationX(direction*dp(18));pages.animate().alpha(1f).translationX(0f).setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).setDuration(260).start();
    };
    android.view.GestureDetector gestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
@@ -13780,13 +13784,13 @@ public class MainActivity extends Activity {
    };
    sheet.setOnTouchListener(pdfTouch);secondSheet.setOnTouchListener(pdfTouch);
    spread.setOnClickListener(v->{if(!wide[0])return;dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.invalidate();draw.run();});
-   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(600);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();if(mode!=dual[0]){dual[0]=mode;draw.run();}});
+   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{boolean available=r-l>=dp(480);if(available==wide[0])return;wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();if(mode!=dual[0]){dual[0]=mode;draw.run();}});
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
    Button back=new Button(this),menu=new Button(this);back.setText("‹");menu.setText("⋮");
    TextView title=text(prefs.getString("title_"+key,"PDF asal"),16);
    stylePdfNavButton(back,"Kembali");stylePdfNavButton(menu,"Urus PDF");
-   ImageView pdfIcon=new ImageView(this);pdfIcon.setImageDrawable(postingOutlineFor(key));pdfIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);pdfIcon.setContentDescription("Tajuk PDF");pdfIcon.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("PDF").setMessage(title.getText()).setPositiveButton("Tutup",null).show());
+   ImageView pdfIcon=new ImageView(this);pdfIcon.setImageDrawable(postingOutlineFor(key));pdfIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);pdfIcon.setPadding(dp(4),dp(7),dp(4),dp(7));pdfIcon.setContentDescription("Tajuk PDF");pdfIcon.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("PDF").setMessage(title.getText()).setPositiveButton("Tutup",null).show());
    View bookmark=new View(this){
     final android.graphics.Paint ink=new android.graphics.Paint(3);
     @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);c.save();c.translate(getWidth()/2f-dp(10),getHeight()/2f-dp(10));c.scale(dp(20)/24f,dp(20)/24f);ink.setColor(themeTextInk(ui(4)));ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.8f);android.graphics.Path shape=new android.graphics.Path();shape.moveTo(6,3);shape.lineTo(18,3);shape.lineTo(18,21);shape.lineTo(12,16);shape.lineTo(6,21);shape.close();c.drawPath(shape,ink);c.restore();}
