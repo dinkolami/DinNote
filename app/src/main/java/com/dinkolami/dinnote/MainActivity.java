@@ -3714,15 +3714,17 @@ public class MainActivity extends Activity {
   @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
  }
  boolean isInteractiveKitab(String key){return isMatanBook(key)&&prefs.getBoolean("matan_scroll_"+key,false);}
- String postingKindLabel(String key){return isInteractiveKitab(key)?"Kitab Interaktif":key.startsWith("m_")?"Maktabah":"Nota";}
- PostingOutline postingOutlineFor(String key){return new PostingOutline(key.startsWith("m_"),isInteractiveKitab(key));}
+ String postingKindLabel(String key){return prefs.contains("pdf_original_"+key)?"PDF":isInteractiveKitab(key)?"Kitab Interaktif":key.startsWith("m_")?"Maktabah":"Nota";}
+ PostingOutline postingOutlineFor(String key){return new PostingOutline(key.startsWith("m_"),isInteractiveKitab(key),prefs.contains("pdf_original_"+key));}
  class PostingOutline extends android.graphics.drawable.Drawable {
-  private final boolean book,interactive;
+  private final boolean book,interactive,pdf;
   private final android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   PostingOutline(boolean book){this(book,false);}
-  PostingOutline(boolean book,boolean interactive){this.book=book;this.interactive=interactive;p.setColor(0xff536a5c);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.35f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);}
+  PostingOutline(boolean book,boolean interactive){this(book,interactive,false);}
+  PostingOutline(boolean book,boolean interactive,boolean pdf){this.book=book;this.interactive=interactive;this.pdf=pdf;p.setColor(0xff536a5c);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.35f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);}
   @Override public void draw(android.graphics.Canvas c){android.graphics.Rect b=getBounds();c.save();c.translate(b.left,b.top);c.scale(b.width()/24f,b.height()/24f);android.graphics.Path q=new android.graphics.Path();
-   if(interactive){
+   if(pdf){android.graphics.Paint ink=new android.graphics.Paint(3);ink.setColor(0xffb94b4b);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.3f);q.moveTo(4,2);q.lineTo(15,2);q.lineTo(20,7);q.lineTo(20,22);q.lineTo(4,22);q.close();c.drawPath(q,ink);c.drawLine(15,2,15,7,ink);c.drawLine(15,7,20,7,ink);ink.setStyle(android.graphics.Paint.Style.FILL);c.drawRoundRect(1,10,23,19,2,2,ink);ink.setColor(0xffffffff);ink.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);ink.setTextSize(8);ink.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText("PDF",12,17.3f,ink);}
+   else if(interactive){
     // Layered volume with two content panels: distinct from the ordinary open-book outline.
     c.drawRoundRect(2.8f,2.3f,17.8f,19.2f,2f,2f,p);
     c.drawLine(6,3,6,18.5f,p);
@@ -13584,6 +13586,7 @@ public class MainActivity extends Activity {
    if(ok)openSection(true);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
   }).show();
  }
+ void stylePdfNavButton(Button b,String description){b.setBackgroundColor(android.graphics.Color.TRANSPARENT);b.setStateListAnimator(null);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setTextSize(22);b.setTextColor(new android.content.res.ColorStateList(new int[][]{new int[]{-android.R.attr.state_enabled},new int[]{}},new int[]{ui(3),themeTextInk(ui(4))}));b.setContentDescription(description);}
  void showOriginalPdf(String key){
   java.io.File tmp=null;
   android.os.ParcelFileDescriptor fd=null;
@@ -13599,7 +13602,7 @@ public class MainActivity extends Activity {
    LinearLayout controls=new LinearLayout(this);
    Button prev=new Button(this),next=new Button(this);prev.setText("‹");next.setText("›");
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);
-   controls.addView(prev);controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-2,1));controls.addView(next);panel.addView(controls);
+   controls.setGravity(Gravity.CENTER_VERTICAL);stylePdfNavButton(prev,"Halaman sebelumnya");stylePdfNavButton(next,"Halaman seterusnya");pageLabel.setTextColor(themeTextInk(ui(4)));controls.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(34)));controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-2,1));controls.addView(next,new LinearLayout.LayoutParams(dp(40),dp(34)));
    ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
    ScrollView scroll=new ScrollView(this);scroll.addView(image,new ScrollView.LayoutParams(-1,-2));panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
@@ -13624,7 +13627,7 @@ public class MainActivity extends Activity {
    LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
    Button back=new Button(this),menu=new Button(this);back.setText("‹");menu.setText("⋮");
    TextView title=text(prefs.getString("title_"+key,"PDF asal"),16);title.setTypeface(null,android.graphics.Typeface.BOLD);
-   bar.addView(back);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));bar.addView(menu);root.addView(bar);
+   stylePdfNavButton(back,"Kembali");stylePdfNavButton(menu,"Urus PDF");title.setTextColor(themeTextInk(ui(4)));bar.addView(back,new LinearLayout.LayoutParams(dp(36),dp(36)));ImageView pdfIcon=new ImageView(this);pdfIcon.setImageDrawable(postingOutlineFor(key));pdfIcon.setContentDescription("PDF");LinearLayout.LayoutParams iconParams=new LinearLayout.LayoutParams(dp(22),dp(22));iconParams.rightMargin=dp(6);bar.addView(pdfIcon,iconParams);bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));bar.addView(menu,new LinearLayout.LayoutParams(dp(36),dp(36)));LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(6),dp(3),dp(6),dp(3));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));floating.setElevation(dp(5));floating.addView(bar,new LinearLayout.LayoutParams(-1,-2));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(34)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(5),dp(6),dp(7));root.setClipChildren(false);root.setClipToPadding(false);root.addView(floating,floatingParams);
    back.setOnClickListener(v->returnFromReader());
    menu.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Urus PDF").setItems(new String[]{"Ubah tajuk","Ubah kategori","Alih ke tong sampah"},(d,w)->{
     if(w==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(prefs.getString("title_"+key,""));new AlertDialog.Builder(this).setTitle("Ubah tajuk").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(x,y)->{prefs.edit().putString("title_"+key,input.getText().toString().trim()).apply();title.setText(input.getText().toString().trim());}).show();}
