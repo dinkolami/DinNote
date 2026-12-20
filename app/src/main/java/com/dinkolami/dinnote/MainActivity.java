@@ -13641,7 +13641,7 @@ public class MainActivity extends Activity {
    Button prev=new Button(this),next=new Button(this);prev.setText("‹");next.setText("›");
    TextView pageLabel=text("",13);pageLabel.setGravity(Gravity.CENTER);pageLabel.setPadding(0,0,0,0);pageLabel.setIncludeFontPadding(true);
    controls.setGravity(Gravity.CENTER_VERTICAL);stylePdfNavButton(prev,"Halaman sebelumnya");stylePdfNavButton(next,"Halaman seterusnya");pageLabel.setTextColor(themeTextInk(ui(4)));controls.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(36)));controls.addView(pageLabel,new LinearLayout.LayoutParams(0,-1,1));controls.addView(next,new LinearLayout.LayoutParams(dp(40),dp(36)));
-   final boolean[] dual={false};final boolean[] wide={false};
+   final boolean[] dual={prefs.getBoolean("pdf_dual_page",false)};
    View spread=new View(this){
     final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     @Override protected void onDraw(android.graphics.Canvas c){
@@ -13651,7 +13651,7 @@ public class MainActivity extends Activity {
      else{c.drawRoundRect(1,3,10.5f,21,1.5f,1.5f,ink);c.drawRoundRect(13.5f,3,23,21,1.5f,1.5f,ink);}
      c.restore();
     }
-   };spread.setContentDescription("Dua halaman");spread.setFocusable(true);spread.setVisibility(View.GONE);controls.addView(spread,new LinearLayout.LayoutParams(dp(40),dp(36)));
+   };spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.setFocusable(true);spread.setVisibility(View.VISIBLE);controls.addView(spread,new LinearLayout.LayoutParams(dp(40),dp(36)));
    ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
    ImageView second=new ImageView(this);second.setAdjustViewBounds(true);second.setScaleType(ImageView.ScaleType.FIT_CENTER);
    LinearLayout pages=new LinearLayout(this);pages.setOrientation(0);pages.setGravity(Gravity.TOP);pages.setClipChildren(false);pages.setClipToPadding(false);
@@ -13783,19 +13783,8 @@ public class MainActivity extends Activity {
     return true;
    };
    sheet.setOnTouchListener(pdfTouch);secondSheet.setOnTouchListener(pdfTouch);
-   spread.setOnClickListener(v->{if(!wide[0])return;dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.invalidate();draw.run();});
-   Runnable refreshPdfSpread=()->{
-    if(!panel.isAttachedToWindow())return;
-    int width=panel.getWidth(),height=panel.getHeight();
-    android.content.res.Configuration config=getResources().getConfiguration();
-    boolean available=width>=dp(480)||config.screenWidthDp>=480||(width>0&&height>0&&width>=height*0.78f);
-    wide[0]=available;spread.setVisibility(available?View.VISIBLE:View.GONE);
-    boolean mode=available&&prefs.getBoolean("pdf_dual_page",false);
-    spread.setContentDescription(mode?"Satu halaman":"Dua halaman");spread.invalidate();
-    if(mode!=dual[0]){dual[0]=mode;draw.run();}
-   };
-   panel.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->refreshPdfSpread.run());
-   controls.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->panel.post(refreshPdfSpread));
+   spread.setOnClickListener(v->{dual[0]=!dual[0];prefs.edit().putBoolean("pdf_dual_page",dual[0]).apply();spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.invalidate();draw.run();});
+
    stopAutoReading();editor=null;titleEditor=null;readerScroll=null;sectionOpen=true;maktabah=true;selected=key;
    base("DinNote");
    Button back=new Button(this),menu=new Button(this);back.setText("‹");menu.setText("⋮");
@@ -13825,10 +13814,10 @@ public class MainActivity extends Activity {
     else confirmDelete(key);
    }).show());
    scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
-   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);panel.post(refreshPdfSpread);
+   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
-    public void onViewDetachedFromWindow(View v){panel.removeCallbacks(refreshPdfSpread);panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++){if(current[i]!=null){current[i].recycle();current[i]=null;}}pdf.close();v.removeOnAttachStateChangeListener(this);}
+    public void onViewDetachedFromWindow(View v){panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++){if(current[i]!=null){current[i].recycle();current[i]=null;}}pdf.close();v.removeOnAttachStateChangeListener(this);}
    });
    draw.run();
   }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
