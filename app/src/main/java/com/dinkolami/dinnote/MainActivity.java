@@ -3394,6 +3394,7 @@ public class MainActivity extends Activity {
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
   settingsGroup(content,dialog,"Paparan & Editor",new String[]{"◈","▤","Aa","✎","◷"},new String[]{"Skema DinNote","Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{UI_PRESET_NAMES[uiPreset()],prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{14,8,0,1,11});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","◷","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Backup Automatik","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan",autoBackupLabels[autoBackupMode()],"Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,12,3,4,9,10,5});
+  settingsGroup(content,dialog,"Pengurusan PDF",new String[]{"↑","↓"},new String[]{"Backup folder PDF","Restore folder PDF"},new String[]{"Eksport","Pulihkan"},new int[]{15,16});
   settingsGroup(content,dialog,"Sejarah Suntingan",new String[]{"◷"},new String[]{"Had versi setiap nota"},new String[]{historyVersionLimit()+" versi"},new int[]{13});
   settingsGroup(content,dialog,"Keselamatan",new String[]{"◉"},new String[]{"Kunci PIN aplikasi"},new String[]{prefs.contains("security_pin_hash")?"Aktif":"Tidak aktif"},new int[]{6});
   settingsGroup(content,dialog,"Maklumat Aplikasi",new String[]{"ⓘ"},new String[]{"Versi DinNote"},new String[]{version},new int[]{7});
@@ -3422,6 +3423,7 @@ public class MainActivity extends Activity {
        }).setNegativeButton("Batal",null).show();
     }else if(which==2)startBackup();
     else if(which==3)startRestore();
+    else if(which==15||which==16)pickPdfFolder(which==15);
     else if(which==4)startContentImport();
     else if(which==5)showTrash();
     else if(which==6)configurePin();
@@ -13993,6 +13995,68 @@ public class MainActivity extends Activity {
    notesPage();
   }catch(Exception e){android.util.Log.e("DinNote","Import gagal",e);new AlertDialog.Builder(this).setTitle("Import gagal").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
  }
+ void pickPdfFolder(boolean backup){
+  new AlertDialog.Builder(this).setTitle(backup?"Backup folder PDF":"Restore folder PDF")
+   .setMessage("Pilih atau cipta folder PDF dalam Documents/DinNote. Fail JSON diurus secara berasingan. Kekalkan nama fail PDF untuk padanan automatik.")
+   .setNegativeButton("Batal",null).setPositiveButton("Pilih folder",(d,w)->{
+    Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+    startActivityForResult(i,backup?4821:4822);
+   }).show();
+ }
+ void copyPdfStream(java.io.InputStream in,java.io.OutputStream out)throws java.io.IOException{
+  if(in==null||out==null)throw new java.io.IOException("Fail tidak dapat diakses");
+  byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);out.flush();
+ }
+ void transferPdfFolder(android.net.Uri tree,boolean backup){
+  android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+  progress.setMessage(backup?"Backup PDF sedang berjalan…":"Restore PDF sedang berjalan…");progress.setCancelable(false);progress.show();
+  new Thread(()->{
+   int copied=0,skipped=0,failed=0;String error="";
+   try{
+    android.content.ContentResolver cr=getContentResolver();
+    String id=android.provider.DocumentsContract.getTreeDocumentId(tree);
+    android.net.Uri parent=android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,id);
+    android.net.Uri children=android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
+    java.util.Map<String,android.net.Uri> remote=new java.util.HashMap<>();
+    try(android.database.Cursor c=cr.query(children,new String[]{"document_id","_display_name","mime_type"},null,null,null)){
+     if(c==null)throw new java.io.IOException("Folder tidak dapat dibaca");
+     while(c.moveToNext())if(!"vnd.android.document/directory".equals(c.getString(2)))remote.put(c.getString(1),android.provider.DocumentsContract.buildDocumentUriUsingTree(tree,c.getString(0)));
+    }
+    java.io.File dir=new java.io.File(getFilesDir(),"DinNote/PDF");
+    if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Folder dalaman gagal dibuat");
+    if(backup){
+     java.io.File[] files=dir.listFiles();if(files==null)throw new java.io.IOException("Folder dalaman gagal dibaca");
+     for(java.io.File f:files){
+      String name=f.getName();if(!f.isFile()||!name.matches("[mn]_[A-Za-z0-9_-]+[.]pdf"))continue;
+      if(remote.containsKey(name)){skipped++;continue;}
+      android.net.Uri target=null;
+      try{
+       target=android.provider.DocumentsContract.createDocument(cr,parent,"application/pdf",name);
+       if(target==null)throw new java.io.IOException("Gagal cipta PDF");
+       try(java.io.InputStream in=new java.io.FileInputStream(f);java.io.OutputStream out=cr.openOutputStream(target,"w")){copyPdfStream(in,out);}
+       copied++;
+      }catch(Exception e){failed++;if(target!=null)try{android.provider.DocumentsContract.deleteDocument(cr,target);}catch(Exception ignored){}}
+     }
+    }else{
+     for(java.util.Map.Entry<String,android.net.Uri> entry:remote.entrySet()){
+      String name=entry.getKey();if(name==null||!name.matches("[mn]_[A-Za-z0-9_-]+[.]pdf"))continue;
+      java.io.File dest=new java.io.File(dir,name);if(dest.isFile()){skipped++;continue;}
+      java.io.File temp=null;
+      try{
+       temp=java.io.File.createTempFile("restore_",".tmp",dir);
+       try(java.io.InputStream in=cr.openInputStream(entry.getValue());java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){copyPdfStream(in,out);out.getFD().sync();}
+       try(java.io.FileInputStream in=new java.io.FileInputStream(temp)){if(in.read()!=37||in.read()!=80||in.read()!=68||in.read()!=70||in.read()!=45)throw new java.io.IOException("PDF tidak sah");}
+       if(dest.exists()||!temp.renameTo(dest))throw new java.io.IOException("Gagal pulihkan PDF");
+       copied++;
+      }catch(Exception e){failed++;}finally{if(temp!=null)temp.delete();}
+     }
+    }
+   }catch(Exception e){error=String.valueOf(e.getMessage());}
+   final String report="Berjaya: "+copied+"\nSedia ada (dilangkau): "+skipped+"\nGagal: "+failed+(error.isEmpty()?"":"\n"+error);
+   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();new AlertDialog.Builder(this).setTitle(backup?"Backup PDF":"Restore PDF").setMessage(report).setPositiveButton("OK",null).show();});
+  }).start();
+ }
  void startRestore(){
   Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
   intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -14131,6 +14195,7 @@ public class MainActivity extends Activity {
   if(request==DIN_PHOTO_CAMERA){android.net.Uri uri=pendingDinPhoto;pendingDinPhoto=null;if(result==RESULT_OK)insertDinPhoto(uri);else if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   android.net.Uri uri=data.getData();
+  if(request==4821||request==4822){transferPdfFolder(uri,request==4821);return;}
   if(request==SMART_KITAB_IMPORT){smartKitabImport(uri);return;}
   if(request==SMART_KITAB_EXPORT){smartKitabExport(uri);return;}
   if(request==4917){previewRestoreBackup(uri,true);return;}
