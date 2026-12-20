@@ -13775,21 +13775,37 @@ public class MainActivity extends Activity {
    android.view.ScaleGestureDetector pinch=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
     @Override public boolean onScale(android.view.ScaleGestureDetector d){zoom[0]=Math.max(1f,Math.min(4f,zoom[0]*d.getScaleFactor()));transform.run();scheduleHd.run();return true;}
    });
-   final boolean[] multi={false};
+   final boolean[] multi={false},edgeLeft={false},edgeRight={false};
+   final float[] down={0f,0f};
+   final boolean[] swipeDone={false};
+   java.util.function.IntConsumer swipePage=direction->{
+    int target=index[0]+direction*(dual[0]?2:1);
+    if(direction<0&&index[0]>0)target=Math.max(0,target);
+    if(target<0||target>=pdf.getPageCount()||target==index[0])return;
+    swipeDone[0]=true;index[0]=target;draw.run();
+    pages.animate().cancel();pages.setAlpha(0.82f);pages.setTranslationX(direction*dp(12));pages.animate().alpha(1f).translationX(0f).setDuration(140).start();
+   };
    android.view.GestureDetector gestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
-    @Override public boolean onDoubleTap(android.view.MotionEvent e){zoom[0]=zoom[0]>1.01f?1f:2.5f;panX[0]=panY[0]=0f;transform.run();return true;}
+    @Override public boolean onDoubleTap(android.view.MotionEvent e){swipeDone[0]=true;zoom[0]=zoom[0]>1.01f?1f:2.5f;panX[0]=panY[0]=0f;transform.run();return true;}
     @Override public boolean onScroll(android.view.MotionEvent e1,android.view.MotionEvent e2,float dx,float dy){if(!multi[0]&&zoom[0]>1.01f){panX[0]-=dx;panY[0]-=dy;transform.run();return true;}return false;}
-    @Override public boolean onFling(android.view.MotionEvent e1,android.view.MotionEvent e2,float vx,float vy){if(multi[0]||zoom[0]>1.01f||e1==null||e2==null)return false;float dx=e2.getX()-e1.getX(),dy=e2.getY()-e1.getY();if(Math.abs(dx)<dp(55)||Math.abs(dx)<Math.abs(dy)*1.4f)return false;int target=index[0]+(dx<0?1:-1)*(dual[0]?2:1);if(dx>0&&index[0]>0)target=Math.max(0,target);if(target>=0&&target<pdf.getPageCount()){index[0]=target;draw.run();}return true;}
    });
-   final float[] down={0f,0f};
    View.OnTouchListener pdfTouch=(v,event)->{
     int action=event.getActionMasked();
-    if(action==android.view.MotionEvent.ACTION_DOWN){hdHandler.removeCallbacks(renderHd);clearHd.run();multi[0]=false;down[0]=event.getX();down[1]=event.getY();v.getParent().requestDisallowInterceptTouchEvent(true);}
+    if(action==android.view.MotionEvent.ACTION_DOWN){
+     hdHandler.removeCallbacks(renderHd);clearHd.run();multi[0]=false;swipeDone[0]=false;down[0]=event.getX();down[1]=event.getY();
+     float mx=image.getWidth()*(zoom[0]-1f)/2f;edgeLeft[0]=panX[0]<=-mx+dp(3);edgeRight[0]=panX[0]>=mx-dp(3);
+     v.getParent().requestDisallowInterceptTouchEvent(true);
+    }
     if(event.getPointerCount()>1)multi[0]=true;
     pinch.onTouchEvent(event);
     if(!multi[0])gestures.onTouchEvent(event);
-    if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&zoom[0]<=1.01f&&Math.abs(event.getY()-down[1])>dp(12)&&Math.abs(event.getY()-down[1])>Math.abs(event.getX()-down[0])*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
+    float dx=event.getX()-down[0],dy=event.getY()-down[1];
+    if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&zoom[0]<=1.01f&&Math.abs(dy)>dp(12)&&Math.abs(dy)>Math.abs(dx)*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
+    if(action==android.view.MotionEvent.ACTION_UP&&!multi[0]&&!swipeDone[0]){
+     boolean zoomed=zoom[0]>1.01f;
+     if(Math.abs(dx)>=dp(zoomed?85:45)&&Math.abs(dx)>Math.abs(dy)*1.5f&&(!zoomed||(dx<0?edgeLeft[0]:edgeRight[0])))swipePage.accept(dx<0?1:-1);
+    }
     if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);scheduleHd.run();}
     return true;
    };
