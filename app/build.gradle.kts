@@ -94,3 +94,39 @@ val prepareMermaid by tasks.registering {
 }
 android.sourceSets.getByName("main").assets.srcDir(mermaidAssets)
 tasks.named("preBuild").configure { dependsOn(prepareMermaid) }
+
+// Optimize only the three audited background images; keep original PNGs in Git.
+val optimizedRes = layout.buildDirectory.dir("generated/optimizedRes")
+val prepareOptimizedRes by tasks.registering {
+    inputs.dir("src/main/res")
+    outputs.dir(optimizedRes)
+    doLast {
+        val dest = optimizedRes.get().asFile
+        project.sync {
+            from("src/main/res")
+            into(dest)
+        }
+        for (name in listOf("dinnote_content_bg", "dinnote_footer_bg", "dinnote_header_bg")) {
+            val png = dest.resolve("drawable/$name.png")
+            if (!png.isFile) continue
+            val webp = dest.resolve("drawable/$name.webp")
+            try {
+                val process = ProcessBuilder("cwebp", "-q", "92", "-m", "6", png.absolutePath, "-o", webp.absolutePath)
+                    .redirectErrorStream(true).start()
+                val log = process.inputStream.bufferedReader().use { it.readText() }
+                if (process.waitFor() == 0 && webp.isFile && webp.length() > 0 && webp.length() < png.length()) {
+                    check(png.delete())
+                    logger.lifecycle("Optimized background: $name -> ${webp.length()} bytes")
+                } else {
+                    webp.delete()
+                    logger.warn("Keeping original PNG: $name ($log)")
+                }
+            } catch (e: java.io.IOException) {
+                webp.delete()
+                logger.warn("WebP encoder unavailable; keeping original PNG: $name")
+            }
+        }
+    }
+}
+android.sourceSets.getByName("main").res.setSrcDirs(listOf(optimizedRes))
+tasks.named("preBuild").configure { dependsOn(prepareOptimizedRes) }
