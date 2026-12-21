@@ -3921,7 +3921,8 @@ public class MainActivity extends Activity {
   TextView back=dashboardText(pdfRoomFolder.isEmpty()?"‹  DinNote":"‹  "+prefs.getString(pdfRoomFolder,"Folder"),14,true);back.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(back);back.setOnClickListener(v->{if(pdfRoomFolder.isEmpty())home();else{pdfRoomFolder="";showPdfMaktabahRoom();}});applyTouchFeedback(back);
   root.setTag("pdf_maktabah_room");
   long pdfBytes=0;java.io.File[] pdfFiles=new java.io.File(getFilesDir(),"DinNote/PDF").listFiles();if(pdfFiles!=null)for(java.io.File f:pdfFiles)if(f.isFile()&&f.getName().startsWith("p_")&&f.getName().endsWith(".pdf"))pdfBytes+=f.length();
-  TextView storage=dashboardText("Storan PDF · "+android.text.format.Formatter.formatFileSize(this,pdfBytes)+"   ·   Tong sampah",12,false);storage.setTextColor(pdfRoomInk());storage.setPadding(dp(8),dp(3),dp(8),dp(5));panel.addView(storage);storage.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Pengurusan PDF").setItems(new String[]{"Tong sampah","Backup fail PDF","Restore fail PDF"},(d,which)->{if(which==0){showTrash();return;}Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(pick,which==1?4821:4822);}).show());applyTouchFeedback(storage);
+  TextView storage=dashboardText("Storan PDF · "+android.text.format.Formatter.formatFileSize(this,pdfBytes)+"   ·   Urus PDF ›",12,false);storage.setTextColor(pdfRoomInk());storage.setPadding(dp(8),dp(3),dp(8),dp(5));panel.addView(storage);storage.setOnClickListener(v->new TransferPopup().setTitle("Pengurusan PDF").setItems(new String[]{"Tong sampah","Backup fail PDF","Restore fail PDF"},(d,which)->{if(which==0){showTrash();return;}Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(pick,which==1?4821:4822);}).show());applyTouchFeedback(storage);
+  long backupAt=prefs.getLong("pdf_room_backup_at",0);if(backupAt>0){TextView stamp=dashboardText("Backup terakhir · "+new java.text.SimpleDateFormat("d MMM yyyy, HH:mm",new java.util.Locale("ms","MY")).format(new java.util.Date(backupAt)),11,false);stamp.setTextColor(pdfRoomInk());stamp.setPadding(dp(8),0,dp(8),dp(4));panel.addView(stamp);}
   String last=prefs.getString("pdf_room_last_open","");
   if(pdfRoomKeys(false).contains(last)){
    TextView resume=dashboardText("Sambung · "+prefs.getString("title_"+last,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+last,0)+1),13,false);resume.setSingleLine(true);resume.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.setPadding(dp(8),dp(8),dp(8),dp(8));resume.setBackground(pdfRoomSoftFrame(10));resume.setTextColor(pdfRoomInk());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(5);panel.addView(resume,rp);resume.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(resume);
@@ -14308,11 +14309,15 @@ public class MainActivity extends Activity {
   }
   if(!tx.commit())throw new java.io.IOException("Metadata gagal disimpan");return "Metadata dipulihkan: "+count+" rekod (sedia ada dikekalkan).";
  }
+ String pdfTransferDigest(java.io.InputStream input) throws Exception{
+  if(input==null)throw new java.io.IOException("Fail tidak dapat dibaca");
+  try(java.io.InputStream in=input){java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)digest.update(buf,0,n);return android.util.Base64.encodeToString(digest.digest(),android.util.Base64.NO_WRAP);}
+ }
  void transferPdfFolder(android.net.Uri tree,boolean backup){
   android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
-  progress.setMessage(backup?"Backup PDF sedang berjalan…":"Restore PDF sedang berjalan…");progress.setCancelable(false);progress.show();
+  progress.setMessage(backup?"Backup PDF sedang berjalan…":"Restore PDF sedang berjalan…");progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);progress.setMax(100);progress.setIndeterminate(false);progress.setCancelable(false);progress.show();
   new Thread(()->{
-   int copied=0,skipped=0,failed=0;String error="",metadata="";
+   int copied=0,skipped=0,failed=0;long copiedBytes=0;int total=0,done=0;String error="",metadata="";
    try{
     android.content.ContentResolver cr=getContentResolver();
     String id=android.provider.DocumentsContract.getTreeDocumentId(tree);
@@ -14327,37 +14332,43 @@ public class MainActivity extends Activity {
     if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Folder dalaman gagal dibuat");
     if(backup){
      java.io.File[] files=dir.listFiles();if(files==null)throw new java.io.IOException("Folder dalaman gagal dibaca");
+     for(java.io.File f:files)if(f.isFile()&&f.getName().matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))total++;
      for(java.io.File f:files){
       String name=f.getName();if(!f.isFile()||!name.matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))continue;
-      if(remote.containsKey(name)){skipped++;continue;}
+      final int percent=(++done-1)*100/Math.max(1,total);runOnUiThread(()->progress.setProgress(percent));
+      if(remote.containsKey(name)){try{if(!pdfTransferDigest(new java.io.FileInputStream(f)).equals(pdfTransferDigest(cr.openInputStream(remote.get(name)))))throw new java.io.IOException("Fail backup berbeza");skipped++;}catch(Exception e){failed++;}continue;}
       android.net.Uri target=null;
       try{
        target=android.provider.DocumentsContract.createDocument(cr,parent,"application/pdf",name);
        if(target==null)throw new java.io.IOException("Gagal cipta PDF");
        try(java.io.InputStream in=new java.io.FileInputStream(f);java.io.OutputStream out=cr.openOutputStream(target,"w")){copyPdfStream(in,out);}
-       copied++;
+       if(!pdfTransferDigest(new java.io.FileInputStream(f)).equals(pdfTransferDigest(cr.openInputStream(target))))throw new java.io.IOException("Pengesahan salinan gagal");
+       copied++;copiedBytes+=f.length();
       }catch(Exception e){failed++;if(target!=null)try{android.provider.DocumentsContract.deleteDocument(cr,target);}catch(Exception ignored){}}
      }
-     if(failed==0){writePdfRoomMetadata(cr,parent,remote);metadata="Metadata PDF disimpan.";}else metadata="Metadata tidak disimpan kerana salinan gagal.";
+     if(failed==0){writePdfRoomMetadata(cr,parent,remote);metadata="Metadata PDF disimpan. Integriti salinan disahkan.";prefs.edit().putLong("pdf_room_backup_at",System.currentTimeMillis()).apply();}else metadata="Metadata tidak disimpan kerana salinan gagal.";
     }else{
+     for(String name:remote.keySet())if(name!=null&&name.matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))total++;
      for(java.util.Map.Entry<String,android.net.Uri> entry:remote.entrySet()){
       String name=entry.getKey();if(name==null||!name.matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))continue;
-      java.io.File dest=new java.io.File(dir,name);if(dest.isFile()){skipped++;continue;}
+      final int percent=(++done-1)*100/Math.max(1,total);runOnUiThread(()->progress.setProgress(percent));
+      java.io.File dest=new java.io.File(dir,name);if(dest.isFile()){try{if(!pdfTransferDigest(new java.io.FileInputStream(dest)).equals(pdfTransferDigest(cr.openInputStream(entry.getValue()))))throw new java.io.IOException("Fail sedia ada berbeza");skipped++;}catch(Exception e){failed++;}continue;}
       java.io.File temp=null;
       try{
        temp=java.io.File.createTempFile("restore_",".tmp",dir);
        try(java.io.InputStream in=cr.openInputStream(entry.getValue());java.io.FileOutputStream out=new java.io.FileOutputStream(temp)){copyPdfStream(in,out);out.getFD().sync();}
        try(java.io.FileInputStream in=new java.io.FileInputStream(temp)){if(in.read()!=37||in.read()!=80||in.read()!=68||in.read()!=70||in.read()!=45)throw new java.io.IOException("PDF tidak sah");}
+       if(!pdfTransferDigest(new java.io.FileInputStream(temp)).equals(pdfTransferDigest(cr.openInputStream(entry.getValue()))))throw new java.io.IOException("Pengesahan restore gagal");
        if(dest.exists()||!temp.renameTo(dest))throw new java.io.IOException("Gagal pulihkan PDF");
-       copied++;
+       copied++;copiedBytes+=dest.length();
       }catch(Exception e){failed++;}finally{if(temp!=null)temp.delete();}
      }
      if(copied+skipped+failed==0)metadata="Tiada fail backup PDF ditemui.";
      else if(failed==0)metadata=restorePdfRoomMetadata(cr,remote);
     }
    }catch(Exception e){error=String.valueOf(e.getMessage());}
-   final String report="Berjaya: "+copied+"\nSedia ada (dilangkau): "+skipped+"\nGagal: "+failed+(metadata.isEmpty()?"":"\n"+metadata)+(error.isEmpty()?"":"\n"+error);
-   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();if(!backup&&"pdf_maktabah_room".equals(root.getTag()))showPdfMaktabahRoom();new AlertDialog.Builder(this).setTitle(backup?"Backup PDF":"Restore PDF").setMessage(report).setPositiveButton("OK",null).show();});
+   final String report="Berjaya: "+copied+"\nSedia ada (dilangkau): "+skipped+"\nGagal: "+failed+"\nSaiz disalin: "+android.text.format.Formatter.formatFileSize(this,copiedBytes)+(metadata.isEmpty()?"":"\n"+metadata)+(error.isEmpty()?"":"\n"+error);
+   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();if("pdf_maktabah_room".equals(root.getTag()))showPdfMaktabahRoom();new TransferPopup().setTitle(backup?"Backup PDF":"Restore PDF").setMessage(report).setPositiveButton("OK",null).show();});
   }).start();
  }
  void startRestore(){
