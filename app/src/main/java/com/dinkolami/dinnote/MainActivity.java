@@ -4586,6 +4586,9 @@ public class MainActivity extends Activity {
  }
  // Optional dashboard fill does not change the frame, flare speed, or reading paper.
  android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen,int[] readerColors,int cornerDp,int dashboardFill){
+  return homeSectionGlow(softPearlGreen,readerColors,cornerDp,dashboardFill,false);
+ }
+ android.graphics.drawable.Drawable homeSectionGlow(boolean softPearlGreen,int[] readerColors,int cornerDp,int dashboardFill,boolean smoothPdfBar){
   return new android.graphics.drawable.Drawable(){
    final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path path=new android.graphics.Path();
@@ -4606,8 +4609,8 @@ public class MainActivity extends Activity {
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
     paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,uiPreset()==0?new int[]{0xffd9c38c,0xffe9ddba,ui(2)}:new int[]{0xff80af96,0xffbdcfc4,0xffc4ae70},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
-    paint.setStrokeWidth(w*1.5f);
-    float reach=dp(24);
+    paint.setStrokeWidth(w*(smoothPdfBar?1.15f:1.5f));
+    float reach=dp(smoothPdfBar?36:24);
     path.reset();path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
     float length=measure.getLength();
     // A constant physical travel speed keeps expanded and collapsed cards equally gentle.
@@ -4615,7 +4618,7 @@ public class MainActivity extends Activity {
     float phase;
     if(readerColors==null){phase=(now%10000L)/10000f;}
     else{
-     if(readerLastFrame>=0L){double elapsed=Math.min(100L,Math.max(0L,now-readerLastFrame))/1000d;readerPhase=(readerPhase+elapsed*95d*getResources().getDisplayMetrics().density/Math.max(1f,length))%1d;}
+     if(readerLastFrame>=0L){double elapsed=Math.min(100L,Math.max(0L,now-readerLastFrame))/1000d;readerPhase=(readerPhase+elapsed*(smoothPdfBar?1d/12d:95d*getResources().getDisplayMetrics().density/Math.max(1f,length)))%1d;}
      readerLastFrame=now;phase=(float)readerPhase;
     }
     // Dashboard stays at three lights; reading frames add lights at roughly 450dp spacing.
@@ -4637,11 +4640,12 @@ public class MainActivity extends Activity {
      // Skip gradient allocation and drawing for lights outside the visible area.
      if(readerColors!=null&&(x+reach<visibleClip.left||x-reach>visibleClip.right||y+reach<visibleClip.top||y-reach>visibleClip.bottom))continue;
      int colorIndex=i%3;
-     paint.setShader(new android.graphics.RadialGradient(x,y,reach,borderFlareColors(colorIndex,true),new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+     int[] colors=borderFlareColors(colorIndex,true);if(smoothPdfBar)for(int k=0;k<colors.length;k++)colors[k]=(colors[k]&0xffffff)|(Math.round((colors[k]>>>24)*0.65f)<<24);
+     paint.setShader(new android.graphics.RadialGradient(x,y,reach,colors,new float[]{0f,smoothPdfBar?0.45f:0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
-    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
+    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+(smoothPdfBar?33L:100L));}
    }
    @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
@@ -13939,7 +13943,7 @@ public class MainActivity extends Activity {
    });
    controls.addView(back,0,new LinearLayout.LayoutParams(dp(32),-1));controls.addView(pdfIcon,1,new LinearLayout.LayoutParams(dp(28),-1));controls.addView(bookmark,controls.indexOfChild(spread),new LinearLayout.LayoutParams(dp(32),-1));controls.addView(menu,new LinearLayout.LayoutParams(dp(32),-1));
    prev.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));next.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));spread.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));pageLabel.setLayoutParams(new LinearLayout.LayoutParams(-2,-1));pageLabel.setPadding(dp(6),0,dp(6),0);pageLabel.setSingleLine(true);pageLabel.setTextSize(12);
-   LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
+   LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12,UI_PEARL,true));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
    back.setOnClickListener(v->returnFromReader());
    menu.setOnClickListener(v->{if(key.startsWith("p_")){new TransferPopup().setTitle("Urus PDF").setItems(new String[]{"Tukar nama kitab","Pindah ke folder","Arah bacaan ("+(rtl[0]?"RTL":"LTR")+")","Maklumat PDF","Alih ke tong sampah"},(d,w)->{
     if(w==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(prefs.getString("title_"+key,""));input.selectAll();new TransferPopup().setTitle("Tukar nama kitab").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(x,y)->{String n=input.getText().toString().trim();if(!n.isEmpty()&&prefs.edit().putString("title_"+key,n).putLong("updated_"+key,System.currentTimeMillis()).commit())title.setText(n);}).show();}
