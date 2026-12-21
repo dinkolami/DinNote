@@ -13866,18 +13866,54 @@ public class MainActivity extends Activity {
    image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
    second.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
    final int[] displayed={-1};
+   final boolean rememberPdf=key.startsWith("p_");
+   final String positionKey="pdf_position_"+key;
+   final float[] savedPosition={1f,0f,0f,0f};
+   final boolean[] restoring={false},initialPosition={true};
+   final int[] restoreGeneration={0};
+   if(rememberPdf)try{
+    org.json.JSONArray pos=new org.json.JSONArray(prefs.getString(positionKey,"[]"));
+    if(pos.optInt(0,-1)==index[0]){savedPosition[0]=(float)Math.max(1,Math.min(4,pos.optDouble(1,1)));for(int j=1;j<4;j++)savedPosition[j]=(float)pos.optDouble(j+1,0);}
+   }catch(Exception ignored){}
+   Runnable savePosition=()->{
+    if(!rememberPdf||restoring[0]||displayed[0]<0||image.getWidth()<=0||image.getHeight()<=0)return;
+    int range=Math.max(0,pages.getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());
+    try{org.json.JSONArray pos=new org.json.JSONArray();pos.put(displayed[0]);pos.put((double)zoom[0]);pos.put((double)panX[0]/image.getWidth());pos.put((double)panY[0]/image.getHeight());pos.put(range>0?(double)scroll.getScrollY()/range:0d);prefs.edit().putString(positionKey,pos.toString()).apply();}catch(Exception ignored){}
+   };
+   final Runnable delayedSave=()->savePosition.run();
+   scroll.setOnScrollChangeListener((v,sx,sy,ox,oy)->{scheduleHd.run();panel.removeCallbacks(delayedSave);panel.postDelayed(delayedSave,250);});
+   image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+    int ow=or-ol,oh=ob-ot,nw=r-l,nh=b-t;
+    if(rememberPdf&&!restoring[0]&&ow>0&&oh>0&&nw>0&&nh>0&&(ow!=nw||oh!=nh)){
+     try{org.json.JSONArray pos=new org.json.JSONArray(prefs.getString(positionKey,"[]"));if(pos.optInt(0,-1)==displayed[0]){panX[0]=(float)pos.optDouble(2,0)*nw;panY[0]=(float)pos.optDouble(3,0)*nh;transform.run();}}catch(Exception ignored){}
+    }
+   });
    Runnable draw=()->{
     panel.removeCallbacks(renderHd);clearHd.run();
     android.graphics.Bitmap first=null;
     try{first=renderPdfBasePage(pdf,index[0],dual[0]);}
     catch(Exception|OutOfMemoryError e){if(displayed[0]>=0)index[0]=displayed[0];pageSlider.setProgress(index[0]);pageLabel.setText(committedPageLabel[0]);Toast.makeText(this,"Halaman gagal dibaca. Cuba lagi.",Toast.LENGTH_SHORT).show();return;}
-    zoom[0]=1f;panX[0]=panY[0]=0f;
+    final boolean restoreNow=rememberPdf&&initialPosition[0];
+    initialPosition[0]=false;restoring[0]=restoreNow;final int generation=++restoreGeneration[0];
+    panel.removeCallbacks(delayedSave);
+    zoom[0]=restoreNow?savedPosition[0]:1f;panX[0]=panY[0]=0f;
     image.setImageBitmap(first);current[0]=first;displayed[0]=index[0];
     second.setImageDrawable(null);current[1]=null;
     boolean pair=dual[0]&&index[0]+1<pdf.getPageCount();boolean secondOk=false;secondSheet.setVisibility(dual[0]?View.INVISIBLE:View.GONE);
     if(pair)try{android.graphics.Bitmap bmp=renderPdfBasePage(pdf,index[0]+1,true);current[1]=bmp;second.setImageBitmap(bmp);secondSheet.setVisibility(View.VISIBLE);secondOk=true;}
     catch(Exception|OutOfMemoryError e){Toast.makeText(this,"Halaman kedua gagal dibaca. Cuba mod satu halaman.",Toast.LENGTH_SHORT).show();}
     transform.run();scroll.scrollTo(0,0);
+    if(restoreNow){
+     image.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
+      public void onGlobalLayout(){
+       if(!image.isAttachedToWindow()||generation!=restoreGeneration[0]){if(image.getViewTreeObserver().isAlive())image.getViewTreeObserver().removeOnGlobalLayoutListener(this);return;}
+       if(image.getWidth()<=0||image.getHeight()<=0)return;
+       image.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+       panX[0]=savedPosition[1]*image.getWidth();panY[0]=savedPosition[2]*image.getHeight();transform.run();
+       scroll.post(()->{if(!panel.isAttachedToWindow()||generation!=restoreGeneration[0])return;int range=Math.max(0,pages.getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());scroll.scrollTo(0,Math.round(Math.max(0f,Math.min(1f,savedPosition[3]))*range));restoring[0]=false;savePosition.run();scheduleHd.run();});
+      }
+     });
+    }else if(rememberPdf){prefs.edit().remove(positionKey).apply();}
     prefs.edit().putInt("pdf_page_"+key,index[0]).apply();
     committedPageLabel[0]=(index[0]+1)+(secondOk?"–"+(index[0]+2):"")+" / "+pdf.getPageCount();pageLabel.setText(committedPageLabel[0]);pageSlider.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);pageSlider.setProgress(index[0]);prev.setEnabled(index[0]>0);next.setEnabled(index[0]+(dual[0]?2:1)<pdf.getPageCount());
    };
@@ -13929,7 +13965,7 @@ public class MainActivity extends Activity {
      boolean zoomed=zoom[0]>1.01f;
      if(Math.abs(dx)>=dp(zoomed?85:45)&&Math.abs(dx)>Math.abs(dy)*1.5f&&(!zoomed||(dx<0?edgeLeft[0]:edgeRight[0])))swipePage.accept((dx<0?1:-1)*(rtl[0]?-1:1));
     }
-    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);scheduleHd.run();}
+    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);scheduleHd.run();savePosition.run();}
     return true;
    };
    sheet.setOnTouchListener(pdfTouch);secondSheet.setOnTouchListener(pdfTouch);
@@ -13975,7 +14011,7 @@ public class MainActivity extends Activity {
    root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
-    public void onViewDetachedFromWindow(View v){panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++)current[i]=null;pages.animate().cancel();pdf.close();v.removeOnAttachStateChangeListener(this);}
+    public void onViewDetachedFromWindow(View v){panel.removeCallbacks(delayedSave);savePosition.run();panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++)current[i]=null;pages.animate().cancel();pdf.close();v.removeOnAttachStateChangeListener(this);}
    });
    draw.run();
   }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
