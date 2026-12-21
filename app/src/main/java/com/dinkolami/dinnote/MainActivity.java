@@ -3910,6 +3910,8 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Pindah PDF").setItems(names,(d,w)->{prefs.edit().putString("pdf_room_group_"+key,f.get(w)).apply();showPdfMaktabahRoom();}).setNegativeButton("Batal",null).show();
  }
  void openPdfRoomBook(String key){if(!storedPdf(key).isFile()){Toast.makeText(this,"Fail PDF tidak ditemui",Toast.LENGTH_LONG).show();return;}pdfRoomFolder=prefs.getString("pdf_room_group_"+key,"");prefs.edit().putString("pdf_room_last_open",key).apply();showOriginalPdf(key);}
+ int pdfRoomInk(){int bg=ui(0);return (Color.red(bg)*299+Color.green(bg)*587+Color.blue(bg)*114)/1000<128?0xffeeeeee:0xff30383a;}
+ android.graphics.drawable.GradientDrawable pdfRoomSoftFrame(int radius){int bg=ui(0),tint=ui(5);int fill=Color.rgb((Color.red(bg)*4+Color.red(tint))/5,(Color.green(bg)*4+Color.green(tint))/5,(Color.blue(bg)*4+Color.blue(tint))/5);int ink=pdfRoomInk();int edge=Color.rgb((Color.red(fill)*4+Color.red(ink))/5,(Color.green(fill)*4+Color.green(ink))/5,(Color.blue(fill)*4+Color.blue(ink))/5);android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,dp(0.5f)),edge);return d;}
  void showPdfMaktabahRoom(){
   items=null;sectionOpen=false;editor=null;titleEditor=null;categoryPicker=null;selected=null;maktabah=false;
   base("PDF Maktabah");
@@ -3920,21 +3922,21 @@ public class MainActivity extends Activity {
   root.setTag("pdf_maktabah_room");
   String last=prefs.getString("pdf_room_last_open","");
   if(pdfRoomKeys(false).contains(last)){
-   TextView resume=dashboardText("Sambung · "+prefs.getString("title_"+last,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+last,0)+1),13,false);resume.setSingleLine(true);resume.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.setPadding(dp(8),dp(8),dp(8),dp(8));resume.setBackground(rounded(ui(5),ui(2),10));panel.addView(resume);resume.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(resume);
+   TextView resume=dashboardText("Sambung · "+prefs.getString("title_"+last,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+last,0)+1),13,false);resume.setSingleLine(true);resume.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.setPadding(dp(8),dp(8),dp(8),dp(8));resume.setBackground(pdfRoomSoftFrame(10));resume.setTextColor(pdfRoomInk());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(5);panel.addView(resume,rp);resume.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(resume);
   }
-  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari kitab atau folder");search.setPadding(dp(10),0,dp(10),0);search.setBackground(rounded(ui(5),ui(2),10));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(38)));
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari kitab atau folder");search.setPadding(dp(10),0,dp(10),0);search.setBackground(pdfRoomSoftFrame(10));search.setTextColor(pdfRoomInk());LinearLayout.LayoutParams qp=new LinearLayout.LayoutParams(-1,dp(38));qp.bottomMargin=dp(6);panel.addView(search,qp);
   ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
   if(pdfRoomFolder.isEmpty())for(String f:pdfRoomKeys(true)){
-   TextView t=dashboardText("📁  "+prefs.getString(f,"Folder"),16,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));t.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(t,lp);t.setTag(prefs.getString(f,"Folder"));t.setOnClickListener(v->{pdfRoomFolder=f;showPdfMaktabahRoom();});t.setOnLongClickListener(v->{pdfRoomName(f);return true;});applyTouchFeedback(t);
+   int count=0;for(String k:pdfRoomKeys(false))if(f.equals(prefs.getString("pdf_room_group_"+k,"")))count++;TextView t=dashboardText("📁  "+prefs.getString(f,"Folder")+"  ·  "+count+" kitab",16,false);t.setTextColor(pdfRoomInk());t.setPadding(dp(10),dp(8),dp(10),dp(8));t.setBackground(pdfRoomSoftFrame(10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(t,lp);t.setTag(prefs.getString(f,"Folder"));t.setOnClickListener(v->{pdfRoomFolder=f;showPdfMaktabahRoom();});t.setOnLongClickListener(v->{pdfRoomName(f);return true;});applyTouchFeedback(t);
   }
   for(String key:pdfRoomKeys(false)){
    boolean local=pdfRoomFolder.equals(prefs.getString("pdf_room_group_"+key,""));
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(row,lp);
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackground(pdfRoomSoftFrame(10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(row,lp);
    ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true,false,true));row.addView(icon,new LinearLayout.LayoutParams(dp(24),dp(24)));
-   TextView title=dashboardText(prefs.getString("title_"+key,"PDF asal"),15,false);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setPadding(dp(6),0,dp(4),0);row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-   TextView page=dashboardText("m/s "+(prefs.getInt("pdf_page_"+key,0)+1),11,false);row.addView(page);
-   long date=prefs.getLong("created_"+key,0);TextView stamp=dashboardText(date>0?new java.text.SimpleDateFormat("d MMM",new java.util.Locale("ms","MY")).format(new java.util.Date(date)):"—",11,false);stamp.setPadding(dp(5),dp(3),dp(5),dp(3));stamp.setBackground(rounded(ui(5),ui(2),6));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.leftMargin=dp(5);row.addView(stamp,sp);
+   TextView title=dashboardText(prefs.getString("title_"+key,"PDF asal"),15,false);title.setTextColor(pdfRoomInk());title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setPadding(dp(6),0,dp(4),0);row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+   TextView page=dashboardText("m/s "+(prefs.getInt("pdf_page_"+key,0)+1),11,false);page.setTextColor(pdfRoomInk());page.setPadding(dp(3),0,dp(3),0);row.addView(page);
+   long date=prefs.getLong("created_"+key,0);TextView stamp=dashboardText(date>0?new java.text.SimpleDateFormat("d MMM",new java.util.Locale("ms","MY")).format(new java.util.Date(date)):"—",11,false);stamp.setPadding(dp(4),0,dp(4),0);stamp.setIncludeFontPadding(false);stamp.setBackground(pdfRoomSoftFrame(8));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.leftMargin=dp(5);row.addView(stamp,sp);
    row.setTag(prefs.getString("title_"+key,"PDF asal")+" "+prefs.getString(prefs.getString("pdf_room_group_"+key,""),""));row.setVisibility(local?View.VISIBLE:View.GONE);row.setOnClickListener(v->openPdfRoomBook(key));row.setOnLongClickListener(v->{pdfRoomMove(key);return true;});applyTouchFeedback(row);
   }
   final java.util.ArrayList<View> rows=new java.util.ArrayList<>();final java.util.ArrayList<Boolean> defaults=new java.util.ArrayList<>();for(int i=0;i<list.getChildCount();i++){View v=list.getChildAt(i);rows.add(v);defaults.add(v.getVisibility()==View.VISIBLE);}
@@ -3945,7 +3947,7 @@ public class MainActivity extends Activity {
   LinearLayout bar=new LinearLayout(this);panel.addView(bar);
   TextView add=dashboardText("+ PDF",15,true);add.setGravity(Gravity.CENTER);add.setBackground(rounded(ui(5),ui(2),10));bar.addView(add,new LinearLayout.LayoutParams(0,dp(40),1));applyTouchFeedback(add);
   add.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("application/pdf");startActivityForResult(pick,4823);});
-  if(pdfRoomFolder.isEmpty()){TextView folder=dashboardText("+ Folder",15,true);folder.setGravity(Gravity.CENTER);folder.setBackground(rounded(ui(5),ui(2),10));bar.addView(folder,new LinearLayout.LayoutParams(0,dp(40),1));folder.setOnClickListener(v->pdfRoomName(""));applyTouchFeedback(folder);}
+  if(pdfRoomFolder.isEmpty()){TextView folder=dashboardText("+ Folder",15,true);folder.setGravity(Gravity.CENTER);folder.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(40),1);fp.leftMargin=dp(5);bar.addView(folder,fp);folder.setOnClickListener(v->pdfRoomName(""));applyTouchFeedback(folder);}
  }
  void home(){
   crossVisits.clear();crossRestore=null;
