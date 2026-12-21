@@ -3714,7 +3714,7 @@ public class MainActivity extends Activity {
     paint.setStrokeWidth(Math.max(1.5f,dp(1)*1.15f));canvas.drawPath(path,paint);
    }
    paint.setShader(null);
-   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
+   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+33L);}
   }
   final Runnable tick=()->invalidateSelf();
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
@@ -4609,8 +4609,8 @@ public class MainActivity extends Activity {
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
     paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,uiPreset()==0?new int[]{0xffd9c38c,0xffe9ddba,ui(2)}:new int[]{0xff80af96,0xffbdcfc4,0xffc4ae70},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
-    paint.setStrokeWidth(w*(smoothPdfBar?1.15f:1.5f));
-    float reach=dp(smoothPdfBar?36:24);
+    paint.setStrokeWidth(w*1.5f);
+    float reach=dp(24);
     path.reset();path.addRoundRect(frame,radius,radius,android.graphics.Path.Direction.CW);measure.setPath(path,true);
     float length=measure.getLength();
     // A constant physical travel speed keeps expanded and collapsed cards equally gentle.
@@ -4640,12 +4640,12 @@ public class MainActivity extends Activity {
      // Skip gradient allocation and drawing for lights outside the visible area.
      if(readerColors!=null&&(x+reach<visibleClip.left||x-reach>visibleClip.right||y+reach<visibleClip.top||y-reach>visibleClip.bottom))continue;
      int colorIndex=i%3;
-     int[] colors=borderFlareColors(colorIndex,true);if(smoothPdfBar)for(int k=0;k<colors.length;k++)colors[k]=(colors[k]&0xffffff)|(Math.round((colors[k]>>>24)*0.65f)<<24);
-     paint.setShader(new android.graphics.RadialGradient(x,y,reach,colors,new float[]{0f,smoothPdfBar?0.45f:0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
+     int[] colors=borderFlareColors(colorIndex,true);
+     paint.setShader(new android.graphics.RadialGradient(x,y,reach,colors,new float[]{0f,0.3f,1f},android.graphics.Shader.TileMode.CLAMP));
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
-    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+(smoothPdfBar?33L:100L));}
+    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+33L);}
    }
    @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
@@ -5018,7 +5018,7 @@ public class MainActivity extends Activity {
     int[] colors=borderFlareColors(i%(gold?3:2),false);
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
    }
-   glow.setShader(null);if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
+   glow.setShader(null);if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+33L);}
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
@@ -5367,7 +5367,7 @@ public class MainActivity extends Activity {
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
-   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
+   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+33L);}
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
@@ -9964,7 +9964,7 @@ public class MainActivity extends Activity {
      if(!animated)for(QuoteDividerSpan divider:sp.getSpans(first,last,QuoteDividerSpan.class)){
       if(!divider.diamonds&&(divider.explicit||sp.getSpanStart(divider)>=first)){animated=true;break;}
      }
-     if(animated)postInvalidateDelayed(80L);
+     if(animated&&flareViewCanAnimate(this))postInvalidateDelayed(33L);
     }
    }
   }
@@ -10000,7 +10000,7 @@ public class MainActivity extends Activity {
     int firstBreak=TextUtils.indexOf(sp,'\n',a,b);if(firstBreak<0||firstBreak+1>=b)continue;
     drawInlineBoxFlare(c,-leftRoom+dp(1),layout.getLineTop(layout.getLineForOffset(firstBreak+1))+dp(1),layout.getWidth()+rightRoom-dp(1),layout.getLineBottom(layout.getLineForOffset(b-1))-dp(2));drawAgain=true;
    }
-   if(drawAgain&&flareViewCanAnimate(view))view.postInvalidateDelayed(120L);
+   if(drawAgain&&flareViewCanAnimate(view))view.postInvalidateDelayed(33L);
   }else{
    int visibleStart=layout.getLineStart(first),visibleEnd=layout.getLineEnd(last);
    BoxBodySpan[] visibleBoxes=sp.getSpans(visibleStart,visibleEnd,BoxBodySpan.class);
@@ -10036,7 +10036,7 @@ public class MainActivity extends Activity {
     }
     drawInlineBoxFlare(c,-leftRoom+dp(1),top,layout.getWidth()+rightRoom-dp(1),bottom);c.restoreToCount(frameSave);customFlare=true;
    }
-   if((visibleBoxes.length>0||customFlare)&&flareViewCanAnimate(view))view.postInvalidateDelayed(120L);
+   if((visibleBoxes.length>0||customFlare)&&flareViewCanAnimate(view))view.postInvalidateDelayed(33L);
   }
   c.restoreToCount(save);
   return true;
@@ -10292,7 +10292,7 @@ public class MainActivity extends Activity {
   heading.draw(c,"Terjemahan",0,10,x,0,baseline,0,p);
  }
  View automaticTranslationView(){
-  return new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);final android.graphics.Rect visible=new android.graphics.Rect();@Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);drawAutomaticTranslation(c,p,0,getWidth(),getHeight()/2f);if(isShown()&&getLocalVisibleRect(visible))postInvalidateDelayed(80L);}};
+  return new View(this){final android.graphics.Paint p=new android.graphics.Paint(3);final android.graphics.Rect visible=new android.graphics.Rect();@Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);drawAutomaticTranslation(c,p,0,getWidth(),getHeight()/2f);if(flareViewCanAnimate(this))postInvalidateDelayed(33L);}};
  }
  void applyBoxSpans(android.text.Spannable value){
   NoteBoxes.Document document=NoteBoxes.parse(value.toString());
