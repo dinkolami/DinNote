@@ -3900,7 +3900,18 @@ public class MainActivity extends Activity {
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(12),dp(12),dp(12),dp(12));
   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
   TextView back=dashboardText("‹  DinNote",14,true);back.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(back);back.setOnClickListener(v->home());applyTouchFeedback(back);
-  TextView empty=dashboardText("PDF Maktabah\n\nBelum ada kitab PDF",16,false);empty.setGravity(Gravity.CENTER);panel.addView(empty,new LinearLayout.LayoutParams(-1,0,1));
+  root.setTag("pdf_maktabah_room");
+  TextView add=dashboardText("+ PDF",16,true);add.setGravity(Gravity.CENTER);panel.addView(add,new LinearLayout.LayoutParams(-1,dp(44)));applyTouchFeedback(add);
+  add.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("application/pdf");startActivityForResult(pick,4823);});
+  ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
+  int count=0;
+  for(String key:prefs.getAll().keySet()){
+   if(!key.startsWith("p_")||!key.matches("p_[A-Za-z0-9_-]+")||prefs.getBoolean("deleted_"+key,false))continue;
+   count++;
+   TextView item=dashboardText(prefs.getString("title_"+key,"PDF asal"),16,true);item.setPadding(dp(12),dp(12),dp(12),dp(12));list.addView(item);applyTouchFeedback(item);
+  }
+  if(count==0){TextView empty=dashboardText("Belum ada kitab PDF",16,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,dp(100)));}
  }
  void home(){
   crossVisits.clear();crossRestore=null;
@@ -13608,14 +13619,15 @@ public class MainActivity extends Activity {
   }return out.toString();
  }
  java.io.File storedPdf(String key){
-  if(key==null||!key.matches("[mn]_[A-Za-z0-9_-]+"))throw new IllegalArgumentException("ID PDF tidak sah");
+  if(key==null||!key.matches("[mnp]_[A-Za-z0-9_-]+"))throw new IllegalArgumentException("ID PDF tidak sah");
   return new java.io.File(new java.io.File(getFilesDir(),"DinNote/PDF"),key+".pdf");
  }
- void saveOriginalPdf(android.net.Uri uri,String filename){
+ void saveOriginalPdf(android.net.Uri uri,String filename){saveOriginalPdf(uri,filename,false);}
+ void saveOriginalPdf(android.net.Uri uri,String filename,boolean pdfRoom){
   EditText name=new EditText(this);name.setSingleLine(true);name.setText(filename.replaceFirst("\\.[^.]+$",""));
   new AlertDialog.Builder(this).setTitle("Simpan PDF asal").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{
    final String title=name.getText().toString().trim();
-   String key="m_"+java.util.UUID.randomUUID().toString();
+   String key=(pdfRoom?"p_":"m_")+java.util.UUID.randomUUID().toString();
    java.io.File file=storedPdf(key);
    android.app.ProgressDialog progress=new android.app.ProgressDialog(this);progress.setMessage("Mengimport PDF…");progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);progress.setMax(100);progress.setIndeterminate(true);progress.setCancelable(false);progress.show();
    new Thread(()->{
@@ -13637,7 +13649,7 @@ public class MainActivity extends Activity {
      boolean ok=prefs.edit().putString(key,"Dokumen PDF asal · Bacaan offline").putString("pdf_original_"+key,file.getName()).putString("title_"+key,title.isEmpty()?"PDF asal":title).putString("cat_"+key,"Tanpa kategori").putLong("created_"+key,System.currentTimeMillis()).putLong("updated_"+key,System.currentTimeMillis()).commit();
      if(!ok)throw new java.io.IOException("Simpan metadata gagal");
     }catch(Exception e){file.delete();error=String.valueOf(e.getMessage());}finally{if(temp!=null)temp.delete();}
-    final String failure=error;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();if(failure==null)openSection(true);else Toast.makeText(this,"Import PDF gagal: "+failure,Toast.LENGTH_LONG).show();});
+    final String failure=error;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();if(failure==null){if(pdfRoom)showPdfMaktabahRoom();else openSection(true);}else Toast.makeText(this,"Import PDF gagal: "+failure,Toast.LENGTH_LONG).show();});
    }).start();
   }).show();
  }
@@ -14386,6 +14398,7 @@ public class MainActivity extends Activity {
   if(request==DIN_PHOTO_CAMERA){android.net.Uri uri=pendingDinPhoto;pendingDinPhoto=null;if(result==RESULT_OK)insertDinPhoto(uri);else if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
   android.net.Uri uri=data.getData();
+  if(request==4823){String name="PDF asal";try(android.database.Cursor c=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))name=c.getString(0);}catch(Exception ignored){}saveOriginalPdf(uri,name,true);return;}
   if(request==4821||request==4822){transferPdfFolder(uri,request==4821);return;}
   if(request==SMART_KITAB_IMPORT){smartKitabImport(uri);return;}
   if(request==SMART_KITAB_EXPORT){smartKitabExport(uri);return;}
@@ -15253,5 +15266,5 @@ public class MainActivity extends Activity {
    smartBackNavigating=false;
   }
  }
- private void handleSmartBack(){if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ private void handleSmartBack(){if(root!=null&&"pdf_maktabah_room".equals(root.getTag())){home();return;}if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
