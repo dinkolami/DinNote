@@ -3921,7 +3921,7 @@ public class MainActivity extends Activity {
   TextView back=dashboardText(pdfRoomFolder.isEmpty()?"‹  DinNote":"‹  "+prefs.getString(pdfRoomFolder,"Folder"),14,true);back.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(back);back.setOnClickListener(v->{if(pdfRoomFolder.isEmpty())home();else{pdfRoomFolder="";showPdfMaktabahRoom();}});applyTouchFeedback(back);
   root.setTag("pdf_maktabah_room");
   long pdfBytes=0;java.io.File[] pdfFiles=new java.io.File(getFilesDir(),"DinNote/PDF").listFiles();if(pdfFiles!=null)for(java.io.File f:pdfFiles)if(f.isFile()&&f.getName().startsWith("p_")&&f.getName().endsWith(".pdf"))pdfBytes+=f.length();
-  TextView storage=dashboardText("Storan PDF · "+android.text.format.Formatter.formatFileSize(this,pdfBytes)+"   ·   Tong sampah",12,false);storage.setTextColor(pdfRoomInk());storage.setPadding(dp(8),dp(3),dp(8),dp(5));panel.addView(storage);storage.setOnClickListener(v->showTrash());applyTouchFeedback(storage);
+  TextView storage=dashboardText("Storan PDF · "+android.text.format.Formatter.formatFileSize(this,pdfBytes)+"   ·   Tong sampah",12,false);storage.setTextColor(pdfRoomInk());storage.setPadding(dp(8),dp(3),dp(8),dp(5));panel.addView(storage);storage.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Pengurusan PDF").setItems(new String[]{"Tong sampah","Backup fail PDF","Restore fail PDF"},(d,which)->{if(which==0){showTrash();return;}Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(pick,which==1?4821:4822);}).show());applyTouchFeedback(storage);
   String last=prefs.getString("pdf_room_last_open","");
   if(pdfRoomKeys(false).contains(last)){
    TextView resume=dashboardText("Sambung · "+prefs.getString("title_"+last,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+last,0)+1),13,false);resume.setSingleLine(true);resume.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.setPadding(dp(8),dp(8),dp(8),dp(8));resume.setBackground(pdfRoomSoftFrame(10));resume.setTextColor(pdfRoomInk());LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(5);panel.addView(resume,rp);resume.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(resume);
@@ -8834,6 +8834,7 @@ public class MainActivity extends Activity {
    new AlertDialog.Builder(this).setTitle(labels[index])
     .setItems(new String[]{"Pulihkan","Padam kekal"},(d,choice)->{
      if(choice==0){
+      if(k.startsWith("p_")&&!storedPdf(k).isFile()){Toast.makeText(this,"Fail PDF tiada. Restore fail PDF dahulu.",Toast.LENGTH_LONG).show();return;}
       if(prefs.edit().remove("deleted_"+k).remove("trashed_at_"+k).commit()){
        Toast.makeText(this,"Nota berjaya dipulihkan",Toast.LENGTH_SHORT).show();
        if(k.startsWith("p_")){pdfRoomFolder=prefs.getString("pdf_room_group_"+k,"");showPdfMaktabahRoom();}else if(sectionOpen)notesPage();
@@ -8851,8 +8852,8 @@ public class MainActivity extends Activity {
         if(k.startsWith("p_")){try{java.io.File f=storedPdf(k);if(f.exists()&&!f.delete()){Toast.makeText(this,"Fail PDF gagal dipadam. Cuba lagi.",Toast.LENGTH_LONG).show();return;}}catch(Exception e){Toast.makeText(this,"Fail PDF gagal dipadam",Toast.LENGTH_LONG).show();return;}tx.remove("pdf_room_group_"+k).remove("created_"+k);if(k.equals(prefs.getString("pdf_room_last_open","")))tx.remove("pdf_room_last_open");}
         if(tx.commit()){
          boolean removed=true;
-         if(wasPdf){try{java.io.File f=storedPdf(k);removed=!f.exists()||f.delete();}catch(Exception e){removed=false;}}
-         Toast.makeText(this,removed?"Dipadam kekal":"Topik dipadam tetapi fail PDF gagal dipadam",Toast.LENGTH_LONG).show();
+         if(wasPdf&&!k.startsWith("p_")){try{java.io.File f=storedPdf(k);removed=!f.exists()||f.delete();}catch(Exception e){removed=false;}}
+         Toast.makeText(this,removed?"Dipadam kekal":"Topik dipadam tetapi fail PDF gagal dipadam",Toast.LENGTH_LONG).show();if(k.startsWith("p_")&&"pdf_maktabah_room".equals(root.getTag()))showPdfMaktabahRoom();
         }
         else Toast.makeText(this,"Gagal memadam",Toast.LENGTH_LONG).show();
         showTrash();
@@ -14286,7 +14287,7 @@ public class MainActivity extends Activity {
     if(backup){
      java.io.File[] files=dir.listFiles();if(files==null)throw new java.io.IOException("Folder dalaman gagal dibaca");
      for(java.io.File f:files){
-      String name=f.getName();if(!f.isFile()||!name.matches("[mn]_[A-Za-z0-9_-]+[.]pdf"))continue;
+      String name=f.getName();if(!f.isFile()||!name.matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))continue;
       if(remote.containsKey(name)){skipped++;continue;}
       android.net.Uri target=null;
       try{
@@ -14298,7 +14299,7 @@ public class MainActivity extends Activity {
      }
     }else{
      for(java.util.Map.Entry<String,android.net.Uri> entry:remote.entrySet()){
-      String name=entry.getKey();if(name==null||!name.matches("[mn]_[A-Za-z0-9_-]+[.]pdf"))continue;
+      String name=entry.getKey();if(name==null||!name.matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))continue;
       java.io.File dest=new java.io.File(dir,name);if(dest.isFile()){skipped++;continue;}
       java.io.File temp=null;
       try{
