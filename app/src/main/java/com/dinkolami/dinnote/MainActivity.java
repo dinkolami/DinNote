@@ -14267,11 +14267,52 @@ public class MainActivity extends Activity {
   if(in==null||out==null)throw new java.io.IOException("Fail tidak dapat diakses");
   byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);out.flush();
  }
+ boolean pdfRoomMetadataKey(String k){
+  return k.equals("pdf_room_last_open")||k.matches("pdf_room_folder_[A-Za-z0-9_-]+")||k.matches("(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_room_group_|deleted_|trashed_at_)?p_[A-Za-z0-9_-]+");
+ }
+ String pdfRoomMetadataBook(String k){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_room_group_|deleted_|trashed_at_)?(p_[A-Za-z0-9_-]+)$").matcher(k);return m.matches()?m.group(1):"";
+ }
+ void writePdfRoomMetadata(android.content.ContentResolver cr,android.net.Uri parent,java.util.Map<String,android.net.Uri> remote) throws Exception{
+  org.json.JSONObject values=new org.json.JSONObject();java.util.Map<String,?> snapshot=prefs.getAll();
+  for(java.util.Map.Entry<String,?> e:snapshot.entrySet()){
+   String k=e.getKey();Object v=e.getValue();if(!pdfRoomMetadataKey(k))continue;
+   String book=pdfRoomMetadataBook(k);if(!book.isEmpty()&&(!snapshot.containsKey(book)||!storedPdf(book).isFile()))continue;
+   if(v instanceof String||v instanceof Boolean||v instanceof Number)values.put(k,v);
+  }
+  org.json.JSONObject obj=new org.json.JSONObject();obj.put("format","DinNote-PDF-room-v1");obj.put("values",values);
+  String name="DinNote-PDF-metadata-"+System.currentTimeMillis()+".json";
+  android.net.Uri target=android.provider.DocumentsContract.createDocument(cr,parent,"application/json",name);
+  if(target==null)throw new java.io.IOException("Metadata gagal dicipta");
+  try(java.io.OutputStream out=cr.openOutputStream(target,"w")){if(out==null)throw new java.io.IOException("Metadata gagal dibuka");out.write(obj.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+  catch(Exception e){try{android.provider.DocumentsContract.deleteDocument(cr,target);}catch(Exception ignored){}throw e;}
+ }
+ String restorePdfRoomMetadata(android.content.ContentResolver cr,java.util.Map<String,android.net.Uri> remote) throws Exception{
+  String latest="";for(String name:remote.keySet())if(name.matches("DinNote-PDF-metadata-[0-9]{13}[.]json")&&name.compareTo(latest)>0)latest=name;
+  if(latest.isEmpty())return "Metadata tidak ditemui; fail sahaja.";
+  java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+  try(java.io.InputStream in=cr.openInputStream(remote.get(latest))){if(in==null)throw new java.io.IOException("Metadata tidak dapat dibaca");byte[] buf=new byte[16384];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);}
+  org.json.JSONObject obj=new org.json.JSONObject(new String(bytes.toByteArray(),java.nio.charset.StandardCharsets.UTF_8));
+  if(!"DinNote-PDF-room-v1".equals(obj.optString("format")))throw new java.io.IOException("Format metadata tidak sah");
+  org.json.JSONObject values=obj.getJSONObject("values");android.content.SharedPreferences.Editor tx=prefs.edit();java.util.Map<String,?> current=prefs.getAll();int count=0;
+  java.util.Iterator<String> keys=values.keys();while(keys.hasNext()){
+   String k=keys.next();if(!pdfRoomMetadataKey(k)||current.containsKey(k))continue;
+   String book=pdfRoomMetadataBook(k);if(!book.isEmpty()&&(current.containsKey(book)||!storedPdf(book).isFile()||!(values.opt(book) instanceof String)))continue;
+   Object v=values.opt(k);
+   if(k.equals("pdf_room_last_open")){if(!(v instanceof String)||!((String)v).matches("p_[A-Za-z0-9_-]+")||!storedPdf((String)v).isFile())continue;}
+   if(k.startsWith("pdf_page_")){if(!(v instanceof Number)||((Number)v).longValue()<0||((Number)v).longValue()>Integer.MAX_VALUE)continue;tx.putInt(k,((Number)v).intValue());}
+   else if(k.startsWith("created_")||k.startsWith("updated_")||k.startsWith("viewed_")||k.startsWith("trashed_at_")){if(!(v instanceof Number))continue;tx.putLong(k,((Number)v).longValue());}
+   else if(k.startsWith("pdf_rtl_")||k.startsWith("deleted_")){if(!(v instanceof Boolean))continue;tx.putBoolean(k,(Boolean)v);}
+   else {if(!(v instanceof String))continue;tx.putString(k,(String)v);}
+   count++;
+  }
+  if(!tx.commit())throw new java.io.IOException("Metadata gagal disimpan");return "Metadata dipulihkan: "+count+" rekod (sedia ada dikekalkan).";
+ }
  void transferPdfFolder(android.net.Uri tree,boolean backup){
   android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
   progress.setMessage(backup?"Backup PDF sedang berjalan…":"Restore PDF sedang berjalan…");progress.setCancelable(false);progress.show();
   new Thread(()->{
-   int copied=0,skipped=0,failed=0;String error="";
+   int copied=0,skipped=0,failed=0;String error="",metadata="";
    try{
     android.content.ContentResolver cr=getContentResolver();
     String id=android.provider.DocumentsContract.getTreeDocumentId(tree);
@@ -14297,6 +14338,7 @@ public class MainActivity extends Activity {
        copied++;
       }catch(Exception e){failed++;if(target!=null)try{android.provider.DocumentsContract.deleteDocument(cr,target);}catch(Exception ignored){}}
      }
+     if(failed==0){writePdfRoomMetadata(cr,parent,remote);metadata="Metadata PDF disimpan.";}else metadata="Metadata tidak disimpan kerana salinan gagal.";
     }else{
      for(java.util.Map.Entry<String,android.net.Uri> entry:remote.entrySet()){
       String name=entry.getKey();if(name==null||!name.matches("[mnp]_[A-Za-z0-9_-]+[.]pdf"))continue;
@@ -14310,10 +14352,12 @@ public class MainActivity extends Activity {
        copied++;
       }catch(Exception e){failed++;}finally{if(temp!=null)temp.delete();}
      }
+     if(copied+skipped+failed==0)metadata="Tiada fail backup PDF ditemui.";
+     else if(failed==0)metadata=restorePdfRoomMetadata(cr,remote);
     }
    }catch(Exception e){error=String.valueOf(e.getMessage());}
-   final String report="Berjaya: "+copied+"\nSedia ada (dilangkau): "+skipped+"\nGagal: "+failed+(error.isEmpty()?"":"\n"+error);
-   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();new AlertDialog.Builder(this).setTitle(backup?"Backup PDF":"Restore PDF").setMessage(report).setPositiveButton("OK",null).show();});
+   final String report="Berjaya: "+copied+"\nSedia ada (dilangkau): "+skipped+"\nGagal: "+failed+(metadata.isEmpty()?"":"\n"+metadata)+(error.isEmpty()?"":"\n"+error);
+   runOnUiThread(()->{if(isFinishing()||isDestroyed())return;progress.dismiss();if(!backup&&"pdf_maktabah_room".equals(root.getTag()))showPdfMaktabahRoom();new AlertDialog.Builder(this).setTitle(backup?"Backup PDF":"Restore PDF").setMessage(report).setPositiveButton("OK",null).show();});
   }).start();
  }
  void startRestore(){
