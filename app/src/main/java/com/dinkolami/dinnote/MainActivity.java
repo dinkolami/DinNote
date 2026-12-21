@@ -3909,6 +3909,7 @@ public class MainActivity extends Activity {
   java.util.ArrayList<String> f=pdfRoomKeys(true);f.add(0,"");String[] names=new String[f.size()];for(int i=0;i<f.size();i++)names[i]=i==0?"Ruang utama":prefs.getString(f.get(i),"Folder");
   new AlertDialog.Builder(this).setTitle("Pindah PDF").setItems(names,(d,w)->{prefs.edit().putString("pdf_room_group_"+key,f.get(w)).apply();showPdfMaktabahRoom();}).setNegativeButton("Batal",null).show();
  }
+ void openPdfRoomBook(String key){if(!storedPdf(key).isFile()){Toast.makeText(this,"Fail PDF tidak ditemui",Toast.LENGTH_LONG).show();return;}pdfRoomFolder=prefs.getString("pdf_room_group_"+key,"");prefs.edit().putString("pdf_room_last_open",key).apply();showOriginalPdf(key);}
  void showPdfMaktabahRoom(){
   items=null;sectionOpen=false;editor=null;titleEditor=null;categoryPicker=null;selected=null;maktabah=false;
   base("PDF Maktabah");
@@ -3917,21 +3918,30 @@ public class MainActivity extends Activity {
   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));
   TextView back=dashboardText(pdfRoomFolder.isEmpty()?"‹  DinNote":"‹  "+prefs.getString(pdfRoomFolder,"Folder"),14,true);back.setPadding(dp(8),dp(8),dp(8),dp(8));panel.addView(back);back.setOnClickListener(v->{if(pdfRoomFolder.isEmpty())home();else{pdfRoomFolder="";showPdfMaktabahRoom();}});applyTouchFeedback(back);
   root.setTag("pdf_maktabah_room");
+  String last=prefs.getString("pdf_room_last_open","");
+  if(pdfRoomKeys(false).contains(last)){
+   TextView resume=dashboardText("Sambung · "+prefs.getString("title_"+last,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+last,0)+1),13,false);resume.setSingleLine(true);resume.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.setPadding(dp(8),dp(8),dp(8),dp(8));resume.setBackground(rounded(ui(5),ui(2),10));panel.addView(resume);resume.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(resume);
+  }
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari kitab atau folder");search.setPadding(dp(10),0,dp(10),0);search.setBackground(rounded(ui(5),ui(2),10));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(38)));
   ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
   if(pdfRoomFolder.isEmpty())for(String f:pdfRoomKeys(true)){
-   TextView t=dashboardText("📁  "+prefs.getString(f,"Folder"),16,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));t.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(t,lp);t.setOnClickListener(v->{pdfRoomFolder=f;showPdfMaktabahRoom();});t.setOnLongClickListener(v->{pdfRoomName(f);return true;});applyTouchFeedback(t);
+   TextView t=dashboardText("📁  "+prefs.getString(f,"Folder"),16,false);t.setPadding(dp(10),dp(8),dp(10),dp(8));t.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(t,lp);t.setTag(prefs.getString(f,"Folder"));t.setOnClickListener(v->{pdfRoomFolder=f;showPdfMaktabahRoom();});t.setOnLongClickListener(v->{pdfRoomName(f);return true;});applyTouchFeedback(t);
   }
   for(String key:pdfRoomKeys(false)){
-   if(!pdfRoomFolder.equals(prefs.getString("pdf_room_group_"+key,"")))continue;
+   boolean local=pdfRoomFolder.equals(prefs.getString("pdf_room_group_"+key,""));
    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(8),dp(5),dp(8),dp(5));row.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(4);list.addView(row,lp);
    ImageView icon=new ImageView(this);icon.setImageDrawable(new PostingOutline(true,false,true));row.addView(icon,new LinearLayout.LayoutParams(dp(24),dp(24)));
    TextView title=dashboardText(prefs.getString("title_"+key,"PDF asal"),15,false);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setPadding(dp(6),0,dp(4),0);row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
    TextView page=dashboardText("m/s "+(prefs.getInt("pdf_page_"+key,0)+1),11,false);row.addView(page);
    long date=prefs.getLong("created_"+key,0);TextView stamp=dashboardText(date>0?new java.text.SimpleDateFormat("d MMM",new java.util.Locale("ms","MY")).format(new java.util.Date(date)):"—",11,false);stamp.setPadding(dp(5),dp(3),dp(5),dp(3));stamp.setBackground(rounded(ui(5),ui(2),6));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-2,-2);sp.leftMargin=dp(5);row.addView(stamp,sp);
-   row.setOnClickListener(v->showOriginalPdf(key));row.setOnLongClickListener(v->{pdfRoomMove(key);return true;});applyTouchFeedback(row);
+   row.setTag(prefs.getString("title_"+key,"PDF asal")+" "+prefs.getString(prefs.getString("pdf_room_group_"+key,""),""));row.setVisibility(local?View.VISIBLE:View.GONE);row.setOnClickListener(v->openPdfRoomBook(key));row.setOnLongClickListener(v->{pdfRoomMove(key);return true;});applyTouchFeedback(row);
   }
-  if(list.getChildCount()==0){TextView empty=dashboardText("Belum ada kitab PDF",16,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,dp(100)));}
+  final java.util.ArrayList<View> rows=new java.util.ArrayList<>();final java.util.ArrayList<Boolean> defaults=new java.util.ArrayList<>();for(int i=0;i<list.getChildCount();i++){View v=list.getChildAt(i);rows.add(v);defaults.add(v.getVisibility()==View.VISIBLE);}
+  TextView empty=dashboardText("Belum ada kitab PDF",16,false);empty.setGravity(Gravity.CENTER);list.addView(empty,new LinearLayout.LayoutParams(-1,dp(100)));
+  java.util.function.Consumer<String> filter=q->{String needle=q.trim().toLowerCase(java.util.Locale.ROOT);int shown=0;for(int i=0;i<rows.size();i++){View v=rows.get(i);boolean visible=needle.isEmpty()?defaults.get(i):String.valueOf(v.getTag()).toLowerCase(java.util.Locale.ROOT).contains(needle);v.setVisibility(visible?View.VISIBLE:View.GONE);if(visible)shown++;}empty.setText(needle.isEmpty()?"Belum ada kitab PDF":"Tiada hasil carian");empty.setVisibility(shown==0?View.VISIBLE:View.GONE);};filter.accept("");
+  search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter.accept(s.toString());}public void afterTextChanged(android.text.Editable e){}});
+  panel.setFocusableInTouchMode(true);panel.requestFocus();
   LinearLayout bar=new LinearLayout(this);panel.addView(bar);
   TextView add=dashboardText("+ PDF",15,true);add.setGravity(Gravity.CENTER);add.setBackground(rounded(ui(5),ui(2),10));bar.addView(add,new LinearLayout.LayoutParams(0,dp(40),1));applyTouchFeedback(add);
   add.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("application/pdf");startActivityForResult(pick,4823);});
@@ -15295,5 +15305,5 @@ public class MainActivity extends Activity {
    smartBackNavigating=false;
   }
  }
- private void handleSmartBack(){if(root!=null&&"pdf_maktabah_room".equals(root.getTag())){home();return;}if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
+ private void handleSmartBack(){if(root!=null&&"pdf_maktabah_room".equals(root.getTag())){if(pdfRoomFolder.isEmpty())home();else{pdfRoomFolder="";showPdfMaktabahRoom();}return;}if(root!=null&&"dalil_archive".equals(root.getTag())){home();return;}if(root!=null&&"reader_focus".equals(root.getTag())&&exitReadingFocus!=null){exitReadingFocus.run();return;}if(vocabularyScope!=null){vocabularyClearSelection();return;}if(root!=null&&"smart_collection_page".equals(root.getTag())){showCollections();return;}if(root!=null&&"smart_collection_index".equals(root.getTag())){home();return;}if(tafsirPageActive){if(tafsirPageBack!=null)tafsirPageBack.run();else leaveTafsirPage();return;}if(root!=null&&"hafazan_reader".equals(root.getTag())&&selected!=null){resumeReading(selected);return;}if(root!=null&&"board_management".equals(root.getTag())){openSection(maktabah);return;}if(editor!=null){finishEditingSafely();}else if(selected!=null){returnFromReader();}else if(sectionOpen){home();}else super.onBackPressed();}
 }
