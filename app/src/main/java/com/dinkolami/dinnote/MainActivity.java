@@ -3714,7 +3714,7 @@ public class MainActivity extends Activity {
     paint.setStrokeWidth(Math.max(1.5f,dp(1)*1.15f));canvas.drawPath(path,paint);
    }
    paint.setShader(null);
-   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+60L);}
+   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
   }
   final Runnable tick=()->invalidateSelf();
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
@@ -4536,7 +4536,7 @@ public class MainActivity extends Activity {
      canvas.drawRoundRect(frame,radius,radius,paint);
     }
     paint.setShader(null);
-    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+60L);}
+    if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
    }
    @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
    @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
@@ -4909,7 +4909,7 @@ public class MainActivity extends Activity {
     int[] colors=borderFlareColors(i%(gold?3:2),false);
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
    }
-   glow.setShader(null);if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+80L);}
+   glow.setShader(null);if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
@@ -5258,7 +5258,7 @@ public class MainActivity extends Activity {
     canvas.drawPath(path,glow);
    }
    glow.setShader(null);
-   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+60L);}
+   if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+100L);}
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
@@ -9888,7 +9888,7 @@ public class MainActivity extends Activity {
     int firstBreak=TextUtils.indexOf(sp,'\n',a,b);if(firstBreak<0||firstBreak+1>=b)continue;
     drawInlineBoxFlare(c,-leftRoom+dp(1),layout.getLineTop(layout.getLineForOffset(firstBreak+1))+dp(1),layout.getWidth()+rightRoom-dp(1),layout.getLineBottom(layout.getLineForOffset(b-1))-dp(2));drawAgain=true;
    }
-   if(drawAgain&&view.isShown())view.postInvalidateDelayed(80L);
+   if(drawAgain&&flareViewCanAnimate(view))view.postInvalidateDelayed(120L);
   }else{
    int visibleStart=layout.getLineStart(first),visibleEnd=layout.getLineEnd(last);
    BoxBodySpan[] visibleBoxes=sp.getSpans(visibleStart,visibleEnd,BoxBodySpan.class);
@@ -9924,7 +9924,7 @@ public class MainActivity extends Activity {
     }
     drawInlineBoxFlare(c,-leftRoom+dp(1),top,layout.getWidth()+rightRoom-dp(1),bottom);c.restoreToCount(frameSave);customFlare=true;
    }
-   if((visibleBoxes.length>0||customFlare)&&view.isShown())view.postInvalidateDelayed(80L);
+   if((visibleBoxes.length>0||customFlare)&&flareViewCanAnimate(view))view.postInvalidateDelayed(120L);
   }
   c.restoreToCount(save);
   return true;
@@ -15168,11 +15168,14 @@ public class MainActivity extends Activity {
  private final Handler screenTimerHandler=new Handler(Looper.getMainLooper());
  private final Runnable screenTimerEnd=()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
  private boolean screenTimerActive=false;
+ private boolean flareViewCanAnimate(View v){
+  return screenTimerActive&&v.isAttachedToWindow()&&v.isShown()&&v.getWindowVisibility()==View.VISIBLE&&v.getLocalVisibleRect(new android.graphics.Rect());
+ }
  private boolean flareCanAnimate(android.graphics.drawable.Drawable drawable){
   if(!screenTimerActive||!drawable.isVisible())return false;
   android.graphics.drawable.Drawable.Callback callback=drawable.getCallback();
   while(callback instanceof android.graphics.drawable.Drawable)callback=((android.graphics.drawable.Drawable)callback).getCallback();
-  if(callback instanceof View){View v=(View)callback;return v.isShown()&&v.getWindowVisibility()==View.VISIBLE&&v.getLocalVisibleRect(new android.graphics.Rect());}
+  if(callback instanceof View){View v=(View)callback;return flareViewCanAnimate(v);}
   return callback!=null;
  }
 
