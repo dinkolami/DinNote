@@ -13806,6 +13806,13 @@ public class MainActivity extends Activity {
    }
    pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.setMarginStart(dp(5));pages.addView(secondSheet,secondParams);pages.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);scroll.addView(pages,new ScrollView.LayoutParams(-1,-2));panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
    int[] index={Math.max(0,Math.min(pdf.getPageCount()-1,prefs.getInt("pdf_page_"+key,0)))};
+   final android.widget.SeekBar pageSlider=new android.widget.SeekBar(this);
+   pageSlider.setMax(pdf.getPageCount()-1);pageSlider.setProgress(index[0]);pageSlider.setEnabled(pdf.getPageCount()>1);
+   pageSlider.setProgressTintList(android.content.res.ColorStateList.valueOf(themeTextInk(ui(4))));
+   pageSlider.setThumbTintList(android.content.res.ColorStateList.valueOf(themeTextInk(ui(4))));
+   pageSlider.setPadding(dp(14),0,dp(14),0);pageSlider.setContentDescription("Seret ke halaman PDF");
+   final String[] committedPageLabel={""};
+   final boolean[] sliderDragging={false},sliderCancelled={false};
    android.graphics.Bitmap[] current={null,null};
    android.widget.FrameLayout[] hdFrames={sheet,secondSheet};
    ImageView[] hdImages={image,second};
@@ -13863,7 +13870,7 @@ public class MainActivity extends Activity {
     panel.removeCallbacks(renderHd);clearHd.run();
     android.graphics.Bitmap first=null;
     try{first=renderPdfBasePage(pdf,index[0],dual[0]);}
-    catch(Exception|OutOfMemoryError e){if(displayed[0]>=0)index[0]=displayed[0];Toast.makeText(this,"Halaman gagal dibaca. Cuba lagi.",Toast.LENGTH_SHORT).show();return;}
+    catch(Exception|OutOfMemoryError e){if(displayed[0]>=0)index[0]=displayed[0];pageSlider.setProgress(index[0]);pageLabel.setText(committedPageLabel[0]);Toast.makeText(this,"Halaman gagal dibaca. Cuba lagi.",Toast.LENGTH_SHORT).show();return;}
     zoom[0]=1f;panX[0]=panY[0]=0f;
     image.setImageBitmap(first);current[0]=first;displayed[0]=index[0];
     second.setImageDrawable(null);current[1]=null;
@@ -13872,37 +13879,21 @@ public class MainActivity extends Activity {
     catch(Exception|OutOfMemoryError e){Toast.makeText(this,"Halaman kedua gagal dibaca. Cuba mod satu halaman.",Toast.LENGTH_SHORT).show();}
     transform.run();scroll.scrollTo(0,0);
     prefs.edit().putInt("pdf_page_"+key,index[0]).apply();
-    pageLabel.setText((index[0]+1)+(secondOk?"–"+(index[0]+2):"")+" / "+pdf.getPageCount());prev.setEnabled(index[0]>0);next.setEnabled(index[0]+(dual[0]?2:1)<pdf.getPageCount());
+    committedPageLabel[0]=(index[0]+1)+(secondOk?"–"+(index[0]+2):"")+" / "+pdf.getPageCount();pageLabel.setText(committedPageLabel[0]);pageSlider.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);pageSlider.setProgress(index[0]);prev.setEnabled(index[0]>0);next.setEnabled(index[0]+(dual[0]?2:1)<pdf.getPageCount());
    };
+   pageSlider.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)sliderCancelled[0]=false;else if(event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL)sliderCancelled[0]=true;return false;});
+   pageSlider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+    public void onStartTrackingTouch(android.widget.SeekBar bar){sliderDragging[0]=true;}
+    public void onProgressChanged(android.widget.SeekBar bar,int n,boolean fromUser){if(!fromUser)return;pageLabel.setText((n+1)+(dual[0]&&n+1<pdf.getPageCount()?"–"+(n+2):"")+" / "+pdf.getPageCount());if(!sliderDragging[0]){index[0]=n;draw.run();}}
+    public void onStopTrackingTouch(android.widget.SeekBar bar){sliderDragging[0]=false;int n=bar.getProgress();if(sliderCancelled[0]||n==index[0]){bar.setProgress(index[0]);pageLabel.setText(committedPageLabel[0]);return;}index[0]=n;draw.run();}
+   });
    prev.setOnClickListener(v->{if(index[0]>0){index[0]=Math.max(0,index[0]-(dual[0]?2:1));draw.run();}});
    next.setOnClickListener(v->{if(index[0]+(dual[0]?2:1)<pdf.getPageCount()){index[0]+=dual[0]?2:1;draw.run();}});
    pageLabel.setContentDescription("Pergi ke halaman");pageLabel.setOnClickListener(v->{
     EditText input=new EditText(this);input.setSingleLine(true);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(index[0]+1));input.selectAll();
     LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(20),dp(8),dp(20),dp(4));box.addView(input,new LinearLayout.LayoutParams(-1,-2));
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Pergi ke halaman (1–"+pdf.getPageCount()+")").setView(box).setNegativeButton("Batal",null).setPositiveButton("Pergi",null).create();
-    final boolean smartSlider=key.startsWith("p_");
-    if(smartSlider){
-     box.setFocusableInTouchMode(true);
-     TextView preview=text("",18);preview.setGravity(Gravity.CENTER);preview.setTextColor(themeTextInk(ui(4)));
-     android.widget.SeekBar slider=new android.widget.SeekBar(this);
-     slider.setMax(pdf.getPageCount()-1);slider.setProgress(index[0]);slider.setEnabled(pdf.getPageCount()>1);
-     slider.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
-     slider.setProgressTintList(android.content.res.ColorStateList.valueOf(themeTextInk(ui(4))));
-     slider.setThumbTintList(android.content.res.ColorStateList.valueOf(themeTextInk(ui(4))));
-     slider.setContentDescription("Seret ke halaman PDF");
-     java.util.function.IntConsumer updatePreview=n->preview.setText((n+1)+(dual[0]&&n+1<pdf.getPageCount()?"–"+(n+2):"")+" / "+pdf.getPageCount());
-     updatePreview.accept(index[0]);
-     box.addView(preview,0,new LinearLayout.LayoutParams(-1,-2));box.addView(slider,1,new LinearLayout.LayoutParams(-1,dp(48)));
-     final boolean[] cancelled={false};
-     slider.setOnTouchListener((view,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)cancelled[0]=false;else if(event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL)cancelled[0]=true;return false;});
-     slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
-      public void onStartTrackingTouch(android.widget.SeekBar bar){}
-      public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean fromUser){if(fromUser){updatePreview.accept(progress);input.setText(String.valueOf(progress+1));}}
-      public void onStopTrackingTouch(android.widget.SeekBar bar){if(cancelled[0]){bar.setProgress(index[0]);updatePreview.accept(index[0]);input.setText(String.valueOf(index[0]+1));return;}int target=bar.getProgress();dialog.dismiss();if(target!=index[0]){index[0]=target;draw.run();}}
-     });
-     box.requestFocus();
-    }
-    dialog.setOnShowListener(d->{if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));dialog.getWindow().setSoftInputMode(smartSlider?android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN:android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);}if(!smartSlider)input.requestFocus();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{int n=Integer.parseInt(input.getText().toString().trim());if(n<1||n>pdf.getPageCount())throw new NumberFormatException();index[0]=n-1;draw.run();dialog.dismiss();}catch(NumberFormatException e){input.setError("Masukkan halaman yang sah");}});});dialog.show();
+    dialog.setOnShowListener(d->{if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);}input.requestFocus();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{int n=Integer.parseInt(input.getText().toString().trim());if(n<1||n>pdf.getPageCount())throw new NumberFormatException();index[0]=n-1;draw.run();dialog.dismiss();}catch(NumberFormatException e){input.setError("Masukkan halaman yang sah");}});});dialog.show();
    });
    android.view.ScaleGestureDetector pinch=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
     @Override public boolean onScale(android.view.ScaleGestureDetector d){zoom[0]=Math.max(1f,Math.min(4f,zoom[0]*d.getScaleFactor()));transform.run();scheduleHd.run();return true;}
@@ -13965,7 +13956,7 @@ public class MainActivity extends Activity {
    });
    controls.addView(back,0,new LinearLayout.LayoutParams(dp(32),-1));controls.addView(pdfIcon,1,new LinearLayout.LayoutParams(dp(28),-1));controls.addView(bookmark,controls.indexOfChild(spread),new LinearLayout.LayoutParams(dp(32),-1));controls.addView(menu,new LinearLayout.LayoutParams(dp(32),-1));
    prev.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));next.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));spread.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));pageLabel.setLayoutParams(new LinearLayout.LayoutParams(-2,-1));pageLabel.setPadding(dp(6),0,dp(6),0);pageLabel.setSingleLine(true);pageLabel.setTextSize(12);
-   LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12,UI_PEARL,true));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
+   LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12,UI_PEARL,true));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));if(key.startsWith("p_"))floating.addView(pageSlider,new LinearLayout.LayoutParams(-1,dp(28)));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
    back.setOnClickListener(v->returnFromReader());
    menu.setOnClickListener(v->{if(key.startsWith("p_")){new TransferPopup().setTitle("Urus PDF").setItems(new String[]{"Tukar nama kitab","Pindah ke folder","Arah bacaan ("+(rtl[0]?"RTL":"LTR")+")","Maklumat PDF","Alih ke tong sampah"},(d,w)->{
     if(w==0){EditText input=new EditText(this);input.setSingleLine(true);input.setText(prefs.getString("title_"+key,""));input.selectAll();new TransferPopup().setTitle("Tukar nama kitab").setView(input).setNegativeButton("Batal",null).setPositiveButton("Simpan",(x,y)->{String n=input.getText().toString().trim();if(!n.isEmpty()&&prefs.edit().putString("title_"+key,n).putLong("updated_"+key,System.currentTimeMillis()).commit())title.setText(n);}).show();}
