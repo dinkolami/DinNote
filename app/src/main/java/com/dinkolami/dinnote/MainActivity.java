@@ -11202,7 +11202,7 @@ public class MainActivity extends Activity {
  }
  void editSimpleTable(String key,String raw,EditText target,int rangeStart,int rangeEnd){
   final boolean inserting=target!=null;
-  final boolean local=!inserting&&myNoteEditGroups.containsKey(key);
+  final boolean local=!inserting&&(myNoteEditGroups.containsKey(key)||scrollMatanBooks.containsKey(key));
   if(!inserting&&!local&&(key==null||!prefs.contains(key)))return;
   String source=inserting?"":local?myNoteLocalText(key):prefs.getString(key,"");if(source==null)return;int offset=source.indexOf(raw);
   final int start=inserting?Math.max(0,rangeStart):0,end=inserting?Math.max(0,rangeEnd):0;
