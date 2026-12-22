@@ -4305,42 +4305,42 @@ public class MainActivity extends Activity {
    LinearLayout.LayoutParams wisdomTextParams=new LinearLayout.LayoutParams(-1,0,1);
    wisdomTextParams.topMargin=dp(0);wisdomCard.addView(wisdomScroll,wisdomTextParams);
    wisdomScroll.addView(wisdomBody,new ScrollView.LayoutParams(-1,-2));
-   final int[] wisdomIndex={new java.util.Random().nextInt(sampleWisdom.size())};
-   final long[] wisdomLastTap={0L};
-   View.OnClickListener wisdomTap=v->{
-    long now=android.os.SystemClock.uptimeMillis();
-    if(now-wisdomLastTap[0]<350L){
-     wisdomLastTap[0]=0L;
-     maktabah=true;read("m_hikmah_ringkas");
+   final int[] wisdomIndex={new java.util.Random().nextInt(sampleWisdom.size())},slide={0};
+   TextView dots=dashboardText("●  ○",10,false);dots.setGravity(Gravity.CENTER);dots.setIncludeFontPadding(false);wisdomCard.addView(dots,new LinearLayout.LayoutParams(-1,dp(12)));
+   Runnable displaySlide=()->{
+    wisdomBody.animate().cancel();wisdomBody.setAlpha(0.65f);
+    if(slide[0]==0){
+     java.util.Calendar today=java.util.Calendar.getInstance();today.set(java.util.Calendar.HOUR_OF_DAY,0);today.set(java.util.Calendar.MINUTE,0);today.set(java.util.Calendar.SECOND,0);today.set(java.util.Calendar.MILLISECOND,0);
+     java.util.Calendar tomorrow=(java.util.Calendar)today.clone();tomorrow.add(java.util.Calendar.DAY_OF_YEAR,1);
+     org.json.JSONObject nearest=null;
+     try{org.json.JSONArray data=lectureDiaryEntries();for(int i=0;i<data.length();i++){org.json.JSONObject item=data.optJSONObject(i);if(item!=null&&item.optLong("date")>=today.getTimeInMillis()&&(nearest==null||item.optLong("date")<nearest.optLong("date")))nearest=item;}}catch(Exception ignored){}
+     wisdomHeading.setText(nearest!=null&&nearest.optLong("date")<tomorrow.getTimeInMillis()?"Kuliah Hari Ini":"Kuliah Terdekat");
+     wisdomBody.setTypeface(android.graphics.Typeface.DEFAULT);wisdomBody.setText(nearest==null?"Tiada jadual kuliah akan datang":nearest.optString("place")+"\n"+lectureDiaryWhen(nearest)+"\n"+nearest.optString("title","Kuliah"));dots.setText("●  ○");
     }else{
-     wisdomLastTap[0]=now;
-     wisdomIndex[0]=(wisdomIndex[0]+1)%sampleWisdom.size();
-     setHomeWisdomText(wisdomBody,sampleWisdom.get(wisdomIndex[0]));
+     wisdomHeading.setText("❀  Mutiara Hikmah  ❀");wisdomBody.setTypeface(android.graphics.Typeface.create(family,0));setHomeWisdomText(wisdomBody,sampleWisdom.get(wisdomIndex[0]));dots.setText("○  ●");
     }
+    wisdomScroll.scrollTo(0,0);wisdomBody.animate().alpha(1f).setDuration(240).start();
    };
+   Runnable advance=()->{slide[0]=1-slide[0];if(slide[0]==1)wisdomIndex[0]=(wisdomIndex[0]+1)%sampleWisdom.size();displaySlide.run();};
+   Runnable ticker=new Runnable(){public void run(){if(!wisdomCard.isAttachedToWindow())return;if(wisdomCard.isShown()&&wisdomCard.getWindowVisibility()==View.VISIBLE)advance.run();wisdomCard.postDelayed(this,3000);}};
    android.view.GestureDetector wisdomGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
-    @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){
-     wisdomIndex[0]=(wisdomIndex[0]+1)%sampleWisdom.size();
-     setHomeWisdomText(wisdomBody,sampleWisdom.get(wisdomIndex[0]));
-     wisdomScroll.scrollTo(0,0);
-     return true;
-    }
-    @Override public boolean onDoubleTap(android.view.MotionEvent e){maktabah=true;read("m_hikmah_ringkas");return true;}
-    @Override public void onLongPress(android.view.MotionEvent e){maktabah=true;edit("m_hikmah_ringkas");}
+    @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){if(slide[0]==0)showLectureCalendar();else{wisdomIndex[0]=(wisdomIndex[0]+1)%sampleWisdom.size();displaySlide.run();}return true;}
+    @Override public boolean onDoubleTap(android.view.MotionEvent e){if(slide[0]==1){maktabah=true;read("m_hikmah_ringkas");}return true;}
+    @Override public void onLongPress(android.view.MotionEvent e){if(slide[0]==1){maktabah=true;edit("m_hikmah_ringkas");}}
+    @Override public boolean onFling(android.view.MotionEvent a,android.view.MotionEvent b,float vx,float vy){if(a!=null&&b!=null&&Math.abs(b.getX()-a.getX())>dp(35)&&Math.abs(vx)>Math.abs(vy)){advance.run();return true;}return false;}
    });
-   wisdomScroll.setOnTouchListener((v,event)->{
-    if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)
-     v.getParent().requestDisallowInterceptTouchEvent(true);
+   View.OnTouchListener carouselTouch=(v,event)->{
+    int action=event.getActionMasked();
+    if(action==android.view.MotionEvent.ACTION_DOWN){wisdomCard.removeCallbacks(ticker);v.getParent().requestDisallowInterceptTouchEvent(true);}
     wisdomGestures.onTouchEvent(event);
-    if(event.getActionMasked()==android.view.MotionEvent.ACTION_UP||event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL)
-     v.getParent().requestDisallowInterceptTouchEvent(false);
-    return false;
-   });
-   setHomeWisdomText(wisdomBody,sampleWisdom.get(wisdomIndex[0]));
-   wisdomCard.setContentDescription("Mutiara Hikmah. Ketik untuk petikan lain. Ketik dua kali untuk buka topik. Tekan lama untuk edit posting");
-   wisdomCard.setOnClickListener(wisdomTap);
-   wisdomCard.setOnLongClickListener(v->{maktabah=true;edit("m_hikmah_ringkas");return true;});
+    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,3000);}
+    return true;
+   };
+   wisdomScroll.setOnTouchListener(carouselTouch);wisdomCard.setOnTouchListener(carouselTouch);wisdomHeading.setOnTouchListener(carouselTouch);dots.setOnTouchListener(carouselTouch);
+   wisdomCard.setContentDescription("Panel Pintar: Kuliah dan Mutiara Hikmah");
+   wisdomCard.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,3000);}public void onViewDetachedFromWindow(View v){wisdomCard.removeCallbacks(ticker);wisdomBody.animate().cancel();}});
+   displaySlide.run();if(wisdomCard.isAttachedToWindow())wisdomCard.postDelayed(ticker,3000);
    android.graphics.drawable.Drawable originalFrame=wisdomCard.getForeground();
    applyTouchFeedback(wisdomCard);
    if(originalFrame!=null){
