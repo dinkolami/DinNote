@@ -3676,24 +3676,19 @@ public class MainActivity extends Activity {
   java.util.ArrayList<String> entries=new java.util.ArrayList<>();
   String source=prefs.getString(key,"");
   for(String section:source.split("---HIKMAH---")){
-   String clean=section.replaceAll("(?s)<[^>]*>","").trim();
-   if(clean.length()>0&&clean.length()<=280)entries.add(clean);
+   String clean=section.trim();
+   if(!clean.isEmpty())entries.add(clean);
   }
   if(entries.isEmpty())entries.add("Tambah teks Arab melalui posting Mutiara Hikmah dalam Maktabah.");
   return entries;
  }
  void setHomeWisdomText(TextView target,String entry){
-  // Home preview shows Arabic only. Keep translation and source intact in the editable Maktabah post.
-  StringBuilder arabic=new StringBuilder();
-  for(String line:entry.split("\\r?\\n")){
-   String clean=line.trim();
-   if(clean.isEmpty())continue;
-   // Stop at the first non-Arabic line (Malay translation or source metadata).
-   if(!clean.matches(".*[\u0600-\u06FF].*"))break;
-   if(arabic.length()>0)arabic.append('\n');
-   arabic.append(clean);
-  }
-  target.setText(arabic.length()>0?arabic.toString():entry.split("\\r?\\n",2)[0].trim());
+  // Preserve the stored markup and reuse the normal reading spans in the compact preview.
+  String source=normalizeStructuralMarkers(entry);
+  android.text.SpannableStringBuilder rich=readerLabelText(source);
+  target.setText(mixedReaderDirection(rich));
+  target.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.TOP);
+  target.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
  }
  // Original generated transparent PNG, embedded for offline use without external requests.
  class WisdomGlowFrame extends android.graphics.drawable.Drawable {
