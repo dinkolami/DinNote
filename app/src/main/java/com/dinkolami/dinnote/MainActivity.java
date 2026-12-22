@@ -4308,8 +4308,8 @@ public class MainActivity extends Activity {
    final int[] wisdomIndex={new java.util.Random().nextInt(sampleWisdom.size())},slide={0};
    LinearLayout quick=new LinearLayout(this);quick.setOrientation(1);wisdomCard.addView(quick,new LinearLayout.LayoutParams(-1,0,1));
    TextView[] quickTitle=new TextView[4],quickSub=new TextView[4];LinearLayout[] quickTile=new LinearLayout[4];
-   for(int r=0;r<2;r++){LinearLayout row=new LinearLayout(this);quick.addView(row,new LinearLayout.LayoutParams(-1,0,1));for(int c=0;c<2;c++){int n=r*2+c;LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),0,dp(5),0);tile.setBackground(pdfRoomSoftFrame(8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(tile,lp);quickTile[n]=tile;quickTitle[n]=dashboardText("",12,true);quickSub[n]=dashboardText("",11,false);for(TextView t:new TextView[]{quickTitle[n],quickSub[n]}){t.setPadding(0,0,0,0);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setTextColor(pdfRoomInk());tile.addView(t,new LinearLayout.LayoutParams(-1,-2));}applyTouchFeedback(tile);}}
-   TextView dots=dashboardText("●  ○",10,false);dots.setTextColor(pdfRoomInk());dots.setGravity(Gravity.CENTER);dots.setIncludeFontPadding(false);wisdomCard.addView(dots,new LinearLayout.LayoutParams(-1,dp(16)));
+   for(int r=0;r<2;r++){LinearLayout row=new LinearLayout(this);quick.addView(row,new LinearLayout.LayoutParams(-1,0,1));for(int c=0;c<2;c++){int n=r*2+c;LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),0,dp(5),0);tile.setBackground(pdfRoomSoftFrame(8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(tile,lp);quickTile[n]=tile;quickTitle[n]=dashboardText("",12,true);quickSub[n]=dashboardText("",11,false);for(TextView t:new TextView[]{quickTitle[n],quickSub[n]}){t.setPadding(0,0,0,0);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setTextColor(pdfRoomInk());tile.addView(t,new LinearLayout.LayoutParams(-1,-2));}quickTitle[n].setTextColor(themeTextInk(ui(4)));applyTouchFeedback(tile);}}
+   TextView dots=dashboardText("●  ○",10,false);dots.setTextColor(pdfRoomInk());dots.setGravity(Gravity.CENTER);dots.setIncludeFontPadding(false);dots.setMinHeight(0);dots.setMinimumHeight(0);dots.setTextSize(9);dots.setPadding(0,0,0,0);wisdomCard.addView(dots,new LinearLayout.LayoutParams(-1,dp(12)));
    Runnable displaySlide=()->{
     wisdomBody.animate().cancel();wisdomBody.setAlpha(0.65f);
     if(slide[0]==0){
@@ -4318,15 +4318,15 @@ public class MainActivity extends Activity {
      org.json.JSONObject nearest=null;
      try{org.json.JSONArray data=lectureDiaryEntries();for(int i=0;i<data.length();i++){org.json.JSONObject item=data.optJSONObject(i);if(item!=null&&item.optLong("date")>=today.getTimeInMillis()&&(nearest==null||item.optLong("date")<nearest.optLong("date")))nearest=item;}}catch(Exception ignored){}
      wisdomHeading.setVisibility(View.GONE);wisdomScroll.setVisibility(View.GONE);quick.setVisibility(View.VISIBLE);
-     quickTitle[0].setText(nearest!=null&&nearest.optLong("date")<tomorrow.getTimeInMillis()?"◇ Kuliah Hari Ini":"◇ Kuliah Terdekat");
+     quickTitle[0].setText(nearest!=null&&nearest.optLong("date")<tomorrow.getTimeInMillis()?"▦ Kuliah Hari Ini":"▦ Kuliah Terdekat");
      quickSub[0].setText(nearest==null?"Tiada jadual":nearest.optString("place")+" · "+lectureDiaryWhen(nearest));quickTile[0].setOnClickListener(v->showLectureCalendar());
      String audioKey=prefs.getString("global_audio_source",""),audioQuote=prefs.getString("global_audio_quote","");
      quickTitle[1].setText("▷ Player Terakhir");quickSub[1].setText(audioQuote.isEmpty()?"Tiada audio":prefs.getString("title_"+audioKey,audioQuote));quickTile[1].setOnClickListener(v->{restoreGlobalAudio();showGlobalAudio();});
      String pdfKey=prefs.getString("pdf_room_last_open","");boolean pdfOk=pdfKey.startsWith("p_")&&prefs.contains(pdfKey)&&!prefs.getBoolean("deleted_"+pdfKey,false);
-     quickTitle[2].setText("▤ PDF Terakhir");quickSub[2].setText(pdfOk?prefs.getString("title_"+pdfKey,"PDF")+" · "+(prefs.getInt("pdf_page_"+pdfKey,0)+1):"Tiada bacaan");quickTile[2].setOnClickListener(v->{if(pdfOk)openPdfRoomBook(pdfKey);});
+     quickTitle[2].setText("▤ PDF Terakhir");quickSub[2].setText(pdfOk?prefs.getString("title_"+pdfKey,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+pdfKey,0)+1):"Tiada bacaan");quickTile[2].setOnClickListener(v->{if(pdfOk)openPdfRoomBook(pdfKey);});
      String nk=prefs.getString("reading_last_n",""),mk=prefs.getString("reading_last_m","");boolean nv=!nk.isEmpty()&&prefs.contains(nk)&&!prefs.getBoolean("deleted_"+nk,false),mv=!mk.isEmpty()&&prefs.contains(mk)&&!prefs.getBoolean("deleted_"+mk,false);
      String post=nv&&(!mv||prefs.getLong("viewed_"+nk,0)>=prefs.getLong("viewed_"+mk,0))?nk:mv?mk:"";
-     quickTitle[3].setText("▱ Posting Terakhir");quickSub[3].setText(post.isEmpty()?"Tiada bacaan":prefs.getString("title_"+post,"Posting"));quickTile[3].setOnClickListener(v->{if(!post.isEmpty()){maktabah=post.startsWith("m_");resumeReading(post);}});
+     quickTitle[3].setText("▣ Posting Terakhir");quickSub[3].setText(post.isEmpty()?"Tiada bacaan":prefs.getString("title_"+post,"Posting"));quickTile[3].setOnClickListener(v->{if(!post.isEmpty()){maktabah=post.startsWith("m_");resumeReading(post);}});
      dots.setText("●  ○");
     }else{
      quick.setVisibility(View.GONE);wisdomHeading.setVisibility(View.VISIBLE);wisdomScroll.setVisibility(View.VISIBLE);
