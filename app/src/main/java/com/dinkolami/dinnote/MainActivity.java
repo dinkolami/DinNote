@@ -4324,7 +4324,7 @@ public class MainActivity extends Activity {
      quickTitle[3].setText("▣ Posting Terakhir");quickSub[3].setText(post.isEmpty()?"Tiada bacaan":prefs.getString("title_"+post,"Posting"));quickTile[3].setOnClickListener(v->{if(!post.isEmpty()){maktabah=post.startsWith("m_");resumeReading(post);}});
      dots.setText("●  ○");
     }else{
-     quick.setVisibility(View.GONE);wisdomHeading.setVisibility(View.VISIBLE);wisdomScroll.setVisibility(View.VISIBLE);
+     quick.setVisibility(View.GONE);wisdomHeading.setVisibility(View.GONE);wisdomScroll.setVisibility(View.VISIBLE);
      wisdomHeading.setText("❀  Mutiara Hikmah  ❀");wisdomBody.setTypeface(android.graphics.Typeface.create(family,0));setHomeWisdomText(wisdomBody,sampleWisdom.get(wisdomIndex[0]));dots.setText("○  ●");
     }
     wisdomScroll.scrollTo(0,0);wisdomBody.animate().alpha(1f).setDuration(240).start();
