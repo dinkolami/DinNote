@@ -3988,10 +3988,14 @@ public class MainActivity extends Activity {
   java.util.function.Consumer<String> filter=q->{String needle=q.trim().toLowerCase(java.util.Locale.ROOT);int shown=0;for(int i=0;i<rows.size();i++){View v=rows.get(i);boolean visible=needle.isEmpty()?defaults.get(i):String.valueOf(v.getTag()).toLowerCase(java.util.Locale.ROOT).contains(needle);v.setVisibility(visible?View.VISIBLE:View.GONE);if(visible)shown++;}empty.setText(needle.isEmpty()?"Belum ada kitab PDF":"Tiada hasil carian");empty.setVisibility(shown==0?View.VISIBLE:View.GONE);};filter.accept("");
   search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){filter.accept(s.toString());}public void afterTextChanged(android.text.Editable e){}});
   panel.setFocusableInTouchMode(true);panel.requestFocus();
-  LinearLayout bar=new LinearLayout(this);panel.addView(bar);
-  TextView add=dashboardText("+ PDF",15,true);add.setGravity(Gravity.CENTER);add.setBackground(rounded(ui(5),ui(2),10));bar.addView(add,new LinearLayout.LayoutParams(0,dp(40),1));applyTouchFeedback(add);
-  add.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("application/pdf");startActivityForResult(pick,4823);});
-  if(pdfRoomFolder.isEmpty()){TextView folder=dashboardText("+ Folder",15,true);folder.setGravity(Gravity.CENTER);folder.setBackground(rounded(ui(5),ui(2),10));LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,dp(40),1);fp.leftMargin=dp(5);bar.addView(folder,fp);folder.setOnClickListener(v->pdfRoomName(""));applyTouchFeedback(folder);}
+  LinearLayout bar=new LinearLayout(this);bar.setOrientation(LinearLayout.HORIZONTAL);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setClipChildren(false);bar.setClipToPadding(false);bar.setPadding(dp(3),dp(2),dp(3),dp(2));bar.setBackground(homeGlossy(0,20));applyOuterFlare(bar,20);panel.addView(bar,new LinearLayout.LayoutParams(-1,dp(40)));
+  TextView add=pdfRoomFooterAction("＋ PDF");bar.addView(add,new LinearLayout.LayoutParams(0,-1,1));applyTouchFeedback(add);
+  add.setContentDescription("Tambah PDF");add.setOnClickListener(v->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);pick.addCategory(Intent.CATEGORY_OPENABLE);pick.setType("application/pdf");startActivityForResult(pick,4823);});
+  if(pdfRoomFolder.isEmpty()){TextView folder=pdfRoomFooterAction("＋ Folder");LinearLayout.LayoutParams fp=new LinearLayout.LayoutParams(0,-1,1);fp.leftMargin=dp(2);bar.addView(folder,fp);folder.setContentDescription("Tambah folder");folder.setOnClickListener(v->pdfRoomName(""));applyTouchFeedback(folder);}
+  applyUnifiedToolbarDividers(bar);
+ }
+ TextView pdfRoomFooterAction(String label){
+  TextView action=dashboardText(label,15,false);action.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));action.setGravity(Gravity.CENTER);action.setSingleLine(true);action.setPadding(dp(2),0,dp(2),0);action.setAutoSizeTextTypeUniformWithConfiguration(10,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);action.setTextColor(themeTextInk(0xff365c48));action.setBackgroundColor(Color.TRANSPARENT);action.setElevation(0);action.setFocusable(true);return action;
  }
  void home(){
   crossVisits.clear();crossRestore=null;
