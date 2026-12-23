@@ -3592,7 +3592,7 @@ public class MainActivity extends Activity {
    split.addView(divider,new LinearLayout.LayoutParams(dp(5),-1));
    listHost=new LinearLayout(this);listHost.setOrientation(1);listHost.setTag("board_list_pane");split.addView(listHost,new LinearLayout.LayoutParams(0,-1,1));
    final LinearLayout rightPane=listHost;
-   float ratio=Math.max(0.30f,Math.min(0.65f,prefs.getFloat("board_split_ratio",0.5f)));
+   float ratio=Math.max(0.30f,Math.min(0.65f,safeFloatPreference("board_split_ratio",0.5f)));
    boards.setLayoutParams(new LinearLayout.LayoutParams(0,-1,ratio));
    rightPane.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1f-ratio));
    if(prefs.getBoolean("board_split_hidden",false)){boards.setVisibility(View.GONE);divider.setVisibility(View.GONE);}
@@ -3617,7 +3617,7 @@ public class MainActivity extends Activity {
     }
    });
   }
-  LinearLayout tabs=new LinearLayout(this);tabs.setPadding(dp(12),dp(3),dp(12),dp(2));tabs.setGravity(Gravity.CENTER_VERTICAL);int toolbarWidth=homeWindowWidthDp()>=440?(int)(homeWindowWidthDp()*(1f-Math.max(0.30f,Math.min(0.65f,prefs.getFloat("board_split_ratio",0.5f))))):getResources().getConfiguration().screenWidthDp;boolean narrowToolbar=toolbarWidth<370;int toolbarIconWidth=narrowToolbar?36:43;TextView notes=text(toolbarWidth<300?"✎":"✎ Nota",narrowToolbar?12:13);TextView books=text(toolbarWidth<300?"▤":"▤ Maktabah",narrowToolbar?12:13);notes.setSingleLine(true);books.setSingleLine(true);notes.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);books.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);notes.setGravity(Gravity.CENTER);books.setGravity(Gravity.CENTER);notes.setTypeface(null,maktabah?android.graphics.Typeface.NORMAL:android.graphics.Typeface.BOLD);books.setTypeface(null,maktabah?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);notes.setPadding(dp(3),0,dp(3),0);books.setPadding(dp(3),0,dp(3),0);notes.setBackground(maktabah?homeGlossy(0,12):listTabSurface());notes.setTextColor(themeTextInk(maktabah?0xff65777b:ui(4)));notes.setContentDescription(maktabah?"Buka Nota":"Nota, bahagian dipilih");books.setBackground(maktabah?listTabSurface():homeGlossy(0,12));books.setTextColor(themeTextInk(maktabah?ui(4):0xff65777b));books.setContentDescription(maktabah?"Maktabah, bahagian dipilih":"Buka Maktabah");LinearLayout.LayoutParams noteTabParams=new LinearLayout.LayoutParams(0,dp(36),1f);noteTabParams.rightMargin=dp(4);tabs.addView(notes,noteTabParams);
+  LinearLayout tabs=new LinearLayout(this);tabs.setPadding(dp(12),dp(3),dp(12),dp(2));tabs.setGravity(Gravity.CENTER_VERTICAL);int toolbarWidth=homeWindowWidthDp()>=440?(int)(homeWindowWidthDp()*(1f-Math.max(0.30f,Math.min(0.65f,safeFloatPreference("board_split_ratio",0.5f))))):getResources().getConfiguration().screenWidthDp;boolean narrowToolbar=toolbarWidth<370;int toolbarIconWidth=narrowToolbar?36:43;TextView notes=text(toolbarWidth<300?"✎":"✎ Nota",narrowToolbar?12:13);TextView books=text(toolbarWidth<300?"▤":"▤ Maktabah",narrowToolbar?12:13);notes.setSingleLine(true);books.setSingleLine(true);notes.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);books.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);notes.setGravity(Gravity.CENTER);books.setGravity(Gravity.CENTER);notes.setTypeface(null,maktabah?android.graphics.Typeface.NORMAL:android.graphics.Typeface.BOLD);books.setTypeface(null,maktabah?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);notes.setPadding(dp(3),0,dp(3),0);books.setPadding(dp(3),0,dp(3),0);notes.setBackground(maktabah?homeGlossy(0,12):listTabSurface());notes.setTextColor(themeTextInk(maktabah?0xff65777b:ui(4)));notes.setContentDescription(maktabah?"Buka Nota":"Nota, bahagian dipilih");books.setBackground(maktabah?listTabSurface():homeGlossy(0,12));books.setTextColor(themeTextInk(maktabah?ui(4):0xff65777b));books.setContentDescription(maktabah?"Maktabah, bahagian dipilih":"Buka Maktabah");LinearLayout.LayoutParams noteTabParams=new LinearLayout.LayoutParams(0,dp(36),1f);noteTabParams.rightMargin=dp(4);tabs.addView(notes,noteTabParams);
  LinearLayout.LayoutParams bookTabParams=new LinearLayout.LayoutParams(0,dp(36),1.25f);bookTabParams.rightMargin=dp(7);tabs.addView(books,bookTabParams);
  TextView quickSearch=new TextView(this){ final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1.6f));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);float x=getWidth()/2f-dp(3),y=getHeight()/2f-dp(3);canvas.drawCircle(x,y,dp(6),pen);canvas.drawLine(x+dp(4.8f),y+dp(4.8f),x+dp(9.6f),y+dp(9.6f),pen);} };quickSearch.setGravity(Gravity.CENTER);quickSearch.setPadding(0,0,0,0);quickSearch.setIncludeFontPadding(false);quickSearch.setTextColor(0xff566a70);quickSearch.setBackground(homeGlossy(0,12));quickSearch.setContentDescription("Cari tajuk, isi atau kategori");applyTouchFeedback(quickSearch);LinearLayout.LayoutParams quickSearchParams=new LinearLayout.LayoutParams(dp(toolbarIconWidth),dp(36));quickSearchParams.rightMargin=dp(5);tabs.addView(quickSearch,quickSearchParams);
  TextView quickAdd=text("✚",20);quickAdd.setGravity(Gravity.CENTER);quickAdd.setPadding(0,0,0,0);quickAdd.setIncludeFontPadding(false);quickAdd.setTextColor(0xff566a70);quickAdd.setBackground(homeGlossy(0,12));quickAdd.setContentDescription(maktabah?"Kitab baharu":"Nota baharu");quickAdd.setOnClickListener(v->{if(maktabah)showHomeBookTemplates();else showNoteCreationMenu();});applyTouchFeedback(quickAdd);
@@ -3915,7 +3915,7 @@ public class MainActivity extends Activity {
  void openGlobalAudioSource(){if(globalSource.isEmpty())return;if(globalSource.startsWith("p_")&&storedPdf(globalSource).isFile()&&prefs.contains("global_audio_pdf_page")&&!prefs.getBoolean("deleted_"+globalSource,false)){openPdfExtractSource(globalSource,prefs.getInt("global_audio_pdf_page",0));return;}if(prefs.contains(globalSource)&&!prefs.getBoolean("deleted_"+globalSource,false))openMyNoteSource(globalSource,globalQuote);else if(myNoteEditGroups.containsKey(globalSource))showCollection(myNoteEditGroups.get(globalSource),myNoteEditPositions.get(globalSource));else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();}
  int globalLanguage=0;
  void saveGlobalAudio(){prefs.edit().putString("global_audio_quote",globalQuote).putString("global_audio_source",globalSource).putInt("global_audio_repeat",globalRepeat).putInt("global_audio_language",globalLanguage).putFloat("global_audio_speed",globalSpeed).apply();}
- void restoreGlobalAudio(){if(!globalQuote.isEmpty())return;globalLanguage=Math.max(0,Math.min(2,prefs.getInt("global_audio_language",0)));globalRepeat=prefs.getInt("global_audio_repeat",1);globalSpeed=prefs.getFloat("global_audio_speed",1f);prepareGlobalAudio(prefs.getString("global_audio_source",""),prefs.getString("global_audio_quote",""));}
+ void restoreGlobalAudio(){if(!globalQuote.isEmpty())return;globalLanguage=Math.max(0,Math.min(2,prefs.getInt("global_audio_language",0)));globalRepeat=prefs.getInt("global_audio_repeat",1);globalSpeed=safeFloatPreference("global_audio_speed",1f);prepareGlobalAudio(prefs.getString("global_audio_source",""),prefs.getString("global_audio_quote",""));}
  long lastAudioRequestAt=-1000L;
  String lastAudioRequestSource=null,lastAudioRequestValue=null;
  boolean audioRequestInProgress=false;
@@ -14113,7 +14113,7 @@ public class MainActivity extends Activity {
    extractToggle.setOnClickListener(v->{boolean opening=extractBody.getVisibility()!=View.VISIBLE;if(opening){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}else{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);extractEdit.clearFocus();extractBody.setVisibility(View.GONE);extractToggle.setText("Ekstrak Teks ▾");}});
    pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(displayed[0]>=0){extractPage.setText("Hlm. "+(displayed[0]+1));if(extractBody.getVisibility()==View.VISIBLE&&displayed[0]!=extractTarget[0])loadExtract.run();}}public void afterTextChanged(android.text.Editable e){}});
    LinearLayout split=new LinearLayout(this);split.setOrientation(1);
-   final float[] splitRatio={Math.max(.15f,Math.min(.85f,prefs.getFloat("pdf_extract_split",.35f)))};
+   final float[] splitRatio={Math.max(.15f,Math.min(.85f,safeFloatPreference("pdf_extract_split",.35f)))};
    final int[] splitMode={0};final boolean[] splitDrag={false};final float[] splitDown={0f};
    View handle=new View(this){
     final android.graphics.Paint pen=new android.graphics.Paint(3);
@@ -15178,9 +15178,18 @@ public class MainActivity extends Activity {
      .setNegativeButton("Batal",null).setPositiveButton("Pulihkan",(a,b)->previewRestoreBackup(uri,false)).show();
    }).setPositiveButton("Tutup",null).show();
  }
+ float safeFloatPreference(String key,float fallback){
+  try{return prefs.getFloat(key,fallback);}catch(ClassCastException mismatch){
+   Object raw=prefs.getAll().get(key);float value=fallback;
+   if(raw instanceof Number)value=((Number)raw).floatValue();
+   else if(raw instanceof String)try{value=Float.parseFloat((String)raw);}catch(NumberFormatException ignored){}
+   if(Float.isNaN(value)||Float.isInfinite(value))value=fallback;
+   prefs.edit().putFloat(key,value).apply();return value;
+  }
+ }
  static Object restoredPreferenceValue(String key,Object value){
   if(backupLongKey(key))return ((Number)value).longValue();
-  if("board_split_ratio".equals(key)&&value instanceof Number)return ((Number)value).floatValue();
+  if(("board_split_ratio".equals(key)||"global_audio_speed".equals(key)||"pdf_extract_split".equals(key))&&value instanceof Number)return ((Number)value).floatValue();
   if(value instanceof String||value instanceof Boolean||value instanceof Integer||value instanceof Long)return value;
   if(value instanceof Number)return ((Number)value).floatValue();
   throw new IllegalArgumentException("Jenis nilai tidak disokong");
