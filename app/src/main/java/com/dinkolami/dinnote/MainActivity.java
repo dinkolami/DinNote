@@ -2134,7 +2134,7 @@ public class MainActivity extends Activity {
  void pdfTransferSelection(String source,String value,boolean book){
   String clean=cleanSelectableReadingText(value);if(clean.trim().isEmpty())return;
   String title=prefs.getString("title_"+source,"PDF asal");int page=prefs.getInt("pdf_page_"+source,0)+1;
-  String material=clean+"\n\nSumber: "+title+" · Hlm. PDF "+page;
+  String material=clean+"\n\nSumber: "+title+" · Hlm. PDF "+page+" [PDFID:"+source+"]";
   ArrayList<String> boards=transferBoards(book,book);
   new TransferPopup(true).setTitle(book?"Pilih Board Maktabah":"Pilih Board Nota").setItems(boards.toArray(new String[0]),(d,i)->{
    String board=boards.get(i);ArrayList<String> keys=new ArrayList<>();
@@ -10920,6 +10920,11 @@ public class MainActivity extends Activity {
   }
   addBoxDocumentText(body,text.substring(previous),fontSize,key,line);
  }
+ void attachPdfSourceDropdowns(android.text.SpannableStringBuilder value){
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?m)\\s*\\n[ \\t]*Sumber: ([^\\r\\n]+?) · Hlm[.] PDF ([0-9]+)(?: \\[PDFID:(p_[A-Za-z0-9_-]+)\\])?[ \\t]*$").matcher(value.toString());
+  java.util.ArrayList<int[]> ranges=new java.util.ArrayList<>();java.util.ArrayList<String[]> refs=new java.util.ArrayList<>();while(m.find()){ranges.add(new int[]{m.start(),m.end()});refs.add(new String[]{m.group(1),m.group(2),m.group(3)});}
+  for(int i=ranges.size()-1;i>=0;i--){int[] range=ranges.get(i);String[] ref=refs.get(i);int start=range[0];value.replace(start,range[1]," ▾");value.setSpan(new android.text.style.ClickableSpan(){public void updateDrawState(android.text.TextPaint p){p.setColor(themeTextInk(ui(4)));p.setUnderlineText(false);}public void onClick(View v){String source=ref[2];if(source==null){for(String k:prefs.getAll().keySet())if(k.startsWith("title_p_")&&ref[0].equals(prefs.getString(k,""))){if(source!=null){source=null;break;}source=k.substring(6);}}final String id=source;new AlertDialog.Builder(MainActivity.this).setTitle(id==null?ref[0]:prefs.getString("title_"+id,ref[0])).setMessage("Hlm. PDF "+ref[1]).setNegativeButton("Tutup",null).setPositiveButton("Buka Sumber PDF",(d,w)->{if(id==null||!storedPdf(id).isFile()){Toast.makeText(MainActivity.this,"Sumber PDF tidak ditemui",Toast.LENGTH_SHORT).show();return;}int page;try{page=Math.max(0,Integer.parseInt(ref[1])-1);}catch(NumberFormatException e){return;}prefs.edit().putInt("pdf_page_"+id,page).remove("pdf_position_"+id).apply();openPdfRoomBook(id);}).show();}},start+1,start+2,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}
+ }
  void addContinuousBoxReading(LinearLayout body,String text,int fontSize,String key){
   addContinuousBoxReading(body,text,fontSize,key,false,false);
  }
@@ -10929,10 +10934,12 @@ public class MainActivity extends Activity {
    if(addVocabularySections(body,text,fontSize,key,afterTable,beforeTable))return;
    TextView continuous=text("",fontSize);
    android.text.SpannableStringBuilder rendered=readerLabelText(text);
+   attachPdfSourceDropdowns(rendered);
    // Section closing markers are removed by readerLabelText, leaving a final empty layout line.
    // Trim that display-only line for MyNote, after spans have been constructed.
    if(key!=null&&key.startsWith("mynote_local_")){while(rendered.length()>0&&(rendered.charAt(rendered.length()-1)=='\n'||rendered.charAt(rendered.length()-1)=='\r'))rendered.delete(rendered.length()-1,rendered.length());}
    continuous.setText(mixedReaderDirection(rendered));
+   if(rendered.getSpans(0,rendered.length(),android.text.style.ClickableSpan.class).length>0)continuous.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
    continuous.setTextColor(0xff303c43);
    continuous.setGravity(Gravity.TOP);
    continuous.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -10940,6 +10947,7 @@ public class MainActivity extends Activity {
    continuous.setPadding(dp(4),dp(afterTable?0:3),dp(4),dp(beforeTable?2:6));
    applySharedTextMetrics(continuous);
    collectionSelection(continuous,key);
+   if(rendered.getSpans(0,rendered.length(),android.text.style.ClickableSpan.class).length>0)continuous.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
    body.addView(continuous,new LinearLayout.LayoutParams(-1,-2));
  }
  boolean addNestedVocabularyFrame(LinearLayout body,String raw,int size,String key,boolean afterTable,boolean beforeTable){
