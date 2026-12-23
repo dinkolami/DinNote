@@ -2130,6 +2130,44 @@ public class MainActivity extends Activity {
   }
   return false;
  }
+ void pdfTransferSelection(String source,String value,boolean book){
+  String clean=cleanSelectableReadingText(value);if(clean.trim().isEmpty())return;
+  String title=prefs.getString("title_"+source,"PDF asal");int page=prefs.getInt("pdf_page_"+source,0)+1;
+  String material=clean+"\n\nSumber: "+title+" · Hlm. PDF "+page;
+  ArrayList<String> boards=transferBoards(book,book);
+  new TransferPopup(true).setTitle(book?"Pilih Board Maktabah":"Pilih Board Nota").setItems(boards.toArray(new String[0]),(d,i)->{
+   String board=boards.get(i);ArrayList<String> keys=new ArrayList<>();
+   for(Map.Entry<String,?> e:prefs.getAll().entrySet()){String k=e.getKey();if(!(e.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false)||!board.equals(prefs.getString("cat_"+k,"Tanpa kategori")))continue;
+    if(book?k.startsWith("m_")&&isMatanBook(k)&&prefs.getBoolean("matan_scroll_"+k,false):k.startsWith("n_"))keys.add(k);}
+   Collections.sort(keys,(a,b)->prefs.getString("title_"+a,"").compareToIgnoreCase(prefs.getString("title_"+b,"")));
+   ArrayList<String> names=new ArrayList<>();names.add(book?"+ Kitab Interaktif baharu":"+ Nota baharu");for(String k:keys)names.add(prefs.getString("title_"+k,"Tanpa tajuk"));
+   new TransferPopup().setTitle(book?"Pilih Kitab Interaktif":"Pilih Nota").setItems(names.toArray(new String[0]),(x,j)->{
+    if(j==0){EditText name=new EditText(this);name.setSingleLine(true);name.setText(title);new TransferPopup().setTitle("Nama baharu").setView(name).setNegativeButton("Batal",null).setPositiveButton("Salin",(a,b)->{String n=name.getText().toString().trim();if(!n.isEmpty())savePdfSelectionTransfer(null,board,n,material,book,-1);}).show();return;}
+    String target=keys.get(j-1);
+    if(!book){new TransferPopup().setTitle("Sahkan salinan").setMessage("Tambah petikan di akhir nota?").setNegativeButton("Batal",null).setPositiveButton("Salin",(a,b)->savePdfSelectionTransfer(target,board,names.get(j),material,false,-1)).show();return;}
+    org.json.JSONArray entries=matanEntries(target);ArrayList<String> pages=new ArrayList<>();pages.add("+ Matan baharu di akhir kitab");for(int p=0;p<entries.length();p++){org.json.JSONObject item=entries.optJSONObject(p);pages.add("Matan "+(p+1)+(item==null?"":" · "+item.optString("title","")));}
+    new TransferPopup().setTitle("Pilih matan destinasi").setItems(pages.toArray(new String[0]),(a,b)->savePdfSelectionTransfer(target,board,title,material,true,b-1)).setNegativeButton("Batal",null).show();
+   }).setNegativeButton("Batal",null).show();
+  }).setNegativeButton("Batal",null).show();
+ }
+ void savePdfSelectionTransfer(String target,String board,String title,String material,boolean book,int pos){
+  boolean fresh=target==null;String key=fresh?(book?"m_":"n_")+java.util.UUID.randomUUID().toString():target;
+  if(!fresh&&(!prefs.contains(key)||prefs.getBoolean("deleted_"+key,false)))return;
+  try{String raw=fresh?"":prefs.getString(key,"");String next;
+   if(book){org.json.JSONArray arr=fresh?new org.json.JSONArray():new org.json.JSONArray(raw);
+    if(pos>=0){org.json.JSONObject item=arr.getJSONObject(pos);String old=item.optString("scroll_main","");item.put("scroll_main",old+(old.isEmpty()?"":"\n\n")+material);}
+    else arr.put(convertedMatan(title,material));next=arr.toString();
+   }else next=raw+(raw.isEmpty()?"":"\n\n")+material;
+   long now=System.currentTimeMillis();android.content.SharedPreferences.Editor tx=prefs.edit().putString(key,next).putLong("updated_"+key,now);
+   if(fresh){tx.putString("title_"+key,title).putString("cat_"+key,board).putLong("created_"+key,now);if(book)tx.putString("scroll_title_"+key,title).putBoolean("matan_scroll_"+key,true).putString("book_template_"+key,"matan-v1").putString("book_author_"+key,"");}
+   Toast.makeText(this,tx.commit()?"Petikan berjaya disalin":"Gagal menyimpan petikan",Toast.LENGTH_SHORT).show();
+  }catch(org.json.JSONException e){Toast.makeText(this,"Destinasi tidak dapat dibaca. Tiada data ditindih.",Toast.LENGTH_LONG).show();}
+ }
+ void addPdfTransferActions(android.view.Menu menu,String source){
+  if(source==null||!source.startsWith("p_"))return;
+  if(menu.findItem(9161)==null)menu.add(0,9161,7,"Salin ke Kitab Interaktif").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
+  if(menu.findItem(9162)==null)menu.add(0,9162,8,"Salin ke Nota").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);
+ }
  void collectionSelection(TextView t,String source){
   if(android.os.Build.VERSION.SDK_INT>=26)t.setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);
   collectionSelectable.put(t,source==null?"":source);
@@ -2150,9 +2188,9 @@ public class MainActivity extends Activity {
     anchor=Math.max(0,Math.min(anchor,height-1));
     out.set(0,anchor,t.getWidth(),Math.min(height,anchor+dp(2)));
    }
-   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&!source.startsWith("p_")&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);return true;}
+   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&!source.startsWith("p_")&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);addPdfTransferActions(menu,source);return true;}
    public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);changed=true;}return changed;}
-   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9158){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();selectionToBox(source,value);}return true;}if(item.getItemId()==9149){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();startGlobalAudio(source,value);}return true;}if(item.getItemId()==AI_SYARAH_ACTION){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();showAiSyarah(value,source);}return true;}if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
+   public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9161||item.getItemId()==9162){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();pdfTransferSelection(source,value,item.getItemId()==9161);}return true;}if(item.getItemId()==9158){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();selectionToBox(source,value);}return true;}if(item.getItemId()==9149){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();startGlobalAudio(source,value);}return true;}if(item.getItemId()==AI_SYARAH_ACTION){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();showAiSyarah(value,source);}return true;}if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
    public void onDestroyActionMode(android.view.ActionMode mode){}
   });
  }
