@@ -3964,6 +3964,12 @@ public class MainActivity extends Activity {
   View backup=pdfRoomHeaderIcon(header,1,"Backup dan restore");backup.setOnClickListener(v->new TransferPopup().setTitle("Backup terakhir · "+backupStamp).setItems(new String[]{"Backup fail PDF","Restore fail PDF"},(d,w)->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(pick,w==0?4821:4822);}).setNegativeButton("Tutup",null).show());
   View resume=pdfRoomHeaderIcon(header,2,"Sambung bacaan");resume.setOnClickListener(v->{if(pdfRoomKeys(false).contains(last))openPdfRoomBook(last);else Toast.makeText(this,"Belum ada bacaan terakhir",Toast.LENGTH_SHORT).show();});
   View find=pdfRoomHeaderIcon(header,3,"Cari kitab atau folder");find.setOnClickListener(v->{android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(search.getVisibility()==View.VISIBLE){search.setText("");if(im!=null)im.hideSoftInputFromWindow(search.getWindowToken(),0);search.setVisibility(View.GONE);panel.requestFocus();}else{search.setVisibility(View.VISIBLE);search.requestFocus();if(im!=null)im.showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}});
+  if(pdfRoomFolder.isEmpty()&&pdfRoomKeys(false).contains(last)&&storedPdf(last).isFile()){
+   LinearLayout recent=new LinearLayout(this);recent.setOrientation(1);recent.setPadding(dp(10),dp(5),dp(10),dp(6));recent.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},10));
+   TextView label=dashboardText("Bacaan Terakhir",11,true);recent.addView(label);
+   int total=prefs.getInt("pdf_total_"+last,0);TextView detail=dashboardText(prefs.getString("title_"+last,"PDF asal")+"  ·  Hlm. "+(prefs.getInt("pdf_page_"+last,0)+1)+(total>0?" / "+total:"")+"  ›",14,true);detail.setSingleLine(true);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);recent.addView(detail);
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(6);panel.addView(recent,rp);recent.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(recent);
+  }
   ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
   if(pdfRoomFolder.isEmpty())for(String f:pdfRoomKeys(true)){
@@ -13786,6 +13792,7 @@ public class MainActivity extends Activity {
    renderer=new android.graphics.pdf.PdfRenderer(fd);fd=null;
    final android.graphics.pdf.PdfRenderer pdf=renderer;
    if(pdf.getPageCount()==0)throw new java.io.IOException("PDF kosong");
+   prefs.edit().putInt("pdf_total_"+key,pdf.getPageCount()).apply();
    LinearLayout panel=new LinearLayout(this){
     @Override protected void dispatchDraw(android.graphics.Canvas canvas){
      int save=canvas.save();
@@ -14053,8 +14060,31 @@ public class MainActivity extends Activity {
    extractEdit.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(!extractLoading[0]&&extractTarget[0]>=0){String k="pdf_extract_"+key+"_"+extractTarget[0];if(s.length()==0)prefs.edit().remove(k).apply();else prefs.edit().putString(k,s.toString()).apply();}}public void afterTextChanged(android.text.Editable e){}});
    extractToggle.setOnClickListener(v->{boolean opening=extractBody.getVisibility()!=View.VISIBLE;if(opening){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}else{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);extractEdit.clearFocus();extractBody.setVisibility(View.GONE);extractToggle.setText("Ekstrak Teks ▾");}});
    pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(displayed[0]>=0){extractPage.setText("Hlm. "+(displayed[0]+1));if(extractBody.getVisibility()==View.VISIBLE&&displayed[0]!=extractTarget[0])loadExtract.run();}}public void afterTextChanged(android.text.Editable e){}});
-   root.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));
-   root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
+   LinearLayout split=new LinearLayout(this);split.setOrientation(1);
+   final float[] splitRatio={Math.max(.15f,Math.min(.85f,prefs.getFloat("pdf_extract_split",.35f)))};
+   final int[] splitMode={0};final boolean[] splitDrag={false};final float[] splitDown={0f};
+   View handle=new View(this){
+    final android.graphics.Paint pen=new android.graphics.Paint(3);
+    @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f;pen.setColor(themeTextInk(ui(4)));pen.setAlpha(125);c.drawRoundRect(x-dp(20),y-dp(3),x+dp(20),y+dp(3),dp(3),dp(3),pen);pen.setAlpha(255);}
+   };handle.setContentDescription("Tarik untuk ubah saiz. Tekan untuk tukar paparan penuh.");handle.setFocusable(true);
+   split.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));split.addView(handle,new LinearLayout.LayoutParams(-1,dp(22)));split.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(split,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
+   Runnable applySplit=()->{
+    boolean opened=extractBody.getVisibility()==View.VISIBLE;
+    int available=Math.max(0,split.getHeight()-dp(22));
+    handle.setVisibility(opened||splitMode[0]==2?View.VISIBLE:View.GONE);
+    extractBox.setVisibility(splitMode[0]==2?View.GONE:View.VISIBLE);
+    panel.setVisibility(splitMode[0]==1?View.GONE:View.VISIBLE);
+    int bodyHeight=splitMode[0]==1?Math.max(dp(40),available-dp(50)):Math.max(dp(40),Math.round(available*splitRatio[0])-dp(50));
+    if(available==0)bodyHeight=dp(140);
+    extractEdit.getLayoutParams().height=bodyHeight;extractEdit.requestLayout();extractScroll.getLayoutParams().height=bodyHeight;extractScroll.requestLayout();
+   };
+   split.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{if(b-t!=ob-ot)applySplit.run();});
+   handle.setOnClickListener(v->{splitMode[0]=(splitMode[0]+1)%3;if(extractBody.getVisibility()!=View.VISIBLE){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}if(splitMode[0]==2){extractEdit.clearFocus();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);}applySplit.run();});
+   handle.setOnTouchListener((v,e)->{int action=e.getActionMasked();if(action==android.view.MotionEvent.ACTION_DOWN){splitDown[0]=e.getRawY();splitDrag[0]=false;return true;}
+    if(action==android.view.MotionEvent.ACTION_MOVE){if(Math.abs(e.getRawY()-splitDown[0])>android.view.ViewConfiguration.get(this).getScaledTouchSlop())splitDrag[0]=true;if(splitDrag[0]){splitMode[0]=0;int[] loc=new int[2];split.getLocationOnScreen(loc);splitRatio[0]=Math.max(.15f,Math.min(.85f,(e.getRawY()-loc[1])/Math.max(1f,split.getHeight()-dp(22))));applySplit.run();}return true;}
+    if(action==android.view.MotionEvent.ACTION_UP){if(splitDrag[0])prefs.edit().putFloat("pdf_extract_split",splitRatio[0]).apply();else v.performClick();return true;}return true;});
+   extractToggle.setOnClickListener(v->{if(extractBody.getVisibility()!=View.VISIBLE){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}else{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);extractEdit.clearFocus();extractBody.setVisibility(View.GONE);extractToggle.setText("Ekstrak Teks ▾");}splitMode[0]=0;applySplit.run();});
+   applySplit.run();
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
     public void onViewDetachedFromWindow(View v){panel.removeCallbacks(delayedSave);savePosition.run();panel.removeCallbacks(renderHd);clearHd.run();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++)current[i]=null;pages.animate().cancel();pdf.close();v.removeOnAttachStateChangeListener(this);}
