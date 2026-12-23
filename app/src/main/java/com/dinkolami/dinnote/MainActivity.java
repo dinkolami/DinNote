@@ -14021,6 +14021,18 @@ public class MainActivity extends Activity {
    }).show();});
    controls.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);prev.setText(rtl[0]?"›":"‹");next.setText(rtl[0]?"‹":"›");
    scroll.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));
+   // Manual extracted text: independent of PDF gestures, scoped to document and page.
+   LinearLayout extractBox=new LinearLayout(this);extractBox.setOrientation(1);extractBox.setPadding(dp(8),dp(4),dp(8),dp(6));extractBox.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));
+   Button extractToggle=new Button(this);extractToggle.setText("Ekstrak Teks ▾");extractToggle.setAllCaps(false);extractToggle.setTextSize(13);extractToggle.setTextColor(themeTextInk(ui(4)));extractToggle.setBackgroundColor(Color.TRANSPARENT);extractBox.addView(extractToggle,new LinearLayout.LayoutParams(-1,dp(34)));
+   LinearLayout extractBody=new LinearLayout(this);extractBody.setOrientation(1);extractBody.setVisibility(View.GONE);extractBox.addView(extractBody,new LinearLayout.LayoutParams(-1,-2));
+   TextView extractPage=text("",12);extractBody.addView(extractPage);
+   EditText extractEdit=new EditText(this);extractEdit.setTextSize(15);extractEdit.setTextColor(themeTextInk(ui(4)));extractEdit.setHint("Tampal teks di sini…");extractEdit.setGravity(Gravity.TOP|Gravity.START);extractEdit.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);extractEdit.setSingleLine(false);extractEdit.setHorizontallyScrolling(false);extractEdit.setBackground(uiField(uiPreset(),8));extractEdit.setPadding(dp(8),dp(8),dp(8),dp(8));extractBody.addView(extractEdit,new LinearLayout.LayoutParams(-1,dp(140)));
+   final int[] extractTarget={-1};final boolean[] extractLoading={false};
+   Runnable loadExtract=()->{int p=displayed[0];if(p<0)return;extractLoading[0]=true;extractTarget[0]=p;extractPage.setText("Halaman "+(p+1));extractEdit.setText(prefs.getString("pdf_extract_"+key+"_"+p,""));extractLoading[0]=false;};
+   extractEdit.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(!extractLoading[0]&&extractTarget[0]>=0){String k="pdf_extract_"+key+"_"+extractTarget[0];if(s.length()==0)prefs.edit().remove(k).apply();else prefs.edit().putString(k,s.toString()).apply();}}public void afterTextChanged(android.text.Editable e){}});
+   extractToggle.setOnClickListener(v->{boolean opening=extractBody.getVisibility()!=View.VISIBLE;if(opening){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}else{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);extractEdit.clearFocus();extractBody.setVisibility(View.GONE);extractToggle.setText("Ekstrak Teks ▾");}});
+   pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(extractBody.getVisibility()==View.VISIBLE&&displayed[0]!=extractTarget[0])loadExtract.run();}public void afterTextChanged(android.text.Editable e){}});
+   root.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));
    root.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
