@@ -5605,7 +5605,7 @@ public class MainActivity extends Activity {
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0){if(template&&mode!=2)switchLectureView(key,2);}else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
-  if(!editing){TextView poster=text("▧ Poster",12);poster.setGravity(Gravity.CENTER);poster.setTextColor(themeTextInk(ui(4)));poster.setBackground(editorFlatFrame(editorLightPaper(),ui(3),7));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(poster,p);poster.setOnClickListener(v->posterChoose(selectedReadingText(key)));}
+
  }
  void addPageBoundaryButtons(LinearLayout parent,Runnable top,Runnable bottom){
   LinearLayout footer=parent.findViewWithTag("lecture_bottom_modes");
@@ -7487,6 +7487,10 @@ public class MainActivity extends Activity {
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
   labels[aiNotesIndex+1]=labels[aiNotesIndex];icons[aiNotesIndex+1]=icons[aiNotesIndex];descriptions[aiNotesIndex+1]=descriptions[aiNotesIndex];
   labels[aiNotesIndex]="Nota Sampingan AI";icons[aiNotesIndex]="✦";descriptions[aiNotesIndex]="Jawapan AI yang disimpan bersama petikan sumber";
+  final int posterIndex=labels.length-1;
+  labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
+  labels[posterIndex+1]=labels[posterIndex];icons[posterIndex+1]=icons[posterIndex];descriptions[posterIndex+1]=descriptions[posterIndex];
+  labels[posterIndex]="Poster Studio";icons[posterIndex]="▧";descriptions[posterIndex]="Cipta poster daripada kandungan";
   final int focusIndex=readerScroll!=null&&root!=null&&root.findViewWithTag("normal_reader_surface")!=null?labels.length-1:-1;
   if(focusIndex>=0){
    int n=labels.length;labels=java.util.Arrays.copyOf(labels,n+1);icons=java.util.Arrays.copyOf(icons,n+1);descriptions=java.util.Arrays.copyOf(descriptions,n+1);
@@ -7523,7 +7527,8 @@ public class MainActivity extends Activity {
    applyTouchFeedback(row);
    row.setOnClickListener(v->{
     dialog[0].dismiss();
-    if(option==focusIndex){enterReadingFocus(key);}
+    if(option==posterIndex){posterChoose(selectedReadingText(key));}
+    else if(option==focusIndex){enterReadingFocus(key);}
     else if(option==crossIndex){showCrossLinks(key);}
     else if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Huraian").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==convertIndex){if(book)showBookCopyToInteractive(key);else showNoteToInteractiveBook(key);}
