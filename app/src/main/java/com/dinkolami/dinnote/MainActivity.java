@@ -4390,7 +4390,7 @@ public class MainActivity extends Activity {
     wisdomScroll.scrollTo(0,0);wisdomBody.animate().alpha(1f).setDuration(240).start();
    };
    Runnable advance=()->{slide[0]=1-slide[0];if(slide[0]==1)wisdomIndex[0]=(wisdomIndex[0]+1)%sampleWisdom.size();displaySlide.run();};
-   Runnable ticker=new Runnable(){public void run(){if(!wisdomCard.isAttachedToWindow())return;if(wisdomCard.isShown()&&wisdomCard.getWindowVisibility()==View.VISIBLE)advance.run();wisdomCard.postDelayed(this,3000);}};
+   Runnable ticker=new Runnable(){public void run(){if(!wisdomCard.isAttachedToWindow())return;if(wisdomCard.isShown()&&wisdomCard.getWindowVisibility()==View.VISIBLE)advance.run();wisdomCard.postDelayed(this,7000);}};
    android.view.GestureDetector wisdomGestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
     @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e){if(slide[0]==0)showLectureCalendar();else{wisdomIndex[0]=(wisdomIndex[0]+1)%sampleWisdom.size();displaySlide.run();}return true;}
@@ -4402,14 +4402,14 @@ public class MainActivity extends Activity {
     int action=event.getActionMasked();
     if(action==android.view.MotionEvent.ACTION_DOWN){wisdomCard.removeCallbacks(ticker);v.getParent().requestDisallowInterceptTouchEvent(true);}
     wisdomGestures.onTouchEvent(event);
-    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,3000);}
+    if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){v.getParent().requestDisallowInterceptTouchEvent(false);wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,7000);}
     return true;
    };
    wisdomScroll.setOnTouchListener(carouselTouch);wisdomCard.setOnTouchListener(carouselTouch);wisdomHeading.setOnTouchListener(carouselTouch);dots.setOnTouchListener(carouselTouch);
-   for(LinearLayout tile:quickTile)tile.setOnTouchListener((v,e)->{int action=e.getActionMasked();if(action==android.view.MotionEvent.ACTION_DOWN)wisdomCard.removeCallbacks(ticker);if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,3000);}return false;});
+   for(LinearLayout tile:quickTile)tile.setOnTouchListener((v,e)->{int action=e.getActionMasked();if(action==android.view.MotionEvent.ACTION_DOWN)wisdomCard.removeCallbacks(ticker);if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,7000);}return false;});
    wisdomCard.setContentDescription("Panel Pintar: Kuliah dan Mutiara Hikmah");
-   wisdomCard.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,3000);}public void onViewDetachedFromWindow(View v){wisdomCard.removeCallbacks(ticker);wisdomBody.animate().cancel();}});
-   displaySlide.run();if(wisdomCard.isAttachedToWindow())wisdomCard.postDelayed(ticker,3000);
+   wisdomCard.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View v){wisdomCard.removeCallbacks(ticker);wisdomCard.postDelayed(ticker,7000);}public void onViewDetachedFromWindow(View v){wisdomCard.removeCallbacks(ticker);wisdomBody.animate().cancel();}});
+   displaySlide.run();if(wisdomCard.isAttachedToWindow())wisdomCard.postDelayed(ticker,7000);
    android.graphics.drawable.Drawable originalFrame=wisdomCard.getForeground();
    applyTouchFeedback(wisdomCard);
    if(originalFrame!=null){
