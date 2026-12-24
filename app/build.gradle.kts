@@ -1,4 +1,6 @@
 import java.net.URI
+import java.io.IOException
+import java.io.File
 
 plugins { id("com.android.application") }
 android { namespace = "com.dinkolami.dinnote"; compileSdk = 35
@@ -17,7 +19,7 @@ dependencies {
 
 
 // Preserve the same font files and licenses; retry through an independent CDN.
-fun fetchFont(family: String, name: String, target: java.io.File) {
+fun fetchFont(family: String, name: String, target: File) {
     var failure: Exception? = null
     val urls = listOf(
         "https://raw.githubusercontent.com/google/fonts/main/ofl/$family/$name",
@@ -37,7 +39,7 @@ fun fetchFont(family: String, name: String, target: java.io.File) {
         }
         if (attempt < 2) Thread.sleep(2000L * (attempt + 1))
     }
-    throw java.io.IOException("Unable to download $family/$name", failure)
+    throw IOException("Unable to download $family/$name", failure)
 }
 
 val alluraAssets = layout.buildDirectory.dir("generated/alluraAssets")
@@ -143,7 +145,7 @@ val prepareOptimizedRes by tasks.registering {
                     webp.delete()
                     logger.warn("Keeping original PNG: $name ($log)")
                 }
-            } catch (e: java.io.IOException) {
+            } catch (e: IOException) {
                 webp.delete()
                 logger.warn("WebP encoder unavailable; keeping original PNG: $name")
             }
