@@ -15,6 +15,31 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
+
+// Preserve the same font files and licenses; retry through an independent CDN.
+fun fetchFont(family: String, name: String, target: java.io.File) {
+    var failure: Exception? = null
+    val urls = listOf(
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/$family/$name",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$family/$name"
+    )
+    repeat(3) { attempt ->
+        for (url in urls) {
+            try {
+                val connection = URI(url).toURL().openConnection()
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
+                val bytes = connection.getInputStream().use { it.readBytes() }
+                require(if (name.endsWith(".ttf")) bytes.size > 1000 && bytes[0] == 0.toByte() && bytes[1] == 1.toByte() else bytes.size > 100 && String(bytes, Charsets.UTF_8).contains("SIL OPEN FONT LICENSE")) { "Invalid font asset: $name" }
+                target.writeBytes(bytes)
+                return
+            } catch (e: Exception) { failure = e }
+        }
+        if (attempt < 2) Thread.sleep(2000L * (attempt + 1))
+    }
+    throw java.io.IOException("Unable to download $family/$name", failure)
+}
+
 val alluraAssets = layout.buildDirectory.dir("generated/alluraAssets")
 val prepareAllura by tasks.registering {
     outputs.dir(alluraAssets)
@@ -23,7 +48,7 @@ val prepareAllura by tasks.registering {
         dir.mkdirs()
         for (name in listOf("Allura-Regular.ttf", "OFL.txt")) {
             val target = dir.resolve(name)
-            URI("https://raw.githubusercontent.com/google/fonts/main/ofl/allura/" + name).toURL().openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            fetchFont("allura", name, target)
         }
     }
 }
@@ -38,7 +63,7 @@ val prepareAmiri by tasks.registering {
         dir.mkdirs()
         for (name in listOf("Amiri-Regular.ttf", "OFL.txt")) {
             val target = dir.resolve(name)
-            URI("https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/" + name).toURL().openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+            fetchFont("amiri", name, target)
         }
     }
 }
@@ -62,10 +87,7 @@ val prepareAmiriQuran by tasks.registering {
         val dir = amiriQuranAssets.get().asFile.resolve("amiriquran")
         dir.mkdirs()
         for (name in listOf("AmiriQuran-Regular.ttf", "OFL.txt")) {
-            val connection = URI("https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/" + name).toURL().openConnection()
-            connection.connectTimeout = 30000
-            connection.readTimeout = 60000
-            connection.getInputStream().use { input -> dir.resolve(name).outputStream().use { output -> input.copyTo(output) } }
+            fetchFont("amiriquran", name, dir.resolve(name))
         }
     }
 }
