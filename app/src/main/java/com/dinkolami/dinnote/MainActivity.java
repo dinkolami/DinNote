@@ -5605,6 +5605,7 @@ public class MainActivity extends Activity {
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0){if(template&&mode!=2)switchLectureView(key,2);}else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
+  if(!editing){TextView poster=text("▧ Poster",12);poster.setGravity(Gravity.CENTER);poster.setTextColor(themeTextInk(ui(4)));poster.setBackground(editorFlatFrame(editorLightPaper(),ui(3),7));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(poster,p);poster.setOnClickListener(v->posterStudioDialog(selectedReadingText(key)));}
  }
  void addPageBoundaryButtons(LinearLayout parent,Runnable top,Runnable bottom){
   LinearLayout footer=parent.findViewWithTag("lecture_bottom_modes");
@@ -14825,8 +14826,26 @@ public class MainActivity extends Activity {
   if(editing)dialog.setNeutralButton("Buang pautan",(d,w)->{if(editor!=null){int pos=editor.getText().toString().indexOf(marker);if(pos>=0)editor.getText().delete(pos,pos+marker.length());}});
   dialog.show();
  }
+ private android.graphics.Bitmap posterBackground,posterPreview;
+ private ImageView posterImage;
+ private Runnable posterRefresh;
+ private void posterStudioDialog(String initial){
+  LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(8),dp(16),dp(8));
+  EditText input=new EditText(this);input.setText(initial);input.setGravity(Gravity.TOP);input.setMinLines(3);input.setMaxLines(6);body.addView(input);
+  Spinner size=new Spinner(this);size.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Facebook • 1080 × 1080","Portrait • 1080 × 1350","TikTok • 1080 × 1920"}));body.addView(size);
+  Spinner scheme=new Spinner(this);scheme.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Royal Classic","Soft Floral","Royal Emerald","Pearl White"}));body.addView(scheme);
+  Button pick=new Button(this);pick.setText("Pilih background");body.addView(pick);pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,61931);});
+  ImageView preview=new ImageView(this);posterImage=preview;preview.setScaleType(ImageView.ScaleType.FIT_CENTER);body.addView(preview,new LinearLayout.LayoutParams(-1,dp(260)));
+  int[] heights={1080,1350,1920},inks={0xff17543a,0xff754c55,0xfff9e8b9,0xff333333},papers={0xfffff6df,0xffffedf0,0xff174d3a,0xffffffff};
+  posterRefresh=()->{try{android.graphics.Bitmap next=PosterStudio.render(input.getText().toString(),posterBackground,heights[size.getSelectedItemPosition()],inks[scheme.getSelectedItemPosition()],papers[scheme.getSelectedItemPosition()],90,48);preview.setImageBitmap(next);if(posterPreview!=null)posterPreview.recycle();posterPreview=next;}catch(Exception e){preview.setImageDrawable(null);if(posterPreview!=null){posterPreview.recycle();posterPreview=null;}Toast.makeText(this,"Poster tidak dapat dipaparkan: "+e.getMessage(),Toast.LENGTH_SHORT).show();}};
+  Button refresh=new Button(this);refresh.setText("Pratonton");body.addView(refresh);refresh.setOnClickListener(v->posterRefresh.run());
+  Button export=new Button(this);export.setText("Eksport PNG HD");body.addView(export);export.setOnClickListener(v->{posterRefresh.run();if(posterPreview==null)return;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("image/png");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"DinNote-Poster.png");startActivityForResult(i,61932);});
+  ScrollView scroll=new ScrollView(this);scroll.addView(body);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("DinNote Poster Studio").setView(scroll).setNegativeButton("Tutup",null).create();dialog.setOnDismissListener(d->{posterRefresh=null;posterImage=null;preview.setImageDrawable(null);if(posterPreview!=null){posterPreview.recycle();posterPreview=null;}if(posterBackground!=null){posterBackground.recycle();posterBackground=null;}});dialog.show();posterRefresh.run();
+ }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
+  if(request==61931||request==61932){if(result!=RESULT_OK||data==null||data.getData()==null||posterRefresh==null)return;try{if(request==61931){android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){android.graphics.BitmapFactory.decodeStream(in,null,o);}o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>2400)o.inSampleSize*=2;o.inJustDecodeBounds=false;android.graphics.Bitmap b;try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){b=android.graphics.BitmapFactory.decodeStream(in,null,o);}if(b==null)throw new java.io.IOException("Gambar tidak sah");if(posterBackground!=null)posterBackground.recycle();posterBackground=b;posterRefresh.run();}else if(posterPreview!=null){try(java.io.OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null||!PosterStudio.exportPng(posterPreview,out))throw new java.io.IOException("Eksport gagal");}Toast.makeText(this,"Poster PNG disimpan",Toast.LENGTH_SHORT).show();}}catch(Exception e){Toast.makeText(this,"Poster: "+e.getMessage(),Toast.LENGTH_SHORT).show();}return;}
+
   if(request==DIN_PHOTO_PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null){try{getContentResolver().takePersistableUriPermission(data.getData(),Intent.FLAG_GRANT_READ_URI_PERMISSION);insertDinPhoto(data.getData());}catch(Exception e){Toast.makeText(this,"Akses gambar tidak dapat disimpan",Toast.LENGTH_SHORT).show();}}return;}
   if(request==DIN_PHOTO_CAMERA){android.net.Uri uri=pendingDinPhoto;pendingDinPhoto=null;if(result==RESULT_OK)insertDinPhoto(uri);else if(uri!=null)try{getContentResolver().delete(uri,null,null);}catch(Exception ignored){}return;}
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
