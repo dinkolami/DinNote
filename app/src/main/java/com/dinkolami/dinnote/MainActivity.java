@@ -14158,6 +14158,29 @@ public class MainActivity extends Activity {
    extractEdit.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(!extractLoading[0]&&extractTarget[0]>=0){String k="pdf_extract_"+key+"_"+extractTarget[0];if(s.length()==0)prefs.edit().remove(k).apply();else prefs.edit().putString(k,s.toString()).apply();}}public void afterTextChanged(android.text.Editable e){}});
    extractToggle.setOnClickListener(v->{boolean opening=extractBody.getVisibility()!=View.VISIBLE;if(opening){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}else{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);extractEdit.clearFocus();extractBody.setVisibility(View.GONE);extractToggle.setText("Ekstrak Teks ▾");}});
    pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(displayed[0]>=0){extractPage.setText("Hlm. "+(displayed[0]+1));if(extractBody.getVisibility()==View.VISIBLE&&displayed[0]!=extractTarget[0])loadExtract.run();}}public void afterTextChanged(android.text.Editable e){}});
+   LinearLayout summaryBox=new LinearLayout(this);summaryBox.setOrientation(1);summaryBox.setPadding(dp(8),dp(2),dp(8),dp(4));summaryBox.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));
+   LinearLayout summaryHeader=new LinearLayout(this);summaryHeader.setGravity(Gravity.CENTER_VERTICAL);summaryBox.addView(summaryHeader,new LinearLayout.LayoutParams(-1,dp(36)));
+   Button summaryToggle=new Button(this),summaryEdit=new Button(this),summarySend=new Button(this);
+   summaryToggle.setTextSize(13);summaryToggle.setAllCaps(false);summaryToggle.setMinWidth(0);summaryToggle.setMinimumWidth(0);summaryToggle.setPadding(0,0,0,0);summaryToggle.setBackgroundColor(Color.TRANSPARENT);summaryToggle.setTextColor(themeTextInk(ui(4)));summaryToggle.setTag("pdf_summary_toggle");
+   summaryHeader.addView(summaryToggle,new LinearLayout.LayoutParams(0,-1,1));
+   summaryEdit.setText("✎");stylePdfNavButton(summaryEdit,"Edit ringkasan");summaryHeader.addView(summaryEdit,new LinearLayout.LayoutParams(dp(36),-1));
+   summarySend.setText("＋");stylePdfNavButton(summarySend,"Hantar ringkasan ke MyNote");summaryHeader.addView(summarySend,new LinearLayout.LayoutParams(dp(36),-1));
+   ScrollView summaryScroll=new ScrollView(this);LinearLayout summaryPreview=new LinearLayout(this);summaryPreview.setOrientation(1);summaryScroll.addView(summaryPreview);summaryBox.addView(summaryScroll,new LinearLayout.LayoutParams(-1,dp(110)));
+   final boolean[] summaryOpen={false};
+   Runnable refreshSummary=()->{
+    int p=displayed[0];String raw=p<0?"":prefs.getString("pdf_summary_"+key+"_"+p,"");
+    summaryToggle.setText("Ringkasan Hlm. "+(p+1)+(raw.trim().isEmpty()?"":" •")+(summaryOpen[0]?" ▴":" ▾"));
+    summarySend.setEnabled(!raw.trim().isEmpty());summaryEdit.setEnabled(p>=0);
+    summaryScroll.setVisibility(summaryOpen[0]?View.VISIBLE:View.GONE);summaryPreview.removeAllViews();
+    if(summaryOpen[0]){if(raw.trim().isEmpty())summaryPreview.addView(text("Belum ada ringkasan. Tekan Editor untuk tampal.",13));else renderBoxReading(summaryPreview,raw,15,key);summaryScroll.scrollTo(0,0);}
+   };
+   summaryToggle.setOnClickListener(v->{summaryOpen[0]=!summaryOpen[0];refreshSummary.run();});
+   summaryEdit.setOnClickListener(v->{final int p=displayed[0];if(p<0)return;final String storage="pdf_summary_"+key+"_"+p;EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setGravity(Gravity.TOP|Gravity.START);field.setMinLines(5);field.setText(prefs.getString(storage,""));field.setHint("Tampal ringkasan halaman");
+    new AlertDialog.Builder(this).setTitle("Ringkasan · Hlm. "+(p+1)).setView(field).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{String raw=field.getText().toString();if(raw.trim().isEmpty())prefs.edit().remove(storage).apply();else prefs.edit().putString(storage,raw).apply();if(displayed[0]==p){summaryOpen[0]=!raw.trim().isEmpty();refreshSummary.run();}}).show();
+   });
+   summarySend.setOnClickListener(v->{int p=displayed[0];if(p<0)return;String raw=prefs.getString("pdf_summary_"+key+"_"+p,"");if(!raw.trim().isEmpty())collectionAddFormatted(key,raw,true);});
+   pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){refreshSummary.run();}public void afterTextChanged(android.text.Editable e){}});
+   refreshSummary.run();
    LinearLayout split=new LinearLayout(this);split.setOrientation(1);
    final float[] splitRatio={Math.max(.15f,Math.min(.85f,safeFloatPreference("pdf_extract_split_"+key,safeFloatPreference("pdf_extract_split",.35f))))};
    final int[] splitMode={Math.max(0,Math.min(2,prefs.getInt("pdf_split_mode_"+key,0)))};final boolean[] splitDrag={false};final float[] splitDown={0f};
@@ -14165,13 +14188,13 @@ public class MainActivity extends Activity {
     final android.graphics.Paint pen=new android.graphics.Paint(3);
     @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f;pen.setColor(themeTextInk(ui(4)));pen.setAlpha(125);c.drawRoundRect(x-dp(20),y-dp(3),x+dp(20),y+dp(3),dp(3),dp(3),pen);pen.setAlpha(255);}
    };handle.setContentDescription("Tarik untuk ubah saiz. Tekan untuk tukar paparan penuh.");handle.setFocusable(true);
-   split.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));split.addView(handle,new LinearLayout.LayoutParams(-1,dp(22)));split.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(split,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
+   split.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));split.addView(summaryBox,new LinearLayout.LayoutParams(-1,-2));split.addView(handle,new LinearLayout.LayoutParams(-1,dp(22)));split.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(split,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    Runnable saveSplit=()->prefs.edit().putBoolean("pdf_extract_open_"+key,extractBody.getVisibility()==View.VISIBLE).putInt("pdf_split_mode_"+key,splitMode[0]).putFloat("pdf_extract_split_"+key,splitRatio[0]).apply();
    Runnable applySplit=()->{
     boolean opened=extractBody.getVisibility()==View.VISIBLE;
-    int available=Math.max(0,split.getHeight()-dp(22));
+    int available=Math.max(0,split.getHeight()-dp(22)-(splitMode[0]==0?dp(summaryOpen[0]?152:42):0));
     handle.setVisibility(opened||splitMode[0]==2?View.VISIBLE:View.GONE);
-    extractBox.setVisibility(splitMode[0]==2?View.GONE:View.VISIBLE);
+    extractBox.setVisibility(splitMode[0]==2?View.GONE:View.VISIBLE);summaryBox.setVisibility(splitMode[0]==0?View.VISIBLE:View.GONE);
     panel.setVisibility(splitMode[0]==1?View.GONE:View.VISIBLE);
     int bodyHeight=splitMode[0]==1?Math.max(dp(40),available-dp(50)):Math.max(dp(40),Math.round(available*splitRatio[0])-dp(50));
     if(available==0)bodyHeight=dp(140);
@@ -14547,10 +14570,10 @@ public class MainActivity extends Activity {
   byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);out.flush();
  }
  boolean pdfRoomMetadataKey(String k){
-  return k.matches("pdf_extract_scroll_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("(?:pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_)p_[A-Za-z0-9_-]+")||k.equals("pdf_extract_split")||k.matches("pdf_extract_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_total_p_[A-Za-z0-9_-]+")||k.equals("pdf_room_last_open")||k.matches("pdf_room_folder_[A-Za-z0-9_-]+")||k.matches("(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?p_[A-Za-z0-9_-]+");
+  return k.matches("pdf_extract_scroll_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("(?:pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_)p_[A-Za-z0-9_-]+")||k.equals("pdf_extract_split")||k.matches("pdf_summary_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_extract_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_total_p_[A-Za-z0-9_-]+")||k.equals("pdf_room_last_open")||k.matches("pdf_room_folder_[A-Za-z0-9_-]+")||k.matches("(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?p_[A-Za-z0-9_-]+");
  }
  String pdfRoomMetadataBook(String k){
-  java.util.regex.Matcher extract=java.util.regex.Pattern.compile("^pdf_extract_(?:scroll_)?(p_[A-Za-z0-9_-]+)_[0-9]+$").matcher(k);if(extract.matches())return extract.group(1);if(k.startsWith("pdf_total_p_"))return k.substring("pdf_total_".length());
+  java.util.regex.Matcher extract=java.util.regex.Pattern.compile("^pdf_(?:extract_(?:scroll_)?|summary_)(p_[A-Za-z0-9_-]+)_[0-9]+$").matcher(k);if(extract.matches())return extract.group(1);if(k.startsWith("pdf_total_p_"))return k.substring("pdf_total_".length());
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?(p_[A-Za-z0-9_-]+)$").matcher(k);return m.matches()?m.group(1):"";
  }
  void writePdfRoomMetadata(android.content.ContentResolver cr,android.net.Uri parent,java.util.Map<String,android.net.Uri> remote) throws Exception{
@@ -14577,7 +14600,7 @@ public class MainActivity extends Activity {
   org.json.JSONObject values=obj.getJSONObject("values");android.content.SharedPreferences.Editor tx=prefs.edit();java.util.Map<String,?> current=prefs.getAll();int count=0;
   java.util.Iterator<String> keys=values.keys();while(keys.hasNext()){
    String k=keys.next();if(!pdfRoomMetadataKey(k)||current.containsKey(k))continue;
-   String book=pdfRoomMetadataBook(k);if(!book.isEmpty()&&(!storedPdf(book).isFile()||(!(current.get(book) instanceof String)&&!(values.opt(book) instanceof String))||(current.containsKey(book)&&!k.startsWith("pdf_extract_")&&!k.startsWith("pdf_total_"))))continue;
+   String book=pdfRoomMetadataBook(k);if(!book.isEmpty()&&(!storedPdf(book).isFile()||(!(current.get(book) instanceof String)&&!(values.opt(book) instanceof String))||(current.containsKey(book)&&!k.startsWith("pdf_extract_")&&!k.startsWith("pdf_summary_")&&!k.startsWith("pdf_total_"))))continue;
    Object v=values.opt(k);
    if(k.equals("pdf_room_last_open")){if(!(v instanceof String)||!((String)v).matches("p_[A-Za-z0-9_-]+")||!storedPdf((String)v).isFile())continue;}
    if(k.equals("pdf_extract_split")||k.startsWith("pdf_extract_split_p_")){if(!(v instanceof Number))continue;float ratio=((Number)v).floatValue();if(Float.isNaN(ratio)||ratio<.15f||ratio>.85f)continue;tx.putFloat(k,ratio);}
