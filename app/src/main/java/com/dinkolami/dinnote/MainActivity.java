@@ -14079,7 +14079,7 @@ public class MainActivity extends Activity {
     if(current[0]==null||displayed[0]<0)return;
     final int capturedPage=displayed[0];final boolean pair=dual[0]&&current[1]!=null;
     final android.graphics.Bitmap firstCapture=current[0],secondCapture=pair?current[1]:null;
-    new AlertDialog.Builder(this).setTitle("Hantar PDF ke ChatGPT").setItems(new String[]{"Ekstrak teks","Terjemahan Bahasa Melayu","Syarah dan huraian"},(d,w)->{
+    new AlertDialog.Builder(this).setTitle("Hantar PDF ke ChatGPT").setItems(new String[]{"Ekstrak teks","Terjemahan Bahasa Melayu","Syarah dan huraian","Ekstrak & Ringkasan Isi Penting"},(d,w)->{
      if(!panel.isAttachedToWindow()||displayed[0]!=capturedPage||current[0]!=firstCapture)return;
      java.io.File out=null;android.graphics.Bitmap combined=null;
      try{
@@ -14099,7 +14099,7 @@ public class MainActivity extends Activity {
       try(java.io.FileOutputStream stream=new java.io.FileOutputStream(out)){if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream))throw new java.io.IOException("Imej gagal disediakan");}
       android.net.Uri uri=new android.net.Uri.Builder().scheme("content").authority(getPackageName()+".pdfcapture").appendPath(out.getName()).build();
       Intent share=new Intent(Intent.ACTION_SEND);share.setType("image/png");share.putExtra(Intent.EXTRA_STREAM,uri);
-      share.putExtra(Intent.EXTRA_TEXT,new String[]{"Ekstrak teks daripada imej ini. Kekalkan teks asal.","Terjemahkan teks dalam imej ini ke Bahasa Melayu.","Syarahkan dan huraikan teks dalam imej ini dalam Bahasa Melayu."}[w]);
+      share.putExtra(Intent.EXTRA_TEXT,new String[]{"Ekstrak teks daripada imej ini. Kekalkan teks asal.","Terjemahkan teks dalam imej ini ke Bahasa Melayu.","Syarahkan dan huraikan teks dalam imej ini dalam Bahasa Melayu.","Ekstrak teks daripada imej ini dengan mengekalkan teks asal. Kemudian buat ringkasan isi penting dalam bentuk poin bernombor dalam Bahasa Melayu. Asingkan teks asal dan ringkasan menggunakan tajuk ##. Jangan tambah fakta yang tiada dalam teks."}[w]);
       share.setClipData(android.content.ClipData.newRawUri("PDF",uri));share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);share.setPackage("com.openai.chatgpt");
       try{startActivity(share);}catch(android.content.ActivityNotFoundException e){share.setPackage(null);startActivity(Intent.createChooser(share,"Hantar halaman PDF"));}
      }catch(Exception|OutOfMemoryError e){if(out!=null)out.delete();Toast.makeText(this,"Tangkap PDF gagal. Cuba satu halaman.",Toast.LENGTH_LONG).show();}
