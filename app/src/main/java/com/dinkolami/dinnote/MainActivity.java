@@ -1848,7 +1848,7 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(52),1);left.rightMargin=dp(3);
   LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(0,dp(52),1);middle.setMargins(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(52),1);right.leftMargin=dp(3);
-  actions.addView(copy,left);actions.addView(note,middle);actions.addView(ai,right);LinearLayout audio=compactBlockPopupTile("▶","Audio",ui(5),ui(2),ui(4));LinearLayout.LayoutParams audioLp=new LinearLayout.LayoutParams(0,dp(52),1);audioLp.leftMargin=dp(3);actions.addView(audio,audioLp);audio.setOnClickListener(v->{dialog.dismiss();startGlobalAudio(source,raw);});
+  actions.addView(copy,left);actions.addView(note,middle);actions.addView(ai,right);LinearLayout audio=compactBlockPopupTile("▶","Audio",ui(5),ui(2),ui(4));LinearLayout.LayoutParams audioLp=new LinearLayout.LayoutParams(0,dp(52),1);audioLp.leftMargin=dp(3);actions.addView(audio,audioLp);LinearLayout posterTile=compactBlockPopupTile("▧","Poster",ui(5),ui(2),ui(4));actions.addView(posterTile,new LinearLayout.LayoutParams(0,dp(52),1));posterTile.setOnClickListener(v->{dialog.dismiss();posterStudioDialog(raw);});audio.setOnClickListener(v->{dialog.dismiss();startGlobalAudio(source,raw);});
   copy.setOnClickListener(v->{dialog.dismiss();android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));});
   note.setOnClickListener(v->{dialog.dismiss();collectionAddFormatted(source,raw,true);});
   ai.setOnClickListener(v->{dialog.dismiss();showAiSyarah(raw,source);});
@@ -5605,7 +5605,7 @@ public class MainActivity extends Activity {
    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(30),1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(item,lp);
    item.setOnClickListener(v->{if(editing){if(choice==1)return;finishEditingSafely(choice==0?2:0);return;}if(choice==0){if(template&&mode!=2)switchLectureView(key,2);}else if(choice==1)edit(key);else if(choice==2)switchLectureView(key,0);});
   }
-  if(!editing){TextView poster=text("▧ Poster",12);poster.setGravity(Gravity.CENTER);poster.setTextColor(themeTextInk(ui(4)));poster.setBackground(editorFlatFrame(editorLightPaper(),ui(3),7));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(poster,p);poster.setOnClickListener(v->posterStudioDialog(selectedReadingText(key)));}
+  if(!editing){TextView poster=text("▧ Poster",12);poster.setGravity(Gravity.CENTER);poster.setTextColor(themeTextInk(ui(4)));poster.setBackground(editorFlatFrame(editorLightPaper(),ui(3),7));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(30),1);p.setMargins(dp(2),dp(2),dp(2),dp(2));menu.addView(poster,p);poster.setOnClickListener(v->posterChoose(selectedReadingText(key)));}
  }
  void addPageBoundaryButtons(LinearLayout parent,Runnable top,Runnable bottom){
   LinearLayout footer=parent.findViewWithTag("lecture_bottom_modes");
@@ -14829,18 +14829,29 @@ public class MainActivity extends Activity {
  private android.graphics.Bitmap posterBackground,posterPreview;
  private ImageView posterImage;
  private Runnable posterRefresh;
+ private String posterClean(String raw){
+  return formattedReadingText(cleanSelectableReadingText(raw)).toString().replaceAll("(?m)^\\s*#{1,3}\\s*","").replaceAll("(?i)</?fsize(?:=[^>]*)?>","").replaceAll("(?m)^\\s*---[A-Z]+---\\s*$","").trim();
+ }
+ private void posterChoose(String raw){
+  String normalized=raw.replaceAll("(?i)</?fsize(?:=[^>]*)?>","");
+  String[] parts=normalized.split("(?m)(?=^\\s*##(?!#))");
+  ArrayList<String> values=new ArrayList<>(),labels=new ArrayList<>();
+  for(String part:parts){String clean=posterClean(part);if(clean.isEmpty())continue;values.add(clean);String label=clean.split("\\n",2)[0];labels.add(label.length()>70?label.substring(0,70)+"…":label);}
+  labels.add("Tulis sendiri");values.add("");
+  new AlertDialog.Builder(this).setTitle("Pilih kandungan poster").setItems(labels.toArray(new String[0]),(d,w)->posterStudioDialog(values.get(w))).setNegativeButton("Batal",null).show();
+ }
  private void posterStudioDialog(String initial){
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(16),dp(8),dp(16),dp(8));
-  EditText input=new EditText(this);input.setText(initial);input.setGravity(Gravity.TOP);input.setMinLines(3);input.setMaxLines(6);body.addView(input);
+  EditText input=new EditText(this);input.setText(posterClean(initial));input.setGravity(Gravity.TOP);input.setMinLines(2);input.setMaxLines(4);body.addView(input);
   Spinner size=new Spinner(this);size.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Facebook • 1080 × 1080","Portrait • 1080 × 1350","TikTok • 1080 × 1920"}));body.addView(size);
   Spinner scheme=new Spinner(this);scheme.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Royal Classic","Soft Floral","Royal Emerald","Pearl White"}));body.addView(scheme);
-  Button pick=new Button(this);pick.setText("Pilih background");body.addView(pick);pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,61931);});
-  ImageView preview=new ImageView(this);posterImage=preview;preview.setScaleType(ImageView.ScaleType.FIT_CENTER);body.addView(preview,new LinearLayout.LayoutParams(-1,dp(260)));
+  Button pick=new Button(this);pick.setAllCaps(false);pick.setBackground(editorFlatFrame(ui(5),ui(2),8));pick.setTextColor(themeTextInk(ui(4)));pick.setText("Pilih background");body.addView(pick);pick.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,61931);});
+  ImageView preview=new ImageView(this);posterImage=preview;preview.setScaleType(ImageView.ScaleType.FIT_CENTER);body.addView(preview,new LinearLayout.LayoutParams(-1,dp(200)));
   int[] heights={1080,1350,1920},inks={0xff17543a,0xff754c55,0xfff9e8b9,0xff333333},papers={0xfffff6df,0xffffedf0,0xff174d3a,0xffffffff};
   posterRefresh=()->{try{android.graphics.Bitmap next=PosterStudio.render(input.getText().toString(),posterBackground,heights[size.getSelectedItemPosition()],inks[scheme.getSelectedItemPosition()],papers[scheme.getSelectedItemPosition()],90,48);preview.setImageBitmap(next);if(posterPreview!=null)posterPreview.recycle();posterPreview=next;}catch(Exception e){preview.setImageDrawable(null);if(posterPreview!=null){posterPreview.recycle();posterPreview=null;}Toast.makeText(this,"Poster tidak dapat dipaparkan: "+e.getMessage(),Toast.LENGTH_SHORT).show();}};
-  Button refresh=new Button(this);refresh.setText("Pratonton");body.addView(refresh);refresh.setOnClickListener(v->posterRefresh.run());
-  Button export=new Button(this);export.setText("Eksport PNG HD");body.addView(export);export.setOnClickListener(v->{posterRefresh.run();if(posterPreview==null)return;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("image/png");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"DinNote-Poster.png");startActivityForResult(i,61932);});
-  ScrollView scroll=new ScrollView(this);scroll.addView(body);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("DinNote Poster Studio").setView(scroll).setNegativeButton("Tutup",null).create();dialog.setOnDismissListener(d->{posterRefresh=null;posterImage=null;preview.setImageDrawable(null);if(posterPreview!=null){posterPreview.recycle();posterPreview=null;}if(posterBackground!=null){posterBackground.recycle();posterBackground=null;}});dialog.show();posterRefresh.run();
+  Button refresh=new Button(this);refresh.setAllCaps(false);refresh.setBackground(editorFlatFrame(ui(5),ui(2),8));refresh.setTextColor(themeTextInk(ui(4)));refresh.setText("Pratonton");body.addView(refresh);refresh.setOnClickListener(v->posterRefresh.run());
+  Button export=new Button(this);export.setAllCaps(false);export.setBackground(editorFlatFrame(ui(5),ui(2),8));export.setTextColor(themeTextInk(ui(4)));export.setText("Eksport PNG HD");body.addView(export);export.setOnClickListener(v->{posterRefresh.run();if(posterPreview==null)return;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("image/png");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"DinNote-Poster.png");startActivityForResult(i,61932);});
+  ScrollView scroll=new ScrollView(this);scroll.addView(body);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("DinNote Poster Studio").setView(scroll).setNegativeButton("Tutup",null).create();dialog.setOnDismissListener(d->{posterRefresh=null;posterImage=null;preview.setImageDrawable(null);if(posterPreview!=null){posterPreview.recycle();posterPreview=null;}if(posterBackground!=null){posterBackground.recycle();posterBackground=null;}});dialog.show();AdapterView.OnItemSelectedListener auto=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){if(posterRefresh!=null)posterRefresh.run();}public void onNothingSelected(AdapterView<?> p){}};size.setOnItemSelectedListener(auto);scheme.setOnItemSelectedListener(auto);posterRefresh.run();
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
