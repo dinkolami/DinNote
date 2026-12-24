@@ -14074,6 +14074,39 @@ public class MainActivity extends Activity {
      else{org.json.JSONObject item=saved.optJSONObject(w-1);if(item==null)return;new AlertDialog.Builder(this).setTitle(item.optString("name")).setItems(new String[]{"Buka halaman","Padam penanda"},(q,z)->{if(z==0){index[0]=Math.max(0,Math.min(pdf.getPageCount()-1,item.optInt("page")));draw.run();}else{saved.remove(w-1);prefs.edit().putString("pdf_bookmarks_"+key,saved.toString()).apply();}}).show();}
     }).show();
    });
+   Button capture=new Button(this);capture.setText("▣");stylePdfNavButton(capture,"Tangkap PDF ke ChatGPT");
+   capture.setOnClickListener(v->{
+    if(current[0]==null||displayed[0]<0)return;
+    final int capturedPage=displayed[0];final boolean pair=dual[0]&&current[1]!=null;
+    final android.graphics.Bitmap firstCapture=current[0],secondCapture=pair?current[1]:null;
+    new AlertDialog.Builder(this).setTitle("Hantar PDF ke ChatGPT").setItems(new String[]{"Ekstrak teks","Terjemahan Bahasa Melayu","Syarah dan huraian"},(d,w)->{
+     if(!panel.isAttachedToWindow()||displayed[0]!=capturedPage||current[0]!=firstCapture)return;
+     java.io.File out=null;android.graphics.Bitmap combined=null;
+     try{
+      savePosition.run();
+      java.io.File dir=new java.io.File(getCacheDir(),"pdf_capture");
+      if(!dir.isDirectory()&&!dir.mkdirs())throw new java.io.IOException("Cache gagal dibuat");
+      java.io.File[] old=dir.listFiles();if(old!=null)for(java.io.File f:old)if(System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
+      android.graphics.Bitmap bitmap=firstCapture;
+      if(secondCapture!=null){
+       int width=firstCapture.getWidth()+secondCapture.getWidth(),height=Math.max(firstCapture.getHeight(),secondCapture.getHeight());
+       combined=android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888);
+       android.graphics.Canvas canvas=new android.graphics.Canvas(combined);canvas.drawColor(Color.WHITE);
+       canvas.drawBitmap(firstCapture,rtl[0]?secondCapture.getWidth():0,0,null);
+       canvas.drawBitmap(secondCapture,rtl[0]?0:firstCapture.getWidth(),0,null);bitmap=combined;
+      }
+      out=new java.io.File(dir,"capture_"+java.util.UUID.randomUUID()+".png");
+      try(java.io.FileOutputStream stream=new java.io.FileOutputStream(out)){if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,stream))throw new java.io.IOException("Imej gagal disediakan");}
+      android.net.Uri uri=new android.net.Uri.Builder().scheme("content").authority(getPackageName()+".pdfcapture").appendPath(out.getName()).build();
+      Intent share=new Intent(Intent.ACTION_SEND);share.setType("image/png");share.putExtra(Intent.EXTRA_STREAM,uri);
+      share.putExtra(Intent.EXTRA_TEXT,new String[]{"Ekstrak teks daripada imej ini. Kekalkan teks asal.","Terjemahkan teks dalam imej ini ke Bahasa Melayu.","Syarahkan dan huraikan teks dalam imej ini dalam Bahasa Melayu."}[w]);
+      share.setClipData(android.content.ClipData.newRawUri("PDF",uri));share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);share.setPackage("com.openai.chatgpt");
+      try{startActivity(share);}catch(android.content.ActivityNotFoundException e){share.setPackage(null);startActivity(Intent.createChooser(share,"Hantar halaman PDF"));}
+     }catch(Exception|OutOfMemoryError e){if(out!=null)out.delete();Toast.makeText(this,"Tangkap PDF gagal. Cuba satu halaman.",Toast.LENGTH_LONG).show();}
+     finally{if(combined!=null)combined.recycle();}
+    }).setNegativeButton("Batal",null).show();
+   });
+   controls.addView(capture,new LinearLayout.LayoutParams(dp(32),-1));
    controls.addView(back,0,new LinearLayout.LayoutParams(dp(32),-1));controls.addView(pdfIcon,1,new LinearLayout.LayoutParams(dp(28),-1));controls.addView(bookmark,controls.indexOfChild(spread),new LinearLayout.LayoutParams(dp(32),-1));controls.addView(menu,new LinearLayout.LayoutParams(dp(32),-1));
    prev.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));next.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));spread.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));pageLabel.setLayoutParams(new LinearLayout.LayoutParams(-2,-1));pageLabel.setPadding(dp(6),0,dp(6),0);pageLabel.setSingleLine(true);pageLabel.setTextSize(12);
    LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12,UI_PEARL,true));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));if(key.startsWith("p_"))floating.addView(pageSlider,new LinearLayout.LayoutParams(-1,dp(28)));floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
