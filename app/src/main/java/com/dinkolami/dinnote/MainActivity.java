@@ -3984,7 +3984,13 @@ public class MainActivity extends Activity {
   java.util.ArrayList<String> f=pdfRoomKeys(true);f.add(0,"");String[] names=new String[f.size()];for(int i=0;i<f.size();i++)names[i]=i==0?"Ruang utama":prefs.getString(f.get(i),"Folder");
   new TransferPopup().setTitle("Pindah PDF").setItems(names,(d,w)->{prefs.edit().putString("pdf_room_group_"+key,f.get(w)).apply();showPdfMaktabahRoom();}).setNegativeButton("Batal",null).show();
  }
- void openPdfRoomBook(String key){if(!storedPdf(key).isFile()){Toast.makeText(this,"Fail PDF tidak ditemui",Toast.LENGTH_LONG).show();return;}pdfRoomFolder=prefs.getString("pdf_room_group_"+key,"");prefs.edit().putString("pdf_room_last_open",key).apply();showOriginalPdf(key);}
+ void openPdfRoomBook(String key){if(!storedPdf(key).isFile()){Toast.makeText(this,"Fail PDF tidak ditemui",Toast.LENGTH_LONG).show();return;}pdfRoomFolder=prefs.getString("pdf_room_group_"+key,"");java.util.ArrayList<String> history=pdfRecentBooks();history.remove(key);history.add(0,key);org.json.JSONArray saved=new org.json.JSONArray();for(int i=0;i<Math.min(5,history.size());i++)saved.put(history.get(i));prefs.edit().putString("pdf_room_last_open",key).putString("pdf_room_history",saved.toString()).apply();showOriginalPdf(key);}
+ java.util.ArrayList<String> pdfRecentBooks(){java.util.ArrayList<String> out=new java.util.ArrayList<>();java.util.ArrayList<String> valid=pdfRoomKeys(false);String last=prefs.getString("pdf_room_last_open","");if(valid.contains(last)&&storedPdf(last).isFile())out.add(last);try{org.json.JSONArray a=new org.json.JSONArray(prefs.getString("pdf_room_history","[]"));for(int i=0;i<a.length()&&out.size()<5;i++){String k=a.optString(i);if(valid.contains(k)&&!out.contains(k)&&storedPdf(k).isFile())out.add(k);}}catch(Exception ignored){}return out;}
+ void showPdfSummaryPopup(String key,int p){
+  String storage="pdf_summary_"+key+"_"+p;String raw=prefs.getString(storage,"");ScrollView scroll=new ScrollView(this);LinearLayout content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(12),dp(8),dp(12),dp(8));content.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));scroll.addView(content);if(raw.trim().isEmpty())content.addView(text("Belum ada ringkasan. Tekan Edit untuk tampal.",14));else renderBoxReading(content,raw,15,key);
+  LinearLayout wrap=new LinearLayout(this);wrap.setOrientation(1);wrap.addView(scroll,new LinearLayout.LayoutParams(-1,dp(220)));Button copy=new Button(this);copy.setText("Salin");copy.setEnabled(!raw.trim().isEmpty());wrap.addView(copy);copy.setOnClickListener(v->{android.content.ClipboardManager cb=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null)cb.setPrimaryClip(android.content.ClipData.newPlainText("Ringkasan PDF",raw));});
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Ringkasan · Hlm. "+(p+1)).setView(wrap).setNegativeButton("Tutup",null).setNeutralButton("Edit",(d,w)->{EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setGravity(Gravity.TOP|Gravity.START);field.setMinLines(5);field.setText(raw);new AlertDialog.Builder(this).setTitle("Edit ringkasan").setView(field).setNegativeButton("Batal",null).setPositiveButton("Simpan",(ed,ew)->{String value=field.getText().toString();if(value.trim().isEmpty())prefs.edit().remove(storage).apply();else prefs.edit().putString(storage,value).apply();showPdfSummaryPopup(key,p);}).show();}).setPositiveButton("MyNote",(d,w)->collectionAddFormatted(key,raw,true)).create();dialog.setCanceledOnTouchOutside(true);dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!raw.trim().isEmpty());
+ }
  int pdfRoomInk(){int bg=ui(0);return (Color.red(bg)*299+Color.green(bg)*587+Color.blue(bg)*114)/1000<128?0xffeeeeee:0xff30383a;}
  android.graphics.drawable.GradientDrawable pdfRoomSoftFrame(int radius){int bg=ui(0),tint=ui(5);int fill=Color.rgb((Color.red(bg)*4+Color.red(tint))/5,(Color.green(bg)*4+Color.green(tint))/5,(Color.blue(bg)*4+Color.blue(tint))/5);int ink=pdfRoomInk();int edge=Color.rgb((Color.red(fill)*4+Color.red(ink))/5,(Color.green(fill)*4+Color.green(ink))/5,(Color.blue(fill)*4+Color.blue(ink))/5);android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(fill);d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,dp(0.5f)),edge);return d;}
  View pdfRoomHeaderIcon(LinearLayout header,int kind,String label){
@@ -4017,11 +4023,11 @@ public class MainActivity extends Activity {
   View backup=pdfRoomHeaderIcon(header,1,"Backup dan restore");backup.setOnClickListener(v->new TransferPopup().setTitle("Backup terakhir · "+backupStamp).setItems(new String[]{"Backup fail PDF","Restore fail PDF"},(d,w)->{Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);startActivityForResult(pick,w==0?4821:4822);}).setNegativeButton("Tutup",null).show());
   View resume=pdfRoomHeaderIcon(header,2,"Sambung bacaan");resume.setOnClickListener(v->{if(pdfRoomKeys(false).contains(last))openPdfRoomBook(last);else Toast.makeText(this,"Belum ada bacaan terakhir",Toast.LENGTH_SHORT).show();});
   View find=pdfRoomHeaderIcon(header,3,"Cari kitab atau folder");find.setOnClickListener(v->{android.view.inputmethod.InputMethodManager im=(android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(search.getVisibility()==View.VISIBLE){search.setText("");if(im!=null)im.hideSoftInputFromWindow(search.getWindowToken(),0);search.setVisibility(View.GONE);panel.requestFocus();}else{search.setVisibility(View.VISIBLE);search.requestFocus();if(im!=null)im.showSoftInput(search,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);}});
-  if(pdfRoomFolder.isEmpty()&&pdfRoomKeys(false).contains(last)&&storedPdf(last).isFile()){
+  if(pdfRoomFolder.isEmpty()&&!pdfRecentBooks().isEmpty()){
    LinearLayout recent=new LinearLayout(this);recent.setOrientation(1);recent.setPadding(dp(10),dp(5),dp(10),dp(6));recent.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},10));
    TextView label=dashboardText("Bacaan Terakhir",11,true);recent.addView(label);
-   int total=prefs.getInt("pdf_total_"+last,0);TextView detail=dashboardText(prefs.getString("title_"+last,"PDF asal")+"  ·  Hlm. "+(prefs.getInt("pdf_page_"+last,0)+1)+(total>0?" / "+total:"")+"  ›",14,true);detail.setSingleLine(true);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);recent.addView(detail);
-   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(6);panel.addView(recent,rp);recent.setOnClickListener(v->openPdfRoomBook(last));applyTouchFeedback(recent);
+   for(String recentKey:pdfRecentBooks()){int total=prefs.getInt("pdf_total_"+recentKey,0);TextView detail=dashboardText(prefs.getString("title_"+recentKey,"PDF asal")+"  ·  Hlm. "+(prefs.getInt("pdf_page_"+recentKey,0)+1)+(total>0?" / "+total:"")+"  ›",13,true);detail.setSingleLine(true);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);detail.setPadding(0,dp(5),0,dp(5));recent.addView(detail);detail.setOnClickListener(v->openPdfRoomBook(recentKey));applyTouchFeedback(detail);}
+   LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=dp(6);panel.addView(recent,rp);
   }
   ScrollView scroll=new ScrollView(this);panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
@@ -14164,29 +14170,10 @@ public class MainActivity extends Activity {
    extractEdit.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(!extractLoading[0]&&extractTarget[0]>=0){String k="pdf_extract_"+key+"_"+extractTarget[0];if(s.length()==0)prefs.edit().remove(k).apply();else prefs.edit().putString(k,s.toString()).apply();}}public void afterTextChanged(android.text.Editable e){}});
    extractToggle.setOnClickListener(v->{boolean opening=extractBody.getVisibility()!=View.VISIBLE;if(opening){loadExtract.run();extractBody.setVisibility(View.VISIBLE);extractToggle.setText("Ekstrak Teks ▴");}else{((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(extractEdit.getWindowToken(),0);extractEdit.clearFocus();extractBody.setVisibility(View.GONE);extractToggle.setText("Ekstrak Teks ▾");}});
    pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int b,int c){if(displayed[0]>=0){extractPage.setText("Hlm. "+(displayed[0]+1));if(extractBody.getVisibility()==View.VISIBLE&&displayed[0]!=extractTarget[0])loadExtract.run();}}public void afterTextChanged(android.text.Editable e){}});
-   LinearLayout summaryBox=new LinearLayout(this);summaryBox.setOrientation(1);summaryBox.setPadding(dp(8),dp(2),dp(8),dp(4));summaryBox.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));
-   LinearLayout summaryHeader=new LinearLayout(this);summaryHeader.setGravity(Gravity.CENTER_VERTICAL);summaryBox.addView(summaryHeader,new LinearLayout.LayoutParams(-1,dp(36)));
-   Button summaryToggle=new Button(this),summaryEdit=new Button(this),summarySend=new Button(this);
-   summaryToggle.setTextSize(13);summaryToggle.setAllCaps(false);summaryToggle.setMinWidth(0);summaryToggle.setMinimumWidth(0);summaryToggle.setPadding(0,0,0,0);summaryToggle.setBackgroundColor(Color.TRANSPARENT);summaryToggle.setTextColor(themeTextInk(ui(4)));summaryToggle.setTag("pdf_summary_toggle");
-   summaryHeader.addView(summaryToggle,new LinearLayout.LayoutParams(0,-1,1));
-   summaryEdit.setText("✎");stylePdfNavButton(summaryEdit,"Edit ringkasan");summaryHeader.addView(summaryEdit,new LinearLayout.LayoutParams(dp(36),-1));
-   summarySend.setText("＋");stylePdfNavButton(summarySend,"Hantar ringkasan ke MyNote");summaryHeader.addView(summarySend,new LinearLayout.LayoutParams(dp(36),-1));
-   ScrollView summaryScroll=new ScrollView(this);LinearLayout summaryPreview=new LinearLayout(this);summaryPreview.setOrientation(1);summaryScroll.addView(summaryPreview);summaryBox.addView(summaryScroll,new LinearLayout.LayoutParams(-1,dp(110)));
-   final boolean[] summaryOpen={false};
-   Runnable refreshSummary=()->{
-    int p=displayed[0];String raw=p<0?"":prefs.getString("pdf_summary_"+key+"_"+p,"");
-    summaryToggle.setText("Ringkasan Hlm. "+(p+1)+(raw.trim().isEmpty()?"":" •")+(summaryOpen[0]?" ▴":" ▾"));
-    summarySend.setEnabled(!raw.trim().isEmpty());summaryEdit.setEnabled(p>=0);
-    summaryScroll.setVisibility(summaryOpen[0]?View.VISIBLE:View.GONE);summaryPreview.removeAllViews();
-    if(summaryOpen[0]){if(raw.trim().isEmpty())summaryPreview.addView(text("Belum ada ringkasan. Tekan Editor untuk tampal.",13));else renderBoxReading(summaryPreview,raw,15,key);summaryScroll.scrollTo(0,0);}
-   };
-   summaryToggle.setOnClickListener(v->{summaryOpen[0]=!summaryOpen[0];refreshSummary.run();});
-   summaryEdit.setOnClickListener(v->{final int p=displayed[0];if(p<0)return;final String storage="pdf_summary_"+key+"_"+p;EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);field.setGravity(Gravity.TOP|Gravity.START);field.setMinLines(5);field.setText(prefs.getString(storage,""));field.setHint("Tampal ringkasan halaman");
-    new AlertDialog.Builder(this).setTitle("Ringkasan · Hlm. "+(p+1)).setView(field).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{String raw=field.getText().toString();if(raw.trim().isEmpty())prefs.edit().remove(storage).apply();else prefs.edit().putString(storage,raw).apply();if(displayed[0]==p){summaryOpen[0]=!raw.trim().isEmpty();refreshSummary.run();}}).show();
+   Button summaryToggle=new Button(this);summaryToggle.setText("Ringkasan");summaryToggle.setAllCaps(false);summaryToggle.setTextSize(12);summaryToggle.setMinWidth(0);summaryToggle.setMinimumWidth(0);summaryToggle.setPadding(dp(4),0,dp(4),0);summaryToggle.setTextColor(themeTextInk(ui(4)));summaryToggle.setBackgroundColor(Color.TRANSPARENT);extractHeader.addView(summaryToggle,new LinearLayout.LayoutParams(-2,-1));
+   summaryToggle.setOnClickListener(v->{int p=displayed[0];if(p<0)return;boolean pair=dual[0]&&current[1]!=null;String[] pages=pair?new String[]{"Hlm. "+(p+1),"Hlm. "+(p+2)}:new String[]{"Hlm. "+(p+1)};
+    if(pair)new AlertDialog.Builder(this).setTitle("Ringkasan PDF").setItems(pages,(d,w)->showPdfSummaryPopup(key,p+w)).setNegativeButton("Tutup",null).show();else showPdfSummaryPopup(key,p);
    });
-   summarySend.setOnClickListener(v->{int p=displayed[0];if(p<0)return;String raw=prefs.getString("pdf_summary_"+key+"_"+p,"");if(!raw.trim().isEmpty())collectionAddFormatted(key,raw,true);});
-   pageLabel.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int count,int after){}public void onTextChanged(CharSequence s,int st,int before,int count){refreshSummary.run();}public void afterTextChanged(android.text.Editable e){}});
-   refreshSummary.run();
    LinearLayout split=new LinearLayout(this);split.setOrientation(1);
    final float[] splitRatio={Math.max(.15f,Math.min(.85f,safeFloatPreference("pdf_extract_split_"+key,safeFloatPreference("pdf_extract_split",.35f))))};
    final int[] splitMode={Math.max(0,Math.min(2,prefs.getInt("pdf_split_mode_"+key,0)))};final boolean[] splitDrag={false};final float[] splitDown={0f};
@@ -14194,13 +14181,13 @@ public class MainActivity extends Activity {
     final android.graphics.Paint pen=new android.graphics.Paint(3);
     @Override protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float x=getWidth()/2f,y=getHeight()/2f;pen.setColor(themeTextInk(ui(4)));pen.setAlpha(125);c.drawRoundRect(x-dp(20),y-dp(3),x+dp(20),y+dp(3),dp(3),dp(3),pen);pen.setAlpha(255);}
    };handle.setContentDescription("Tarik untuk ubah saiz. Tekan untuk tukar paparan penuh.");handle.setFocusable(true);
-   split.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));split.addView(summaryBox,new LinearLayout.LayoutParams(-1,-2));split.addView(handle,new LinearLayout.LayoutParams(-1,dp(22)));split.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(split,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
+   split.addView(extractBox,new LinearLayout.LayoutParams(-1,-2));split.addView(handle,new LinearLayout.LayoutParams(-1,dp(22)));split.addView(panel,new LinearLayout.LayoutParams(-1,0,1));root.addView(split,new LinearLayout.LayoutParams(-1,0,1));root.addView(floating,floatingParams);
    Runnable saveSplit=()->prefs.edit().putBoolean("pdf_extract_open_"+key,extractBody.getVisibility()==View.VISIBLE).putInt("pdf_split_mode_"+key,splitMode[0]).putFloat("pdf_extract_split_"+key,splitRatio[0]).apply();
    Runnable applySplit=()->{
     boolean opened=extractBody.getVisibility()==View.VISIBLE;
-    int available=Math.max(0,split.getHeight()-dp(22)-(splitMode[0]==0?dp(summaryOpen[0]?152:42):0));
+    int available=Math.max(0,split.getHeight()-dp(22));
     handle.setVisibility(opened||splitMode[0]==2?View.VISIBLE:View.GONE);
-    extractBox.setVisibility(splitMode[0]==2?View.GONE:View.VISIBLE);summaryBox.setVisibility(splitMode[0]==0?View.VISIBLE:View.GONE);
+    extractBox.setVisibility(splitMode[0]==2?View.GONE:View.VISIBLE);
     panel.setVisibility(splitMode[0]==1?View.GONE:View.VISIBLE);
     int bodyHeight=splitMode[0]==1?Math.max(dp(40),available-dp(50)):Math.max(dp(40),Math.round(available*splitRatio[0])-dp(50));
     if(available==0)bodyHeight=dp(140);
