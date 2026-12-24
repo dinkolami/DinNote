@@ -4376,7 +4376,7 @@ public class MainActivity extends Activity {
      quickTitle[0].setText(nearest!=null&&nearest.optLong("date")<tomorrow.getTimeInMillis()?"▦ Kuliah Hari Ini":"▦ Kuliah Terdekat");
      quickSub[0].setText(nearest==null?"Tiada jadual":nearest.optString("place")+" · "+lectureDiaryWhen(nearest));quickTile[0].setOnClickListener(v->showLectureCalendar());
      String audioKey=prefs.getString("global_audio_source",""),audioQuote=prefs.getString("global_audio_quote","");
-     quickTitle[1].setText("▷ Player Terakhir");quickSub[1].setText(audioQuote.isEmpty()?"Tiada audio":prefs.getString("title_"+audioKey,audioQuote));quickTile[1].setOnClickListener(v->{restoreGlobalAudio();showGlobalAudio();});
+     quickTitle[1].setText("▷ Player Terakhir");String audioPreview=cleanAudioTilePreview(prefs.getString("title_"+audioKey,audioQuote));if(audioPreview.isEmpty())audioPreview=cleanAudioTilePreview(audioQuote);quickSub[1].setText(audioQuote.isEmpty()?"Tiada audio":audioPreview.isEmpty()?"Audio terakhir":audioPreview);quickTile[1].setOnClickListener(v->{restoreGlobalAudio();showGlobalAudio();});
      String pdfKey=prefs.getString("pdf_room_last_open","");boolean pdfOk=pdfKey.startsWith("p_")&&prefs.contains(pdfKey)&&!prefs.getBoolean("deleted_"+pdfKey,false);
      quickTitle[2].setText("▤ PDF Terakhir");quickSub[2].setText(pdfOk?prefs.getString("title_"+pdfKey,"PDF")+" · m/s "+(prefs.getInt("pdf_page_"+pdfKey,0)+1):"Tiada bacaan");quickTile[2].setOnClickListener(v->{if(pdfOk)openPdfRoomBook(pdfKey);});
      String nk=prefs.getString("reading_last_n",""),mk=prefs.getString("reading_last_m","");boolean nv=!nk.isEmpty()&&prefs.contains(nk)&&!prefs.getBoolean("deleted_"+nk,false),mv=!mk.isEmpty()&&prefs.contains(mk)&&!prefs.getBoolean("deleted_"+mk,false);
@@ -5148,6 +5148,12 @@ public class MainActivity extends Activity {
  }
 
  boolean matchesSearch(String content,String[] terms){String normalized=normalizeCompareText(content.replaceAll("\\s+"," "));for(String term:terms)if(!normalized.contains(term))return false;return true;}
+ String cleanAudioTilePreview(String raw){
+  if(raw==null)return "";
+  String value=raw.replace("\\r\\n","\n").replace("\\n","\n").replace("\\r","\n");
+  value=NoteBoxes.removeMarkers(value).replaceAll("(?i)---[A-Z][A-Z0-9_ :\\-]*?---"," ").replaceAll("(?i)</?[biu]>","").replaceAll("[\\u2063\\u200B]","").replaceAll("(?<!\\S)#+[ \\t]*","").replaceAll("\\*\\*|__","").replaceAll("(?<!\\S)---(?!\\S)"," ");
+  return plainDisplayTitle(value);
+ }
  String cleanCardPreview(String raw){
   if(raw==null)return "";
   // Some imported samples contain escaped newline sequences rather than line breaks.
