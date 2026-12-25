@@ -64,8 +64,8 @@ jobs:
           name: DinNote-build-error-log
           path: ${{ runner.temp }}/dinnote-build.log
           if-no-files-found: warn
-      - name: Test lightweight PDF audio selection and bilingual speech
-        run: gradle :app:testDebugUnitTest --tests com.dinkolami.dinnote.PdfAudioTextTest --tests com.dinkolami.dinnote.YoutubePostLinkTest --no-daemon --console=plain
+      - name: Test PDF audio, video links and AI text sharing
+        run: gradle :app:testDebugUnitTest --tests com.dinkolami.dinnote.PdfAudioTextTest --tests com.dinkolami.dinnote.YoutubePostLinkTest --tests com.dinkolami.dinnote.SharedStudyTextTest --no-daemon --console=plain
       - name: Verify APK exists
         run: test -s app/build/outputs/apk/debug/app-debug.apk
       - name: Report debug APK size (no signing required)
