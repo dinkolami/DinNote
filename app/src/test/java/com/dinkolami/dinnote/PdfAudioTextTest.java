@@ -41,6 +41,19 @@ public class PdfAudioTextTest {
         assertFalse(PdfAudioText.sequentialPresentationGlyphs("\uFEB3\uFEFC\uFEE1"));
         assertFalse(PdfAudioText.resolve(0, "آمَنُوا بِاللَّهِ", () -> glyphs).damagedArabic);
     }
+    @Test public void normalizedQcfGlyphsStillDetected() {
+        // Actual page 5 QCF_P087 code points as returned by a PDF text extractor.
+        String raw = "\uFBF5 \uFBF6 \uFBF7 \uFBF8 \uFBF9 \uFBFA \uFBFB \uFBFC \uFBFD \uFBFE";
+        String normalized = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKC);
+        assertTrue(PdfAudioText.encodedQuranGlyphs(normalized));
+        assertTrue(PdfAudioText.resolve(0, "", () -> "Melayu\n" + normalized).damagedArabic);
+        assertTrue(PdfAudioText.resolve(0, normalized, () -> { throw new AssertionError(); }).damagedArabic);
+        assertFalse(PdfAudioText.encodedQuranGlyphs("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"));
+        assertFalse(PdfAudioText.encodedQuranGlyphs("يَا أَيُّهَا الَّذِينَ آمَنُوا أَطِيعُوا اللَّهَ"));
+        assertFalse(PdfAudioText.encodedQuranGlyphs("Ini teks Rumi yang sah."));
+        String reverse = new StringBuilder(raw).reverse().toString();
+        assertTrue(PdfAudioText.encodedQuranGlyphs(java.text.Normalizer.normalize(reverse, java.text.Normalizer.Form.NFKC)));
+    }
     @Test public void imageOnlyAndUnsupportedOrFailedReadsAreDifferent() {
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "").status);
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "123").status);

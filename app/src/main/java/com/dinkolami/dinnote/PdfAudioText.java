@@ -25,13 +25,13 @@ final class PdfAudioText {
     // A null reader result means extraction failed; an empty result means no text layer.
     static Result resolve(int mode, String saved, Supplier<String> nativeReader) {
         if (mode != PDF_ONLY && saved != null && !saved.trim().isEmpty())
-            return new Result(saved, false, Status.READY);
+            return new Result(saved, encodedQuranGlyphs(saved), Status.READY);
         if (mode == SAVED_ONLY) return new Result("", false, Status.SAVED_MISSING);
 
         String raw = nativeReader.get();
         String nativeText = normalized(raw);
         if (hasLetters(nativeText))
-            return new Result(nativeText, sequentialPresentationGlyphs(raw) || fragmentedArabic(nativeText), Status.READY);
+            return new Result(nativeText, encodedQuranGlyphs(raw) || fragmentedArabic(nativeText), Status.READY);
         return new Result("", false, nativeText == null ? Status.UNAVAILABLE : Status.NO_TEXT);
     }
 
@@ -81,6 +81,52 @@ final class PdfAudioText {
             if (count >= 5) return true;
             previous = cp;
         }
+        return false;
+    }
+
+    // Android may already have expanded the presentation glyphs before returning
+    // text. Match distinctive normalized runs as well, in either glyph order.
+    private static final class NormalizedGlyphSignatures {
+        static final java.util.Set<String> VALUES = build();
+        private static java.util.Set<String> build() {
+            java.util.Set<String> signatures = new java.util.HashSet<>();
+            for (int first = 0xFB50; first <= 0xFBFF - 5; first++) {
+                for (int direction : new int[]{1, -1}) {
+                    StringBuilder raw = new StringBuilder();
+                    for (int i = 0; i < 6; i++)
+                        raw.appendCodePoint(first + (direction == 1 ? i : 5 - i));
+                    String signature = compactArabic(normalized(raw.toString()));
+                    // Only use distinctive extended-script sequences, not ordinary Arabic letters.
+                    long extended = signature.codePoints().filter(cp -> cp >= 0x0671 && cp <= 0x06FF).count();
+                    if (extended >= 3 && signature.length() >= 6 && signature.indexOf('|') < 0)
+                        signatures.add(signature);
+                }
+            }
+            return signatures;
+        }
+    }
+    private static String compactArabic(String value) {
+        StringBuilder out = new StringBuilder();
+        if (value == null) return "";
+        for (int offset = 0; offset < value.length();) {
+            int cp = value.codePointAt(offset);
+            offset += Character.charCount(cp);
+            int type = Character.getType(cp);
+            if (Character.isWhitespace(cp) || type == Character.SPACE_SEPARATOR || type == Character.FORMAT
+                    || type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK
+                    || type == Character.ENCLOSING_MARK) continue;
+            if (script(cp) == 1) out.appendCodePoint(cp);
+            else out.append('|');
+        }
+        return out.toString();
+    }
+    static boolean encodedQuranGlyphs(String value) {
+        if (value == null || value.isEmpty()) return false;
+        if (sequentialPresentationGlyphs(value)) return true;
+        String compact = compactArabic(normalized(value));
+        if (!compact.codePoints().anyMatch(cp -> cp >= 0x0671 && cp <= 0x06FF)) return false;
+        for (String signature : NormalizedGlyphSignatures.VALUES)
+            if (compact.contains(signature)) return true;
         return false;
     }
 
