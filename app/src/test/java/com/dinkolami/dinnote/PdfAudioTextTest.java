@@ -65,6 +65,14 @@ public class PdfAudioTextTest {
         assertTrue(PdfAudioText.resolve(0, "\uFBF5\uFBF6\uFBF7\uFBF8\uFBF9\uFBFA", extracted,
                 () -> { throw new AssertionError(); }).damagedArabic);
     }
+    @Test public void damagedArabicDefaultsToMalayWithoutOverridingExplicitArabic() {
+        assertTrue(PdfAudioText.shouldReadMalayForDamagedArabic(true, 0, true, false));
+        assertFalse(PdfAudioText.shouldReadMalayForDamagedArabic(true, 0, false, false));
+        assertTrue(PdfAudioText.shouldReadMalayForDamagedArabic(true, 0, false, true));
+        assertTrue(PdfAudioText.shouldReadMalayForDamagedArabic(true, 2, false, false));
+        assertFalse(PdfAudioText.shouldReadMalayForDamagedArabic(true, 1, true, true));
+        assertFalse(PdfAudioText.shouldReadMalayForDamagedArabic(false, 0, true, true));
+    }
     @Test public void imageOnlyAndUnsupportedOrFailedReadsAreDifferent() {
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "").status);
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "123").status);

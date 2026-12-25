@@ -4056,10 +4056,10 @@ public class MainActivity extends Activity {
     }
     if(!result.damagedArabic){playPreparedPdfAudio(key,page,end,showPlayer,result.text,false);return;}
     // Broken Arabic should not block correct Latin text on the same page.
-    // Continue partially only after a language choice or specific user consent.
+    // Continue partially by default unless the user requests a prompt or Arabic only.
     String latin=pdfAudioLatinOnly(result.text);
     boolean canReadLatin=pdfAudioHasLatin(latin);
-    if(canReadLatin&&globalLanguage!=1&&(globalLanguage==2||key.equals(pdfAudioAllowPartialKey))){
+    if(PdfAudioText.shouldReadMalayForDamagedArabic(canReadLatin,globalLanguage,prefs.getBoolean("pdf_audio_damaged_malay_default",true),key.equals(pdfAudioAllowPartialKey))){
      playPreparedPdfAudio(key,page,end,showPlayer,latin,true);
      Toast.makeText(this,"Hlm. "+(page+1)+": Bahagian Arab rosak dilangkau; Melayu sahaja.",Toast.LENGTH_LONG).show();return;
     }
@@ -4139,6 +4139,11 @@ public class MainActivity extends Activity {
   }
   String[] sourceNames={"Auto — teks audio, ekstrak atau PDF asal","Ekstrak Teks sahaja","PDF Asal"};
   labels.add("Sumber: "+sourceNames[pdfAudioTextMode(key)]);commands.add(()->new AlertDialog.Builder(this).setTitle("Sumber Audio PDF").setSingleChoiceItems(sourceNames,pdfAudioTextMode(key),(d,w)->{prefs.edit().putInt("pdf_audio_text_source_v2_"+key,w).apply();d.dismiss();showPdfAudioChoices(key,page,pair,count);}).setNegativeButton("Batal",null).show());
+  boolean defaultMalay=prefs.getBoolean("pdf_audio_damaged_malay_default",true);
+  labels.add("Arab rosak: "+(defaultMalay?"Baca Melayu sahaja":"Tanya dahulu"));
+  commands.add(()->new AlertDialog.Builder(this).setTitle("Jika teks Arab rosak")
+   .setSingleChoiceItems(new String[]{"Baca Melayu sahaja","Tanya dahulu"},defaultMalay?0:1,(d,w)->{prefs.edit().putBoolean("pdf_audio_damaged_malay_default",w==0).apply();d.dismiss();showPdfAudioChoices(key,page,pair,count);})
+   .setNegativeButton("Batal",null).show());
   if(key.equals(globalSource)&&globalPdfAudioPage>=0&&globalPdfAudioPage<count&&!globalQuote.isEmpty()){
    labels.add("Audio terakhir · Hlm. "+(globalPdfAudioPage+1));commands.add(()->{if((prefs.getInt("global_audio_pdf_text_revision",0)<5)||(globalPdfAudioPartial&&pdfAudioTextMode(key)!=2&&!prefs.getString("pdf_extract_"+key+"_"+globalPdfAudioPage,"").trim().isEmpty()))requestPdfAudioPage(key,globalPdfAudioPage,Math.max(globalPdfAudioPage,globalPdfAudioEnd),true);else showGlobalAudio();});
   }

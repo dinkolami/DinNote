@@ -43,6 +43,13 @@ final class PdfAudioText {
         return new Result("", false, nativeText == null ? Status.UNAVAILABLE : Status.NO_TEXT);
     }
 
+    // Applies only to damaged Arabic pages. Never override an explicit Arabic-only
+    // filter, and never attempt Latin playback when there is no Latin text.
+    static boolean shouldReadMalayForDamagedArabic(boolean hasLatin, int languageFilter,
+                                                   boolean defaultMalay, boolean sessionConsent) {
+        return hasLatin && languageFilter != 1 && (languageFilter == 2 || defaultMalay || sessionConsent);
+    }
+
     static boolean hasLetters(String text) {
         return text != null && text.codePoints().anyMatch(Character::isLetter);
     }
