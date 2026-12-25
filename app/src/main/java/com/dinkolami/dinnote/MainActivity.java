@@ -11190,15 +11190,15 @@ public class MainActivity extends Activity {
  }
  // Compact, theme-aware controls outside the embedded player's own controls.
  TextView youtubePostAction(String label,boolean primary){
-  TextView button=new TextView(this);button.setText(label);button.setTextSize(13);
+  TextView button=new TextView(this);button.setText(label);button.setTextSize(12);
   button.setTextColor(themeTextInk(ui(4)));button.setTypeface(null,android.graphics.Typeface.BOLD);
-  button.setGravity(Gravity.CENTER);button.setMinHeight(dp(44));button.setPadding(dp(6),dp(5),dp(6),dp(5));
+  button.setGravity(Gravity.CENTER);button.setMinHeight(dp(34));button.setPadding(dp(5),dp(3),dp(5),dp(3));
   button.setMaxLines(2);button.setTextDirection(View.TEXT_DIRECTION_LTR);
   android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable(
    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{ui(0),primary?ui(5):ui(1)});
-  surface.setCornerRadius(dp(15));surface.setStroke(Math.max(1,dp(1)),primary?ui(2):ui(3));
+  surface.setCornerRadius(dp(12));surface.setStroke(Math.max(1,dp(1)),primary?ui(2):ui(3));
   android.graphics.drawable.GradientDrawable mask=new android.graphics.drawable.GradientDrawable();
-  mask.setColor(0xffffffff);mask.setCornerRadius(dp(15));
+  mask.setColor(0xffffffff);mask.setCornerRadius(dp(12));
   button.setBackground(new android.graphics.drawable.RippleDrawable(
    android.content.res.ColorStateList.valueOf(uiAlpha(ui(4),38)),surface,mask));
   button.setClickable(true);button.setFocusable(true);
@@ -11213,14 +11213,14 @@ public class MainActivity extends Activity {
   play.setBackground(rounded(0xffa72020,0xffa72020,8));
   frame.addView(play,new FrameLayout.LayoutParams(-1,dp(88)));
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
-  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(0,dp(5),0,0);
+  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(0,dp(3),0,0);
   card.addView(actions,new LinearLayout.LayoutParams(-1,-2));
   TextView external=youtubePostAction("↗  Buka YouTube",true);
   external.setContentDescription("Buka YouTube");
-  LinearLayout.LayoutParams externalLp=new LinearLayout.LayoutParams(0,-2,1);externalLp.setMargins(dp(2),dp(2),dp(2),dp(2));
+  LinearLayout.LayoutParams externalLp=new LinearLayout.LayoutParams(0,-2,1);externalLp.setMargins(dp(2),dp(1),dp(2),dp(1));
   actions.addView(external,externalLp);external.setOnClickListener(v->openYoutubePostExternal(id));
   TextView close=youtubePostAction("×  Tutup video",false);close.setContentDescription("Tutup video");close.setVisibility(View.GONE);
-  LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(0,-2,1);closeLp.setMargins(dp(2),dp(2),dp(2),dp(2));
+  LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(0,-2,1);closeLp.setMargins(dp(2),dp(1),dp(2),dp(1));
   actions.addView(close,closeLp);
   final android.webkit.WebView[] active={null};
   Runnable release=()->{
