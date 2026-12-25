@@ -54,6 +54,17 @@ public class PdfAudioTextTest {
         String reverse = new StringBuilder(raw).reverse().toString();
         assertTrue(PdfAudioText.encodedQuranGlyphs(java.text.Normalizer.normalize(reverse, java.text.Normalizer.Form.NFKC)));
     }
+    @Test public void reviewedAudioTextOverridesOnlyInAutoAndPreservesMarks() {
+        String reviewed = "مِنْكُمْ وَأُولِي الْأَمْرِ";
+        String extracted = "منكم وأولي الأمر";
+        assertEquals(reviewed, PdfAudioText.resolve(0, reviewed, extracted, () -> { throw new AssertionError(); }).text);
+        assertEquals(extracted, PdfAudioText.resolve(1, reviewed, extracted, () -> { throw new AssertionError(); }).text);
+        assertEquals("PDF Asal", PdfAudioText.resolve(2, reviewed, extracted, () -> "PDF Asal").text);
+        assertEquals(extracted, PdfAudioText.resolve(0, "   ", extracted, () -> { throw new AssertionError(); }).text);
+        assertEquals("PDF Asal", PdfAudioText.resolve(0, "", "", () -> "PDF Asal").text);
+        assertTrue(PdfAudioText.resolve(0, "\uFBF5\uFBF6\uFBF7\uFBF8\uFBF9\uFBFA", extracted,
+                () -> { throw new AssertionError(); }).damagedArabic);
+    }
     @Test public void imageOnlyAndUnsupportedOrFailedReadsAreDifferent() {
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "").status);
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "123").status);

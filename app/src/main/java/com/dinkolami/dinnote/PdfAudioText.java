@@ -24,6 +24,14 @@ final class PdfAudioText {
 
     // A null reader result means extraction failed; an empty result means no text layer.
     static Result resolve(int mode, String saved, Supplier<String> nativeReader) {
+        return resolve(mode, "", saved, nativeReader);
+    }
+
+    // Audio-specific text is user-reviewed and used only in Auto mode.
+    // Explicit source choices continue to bypass it.
+    static Result resolve(int mode, String audioText, String saved, Supplier<String> nativeReader) {
+        if (mode == AUTO && audioText != null && !audioText.trim().isEmpty())
+            return new Result(audioText, encodedQuranGlyphs(audioText), Status.READY);
         if (mode != PDF_ONLY && saved != null && !saved.trim().isEmpty())
             return new Result(saved, encodedQuranGlyphs(saved), Status.READY);
         if (mode == SAVED_ONLY) return new Result("", false, Status.SAVED_MISSING);
