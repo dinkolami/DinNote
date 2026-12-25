@@ -11204,14 +11204,76 @@ public class MainActivity extends Activity {
   button.setClickable(true);button.setFocusable(true);
   return button;
  }
+ // Fetch only public title metadata (not media or thumbnails); keep a small in-memory cache.
+ private static final java.util.concurrent.ThreadPoolExecutor youtubeTitleWorkers=new java.util.concurrent.ThreadPoolExecutor(
+  0,2,30L,java.util.concurrent.TimeUnit.SECONDS,new java.util.concurrent.ArrayBlockingQueue<Runnable>(24));
+ private final LinkedHashMap<String,String> youtubePostTitles=new LinkedHashMap<String,String>(32,0.75f,true){
+  @Override protected boolean removeEldestEntry(Map.Entry<String,String> eldest){return size()>128;}
+ };
+ static String fetchYoutubePostTitle(String id){
+  if(id==null||!id.matches("[A-Za-z0-9_-]{11}"))return null;
+  java.net.HttpURLConnection connection=null;
+  try{
+   String address="https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D"+id;
+   connection=(java.net.HttpURLConnection)new java.net.URL(address).openConnection();
+   connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(4500);connection.setReadTimeout(4500);
+   connection.setRequestProperty("Accept","application/json");
+   if(connection.getResponseCode()!=200)return null;
+   try(java.io.InputStream in=connection.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream()){
+    byte[] buffer=new byte[2048];int count;
+    while((count=in.read(buffer))!=-1){
+     if(Thread.currentThread().isInterrupted()||bytes.size()+count>32768)return null;
+     bytes.write(buffer,0,count);
+    }
+    String title=new org.json.JSONObject(bytes.toString("UTF-8")).optString("title","").replaceAll("[\\p{Cc}]+"," ").trim();
+    return title.isEmpty()?null:title;
+   }
+  }catch(Exception e){return null;}
+  finally{if(connection!=null)connection.disconnect();}
+ }
+ void showYoutubePostTitle(TextView play,String title){
+  play.setText("▶  "+title);play.setContentDescription("Main video YouTube: "+title);
+ }
+ void bindYoutubePostTitle(LinearLayout card,TextView play,String id){
+  final java.util.concurrent.Future<?>[] pending={null};final int[] generation={0};
+  Runnable request=()->{
+   String cached=youtubePostTitles.get(id);
+   if(cached!=null){showYoutubePostTitle(play,cached);return;}
+   if(pending[0]!=null)return;
+   int ticket=++generation[0];
+   try{
+    pending[0]=youtubeTitleWorkers.submit(()->{
+     String title=fetchYoutubePostTitle(id);
+     runOnUiThread(()->{
+      if(generation[0]!=ticket)return;
+      pending[0]=null;
+      if(title!=null&&card.isAttachedToWindow()){
+       youtubePostTitles.put(id,title);showYoutubePostTitle(play,title);
+      }
+     });
+    });
+   }catch(java.util.concurrent.RejectedExecutionException ignored){}
+  };
+  card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   @Override public void onViewAttachedToWindow(View v){request.run();}
+   @Override public void onViewDetachedFromWindow(View v){
+    generation[0]++;
+    if(pending[0]!=null){pending[0].cancel(true);pending[0]=null;youtubeTitleWorkers.purge();}
+   }
+  });
+  if(card.isAttachedToWindow())request.run();
+ }
  void addYoutubePostCard(LinearLayout body,String id){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
   card.setPadding(dp(9),dp(9),dp(9),dp(9));card.setBackground(rounded(ui(0),ui(2),10));
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(dp(4),dp(7),dp(4),dp(7));body.addView(card,cp);
   FrameLayout frame=new FrameLayout(this);card.addView(frame,new LinearLayout.LayoutParams(-1,-2));
-  TextView play=text("▶  YouTube · Main dalam Post",16);play.setTextColor(0xffffffff);play.setGravity(Gravity.CENTER);
+  TextView play=text("▶  YouTube · Main dalam Post",15);play.setTextColor(0xffffffff);play.setGravity(Gravity.CENTER);
+  play.setPadding(dp(10),dp(7),dp(10),dp(7));play.setMinHeight(dp(88));play.setMaxLines(3);
+  play.setEllipsize(android.text.TextUtils.TruncateAt.END);play.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
   play.setBackground(rounded(0xffa72020,0xffa72020,8));
-  frame.addView(play,new FrameLayout.LayoutParams(-1,dp(88)));
+  frame.addView(play,new FrameLayout.LayoutParams(-1,-2));
+  bindYoutubePostTitle(card,play,id);
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
   actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(0,dp(3),0,0);
   card.addView(actions,new LinearLayout.LayoutParams(-1,-2));
