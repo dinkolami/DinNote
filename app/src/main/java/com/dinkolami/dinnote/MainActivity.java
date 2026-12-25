@@ -3992,7 +3992,8 @@ public class MainActivity extends Activity {
  // A damaged PDF text layer often returns each Arabic glyph as a separate token.
  // Do not join or guess the missing word boundaries; use the saved transcription.
  static boolean fragmentedArabicPdfText(String value){return PdfAudioText.fragmentedArabic(value);}
- int pdfAudioTextMode(String key){return Math.max(0,Math.min(2,prefs.getInt("pdf_audio_text_source_"+key,0)));}
+ // Reset the old source choice once per book by using a new preference key; preserve new choices.
+ int pdfAudioTextMode(String key){return Math.max(0,Math.min(2,prefs.getInt("pdf_audio_text_source_v2_"+key,0)));}
  static String pdfAudioLatinOnly(String value){
   StringBuilder out=new StringBuilder();boolean arabic=false;
   for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);
@@ -4007,7 +4008,7 @@ public class MainActivity extends Activity {
  PdfAudioText.Result readPdfAudioText(String key,int pageIndex){
   int mode=pdfAudioTextMode(key);
   String extracted=prefs.getString("pdf_extract_"+key+"_"+pageIndex,"");
-  return PdfAudioText.resolve(mode,extracted,()->readNativePdfAudioText(key,pageIndex),()->readPortablePdfAudioText(key,pageIndex));
+  return PdfAudioText.resolve(mode,extracted,()->readNativePdfAudioText(key,pageIndex));
  }
  String readNativePdfAudioText(String key,int pageIndex){
   if(android.os.Build.VERSION.SDK_INT<35)return null;
@@ -4027,10 +4028,6 @@ public class MainActivity extends Activity {
    }
   }catch(Exception|LinkageError|OutOfMemoryError failure){android.util.Log.w("DinNote","Native PDF text unavailable",failure);return null;}
   finally{if(fd!=null)try{fd.close();}catch(java.io.IOException ignored){}}
- }
- String readPortablePdfAudioText(String key,int pageIndex){
-  try{return PdfAudioExtractor.read(getApplicationContext(),storedPdf(key),pageIndex);}
-  catch(Exception|LinkageError|OutOfMemoryError failure){android.util.Log.w("DinNote","Fallback PDF text unavailable",failure);return null;}
  }
  void playPreparedPdfAudio(String key,int page,int end,boolean showPlayer,String value,boolean partial){
   if(!prepareGlobalAudio(key,value)){updateGlobalAudio();return;}
@@ -4053,7 +4050,7 @@ public class MainActivity extends Activity {
     pdfAudioLoading=false;
     if(result.text.trim().isEmpty()){
      updateGlobalAudio();
-      String message=result.status==PdfAudioText.Status.SAVED_MISSING?"Ekstrak Teks kosong. Pilih sumber Auto untuk membaca PDF asal.":result.status==PdfAudioText.Status.UNAVAILABLE?"Lapisan teks PDF tidak dapat diakses. Cuba Ekstrak Teks.":"Tiada lapisan teks yang boleh dibaca. Isi Ekstrak Teks untuk halaman imbasan.";
+      String message=result.status==PdfAudioText.Status.SAVED_MISSING?"Ekstrak Teks kosong. Pilih sumber Auto untuk membaca PDF asal.":result.status==PdfAudioText.Status.UNAVAILABLE?(android.os.Build.VERSION.SDK_INT<35?"Bacaan PDF automatik memerlukan Android 15 ke atas. Isi Ekstrak Teks.":"Lapisan teks PDF tidak dapat diakses. Cuba Ekstrak Teks."):"Tiada lapisan teks yang boleh dibaca. Isi Ekstrak Teks untuk halaman imbasan.";
       Toast.makeText(this,"Hlm. "+(page+1)+": "+message,Toast.LENGTH_LONG).show();return;
     }
     if(!result.damagedArabic){playPreparedPdfAudio(key,page,end,showPlayer,result.text,false);return;}
@@ -4089,7 +4086,7 @@ public class MainActivity extends Activity {
   if(pair&&page+1<count){labels.add("▶ Baca Hlm. "+(page+1)+"–"+(page+2));commands.add(()->requestPdfAudioPage(key,page,page+1,true));}
   labels.add("▶ Baca berterusan hingga akhir");commands.add(()->requestPdfAudioPage(key,page,count-1,true));
   String[] sourceNames={"Auto — Ekstrak Teks atau PDF asal","Ekstrak Teks sahaja","PDF Asal"};
-  labels.add("Sumber: "+sourceNames[pdfAudioTextMode(key)]);commands.add(()->new AlertDialog.Builder(this).setTitle("Sumber Audio PDF").setSingleChoiceItems(sourceNames,pdfAudioTextMode(key),(d,w)->{prefs.edit().putInt("pdf_audio_text_source_"+key,w).apply();d.dismiss();showPdfAudioChoices(key,page,pair,count);}).setNegativeButton("Batal",null).show());
+  labels.add("Sumber: "+sourceNames[pdfAudioTextMode(key)]);commands.add(()->new AlertDialog.Builder(this).setTitle("Sumber Audio PDF").setSingleChoiceItems(sourceNames,pdfAudioTextMode(key),(d,w)->{prefs.edit().putInt("pdf_audio_text_source_v2_"+key,w).apply();d.dismiss();showPdfAudioChoices(key,page,pair,count);}).setNegativeButton("Batal",null).show());
   if(key.equals(globalSource)&&globalPdfAudioPage>=0&&globalPdfAudioPage<count&&!globalQuote.isEmpty()){
    labels.add("Audio terakhir · Hlm. "+(globalPdfAudioPage+1));commands.add(()->{if((prefs.getInt("global_audio_pdf_text_revision",0)==0&&fragmentedArabicPdfText(globalQuote))||(globalPdfAudioPartial&&pdfAudioTextMode(key)!=2&&!prefs.getString("pdf_extract_"+key+"_"+globalPdfAudioPage,"").trim().isEmpty()))requestPdfAudioPage(key,globalPdfAudioPage,Math.max(globalPdfAudioPage,globalPdfAudioEnd),true);else showGlobalAudio();});
   }

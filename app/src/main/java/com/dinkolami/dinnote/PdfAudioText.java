@@ -23,33 +23,19 @@ final class PdfAudioText {
     }
 
     // A null reader result means extraction failed; an empty result means no text layer.
-    static Result resolve(int mode, String saved, Supplier<String> nativeReader,
-                          Supplier<String> fallbackReader) {
+    static Result resolve(int mode, String saved, Supplier<String> nativeReader) {
         if (mode != PDF_ONLY && saved != null && !saved.trim().isEmpty())
             return new Result(saved, false, Status.READY);
         if (mode == SAVED_ONLY) return new Result("", false, Status.SAVED_MISSING);
 
         String nativeText = normalized(nativeReader.get());
-        boolean nativeDamaged = fragmentedArabic(nativeText);
-        if (hasLetters(nativeText) && !nativeDamaged)
-            return new Result(nativeText, false, Status.READY);
-
-        String fallback = normalized(fallbackReader.get());
-        boolean fallbackDamaged = fragmentedArabic(fallback);
-        // Never silently replace a damaged Arabic passage with a Latin-only extraction.
-        if (hasLetters(fallback) && !fallbackDamaged && (!nativeDamaged || hasArabic(fallback)))
-            return new Result(fallback, false, Status.READY);
-        if (nativeDamaged) return new Result(nativeText, true, Status.READY);
-        if (fallbackDamaged) return new Result(fallback, true, Status.READY);
-        return new Result("", false, fallback == null
-                ? Status.UNAVAILABLE : Status.NO_TEXT);
+        if (hasLetters(nativeText))
+            return new Result(nativeText, fragmentedArabic(nativeText), Status.READY);
+        return new Result("", false, nativeText == null ? Status.UNAVAILABLE : Status.NO_TEXT);
     }
 
     static boolean hasLetters(String text) {
         return text != null && text.codePoints().anyMatch(Character::isLetter);
-    }
-    static boolean hasArabic(String text) {
-        return text != null && text.codePoints().anyMatch(cp -> script(cp) == 1);
     }
     private static int script(int cp) {
         if (!Character.isLetter(cp)) return 0;

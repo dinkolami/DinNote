@@ -6,34 +6,35 @@ import java.util.Arrays;
 
 public class PdfAudioTextTest {
     @Test public void savedExtractWinsWithoutReadingPdf() {
-        PdfAudioText.Result r = PdfAudioText.resolve(0, "Teks yang dibetulkan", () -> { throw new AssertionError(); }, () -> { throw new AssertionError(); });
+        PdfAudioText.Result r = PdfAudioText.resolve(0, "Teks yang dibetulkan", () -> { throw new AssertionError(); });
         assertEquals("Teks yang dibetulkan", r.text);
     }
     @Test public void explicitSavedOnlyDoesNotReadPdf() {
         assertEquals(PdfAudioText.Status.SAVED_MISSING,
-                PdfAudioText.resolve(1, " ", () -> { throw new AssertionError(); }, () -> { throw new AssertionError(); }).status);
+                PdfAudioText.resolve(1, " ", () -> { throw new AssertionError(); }).status);
     }
     @Test public void nativeHealthyWinsAndPdfOnlyIgnoresSaved() {
-        assertEquals("Teks PDF", PdfAudioText.resolve(2, "Teks simpanan", () -> "Teks PDF", () -> { throw new AssertionError(); }).text);
+        assertEquals("Teks PDF", PdfAudioText.resolve(2, "Teks simpanan", () -> "Teks PDF").text);
     }
-    @Test public void nativeEmptyOrUnsupportedFallsBackToPdfLayer() {
-        for (String nativeText : new String[]{null, "", "123"}) {
-            PdfAudioText.Result result = PdfAudioText.resolve(0, "", () -> nativeText, () -> "Bacaan بِسْمِ اللَّهِ");
+    @Test public void autoReadsNativeLayerWhenSavedTextIsEmpty() {
+        for (String saved : new String[]{null, "", "   "}) {
+            PdfAudioText.Result result = PdfAudioText.resolve(0, saved, () -> "Bacaan بِسْمِ اللَّهِ");
             assertEquals(PdfAudioText.Status.READY, result.status);
             assertEquals(java.text.Normalizer.normalize("Bacaan بِسْمِ اللَّهِ", java.text.Normalizer.Form.NFKC), result.text);
         }
     }
-    @Test public void fragmentedArabicRetriesBeforeWarning() {
+    @Test public void fragmentedArabicIsFlaggedWithoutGuessing() {
         String bad = "Melayu ا ل ح م د ل ل ه";
-        PdfAudioText.Result repaired = PdfAudioText.resolve(0, "", () -> bad, () -> "Melayu الحمد لله");
-        assertFalse(repaired.damagedArabic);
-        assertEquals("Melayu الحمد لله", repaired.text);
-        assertTrue(PdfAudioText.resolve(0, "", () -> bad, () -> "Melayu").damagedArabic);
-        assertTrue(PdfAudioText.resolve(0, "", () -> null, () -> bad).damagedArabic);
+        PdfAudioText.Result result = PdfAudioText.resolve(0, "", () -> bad);
+        assertTrue(result.damagedArabic);
+        assertEquals(bad, result.text);
+        assertFalse(PdfAudioText.resolve(0, "", () -> "Melayu الحمد لله").damagedArabic);
+        assertFalse(PdfAudioText.resolve(0, "Melayu الحمد لله", () -> { throw new AssertionError(); }).damagedArabic);
     }
-    @Test public void imageOnlyAndReadFailureAreDifferent() {
-        assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "", () -> "").status);
-        assertEquals(PdfAudioText.Status.UNAVAILABLE, PdfAudioText.resolve(0, "", () -> null, () -> null).status);
+    @Test public void imageOnlyAndUnsupportedOrFailedReadsAreDifferent() {
+        assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "").status);
+        assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "123").status);
+        assertEquals(PdfAudioText.Status.UNAVAILABLE, PdfAudioText.resolve(0, "", () -> null).status);
     }
     @Test public void mixedScriptsChangeVoiceWithinLineAndRespectFilter() {
         String mixed = "Maksudnya: بِسْمِ اللَّهِ kemudian baca.";
