@@ -2363,15 +2363,20 @@ public class MainActivity extends Activity {
   applyTouchFeedback(tile);tile.setOnClickListener(v->callback.run());
  }
  private int minimalMyNoteColumns(int widthDp){return widthDp>=760?5:widthDp>=560?4:widthDp>=330?3:2;}
+ private int minimalMyNoteTopicTint(String id){
+  // Stable pastel tint for each user's topic; no changes to saved collection metadata.
+  int[] palette=uiPreset()==2?new int[]{0xfff8e5e7,0xfff6e9dc,0xfff0e6ef,0xfff3ede4,0xffeae8ee}:uiPreset()==0?new int[]{0xfff4ebd4,0xffe5efde,0xfff4e5da,0xffe8eef1,0xfff0e9ea}:new int[]{0xffdcefd9,0xffe6edf8,0xfff5ebd2,0xffeee5f5,0xfff4e3e0,0xffe0efed};
+  return palette[Math.floorMod(id.hashCode(),palette.length)];
+ }
  private void showMinimalMyNoteIndex(){
   root.setFocusableInTouchMode(true);root.requestFocus();
   ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));scroll.setFillViewport(true);
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(1);outer.setPadding(dp(14),dp(10),dp(14),dp(16));scroll.addView(outer);
   TextView heading=minimalMyNoteLabel("MyNote",24,true);outer.addView(heading,new LinearLayout.LayoutParams(-1,-2));
   EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(15);search.setTextColor(themeTextInk(ui(4)));search.setHintTextColor(themeTextInk(0xff748078));search.setHint("Cari himpunan ilmu…");search.setContentDescription("Cari himpunan MyNote");search.setPadding(dp(12),0,dp(12),0);search.setBackground(editorFlatFrame(ui(1),ui(3),14));
-  LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(46));searchParams.topMargin=dp(10);searchParams.bottomMargin=dp(12);outer.addView(search,searchParams);
+  LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(46));searchParams.topMargin=dp(10);searchParams.bottomMargin=dp(8);outer.addView(search,searchParams);
   LinearLayout quick=new LinearLayout(this);outer.addView(quick,new LinearLayout.LayoutParams(-1,-2));minimalMyNoteShortcut(quick,"review","Murajaah Pintar",()->showMurajaahSetup());minimalMyNoteShortcut(quick,"statistics","Statistik",()->showMurajaahReport());
-  LinearLayout section=new LinearLayout(this);section.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams sectionParams=new LinearLayout.LayoutParams(-1,dp(48));sectionParams.topMargin=dp(12);outer.addView(section,sectionParams);
+  LinearLayout section=new LinearLayout(this);section.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams sectionParams=new LinearLayout.LayoutParams(-1,dp(48));sectionParams.topMargin=dp(8);outer.addView(section,sectionParams);
   TextView label=minimalMyNoteLabel("Himpunan Saya",18,true);section.addView(label,new LinearLayout.LayoutParams(0,-2,1));
   TextView create=minimalMyNoteLabel("+ Topik",14,true);create.setGravity(Gravity.CENTER);create.setPadding(dp(10),0,dp(8),0);section.addView(create,new LinearLayout.LayoutParams(-2,dp(44)));create.setContentDescription("Cipta MyNote baharu");applyTouchFeedback(create);create.setOnClickListener(v->collectionNew(id->showCollection(id)));
   LinearLayout grid=new LinearLayout(this);grid.setOrientation(1);outer.addView(grid,new LinearLayout.LayoutParams(-1,-2));
@@ -2396,12 +2401,12 @@ public class MainActivity extends Activity {
    for(String id:ids){
     String name=prefs.getString("smart_collection_name_"+id,"");if(!name.toLowerCase(java.util.Locale.ROOT).contains(query))continue;
     if(index%columns[0]==0){line=new LinearLayout(this);line.setBaselineAligned(false);grid.addView(line,new LinearLayout.LayoutParams(-1,-2));}
-    LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);tile.setPadding(dp(3),dp(2),dp(3),dp(8));line.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
-    android.widget.FrameLayout iconRow=new android.widget.FrameLayout(this);tile.addView(iconRow,new LinearLayout.LayoutParams(-1,dp(62)));
-    ImageView icon=new ImageView(this);String kind=minimalMyNoteIconKind(name);android.graphics.Bitmap bitmap=icons.get(kind);if(bitmap==null){bitmap=compactOutlineIcon(kind,30);icons.put(kind,bitmap);}icon.setImageBitmap(bitmap);icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable();fill.setColor(ui(5));fill.setCornerRadius(dp(15));icon.setBackground(fill);icon.setPadding(dp(12),dp(12),dp(12),dp(12));iconRow.addView(icon,new android.widget.FrameLayout.LayoutParams(dp(56),dp(56),Gravity.CENTER));
+    LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);tile.setPadding(dp(3),dp(2),dp(3),dp(9));line.addView(tile,new LinearLayout.LayoutParams(0,-2,1));
+    android.widget.FrameLayout iconRow=new android.widget.FrameLayout(this);tile.addView(iconRow,new LinearLayout.LayoutParams(-1,dp(52)));
+    ImageView icon=new ImageView(this);String kind=minimalMyNoteIconKind(name);android.graphics.Bitmap bitmap=icons.get(kind);if(bitmap==null){bitmap=compactOutlineIcon(kind,25);icons.put(kind,bitmap);}icon.setImageBitmap(bitmap);icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable();fill.setColor(minimalMyNoteTopicTint(id));fill.setCornerRadius(dp(12));icon.setBackground(fill);icon.setPadding(dp(11),dp(11),dp(11),dp(11));iconRow.addView(icon,new android.widget.FrameLayout.LayoutParams(dp(48),dp(48),Gravity.CENTER));
     TextView more=minimalMyNoteLabel("⋮",20,true);more.setGravity(Gravity.CENTER);android.widget.FrameLayout.LayoutParams mp=new android.widget.FrameLayout.LayoutParams(dp(36),dp(40),Gravity.TOP|Gravity.RIGHT);iconRow.addView(more,mp);more.setContentDescription("Pilihan topik "+name);applyTouchFeedback(more);more.setOnClickListener(v->{dismissSearchKeyboard.run();collectionTopicMenu(id);});
-    boolean pinned=prefs.getBoolean("smart_collection_pin_"+id,false);TextView nameView=minimalMyNoteLabel((pinned?"📌 ":"")+name,14,true);nameView.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);nameView.setMaxLines(2);nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(nameView,new LinearLayout.LayoutParams(-1,dp(40)));
-    TextView count=minimalMyNoteLabel(counts.get(id)+" petikan",12,false);count.setAlpha(.8f);count.setGravity(Gravity.CENTER);tile.addView(count,new LinearLayout.LayoutParams(-1,-2));
+    boolean pinned=prefs.getBoolean("smart_collection_pin_"+id,false);TextView nameView=minimalMyNoteLabel((pinned?"📌 ":"")+name,14,true);nameView.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);nameView.setMaxLines(2);nameView.setIncludeFontPadding(false);nameView.setEllipsize(android.text.TextUtils.TruncateAt.END);LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(-1,-2);nameParams.topMargin=dp(3);tile.addView(nameView,nameParams);
+    TextView count=minimalMyNoteLabel(counts.get(id)+" petikan",12,false);count.setAlpha(.8f);count.setGravity(Gravity.CENTER);count.setIncludeFontPadding(false);LinearLayout.LayoutParams countParams=new LinearLayout.LayoutParams(-1,-2);countParams.topMargin=dp(4);tile.addView(count,countParams);
     tile.setContentDescription(name+", "+counts.get(id)+" petikan"+(pinned?", disemat":""));applyTouchFeedback(tile);tile.setOnClickListener(v->{dismissSearchKeyboard.run();showCollection(id);});tile.setOnLongClickListener(v->{dismissSearchKeyboard.run();collectionTopicMenu(id);return true;});index++;
    }
    if(index==0){TextView empty=minimalMyNoteLabel(ids.isEmpty()?"Belum ada himpunan. Tekan + Topik untuk bermula.":"Tiada topik sepadan.",14,false);empty.setPadding(0,dp(12),0,dp(12));grid.addView(empty);}
