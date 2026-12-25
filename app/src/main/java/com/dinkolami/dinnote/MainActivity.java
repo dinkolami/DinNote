@@ -11172,12 +11172,16 @@ public class MainActivity extends Activity {
   if(source.contains(VOCABULARY_START)||VOCABULARY_HEADING.matcher(source).find()||MERMAID_FENCE.matcher(source).find())return false;
   NoteBoxes.Document doc=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
   int start=0;
-  for(YoutubePostLink.Match match:YoutubePostLink.find(doc.text)){
+  String original=prefs.getString(key,"");
+  List<YoutubePostLink.Match> displayed=YoutubePostLink.find(doc.text);
+  List<YoutubePostLink.Match> originals=YoutubePostLink.mapToOriginal(original,doc.text,displayed);
+  for(int index=0;index<displayed.size();index++){
+   YoutubePostLink.Match match=displayed.get(index);
    boolean inside=false;
    for(NoteBoxes.Box box:doc.roots)if(match.start>=box.start&&match.start<box.end){inside=true;break;}
    if(inside)continue;
    if(start<match.start)renderBoxReading(body,doc.text.substring(start,match.start),fontSize,key);
-   addYoutubePostCard(body,match.id);
+   addYoutubePostCard(body,match.id,key,original,originals.get(index));
    start=match.end;
   }
   if(start==0)return false;
@@ -11263,7 +11267,31 @@ public class MainActivity extends Activity {
   });
   if(card.isAttachedToWindow())request.run();
  }
- void addYoutubePostCard(LinearLayout body,String id){
+ void confirmYoutubePostDelete(String key,String original,YoutubePostLink.Match target,String id){
+  if(editor!=null||!key.equals(selected)||!prefs.contains(key)||!original.equals(prefs.getString(key,""))){
+   Toast.makeText(this,"Post telah berubah. Buka semula Post.",Toast.LENGTH_SHORT).show();return;
+  }
+  if(target==null){
+   Toast.makeText(this,"Buka Teks lengkap atau Editor untuk memadam pautan ini.",Toast.LENGTH_LONG).show();return;
+  }
+  String title=youtubePostTitles.get(id);
+  new AlertDialog.Builder(this).setTitle("Padam video daripada Post?")
+   .setMessage((title==null?"Pautan YouTube":title)+"\n\nHanya pautan ini akan dipadam. Teks lain kekal.")
+   .setNegativeButton("Batal",null).setPositiveButton("Padam",(d,w)->{
+    if(editor!=null||!key.equals(selected)||!prefs.contains(key)||!original.equals(prefs.getString(key,""))){
+     Toast.makeText(this,"Post telah berubah. Buka semula Post.",Toast.LENGTH_SHORT).show();return;
+    }
+    String updated=YoutubePostLink.remove(original,target);
+    if(updated.equals(original))return;
+    snapshotBeforeAutosave(key,original,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));
+    saveReaderPosition(key);
+    if(!prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).putString("last_edited_key",key).commit()){
+     Toast.makeText(this,"Gagal menyimpan perubahan.",Toast.LENGTH_LONG).show();return;
+    }
+    Toast.makeText(this,"Pautan YouTube dipadam.",Toast.LENGTH_SHORT).show();resumeReading(key);
+   }).show();
+ }
+ void addYoutubePostCard(LinearLayout body,String id,String key,String original,YoutubePostLink.Match target){
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
   card.setPadding(dp(9),dp(9),dp(9),dp(9));card.setBackground(rounded(ui(0),ui(2),10));
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(dp(4),dp(7),dp(4),dp(7));body.addView(card,cp);
@@ -11291,6 +11319,9 @@ public class MainActivity extends Activity {
   TextView close=youtubePostAction("×  Tutup video",false);close.setContentDescription("Tutup video");close.setVisibility(View.GONE);
   LinearLayout.LayoutParams closeLp=new LinearLayout.LayoutParams(0,-2,1);closeLp.setMargins(dp(2),dp(1),dp(2),dp(1));
   actions.addView(close,closeLp);
+  View.OnLongClickListener removeVideo=v->{confirmYoutubePostDelete(key,original,target,id);return true;};
+  play.setOnLongClickListener(removeVideo);card.setOnLongClickListener(removeVideo);
+  external.setOnLongClickListener(removeVideo);close.setOnLongClickListener(removeVideo);
   final android.webkit.WebView[] active={null};
   Runnable release=()->{
    if(active[0]!=null){

@@ -55,4 +55,40 @@ final class YoutubePostLink {
         }
         return result;
     }
+
+    /** Resolve display links back to exact ranges in stored text, including duplicate URLs. */
+    static List<Match> mapToOriginal(String raw, String display, List<Match> displayed) {
+        List<Match> stored = find(raw);
+        List<Match> mapped = new ArrayList<>();
+        boolean sameSequence = stored.size() == displayed.size();
+        if (sameSequence) {
+            for (int i = 0; i < stored.size(); i++) {
+                if (!line(raw, stored.get(i)).equals(line(display, displayed.get(i)))) {
+                    sameSequence = false;
+                    break;
+                }
+            }
+        }
+        if (sameSequence) return stored;
+        // A reading filter can omit duplicates. Only allow an unambiguous exact URL then.
+        for (Match shown : displayed) {
+            Match unique = null;
+            String url = line(display, shown);
+            for (Match original : stored) {
+                if (!url.equals(line(raw, original))) continue;
+                if (unique != null) { unique = null; break; }
+                unique = original;
+            }
+            mapped.add(unique);
+        }
+        return mapped;
+    }
+    private static String line(String source, Match match) {
+        return source.substring(match.start, match.end).trim();
+    }
+    static String remove(String original, Match match) {
+        if (original == null || match == null || match.start < 0 || match.end > original.length() || match.start >= match.end) return original;
+        // Preserve every other byte of the stored note, including markup and line endings.
+        return original.substring(0, match.start) + original.substring(match.end);
+    }
 }

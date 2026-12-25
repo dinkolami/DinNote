@@ -30,4 +30,22 @@ public class YoutubePostLinkTest {
         assertEquals(second, source.substring(matches.get(1).start, matches.get(1).end));
         assertEquals(ID, matches.get(1).id);
     }
+    @Test public void removesOnlySelectedDuplicateAndPreservesOtherText() {
+        String link = "https://youtu.be/"+ID;
+        String raw = "Tajuk\r\n"+link+"\r\n---BOX---\r\nTeks\r\n"+link+"\r\nAkhir";
+        String display = raw.replace("\r\n","\n");
+        java.util.List<YoutubePostLink.Match> matches = YoutubePostLink.mapToOriginal(raw,display,YoutubePostLink.find(display));
+        assertEquals("Tajuk\r\n"+link+"\r\n---BOX---\r\nTeks\r\nAkhir",YoutubePostLink.remove(raw,matches.get(1)));
+    }
+    @Test public void mapsFilteredUniqueUrlButRejectsAmbiguousDuplicate() {
+        String link = "https://youtu.be/"+ID;
+        String other = "https://youtube.com/watch?v="+ID;
+        String raw = link+"\n"+other+"\n"+link+"\nAkhir";
+        String filtered = other+"\n";
+        java.util.List<YoutubePostLink.Match> mapped = YoutubePostLink.mapToOriginal(raw,filtered,YoutubePostLink.find(filtered));
+        assertEquals(link+"\n"+link+"\nAkhir",YoutubePostLink.remove(raw,mapped.get(0)));
+        mapped = YoutubePostLink.mapToOriginal(raw,link,YoutubePostLink.find(link));
+        assertNull("ambiguous duplicate",mapped.get(0));
+        assertEquals(raw,YoutubePostLink.remove(raw,mapped.get(0)));
+    }
 }
