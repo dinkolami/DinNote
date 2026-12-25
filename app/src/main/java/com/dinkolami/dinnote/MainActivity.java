@@ -1832,7 +1832,7 @@ public class MainActivity extends Activity {
   if(local.scope!=AiHybridPrompt.ONLINE)searchAiLocalReferences(d,local,excerpt,"",null);
  }
  LinearLayout compactBlockPopupTile(String icon,String label,int fill,int border,int ink){
-  LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(2),dp(3),dp(2));tile.setBackground(rounded(fill,border,8));tile.setContentDescription(label);
+  LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(3),dp(3),dp(3),dp(3));tile.setBackground(editorFlatFrame(fill,border,10));tile.setContentDescription(label);
   TextView symbol=text(icon,16);symbol.setTextColor(themeTextInk(ink));symbol.setGravity(Gravity.CENTER);symbol.setPadding(0,0,0,0);symbol.setIncludeFontPadding(false);tile.addView(symbol,new LinearLayout.LayoutParams(-1,dp(21)));
   TextView caption=text(label,13);caption.setTextColor(themeTextInk(ink));caption.setGravity(Gravity.CENTER);caption.setTypeface(null,android.graphics.Typeface.BOLD);caption.setPadding(dp(1),0,dp(1),0);caption.setIncludeFontPadding(false);
   caption.setSingleLine(true);caption.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);caption.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(caption,new LinearLayout.LayoutParams(-1,dp(21)));
@@ -1842,17 +1842,24 @@ public class MainActivity extends Activity {
   String raw=collectionBlocks.get(block),source=collectionBlockSources.get(block);if(raw==null)return;
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setCanceledOnTouchOutside(true);
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(dp(5),dp(5),dp(5),dp(5));
-  LinearLayout copy=compactBlockPopupTile("▢","Salin",0xffeaf3ed,0xff9bbda9,0xff216e4e);
-  LinearLayout note=compactBlockPopupTile("☆","MyNote",0xfffaf3e2,0xffc5ae76,0xff806322);
-  LinearLayout ai=compactBlockPopupTile("✦","Syarah AI",ui(5),ui(2),ui(4));
-  LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(52),1);left.rightMargin=dp(3);
-  LinearLayout.LayoutParams middle=new LinearLayout.LayoutParams(0,dp(52),1);middle.setMargins(dp(3),0,dp(3),0);
-  LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(52),1);right.leftMargin=dp(3);
-  actions.addView(copy,left);actions.addView(note,middle);actions.addView(ai,right);LinearLayout audio=compactBlockPopupTile("▶","Audio",ui(5),ui(2),ui(4));LinearLayout.LayoutParams audioLp=new LinearLayout.LayoutParams(0,dp(52),1);audioLp.leftMargin=dp(3);actions.addView(audio,audioLp);LinearLayout posterTile=compactBlockPopupTile("▧","Poster",ui(5),ui(2),ui(4));actions.addView(posterTile,new LinearLayout.LayoutParams(0,dp(52),1));posterTile.setOnClickListener(v->{dialog.dismiss();posterStudioDialog(raw);});audio.setOnClickListener(v->{dialog.dismiss();startGlobalAudio(source,raw);});
+  // One quiet, theme-coloured row. Poster Studio is temporarily hidden here.
+  int fill=ui(5),border=ui(3),ink=ui(4);
+  LinearLayout copy=compactBlockPopupTile("▢","Salin",fill,border,ink);
+  LinearLayout note=compactBlockPopupTile("☆","MyNote",fill,border,ink);
+  LinearLayout ai=compactBlockPopupTile("✦","Syarah",fill,border,ink);
+  LinearLayout audio=compactBlockPopupTile("▶","Audio",fill,border,ink);
+  LinearLayout[] tiles={copy,note,ai,audio};
+  for(int i=0;i<tiles.length;i++){
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(52),1);
+   if(i>0)lp.setMarginStart(dp(5));
+   actions.addView(tiles[i],lp);
+  }
+  audio.setOnClickListener(v->{dialog.dismiss();startGlobalAudio(source,raw);});
   copy.setOnClickListener(v->{dialog.dismiss();android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));});
   note.setOnClickListener(v->{dialog.dismiss();collectionAddFormatted(source,raw,true);});
   ai.setOnClickListener(v->{dialog.dismiss();showAiSyarah(raw,source);});
   displayLectureDiaryDialog(dialog,actions);
+  Window window=dialog.getWindow();if(window!=null)window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(editorFlatFrame(ui(0),ui(3),12),dp(3)));
  }
  TextView blockActionTile(String icon,String label,int fill,int border,int ink){
   TextView tile=text(icon+"\n"+label,16);tile.setGravity(Gravity.CENTER);tile.setTextColor(themeTextInk(ink));tile.setTypeface(null,android.graphics.Typeface.BOLD);tile.setBackground(rounded(fill,border,12));tile.setContentDescription(label);return tile;
