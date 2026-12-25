@@ -11271,7 +11271,14 @@ public class MainActivity extends Activity {
   TextView play=text("▶  YouTube · Main dalam Post",15);play.setTextColor(0xffffffff);play.setGravity(Gravity.CENTER);
   play.setPadding(dp(10),dp(7),dp(10),dp(7));play.setMinHeight(dp(88));play.setMaxLines(3);
   play.setEllipsize(android.text.TextUtils.TruncateAt.END);play.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-  play.setBackground(rounded(0xffa72020,0xffa72020,8));
+  // Muted rose instead of saturated red; preserve legible white title text.
+  android.graphics.drawable.GradientDrawable rose=new android.graphics.drawable.GradientDrawable(
+   android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffa65b64,0xff984e57});
+  rose.setCornerRadius(dp(8));rose.setStroke(Math.max(1,dp(1)),0xffb7777e);
+  android.graphics.drawable.GradientDrawable roseMask=new android.graphics.drawable.GradientDrawable();
+  roseMask.setColor(0xffffffff);roseMask.setCornerRadius(dp(8));
+  play.setBackground(new android.graphics.drawable.RippleDrawable(
+   android.content.res.ColorStateList.valueOf(0x24ffffff),rose,roseMask));
   frame.addView(play,new FrameLayout.LayoutParams(-1,-2));
   bindYoutubePostTitle(card,play,id);
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
