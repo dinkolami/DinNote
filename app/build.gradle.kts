@@ -9,10 +9,12 @@ android { namespace = "com.dinkolami.dinnote"; compileSdk = 35
  buildTypes { getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("persistent") } }
  compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
  testOptions { unitTests.isIncludeAndroidResources = true }
+ packaging { resources { excludes += "META-INF/versions/**/OSGI-INF/MANIFEST.MF"; merges += setOf("META-INF/LICENSE", "META-INF/NOTICE", "META-INF/DEPENDENCIES") } }
 }
 
 
 dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }

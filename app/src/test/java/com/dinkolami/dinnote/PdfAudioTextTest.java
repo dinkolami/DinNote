@@ -1,0 +1,46 @@
+package com.dinkolami.dinnote;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+import java.util.Arrays;
+
+public class PdfAudioTextTest {
+    @Test public void savedExtractWinsWithoutReadingPdf() {
+        PdfAudioText.Result r = PdfAudioText.resolve(0, "Teks yang dibetulkan", () -> { throw new AssertionError(); }, () -> { throw new AssertionError(); });
+        assertEquals("Teks yang dibetulkan", r.text);
+    }
+    @Test public void explicitSavedOnlyDoesNotReadPdf() {
+        assertEquals(PdfAudioText.Status.SAVED_MISSING,
+                PdfAudioText.resolve(1, " ", () -> { throw new AssertionError(); }, () -> { throw new AssertionError(); }).status);
+    }
+    @Test public void nativeHealthyWinsAndPdfOnlyIgnoresSaved() {
+        assertEquals("Teks PDF", PdfAudioText.resolve(2, "Teks simpanan", () -> "Teks PDF", () -> { throw new AssertionError(); }).text);
+    }
+    @Test public void nativeEmptyOrUnsupportedFallsBackToPdfLayer() {
+        for (String nativeText : new String[]{null, "", "123"}) {
+            PdfAudioText.Result result = PdfAudioText.resolve(0, "", () -> nativeText, () -> "Bacaan بِسْمِ اللَّهِ");
+            assertEquals(PdfAudioText.Status.READY, result.status);
+            assertEquals(java.text.Normalizer.normalize("Bacaan بِسْمِ اللَّهِ", java.text.Normalizer.Form.NFKC), result.text);
+        }
+    }
+    @Test public void fragmentedArabicRetriesBeforeWarning() {
+        String bad = "Melayu ا ل ح م د ل ل ه";
+        PdfAudioText.Result repaired = PdfAudioText.resolve(0, "", () -> bad, () -> "Melayu الحمد لله");
+        assertFalse(repaired.damagedArabic);
+        assertEquals("Melayu الحمد لله", repaired.text);
+        assertTrue(PdfAudioText.resolve(0, "", () -> bad, () -> "Melayu").damagedArabic);
+        assertTrue(PdfAudioText.resolve(0, "", () -> null, () -> bad).damagedArabic);
+    }
+    @Test public void imageOnlyAndReadFailureAreDifferent() {
+        assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "", () -> "").status);
+        assertEquals(PdfAudioText.Status.UNAVAILABLE, PdfAudioText.resolve(0, "", () -> null, () -> null).status);
+    }
+    @Test public void mixedScriptsChangeVoiceWithinLineAndRespectFilter() {
+        String mixed = "Maksudnya: بِسْمِ اللَّهِ kemudian baca.";
+        assertEquals(Arrays.asList("Maksudnya:", "بِسْمِ اللَّهِ", "kemudian baca."), PdfAudioText.phrases(mixed, 0, 1000));
+        assertEquals(Arrays.asList("بِسْمِ اللَّهِ"), PdfAudioText.phrases(mixed, 1, 1000));
+        assertEquals(Arrays.asList("Maksudnya:", "kemudian baca."), PdfAudioText.phrases(mixed, 2, 1000));
+        assertTrue(PdfAudioText.isArabicPhrase("١. بِسْمِ اللَّهِ"));
+        assertFalse(PdfAudioText.isArabicPhrase("1. Maksudnya"));
+    }
+}
