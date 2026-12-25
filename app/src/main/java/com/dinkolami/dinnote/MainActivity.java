@@ -3949,7 +3949,7 @@ public class MainActivity extends Activity {
  void clearGlobalHighlight(){if(globalHighlightedText!=null&&globalHighlightSpan!=null)globalHighlightedText.removeSpan(globalHighlightSpan);if(globalHighlightedView!=null)globalHighlightedView.invalidate();globalHighlightedText=null;globalHighlightSpan=null;globalHighlightedView=null;}
  void refreshGlobalHighlight(){clearGlobalHighlight();if(!globalHighlightActive||globalPhrases.isEmpty()||globalPos>=globalPhrases.size()||globalSource.isEmpty())return;String phrase=globalPhrases.get(globalPos).trim();if(phrase.isEmpty())return;TextView match=null;int offset=-1;for(java.util.Map.Entry<TextView,String> entry:new ArrayList<>(collectionSelectable.entrySet())){TextView t=entry.getKey();if(t==null||t instanceof EditText||!t.isAttachedToWindow()||!t.isShown()||!globalSource.equals(entry.getValue()))continue;String body=t.getText().toString();int at=body.indexOf(phrase);if(at<0)continue;if(match!=null||body.indexOf(phrase,at+phrase.length())>=0)return;match=t;offset=at;}if(match==null)return;CharSequence body=match.getText();if(!(body instanceof android.text.Spannable)){if(match.hasSelection())return;match.setText(body,TextView.BufferType.SPANNABLE);body=match.getText();}if(!(body instanceof android.text.Spannable))return;globalHighlightedText=(android.text.Spannable)body;globalHighlightedView=match;globalHighlightSpan=new android.text.style.BackgroundColorSpan((ui(4)&0x00ffffff)|0x33000000);globalHighlightedText.setSpan(globalHighlightSpan,offset,offset+phrase.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);match.invalidate();final TextView target=match;final int start=offset;target.post(()->{if(globalHighlightedView!=target||!globalPlaying||target.getLayout()==null)return;android.text.Layout layout=target.getLayout();int line=layout.getLineForOffset(start);int top=layout.getLineTop(line)+target.getTotalPaddingTop();int bottom=layout.getLineBottom(line)+target.getTotalPaddingTop();target.requestRectangleOnScreen(new android.graphics.Rect(0,top,target.getWidth(),bottom),false);});}
  void syncGlobalAudioService(){try{AudioPlaybackService.owner=null;stopService(new Intent(this,AudioPlaybackService.class));}catch(RuntimeException ignored){}}
- void updateGlobalAudio(){if(prefs!=null&&screenTimerIndex()==4)restartScreenTimer();clearGlobalHighlight();if(globalIcon!=null){globalIcon.setVisibility(globalQuote.isEmpty()?View.GONE:View.VISIBLE);globalIcon.setText(globalPlaying?"Ⅱ":"▶");globalIcon.invalidate();}if(globalPlay!=null)globalPlay.setText(globalPlaying?"Ⅱ":"▶");if(globalPreview!=null){String preview=globalQuote.isEmpty()||globalPhrases.isEmpty()?"":globalPhrases.get(Math.min(globalPos,globalPhrases.size()-1));if(!preview.contentEquals(globalPreview.getText())){globalPreview.setText(preview);if(globalPreviewScroll!=null)globalPreviewScroll.scrollTo(0,0);}}if(globalBar!=null){globalBar.setMax(Math.max(1,globalPhrases.size()));globalBar.setProgress(globalQuote.isEmpty()?0:Math.min(globalPos+1,globalPhrases.size()));}if(globalProgress!=null)globalProgress.setText(pdfAudioLoading?"Menyediakan halaman PDF…":(globalPdfAudioPage>=0?"Hlm. "+(globalPdfAudioPage+1)+" · ":"")+"Bahagian "+Math.min(globalPos+1,globalPhrases.size())+" / "+globalPhrases.size()+" · Ulangan "+(globalCycle+1));}
+ void updateGlobalAudio(){if(prefs!=null&&screenTimerIndex()==4)restartScreenTimer();clearGlobalHighlight();if(globalIcon!=null){globalIcon.setVisibility(globalQuote.isEmpty()?View.GONE:View.VISIBLE);globalIcon.setText(globalPlaying?"Ⅱ":"▶");globalIcon.invalidate();}if(globalPlay!=null)globalPlay.setText(globalPlaying?"Ⅱ":"▶");if(globalPreview!=null){String preview=globalQuote.isEmpty()||globalPhrases.isEmpty()?"":globalPhrases.get(Math.min(globalPos,globalPhrases.size()-1));if(!preview.contentEquals(globalPreview.getText())){globalPreview.setText(preview);if(globalPreviewScroll!=null)globalPreviewScroll.scrollTo(0,0);}}if(globalBar!=null){globalBar.setMax(Math.max(1,globalPhrases.size()));globalBar.setProgress(globalQuote.isEmpty()?0:Math.min(globalPos+1,globalPhrases.size()));}if(globalProgress!=null)globalProgress.setText(pdfAudioLoading?"Menyediakan halaman PDF…":(globalPdfAudioPage>=0?"Hlm. "+(globalPdfAudioPage+1)+" · ":"")+(globalPdfAudioPartial?"Melayu sahaja · ":"")+"Bahagian "+Math.min(globalPos+1,globalPhrases.size())+" / "+globalPhrases.size()+" · Ulangan "+(globalCycle+1));}
  void addGlobalAudioIcon(LinearLayout header){restoreGlobalAudio();globalIcon=new TextView(this){final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);protected void onDraw(android.graphics.Canvas c){float x=getWidth()/2f,y=getHeight()/2f,u=dp(1);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);android.graphics.Path shape=new android.graphics.Path();if(globalPlaying){shape.addRect(x-5*u,y-7*u,x-1.5f*u,y+7*u,android.graphics.Path.Direction.CW);shape.addRect(x+1.5f*u,y-7*u,x+5*u,y+7*u,android.graphics.Path.Direction.CW);}else{shape.moveTo(x-5*u,y-7*u);shape.lineTo(x+7*u,y);shape.lineTo(x-5*u,y+7*u);shape.close();}ink.setStyle(android.graphics.Paint.Style.FILL);ink.setColor(themeTextInk(ui(4)));c.drawPath(shape,ink);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(0.8f*getResources().getDisplayMetrics().density);ink.setColor(0xff202522);c.drawPath(shape,ink);}};globalIcon.setGravity(Gravity.CENTER);globalIcon.setPadding(0,0,0,0);globalIcon.setIncludeFontPadding(false);globalIcon.setBackground(null);globalIcon.setElevation(0);globalIcon.setTranslationY(0);globalIcon.setContentDescription("Audio Pintar");LinearLayout.LayoutParams audioIconParams=new LinearLayout.LayoutParams(dp(30),dp(30));audioIconParams.gravity=Gravity.CENTER_VERTICAL;audioIconParams.setMargins(dp(1),0,dp(1),0);header.addView(globalIcon,Math.min(2,header.getChildCount()),audioIconParams);globalIcon.setOnClickListener(v->showGlobalAudio());globalIcon.setOnLongClickListener(v->{stopGlobalAudio();return true;});updateGlobalAudio();}
  int globalEngineGeneration=0;
  void releaseGlobalEngine(){globalEngineGeneration++;globalReady=false;android.speech.tts.TextToSpeech old=globalTts;globalTts=null;if(old!=null){try{old.stop();}catch(RuntimeException ignored){}try{old.shutdown();}catch(RuntimeException ignored){}}}
@@ -3957,11 +3957,11 @@ public class MainActivity extends Activity {
  void openGlobalAudioSource(){if(globalSource.isEmpty())return;if(globalPdfAudioPage>=0&&globalSource.matches("[mnp]_[A-Za-z0-9_-]+")&&storedPdf(globalSource).isFile()&&!prefs.getBoolean("deleted_"+globalSource,false)){prefs.edit().putInt("pdf_page_"+globalSource,globalPdfAudioPage).apply();if(globalSource.startsWith("p_"))openPdfRoomBook(globalSource);else showOriginalPdf(globalSource);return;}if(globalSource.startsWith("p_")&&storedPdf(globalSource).isFile()&&prefs.contains("global_audio_pdf_page")&&!prefs.getBoolean("deleted_"+globalSource,false)){openPdfExtractSource(globalSource,prefs.getInt("global_audio_pdf_page",0));return;}if(prefs.contains(globalSource)&&!prefs.getBoolean("deleted_"+globalSource,false))openMyNoteSource(globalSource,globalQuote);else if(myNoteEditGroups.containsKey(globalSource))showCollection(myNoteEditGroups.get(globalSource),myNoteEditPositions.get(globalSource));else Toast.makeText(this,"Sumber tidak tersedia",Toast.LENGTH_SHORT).show();}
  int globalLanguage=0;
  void saveGlobalAudio(){prefs.edit().putString("global_audio_quote",globalQuote).putString("global_audio_source",globalSource).putInt("global_audio_repeat",globalRepeat).putInt("global_audio_language",globalLanguage).putFloat("global_audio_speed",globalSpeed).apply();}
- void restoreGlobalAudio(){if(!globalQuote.isEmpty())return;globalLanguage=Math.max(0,Math.min(2,prefs.getInt("global_audio_language",0)));globalRepeat=prefs.getInt("global_audio_repeat",1);globalSpeed=safeFloatPreference("global_audio_speed",1f);if(prepareGlobalAudio(prefs.getString("global_audio_source",""),prefs.getString("global_audio_quote",""))&&prefs.contains("global_audio_pdf_end")&&prefs.contains("global_audio_pdf_page")){globalPdfAudioPage=prefs.getInt("global_audio_pdf_page",-1);globalPdfAudioEnd=prefs.getInt("global_audio_pdf_end",-1);}}
+ void restoreGlobalAudio(){if(!globalQuote.isEmpty())return;globalLanguage=Math.max(0,Math.min(2,prefs.getInt("global_audio_language",0)));globalRepeat=prefs.getInt("global_audio_repeat",1);globalSpeed=safeFloatPreference("global_audio_speed",1f);if(prepareGlobalAudio(prefs.getString("global_audio_source",""),prefs.getString("global_audio_quote",""))&&prefs.contains("global_audio_pdf_end")&&prefs.contains("global_audio_pdf_page")){globalPdfAudioPage=prefs.getInt("global_audio_pdf_page",-1);globalPdfAudioEnd=prefs.getInt("global_audio_pdf_end",-1);globalPdfAudioPartial=prefs.getBoolean("global_audio_pdf_partial",false);}}
  long lastAudioRequestAt=-1000L;
  String lastAudioRequestSource=null,lastAudioRequestValue=null;
  boolean audioRequestInProgress=false;
- void startGlobalAudio(String source,String value){long now=android.os.SystemClock.uptimeMillis();if(value==null||audioRequestInProgress||(java.util.Objects.equals(source,lastAudioRequestSource)&&java.util.Objects.equals(value,lastAudioRequestValue)&&now-lastAudioRequestAt<650L))return;audioRequestInProgress=true;lastAudioRequestAt=now;lastAudioRequestSource=source;lastAudioRequestValue=value;try{if(prepareGlobalAudio(source,value)){globalPdfAudioPage=globalPdfAudioEnd=-1;prefs.edit().remove("global_audio_pdf_end").remove("global_audio_pdf_text_revision").apply();if(source!=null&&source.startsWith("p_"))prefs.edit().putInt("global_audio_pdf_page",prefs.getInt("pdf_page_"+source,0)).apply();else prefs.edit().remove("global_audio_pdf_page").apply();saveGlobalAudio();showGlobalAudio();toggleGlobalAudio();}}catch(RuntimeException failure){android.util.Log.e("DinNote","Audio request failed",failure);stopGlobalAudio();Toast.makeText(this,"Audio tidak dapat dimulakan",Toast.LENGTH_SHORT).show();}finally{audioRequestInProgress=false;}}
+ void startGlobalAudio(String source,String value){long now=android.os.SystemClock.uptimeMillis();if(value==null||audioRequestInProgress||(java.util.Objects.equals(source,lastAudioRequestSource)&&java.util.Objects.equals(value,lastAudioRequestValue)&&now-lastAudioRequestAt<650L))return;audioRequestInProgress=true;lastAudioRequestAt=now;lastAudioRequestSource=source;lastAudioRequestValue=value;try{if(prepareGlobalAudio(source,value)){globalPdfAudioPage=globalPdfAudioEnd=-1;globalPdfAudioPartial=false;pdfAudioAllowPartialKey="";prefs.edit().remove("global_audio_pdf_end").remove("global_audio_pdf_text_revision").remove("global_audio_pdf_partial").apply();if(source!=null&&source.startsWith("p_"))prefs.edit().putInt("global_audio_pdf_page",prefs.getInt("pdf_page_"+source,0)).apply();else prefs.edit().remove("global_audio_pdf_page").apply();saveGlobalAudio();showGlobalAudio();toggleGlobalAudio();}}catch(RuntimeException failure){android.util.Log.e("DinNote","Audio request failed",failure);stopGlobalAudio();Toast.makeText(this,"Audio tidak dapat dimulakan",Toast.LENGTH_SHORT).show();}finally{audioRequestInProgress=false;}}
  boolean prepareGlobalAudio(String source,String value){String clean=murajaahCueText(cleanSelectableReadingText(value));if(clean.trim().isEmpty())return false;ArrayList<String> phrases=new ArrayList<>();int limit=Math.min(1000,android.speech.tts.TextToSpeech.getMaxSpeechInputLength()-1);for(String line:clean.split("\\n+")){ArrayList<String> runs=new ArrayList<>();StringBuilder run=new StringBuilder();int lang=0;for(int p=0;p<line.length();){int cp=line.codePointAt(p);p+=Character.charCount(cp);int next=0;if(Character.isLetter(cp)){Character.UnicodeScript script=Character.UnicodeScript.of(cp);if(script==Character.UnicodeScript.ARABIC)next=1;else if(script==Character.UnicodeScript.LATIN)next=2;}if(next!=0&&lang!=0&&next!=lang){runs.add(run.toString());run.setLength(0);}if(next!=0)lang=next;run.appendCodePoint(cp);}if(lang!=0&&run.length()>0)runs.add(run.toString());for(String segment:runs){String part=segment.trim();boolean ar=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(part,0,part.length());if(globalLanguage!=0&&globalLanguage!=(ar?1:2))continue;for(int a=0;a<part.length();){int b=Math.min(part.length(),a+limit);if(b<part.length()){int space=part.lastIndexOf(' ',b);if(space>a)b=space;else if(Character.isHighSurrogate(part.charAt(b-1)))b--;}String phrase=part.substring(a,b).trim();if(!phrase.isEmpty())phrases.add(phrase);a=b;}}}if(phrases.isEmpty()){Toast.makeText(this,"Tiada teks dalam bahasa pilihan",Toast.LENGTH_SHORT).show();return false;}stopGlobalAudio();globalSource=source==null?"":source;globalQuote=value;globalPhrases.clear();globalPhrases.addAll(phrases);updateGlobalAudio();return true;}
  void toggleGlobalAudio(){if(pdfAudioLoading){stopGlobalAudio();return;}if(globalQuote.isEmpty())return;if(!globalPlaying&&globalPdfAudioPage>=0&&prefs.getInt("global_audio_pdf_text_revision",0)==0&&fragmentedArabicPdfText(globalQuote)){requestPdfAudioPage(globalSource,globalPdfAudioPage,Math.max(globalPdfAudioPage,globalPdfAudioEnd),true);return;}if(globalPlaying){globalPlaying=false;globalToken++;if(globalTts!=null)globalTts.stop();updateGlobalAudio();return;}globalPlaying=true;globalHighlightActive=true;updateGlobalAudio();if(globalTts==null){final int generation=++globalEngineGeneration;globalTts=new android.speech.tts.TextToSpeech(getApplicationContext(),status->runOnUiThread(()->{if(generation!=globalEngineGeneration)return;globalReady=status==android.speech.tts.TextToSpeech.SUCCESS;if(globalReady&&globalPlaying)nextGlobalAudio();else if(!globalReady){globalPlaying=false;globalHighlightActive=false;releaseGlobalEngine();updateGlobalAudio();Toast.makeText(this,"Enjin suara tidak tersedia",Toast.LENGTH_SHORT).show();}}));}else if(globalReady)nextGlobalAudio();}
  void nextGlobalAudio(){if(!globalPlaying||!globalReady)return;if(globalPos>=globalPhrases.size()){globalPos=0;globalCycle++;if(globalRepeat!=0&&globalCycle>=globalRepeat){if(globalPdfAudioPage>=0&&globalPdfAudioPage<globalPdfAudioEnd){requestPdfAudioPage(globalSource,globalPdfAudioPage+1,globalPdfAudioEnd,false);return;}globalCycle=0;globalPlaying=false;globalHighlightActive=false;updateGlobalAudio();return;}}String phrase=globalPhrases.get(globalPos);boolean ar=android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(phrase,0,phrase.length());String code=ar?"ar":"ms",name=ar?"ar-xa-x-are-local":"ms-my-x-msd-local";android.speech.tts.Voice voice=null;java.util.Set<android.speech.tts.Voice> voices=globalTts.getVoices();if(voices!=null)for(android.speech.tts.Voice v:voices)if(!v.isNetworkConnectionRequired()&&v.getLocale().getLanguage().equals(code)&&!v.getFeatures().contains("notInstalled")){if(voice==null||v.getName().equals(name))voice=v;}if(voice==null||globalTts.setVoice(voice)!=android.speech.tts.TextToSpeech.SUCCESS){globalPlaying=false;updateGlobalAudio();Toast.makeText(this,"Suara offline tidak tersedia",Toast.LENGTH_SHORT).show();return;}final int token=++globalToken;globalTts.setPitch(1f);globalTts.setSpeechRate(globalSpeed);globalTts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener(){public void onStart(String id){runOnUiThread(()->{if(token==globalToken&&globalPreviewScroll!=null)globalPreviewScroll.scrollTo(0,0);});}public void onRangeStart(String id,int start,int end,int frame){runOnUiThread(()->{if(token!=globalToken||!globalPlaying||globalPreview==null||globalPreviewScroll==null||globalPreview.getLayout()==null||start<0||start>=globalPreview.length())return;android.text.Layout layout=globalPreview.getLayout();int line=layout.getLineForOffset(start);int bottom=layout.getLineBottom(line)+globalPreview.getTotalPaddingTop();int top=layout.getLineTop(line)+globalPreview.getTotalPaddingTop();int y=globalPreviewScroll.getScrollY();if(bottom>y+globalPreviewScroll.getHeight()||top<y)globalPreviewScroll.smoothScrollTo(0,Math.max(0,top));});}public void onDone(String id){runOnUiThread(()->{if(token==globalToken&&id.equals("global-"+token)&&globalPlaying){globalPos++;nextGlobalAudio();}});}public void onError(String id){runOnUiThread(()->{if(token==globalToken){globalPlaying=false;updateGlobalAudio();}});}});if(globalTts.speak(phrase,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"global-"+token)!=android.speech.tts.TextToSpeech.SUCCESS)globalPlaying=false;updateGlobalAudio();}
@@ -3985,6 +3985,7 @@ public class MainActivity extends Activity {
  LinearLayout footer=new LinearLayout(this);LinearLayout.LayoutParams footerParams=new LinearLayout.LayoutParams(-1,-2);footerParams.topMargin=dp(8);panel.addView(footer,footerParams);if(globalAudioCompact)footer.setVisibility(View.GONE);footer.addView(globalAudioButton("↗ Buka sumber","Buka sumber teks",()->{openGlobalAudioSource();}),new LinearLayout.LayoutParams(0,dp(28),1));footer.addView(globalAudioButton("■ Henti","Hentikan audio",()->{stopGlobalAudio();}),new LinearLayout.LayoutParams(0,dp(28),1));for(int i=0;i<footer.getChildCount();i++){TextView t=(TextView)footer.getChildAt(i);t.setPadding(0,0,0,0);t.setIncludeFontPadding(false);t.setMinHeight(0);t.setMinimumHeight(0);t.setGravity(Gravity.CENTER);t.setSingleLine(true);t.setTextSize(14);t.setTextColor(0xffffffff);android.graphics.drawable.GradientDrawable chrome=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xffffffff,0xffbfc5cb,0xff777f86,0xffe1e5e8});chrome.setCornerRadius(dp(8));android.graphics.drawable.GradientDrawable dark=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff858c93,0xff454c53,0xff22272c,0xff343b41});dark.setCornerRadius(dp(6));android.graphics.drawable.LayerDrawable metallic=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{chrome,dark});metallic.setLayerInset(1,dp(2),dp(2),dp(2),dp(2));t.setBackground(metallic);t.setElevation(dp(2));}d.setOnDismissListener(v->{if(globalAudioDialog==d){globalAudioDialog=null;globalPreview=null;globalPreviewScroll=null;globalBar=null;globalPlay=null;globalProgress=null;}});d.setContentView(panel);Window w=d.getWindow();if(w!=null){styleFloatingActionWindow(w);w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);w.setGravity(Gravity.CENTER);WindowManager.LayoutParams p=w.getAttributes();p.y=globalAudioY;w.setAttributes(p);}d.setCanceledOnTouchOutside(true);d.show();if(w!=null)w.setLayout(Math.min(dp(globalAudioCompact?300:360),getResources().getDisplayMetrics().widthPixels-dp(24)),-2);updateGlobalAudio();}
  // Extract one page at a time on a worker; maintain existing TTS player.
  int globalPdfAudioPage=-1,globalPdfAudioEnd=-1;
+ boolean globalPdfAudioPartial=false;String pdfAudioAllowPartialKey="";
  long pdfAudioRequestId=0;boolean pdfAudioLoading=false;
  String pdfAudioViewerKey="";
  java.util.function.IntConsumer pdfAudioViewerJump;
@@ -4006,12 +4007,27 @@ public class MainActivity extends Activity {
   return single>=6&&single*100>=words*65;
  }
  int pdfAudioTextMode(String key){return Math.max(0,Math.min(2,prefs.getInt("pdf_audio_text_source_"+key,0)));}
- String readPdfAudioText(String key,int pageIndex){
+ static final class PdfAudioPageText{
+  final String text;final boolean damagedArabic;
+  PdfAudioPageText(String text,boolean damagedArabic){this.text=text;this.damagedArabic=damagedArabic;}
+ }
+ static String pdfAudioLatinOnly(String value){
+  StringBuilder out=new StringBuilder();boolean arabic=false;
+  for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);
+   int type=Character.getType(cp);
+   if(Character.UnicodeScript.of(cp)==Character.UnicodeScript.ARABIC){if(!arabic)out.append(' ');arabic=true;continue;}
+   if(arabic&&(type==Character.NON_SPACING_MARK||type==Character.COMBINING_SPACING_MARK||type==Character.ENCLOSING_MARK||type==Character.FORMAT))continue;
+   arabic=false;out.appendCodePoint(cp);
+  }
+  return out.toString();
+ }
+ static boolean pdfAudioHasLatin(String value){return value.codePoints().anyMatch(cp->Character.isLetter(cp)&&Character.UnicodeScript.of(cp)==Character.UnicodeScript.LATIN);}
+ PdfAudioPageText readPdfAudioText(String key,int pageIndex){
   int mode=pdfAudioTextMode(key);
   String extracted=prefs.getString("pdf_extract_"+key+"_"+pageIndex,"");
   // Auto prefers the user's corrected text. Explicit PDF mode never guesses Arabic.
-  if(mode!=2&&!extracted.trim().isEmpty())return extracted;
-  if(mode==1)return "";
+  if(mode!=2&&!extracted.trim().isEmpty())return new PdfAudioPageText(extracted,false);
+  if(mode==1)return new PdfAudioPageText("",false);
   if(android.os.Build.VERSION.SDK_INT>=35){
    android.os.ParcelFileDescriptor fd=null;
    try{
@@ -4025,36 +4041,60 @@ public class MainActivity extends Activity {
         String value=part.getText();if(value!=null&&!value.trim().isEmpty()){if(out.length()>0)out.append('\n');out.append(value);}
        }
        String nativeText=java.text.Normalizer.normalize(out.toString(),java.text.Normalizer.Form.NFKC);
-       if(fragmentedArabicPdfText(nativeText))return null;
-       if(nativeText.codePoints().anyMatch(Character::isLetter))return nativeText;
+       if(fragmentedArabicPdfText(nativeText))return new PdfAudioPageText(nativeText,true);
+       if(nativeText.codePoints().anyMatch(Character::isLetter))return new PdfAudioPageText(nativeText,false);
       }
      }
     }
    }catch(Exception|OutOfMemoryError failure){android.util.Log.w("DinNote","PDF text unavailable",failure);}
    finally{if(fd!=null)try{fd.close();}catch(java.io.IOException ignored){}}
   }
-  return "";
+  return new PdfAudioPageText("",false);
+ }
+ void playPreparedPdfAudio(String key,int page,int end,boolean showPlayer,String value,boolean partial){
+  if(!prepareGlobalAudio(key,value)){updateGlobalAudio();return;}
+  globalPdfAudioPage=page;globalPdfAudioEnd=end;globalPdfAudioPartial=partial;
+  prefs.edit().putInt("global_audio_pdf_page",page).putInt("global_audio_pdf_end",end).putInt("global_audio_pdf_text_revision",2).putBoolean("global_audio_pdf_partial",partial).apply();
+  saveGlobalAudio();
+  if(key.equals(pdfAudioViewerKey)&&pdfAudioViewerJump!=null)pdfAudioViewerJump.accept(page);
+  if(showPlayer)showGlobalAudio();
+  toggleGlobalAudio();
  }
  void requestPdfAudioPage(String key,int page,int end,boolean showPlayer){
   if(key==null||page<0||end<page)return;
+  if(showPlayer)pdfAudioAllowPartialKey="";
   stopGlobalAudio();final long request=++pdfAudioRequestId;pdfAudioLoading=true;updateGlobalAudio();
   if(showPlayer)Toast.makeText(this,"Menyediakan audio halaman "+(page+1),Toast.LENGTH_SHORT).show();
   new Thread(()->{
-   String value=readPdfAudioText(key,page);
+   PdfAudioPageText result=readPdfAudioText(key,page);
    runOnUiThread(()->{
     if(request!=pdfAudioRequestId||isFinishing()||isDestroyed())return;
     pdfAudioLoading=false;
-    if(value==null||value.trim().isEmpty()){
-     updateGlobalAudio();String message=value==null?"Teks Arab PDF terpisah huruf demi huruf. Gunakan Ekstrak Teks.":"Tiada teks. Isi Ekstrak Teks dahulu.";
-     Toast.makeText(this,"Hlm. "+(page+1)+": "+message,Toast.LENGTH_LONG).show();return;
+    if(result.text.trim().isEmpty()){
+     updateGlobalAudio();Toast.makeText(this,"Hlm. "+(page+1)+": Tiada teks. Isi Ekstrak Teks dahulu.",Toast.LENGTH_LONG).show();return;
     }
-    if(!prepareGlobalAudio(key,value)){updateGlobalAudio();return;}
-    globalPdfAudioPage=page;globalPdfAudioEnd=end;
-    prefs.edit().putInt("global_audio_pdf_page",page).putInt("global_audio_pdf_end",end).putInt("global_audio_pdf_text_revision",1).apply();
-    saveGlobalAudio();
-    if(key.equals(pdfAudioViewerKey)&&pdfAudioViewerJump!=null)pdfAudioViewerJump.accept(page);
-    if(showPlayer)showGlobalAudio();
-    toggleGlobalAudio();
+    if(!result.damagedArabic){playPreparedPdfAudio(key,page,end,showPlayer,result.text,false);return;}
+    // Broken Arabic should not block correct Latin text on the same page.
+    // Continue partially only after a language choice or specific user consent.
+    String latin=pdfAudioLatinOnly(result.text);
+    boolean canReadLatin=pdfAudioHasLatin(latin);
+    if(canReadLatin&&globalLanguage!=1&&(globalLanguage==2||key.equals(pdfAudioAllowPartialKey))){
+     playPreparedPdfAudio(key,page,end,showPlayer,latin,true);
+     Toast.makeText(this,"Hlm. "+(page+1)+": Bahagian Arab rosak dilangkau; Melayu sahaja.",Toast.LENGTH_LONG).show();return;
+    }
+    updateGlobalAudio();
+    AlertDialog.Builder notice=new AlertDialog.Builder(this).setTitle("Hlm. "+(page+1)+" · Teks Arab tidak tepat")
+     .setMessage(canReadLatin?"Lapisan teks Arab PDF terpisah huruf demi huruf. Teks Melayu boleh dibaca. Untuk membaca Arab dengan betul, tampal petikan yang disemak dalam Ekstrak Teks.":"Halaman ini tiada teks Arab yang dapat dibaca dengan yakin. Sila isi Ekstrak Teks dengan teks yang disemak.")
+     .setNegativeButton("Batal",null)
+     .setNeutralButton("Ekstrak Teks",(d,w)->{if(request==pdfAudioRequestId)editPdfPageText(key,page,false,page,false);});
+    if(canReadLatin)notice.setPositiveButton("Baca Melayu sahaja",(d,w)->{
+     if(request!=pdfAudioRequestId)return;
+     pdfAudioAllowPartialKey=key;
+     // An explicit Malay-only selection overrides the Arab-only filter for this playback.
+     if(globalLanguage==1)globalLanguage=2;
+     playPreparedPdfAudio(key,page,end,true,latin,true);
+    });
+    notice.show();
    });
   },"DinNote-PDF-Audio").start();
  }
@@ -4068,7 +4108,7 @@ public class MainActivity extends Activity {
   String[] sourceNames={"Auto — utamakan Ekstrak Teks","Ekstrak Teks sahaja","PDF Asal"};
   labels.add("Sumber: "+sourceNames[pdfAudioTextMode(key)]);commands.add(()->new AlertDialog.Builder(this).setTitle("Sumber Audio PDF").setSingleChoiceItems(sourceNames,pdfAudioTextMode(key),(d,w)->{prefs.edit().putInt("pdf_audio_text_source_"+key,w).apply();d.dismiss();showPdfAudioChoices(key,page,pair,count);}).setNegativeButton("Batal",null).show());
   if(key.equals(globalSource)&&globalPdfAudioPage>=0&&globalPdfAudioPage<count&&!globalQuote.isEmpty()){
-   labels.add("Audio terakhir · Hlm. "+(globalPdfAudioPage+1));commands.add(()->{if(prefs.getInt("global_audio_pdf_text_revision",0)==0&&fragmentedArabicPdfText(globalQuote))requestPdfAudioPage(key,globalPdfAudioPage,Math.max(globalPdfAudioPage,globalPdfAudioEnd),true);else showGlobalAudio();});
+   labels.add("Audio terakhir · Hlm. "+(globalPdfAudioPage+1));commands.add(()->{if((prefs.getInt("global_audio_pdf_text_revision",0)==0&&fragmentedArabicPdfText(globalQuote))||(globalPdfAudioPartial&&pdfAudioTextMode(key)!=2&&!prefs.getString("pdf_extract_"+key+"_"+globalPdfAudioPage,"").trim().isEmpty()))requestPdfAudioPage(key,globalPdfAudioPage,Math.max(globalPdfAudioPage,globalPdfAudioEnd),true);else showGlobalAudio();});
   }
   new AlertDialog.Builder(this).setTitle("Audio PDF Pintar").setItems(labels.toArray(new String[0]),(d,w)->commands.get(w).run()).setNegativeButton("Batal",null).show();
  }
