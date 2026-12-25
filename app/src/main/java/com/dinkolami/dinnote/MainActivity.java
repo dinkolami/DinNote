@@ -5604,16 +5604,26 @@ public class MainActivity extends Activity {
   if(v instanceof TextView){TextView t=(TextView)v;t.setTextColor(0xffe5ece7);t.setBackgroundColor(0xff202824);if(t instanceof EditText)t.setHintTextColor(0xffaebdb3);}
   else if(v instanceof android.view.ViewGroup){v.setBackgroundColor(0xff202824);android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)applyLectureDark(g.getChildAt(i));}
  }
- int temporaryPostingTone=0;boolean temporaryPostingBackground=true,temporaryEditorBackground=true;
+ boolean temporaryEditorBackground=true;
  String[] postingBackgroundNames(){return new String[]{"Tema aktif (asal)","Hijau lembut","Biru lembut","Kelabu lembut","Krim lembut","Ungu lembut","Putih + Grey","Putih + Merah","Putih Redup","Putih Penuh","Putih ChatGPT","Auto Campur Warna"};}
+ // The last selected Paparan Siap background is a global reading preference.
+ int postingBackgroundTone(){
+  return Math.max(0,Math.min(postingBackgroundNames().length-1,prefs.getInt("posting_background_tone",0)));
+ }
+ boolean postingBackgroundEnabled(){return prefs.getBoolean("posting_background_enabled",true);}
  void choosePostingBackground(String key){
   String[] names=postingBackgroundNames();
-  new DinChoiceMenu("Warna Background").setSingleChoiceItems(names,Math.max(0,Math.min(names.length-1,temporaryPostingTone)),(d,choice)->{saveReaderPosition(key);temporaryPostingTone=choice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();
+  new DinChoiceMenu("Warna Background").setSingleChoiceItems(names,postingBackgroundTone(),(d,choice)->{
+   saveReaderPosition(key);
+   prefs.edit().putInt("posting_background_tone",choice).putBoolean("posting_background_enabled",true).apply();
+   d.dismiss();readContentSafely(key);
+  }).setNegativeButton("Batal",null).show();
  }
  android.graphics.drawable.Drawable readerPaperDrawable(int fill,int radius){return homeSectionGlow(false,new int[]{fill},radius);}
  android.graphics.drawable.Drawable postingToneDrawable(int radius,String key){
-  if(temporaryPostingTone==0)return homeSectionGlow(false,new int[]{ui(6),ui(0),ui(7)},radius);
-  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,temporaryPostingTone));
+  int selectedTone=postingBackgroundTone();
+  if(selectedTone==0)return homeSectionGlow(false,new int[]{ui(6),ui(0),ui(7)},radius);
+  int[][] tones={{0xffe9f3eb,0xfffdfdfa,0xfffff6dd},{0xffe7f3ea,0xfffcfdfc,0xffeef6e8},{0xffeaf3fb,0xfffdfdff,0xffeef4fb},{0xffeff1f3,0xfffdfdfd,0xffeff2f4},{0xfff8efe1,0xfffffdfa,0xfffbf3e3},{0xfff3edf8,0xfffdfcff,0xfff5effa},{0xffe5e7eb,0xffffffff,0xffffffff,0xffffffff,0xffe5e7eb},{0xfff4dada,0xffffffff,0xffffffff,0xffffffff,0xfff4dada},{0xfff5f5f2},{0xffffffff},{0xfffafafa}};int tone=Math.max(0,Math.min(tones.length,selectedTone));
   // Automatic pastel pair stays stable per note, including paginated reading and reopening.
   if(tone==tones.length){
    int[][] pairs={{0xffe7f3ea,0xfffff3df},{0xffeaf3fb,0xfff3edf8},{0xfff4dada,0xfffff3df},{0xffeff1f3,0xffe7f3ea},{0xfff3edf8,0xfff4e7df},{0xffeaf3fb,0xffe7f3ea}};
@@ -5632,7 +5642,6 @@ public class MainActivity extends Activity {
   FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER);p.topMargin=dp(140);return p;
  }
  void switchLectureView(String key,int mode){
-  if(mode==2){temporaryPostingTone=0;temporaryPostingBackground=true;}
   prefs.edit().putInt("lecture_view_"+key,mode).apply();
   try{readContentSafely(key);}catch(Exception failure){showReaderRecovery(key,failure);}
  }
@@ -5841,7 +5850,7 @@ public class MainActivity extends Activity {
       page.setIncludeFontPadding(true);
       page.setLineSpacing(extraLine,lineMultiplier);
       page.setPadding(dp(12),dp(10),dp(12),dp(10));
-      page.setBackground(!lecturePages&&temporaryPostingBackground?postingToneDrawable(5,key):readerPaperDrawable(paper,5));page.setElevation(0);
+      page.setBackground(!lecturePages&&postingBackgroundEnabled()?postingToneDrawable(5,key):readerPaperDrawable(paper,5));page.setElevation(0);
       LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
       if(i>0)lp.leftMargin=dp(8);
       pageRow.addView(page,lp);
@@ -7498,13 +7507,13 @@ public class MainActivity extends Activity {
   labels[backgroundIndex+1]=labels[backgroundIndex];icons[backgroundIndex+1]=icons[backgroundIndex];descriptions[backgroundIndex+1]=descriptions[backgroundIndex];
   final boolean noteBackground=true;
   final String[] bgNames=postingBackgroundNames();
-  labels[backgroundIndex]="Background Posting: "+(temporaryPostingBackground?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
+  labels[backgroundIndex]="Background Posting: "+(postingBackgroundEnabled()?"ON":"OFF");icons[backgroundIndex]="◐";descriptions[backgroundIndex]="Hidup atau matikan latar";
   final int bgColorIndex=noteBackground?backgroundIndex+1:-1;
   if(noteBackground){
    int last=labels.length-1;
    labels=java.util.Arrays.copyOf(labels,last+2);icons=java.util.Arrays.copyOf(icons,last+2);descriptions=java.util.Arrays.copyOf(descriptions,last+2);
    labels[last+1]=labels[last];icons[last+1]=icons[last];descriptions[last+1]=descriptions[last];
-   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[Math.max(0,Math.min(bgNames.length-1,temporaryPostingTone))];
+   labels[bgColorIndex]="Warna Background";icons[bgColorIndex]="◉";descriptions[bgColorIndex]=bgNames[postingBackgroundTone()];
   }
   final int crossIndex=labels.length-1;
   labels=java.util.Arrays.copyOf(labels,labels.length+1);icons=java.util.Arrays.copyOf(icons,icons.length+1);descriptions=java.util.Arrays.copyOf(descriptions,descriptions.length+1);
@@ -7573,8 +7582,8 @@ public class MainActivity extends Activity {
     else if(option==vocabularyIndex){new AlertDialog.Builder(this).setTitle("Huraian").setItems(new String[]{"Dua Kolum","Kad"},(d,choice)->{prefs.edit().putBoolean("vocabulary_card_layout",choice==1).apply();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
     else if(option==convertIndex){if(book)showBookCopyToInteractive(key);else showNoteToInteractiveBook(key);}
     else if(option==transferIndex||option==transferIndex+1)transferPosting(key,option==transferIndex);
-    else if(option==backgroundIndex){temporaryPostingBackground=!temporaryPostingBackground;readContentSafely(key);}
-    else if(option==bgColorIndex){int current=Math.max(0,Math.min(bgNames.length-1,temporaryPostingTone));new DinChoiceMenu("Warna Background").setSingleChoiceItems(bgNames,current,(d,bgChoice)->{temporaryPostingTone=bgChoice;temporaryPostingBackground=true;d.dismiss();readContentSafely(key);}).setNegativeButton("Batal",null).show();}
+    else if(option==backgroundIndex){saveReaderPosition(key);prefs.edit().putBoolean("posting_background_enabled",!postingBackgroundEnabled()).apply();readContentSafely(key);}
+    else if(option==bgColorIndex){choosePostingBackground(key);}
     else if(option==diaryIndex)editLectureDiary(key,null,null);
      else if(option==aiNotesIndex)showAiAnswerList(key,null);
     else if(option==hafazanIndex)showHafazan(key);
@@ -7707,7 +7716,6 @@ public class MainActivity extends Activity {
   long now=android.os.SystemClock.uptimeMillis();
   if(postingOpenInProgress||(java.util.Objects.equals(lastPostingOpenKey,key)&&now-lastPostingOpenAt<450L))return;
   postingOpenInProgress=true;lastPostingOpenKey=key;lastPostingOpenAt=now;
-  temporaryPostingTone=0;temporaryPostingBackground=true;
   try{if(key!=null&&prefs.contains(key)&&isLectureTemplate(prefs.getString(key,"")))prefs.edit().putInt("lecture_view_"+key,2).apply();readContentSafely(key);}
   catch(Exception failure){
    android.util.Log.e("DinNote","Reader failed for "+key,failure);
@@ -7952,7 +7960,6 @@ public class MainActivity extends Activity {
   return false;
  }
  void readContentSafely(String key){
-  if(editor!=null||!java.util.Objects.equals(selected,key)){temporaryPostingTone=0;temporaryPostingBackground=true;}
   pagedSearchJump=null;pagedIndexJump=null;pagedIndexLocation=null;
   collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
@@ -8095,7 +8102,7 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
-  int paperColor=0xfffffefd;boolean bgEnabled=temporaryPostingBackground;if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
+  int paperColor=0xfffffefd;boolean bgEnabled=postingBackgroundEnabled();if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    scroll.setBackground(postingToneDrawable(12,key));body.setBackgroundColor(Color.TRANSPARENT);
   }else {scroll.setBackground(readerPaperDrawable(paperColor,12));body.setBackgroundColor(Color.TRANSPARENT);}
   body.setPadding(dp(readingBodySide),dp(2),dp(readingBodySide),dp(8));body.setClipChildren(true);body.setClipToPadding(true);
