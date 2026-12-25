@@ -4082,17 +4082,37 @@ public class MainActivity extends Activity {
  String pdfAudioOverrideKey(String key,int page){return "pdf_audio_text_"+key+"_"+page;}
  void editPdfAudioOverride(String key,int page,Runnable back){
   String storage=pdfAudioOverrideKey(key,page),saved=prefs.getString(storage,"");
+  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);panel.setPadding(dp(10),dp(7),dp(10),dp(8));
+  panel.setBackground(homeSectionGlow());
+  TextView heading=text("Teks Bacaan Audio · Hlm. "+(page+1),16);heading.setTypeface(heading.getTypeface(),android.graphics.Typeface.BOLD);
+  heading.setGravity(Gravity.CENTER_VERTICAL);heading.setTextColor(themeTextInk(ui(4)));heading.setPadding(dp(4),0,dp(4),0);
+  heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  panel.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));
+  TextView hint=text("Sunting untuk audio sahaja.",12);hint.setTextColor(themeTextInk(ui(4)));hint.setSingleLine(true);hint.setPadding(dp(4),0,dp(4),dp(4));
+  panel.addView(hint,new LinearLayout.LayoutParams(-1,-2));
   EditText field=new EditText(this);
   field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-  field.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
-  field.setGravity(Gravity.TOP|Gravity.START);
-  field.setMinLines(5);field.setMaxLines(12);
-  field.setText(saved.isEmpty()?prefs.getString("pdf_extract_"+key+"_"+page,""):saved);
-  new AlertDialog.Builder(this).setTitle("Teks Bacaan Audio · Hlm. "+(page+1))
-   .setMessage("Sunting salinan untuk audio sahaja. Kekalkan semua teks halaman yang hendak dibaca dan lengkapkan baris Arab secara disemak. Ekstrak Teks dan PDF asal tidak berubah.")
-   .setView(field).setNegativeButton("Batal",(d,w)->back.run())
-   .setNeutralButton("Padam teks audio",(d,w)->{savePdfAudioOverride(key,page,"");back.run();})
-   .setPositiveButton("Simpan",(d,w)->{savePdfAudioOverride(key,page,field.getText().toString());back.run();}).show();
+  field.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);field.setGravity(Gravity.TOP|Gravity.START);field.setHorizontallyScrolling(false);
+  field.setTextSize(16);field.setTextColor(themeTextInk(0xff303c43));field.setBackground(pageGlow(ui(1),ui(2),10));field.setPadding(dp(9),dp(8),dp(9),dp(8));
+  field.setVerticalScrollBarEnabled(true);field.setText(saved.isEmpty()?prefs.getString("pdf_extract_"+key+"_"+page,""):saved);
+  LinearLayout.LayoutParams fieldParams=new LinearLayout.LayoutParams(-1,0,1);fieldParams.bottomMargin=dp(6);panel.addView(field,fieldParams);
+  LinearLayout actions=new LinearLayout(this);actions.setOrientation(0);actions.setGravity(Gravity.CENTER_VERTICAL);panel.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
+  TextView erase=globalAudioButton("Padam","Padam teks audio khas",()->{savePdfAudioOverride(key,page,"");dialog.dismiss();back.run();});
+  TextView cancel=globalAudioButton("Batal","Batal tanpa menyimpan",()->{dialog.dismiss();back.run();});
+  TextView save=globalAudioButton("Simpan","Simpan teks audio khas",()->{savePdfAudioOverride(key,page,field.getText().toString());dialog.dismiss();back.run();});
+  for(TextView button:new TextView[]{erase,cancel,save}){
+   button.setTextSize(13);button.setSingleLine(true);button.setIncludeFontPadding(false);button.setPadding(dp(2),0,dp(2),0);button.setMinWidth(0);button.setMinimumWidth(0);
+   LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);params.setMargins(dp(2),0,dp(2),0);actions.addView(button,params);
+  }
+  dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);dialog.setOnCancelListener(d->back.run());
+  panel.setFocusableInTouchMode(true);panel.requestFocus();dialog.show();
+  Window window=dialog.getWindow();if(window!=null){
+   styleFloatingActionWindow(window);
+   window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+   android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+   window.setLayout(Math.min(dm.widthPixels-dp(20),dp(500)),Math.min(dp(520),Math.round(dm.heightPixels*0.70f)));
+  }
  }
  void savePdfAudioOverride(String key,int page,String value){
   android.content.SharedPreferences.Editor tx=prefs.edit();
