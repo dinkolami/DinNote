@@ -8465,6 +8465,7 @@ public class MainActivity extends Activity {
     }
    }
   }
+  else if(renderYoutubePost(body,fullReadingText,readingSizes[fontLevel],key)){}
   else if(hasBoxes){
    if(bilingualReading){body.removeViewAt(body.getChildCount()-1);}
    renderBoxReading(body,fullReadingText,readingSizes[fontLevel],key);
@@ -11163,6 +11164,88 @@ public class MainActivity extends Activity {
   return NoteBoxes.repair(source);
  }
  static final java.util.regex.Pattern MERMAID_FENCE=java.util.regex.Pattern.compile("(?ms)^\\x60\\x60\\x60mermaid[ \\t]*\\r?\\n(.*?)^\\x60\\x60\\x60[ \\t]*(?:\\r?\\n|$)");
+ // A video card is created only in the normal Post reader. Stored text stays unchanged.
+ private Runnable closeActiveYoutubePost;
+ boolean renderYoutubePost(LinearLayout body,String source,int fontSize,String key){
+  if(key==null||!key.startsWith("n_")||source==null||!source.toLowerCase(java.util.Locale.ROOT).contains("youtu"))return false;
+  // Do not split specialised vocabulary or diagram markup, or a nested NoteBox.
+  if(source.contains(VOCABULARY_START)||VOCABULARY_HEADING.matcher(source).find()||MERMAID_FENCE.matcher(source).find())return false;
+  NoteBoxes.Document doc=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
+  int start=0;
+  for(YoutubePostLink.Match match:YoutubePostLink.find(doc.text)){
+   boolean inside=false;
+   for(NoteBoxes.Box box:doc.roots)if(match.start>=box.start&&match.start<box.end){inside=true;break;}
+   if(inside)continue;
+   if(start<match.start)renderBoxReading(body,doc.text.substring(start,match.start),fontSize,key);
+   addYoutubePostCard(body,match.id);
+   start=match.end;
+  }
+  if(start==0)return false;
+  if(start<doc.text.length())renderBoxReading(body,doc.text.substring(start),fontSize,key);
+  return true;
+ }
+ void openYoutubePostExternal(String id){
+  try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.youtube.com/watch?v="+id)));}
+  catch(android.content.ActivityNotFoundException e){Toast.makeText(this,"Tiada aplikasi untuk membuka YouTube.",Toast.LENGTH_SHORT).show();}
+ }
+ void addYoutubePostCard(LinearLayout body,String id){
+  LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+  card.setPadding(dp(9),dp(9),dp(9),dp(9));card.setBackground(rounded(ui(0),ui(2),10));
+  LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.setMargins(dp(4),dp(7),dp(4),dp(7));body.addView(card,cp);
+  FrameLayout frame=new FrameLayout(this);card.addView(frame,new LinearLayout.LayoutParams(-1,-2));
+  TextView play=text("▶  YouTube · Main dalam Post",16);play.setTextColor(0xffffffff);play.setGravity(Gravity.CENTER);
+  play.setBackground(rounded(0xffa72020,0xffa72020,8));
+  frame.addView(play,new FrameLayout.LayoutParams(-1,dp(88)));
+  LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
+  card.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+  TextView external=text("Buka YouTube ↗",13);external.setGravity(Gravity.CENTER);external.setTextColor(ui(4));external.setMinHeight(dp(44));
+  actions.addView(external,new LinearLayout.LayoutParams(0,-2,1));external.setOnClickListener(v->openYoutubePostExternal(id));
+  TextView close=text("Tutup video",13);close.setTextColor(ui(4));close.setGravity(Gravity.CENTER);close.setMinHeight(dp(44));close.setVisibility(View.GONE);
+  actions.addView(close,new LinearLayout.LayoutParams(0,-2,1));
+  final android.webkit.WebView[] active={null};
+  Runnable release=()->{
+   if(active[0]!=null){
+    android.webkit.WebView old=active[0];active[0]=null;old.stopLoading();frame.removeView(old);old.destroy();
+   }
+   play.setVisibility(View.VISIBLE);close.setVisibility(View.GONE);
+  };
+  Runnable clear=()->{release.run();closeActiveYoutubePost=null;};
+  close.setOnClickListener(v->{if(closeActiveYoutubePost==clear)clear.run();else release.run();});
+  card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   @Override public void onViewAttachedToWindow(View v){}
+   @Override public void onViewDetachedFromWindow(View v){if(closeActiveYoutubePost==clear)clear.run();else release.run();}
+  });
+  frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,orr,ob)->{
+   if(active[0]==null||r-l==orr-ol)return;
+   if(r-l<dp(200)){if(closeActiveYoutubePost==clear)clear.run();return;}
+   ViewGroup.LayoutParams lp=active[0].getLayoutParams();int h=Math.max(dp(200),(r-l)*9/16);
+   if(lp.height!=h){lp.height=h;active[0].setLayoutParams(lp);}
+  });
+  play.setOnClickListener(v->{
+   if(frame.getWidth()<dp(200)){openYoutubePostExternal(id);return;}
+   if(closeActiveYoutubePost!=null)closeActiveYoutubePost.run();
+   try{
+    android.webkit.WebView web=new android.webkit.WebView(this);active[0]=web;closeActiveYoutubePost=clear;
+    android.webkit.WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);
+    ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    ws.setMediaPlaybackRequiresUserGesture(true);ws.setSupportMultipleWindows(false);
+    web.setWebViewClient(new android.webkit.WebViewClient(){
+     @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,android.webkit.WebResourceRequest request){
+      return request.isForMainFrame()||!"https".equalsIgnoreCase(request.getUrl().getScheme());
+     }
+     @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView view,String url){return !url.startsWith("https://");}
+    });
+    web.setWebChromeClient(new android.webkit.WebChromeClient());
+    web.setBackgroundColor(0xff000000);play.setVisibility(View.GONE);close.setVisibility(View.VISIBLE);
+    frame.addView(web,new FrameLayout.LayoutParams(-1,Math.max(dp(200),frame.getWidth()*9/16)));
+    // Native WebView supplies an HTTPS app origin and the iframe sends that origin as Referer.
+    String html="<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='referrer' content='strict-origin-when-cross-origin'><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;background:#000;overflow:hidden}</style></head><body><iframe title='YouTube' allow='encrypted-media; picture-in-picture' referrerpolicy='strict-origin-when-cross-origin' src='https://www.youtube.com/embed/"+id+"?autoplay=0&amp;playsinline=1&amp;rel=0'></iframe></body></html>";
+    web.loadDataWithBaseURL("https://"+getPackageName()+"/",html,"text/html","UTF-8",null);
+   }catch(RuntimeException error){
+    clear.run();Toast.makeText(this,"Pemain tidak tersedia. Pilih Buka YouTube.",Toast.LENGTH_LONG).show();
+   }
+  });
+ }
  void renderBoxReading(LinearLayout body,String source,int fontSize,String key){
   if(key!=null)vocabularySelectionScopes.put(body,key);
   NoteBoxes.Document document=NoteBoxes.parse(repairBoxStructure(normalizeStructuralMarkers(source)));
@@ -15927,6 +16010,7 @@ public class MainActivity extends Activity {
  @Override protected void onResume(){super.onResume();screenTimerActive=true;if(root!=null)root.invalidate();restartScreenTimer();autoBackupForeground=true;scheduleAutomaticBackupCheck(15000L);}
  @Override public void onUserInteraction(){super.onUserInteraction();restartScreenTimer();}
  @Override protected void onPause(){
+  if(closeActiveYoutubePost!=null)closeActiveYoutubePost.run();
   autoBackupForeground=false;autoBackupHandler.removeCallbacks(autoBackupCheck);
   screenTimerActive=false;screenTimerHandler.removeCallbacks(screenTimerEnd);screenTimerEnd.run();
   if(editor==null&&selected!=null){saveReaderPosition(selected);saveHistoryHeading(selected);}
