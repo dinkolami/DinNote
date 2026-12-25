@@ -1250,6 +1250,8 @@ public class MainActivity extends Activity {
   if(origin!=null)pending.putString("ai_share_origin",origin).putString("ai_share_excerpt",excerpt==null?"":excerpt).putLong("ai_share_at",System.currentTimeMillis());
   pending.commit();
   copyAiSyarahPrompt(prompt);
+  armAiClipboardReturn(prompt);
+  Toast.makeText(this,"Selepas jawapan siap, tekan Copy dan kembali ke DinNote.",Toast.LENGTH_LONG).show();
   // Android may offer direct sharing to the ChatGPT app; clipboard is the fallback.
   try{
    Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.setPackage("com.openai.chatgpt");share.putExtra(Intent.EXTRA_TEXT,prompt);startActivity(share);return;
@@ -1259,7 +1261,7 @@ public class MainActivity extends Activity {
    if(launch!=null){startActivity(launch);Toast.makeText(this,"Arahan disalin. Tampal dalam ChatGPT.",Toast.LENGTH_LONG).show();return;}
   }catch(android.content.ActivityNotFoundException|SecurityException unsupported){}
   try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://chatgpt.com/")));Toast.makeText(this,"Arahan disalin. Tampal dalam ChatGPT.",Toast.LENGTH_LONG).show();}
-  catch(android.content.ActivityNotFoundException|SecurityException unavailable){Toast.makeText(this,"Arahan disalin. Buka ChatGPT secara manual.",Toast.LENGTH_LONG).show();}
+  catch(android.content.ActivityNotFoundException|SecurityException unavailable){clearAiClipboardReturn();Toast.makeText(this,"Arahan disalin. Buka ChatGPT secara manual.",Toast.LENGTH_LONG).show();}
  }
  // AI answers are local attachments; never rewrite the original posting.
  String aiAnswerSource(String source){
@@ -13183,6 +13185,74 @@ public class MainActivity extends Activity {
   intent.putExtra(Intent.EXTRA_TITLE,"DinNote-backup.json");
   startActivityForResult(intent,BACKUP_CREATE);
  }
+ // One-shot clipboard handoff, armed only by an explicit ChatGPT launch.
+ // No listener, background access or clipboard contents stored in preferences.
+ boolean aiClipboardResumed=false,aiClipboardTop=false;
+ int aiClipboardAttempts=0;
+ final android.os.Handler aiClipboardHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+ final Runnable aiClipboardCheck=()->checkAiClipboardReturn();
+ android.content.SharedPreferences aiClipboardState(){return getSharedPreferences("ai_clipboard_return",MODE_PRIVATE);}
+ void armAiClipboardReturn(String prompt){
+  aiClipboardHandler.removeCallbacks(aiClipboardCheck);
+  aiClipboardAttempts=0;
+  aiClipboardState().edit().clear().putString("prompt_hash",SharedStudyText.fingerprint(prompt))
+   .putLong("sent_at",System.currentTimeMillis()).putBoolean("left",false).commit();
+ }
+ void clearAiClipboardReturn(){
+  aiClipboardHandler.removeCallbacks(aiClipboardCheck);
+  aiClipboardAttempts=0;aiClipboardState().edit().clear().commit();
+ }
+ void markAiClipboardLeft(){
+  android.content.SharedPreferences state=aiClipboardState();
+  if(state.contains("prompt_hash"))state.edit().putBoolean("left",true).commit();
+ }
+ void scheduleAiClipboardReturn(){
+  if(!aiClipboardResumed||!shareReceptionReady||isFinishing()||isDestroyed())return;
+  if(android.os.Build.VERSION.SDK_INT>=29&&!aiClipboardTop)return;
+  android.content.SharedPreferences state=aiClipboardState();
+  if(!state.getBoolean("left",false))return;
+  if(!SharedStudyText.clipboardRecent(state.getLong("sent_at",0L),System.currentTimeMillis())){clearAiClipboardReturn();return;}
+  aiClipboardHandler.removeCallbacks(aiClipboardCheck);
+  aiClipboardHandler.postDelayed(aiClipboardCheck,350);
+ }
+ void checkAiClipboardReturn(){
+  if(!aiClipboardResumed||!shareReceptionReady||isFinishing()||isDestroyed())return;
+  if(android.os.Build.VERSION.SDK_INT>=29&&!aiClipboardTop)return;
+  android.content.SharedPreferences state=aiClipboardState();
+  long sent=state.getLong("sent_at",0L);
+  if(!state.getBoolean("left",false))return;
+  if(!SharedStudyText.clipboardRecent(sent,System.currentTimeMillis())){clearAiClipboardReturn();return;}
+  android.content.ClipData clip=null;
+  try{
+   android.content.ClipboardManager manager=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+   if(manager!=null)clip=manager.getPrimaryClip();
+  }catch(RuntimeException unavailable){/* Android may still be transferring window focus. */}
+  if(clip==null){
+   if(++aiClipboardAttempts<5)aiClipboardHandler.postDelayed(aiClipboardCheck,350);
+   else clearAiClipboardReturn();
+   return;
+  }
+  String hash=state.getString("prompt_hash","");
+  // Consume before the dialog so another resume/share cannot import this twice.
+  clearAiClipboardReturn();
+  if(clip.getItemCount()==0)return;
+  CharSequence text=clip.getItemAt(0).getText(); // Never resolve external URIs or intents.
+  if(text==null)return;
+  String value=text.toString();
+  if(!SharedStudyText.clipboardCandidate(value,hash,sent,clip.getDescription().getTimestamp()))return;
+  if(aiSuiteResultError(value)!=null)return;
+  showSharedTextChoice(value,"Jawapan AI");
+ }
+ @Override public void onTopResumedActivityChanged(boolean isTopResumedActivity){
+  super.onTopResumedActivityChanged(isTopResumedActivity);
+  aiClipboardTop=isTopResumedActivity;
+  if(isTopResumedActivity)scheduleAiClipboardReturn();
+  else{aiClipboardHandler.removeCallbacks(aiClipboardCheck);markAiClipboardLeft();}
+ }
+ @Override public void onWindowFocusChanged(boolean hasFocus){
+  super.onWindowFocusChanged(hasFocus);
+  if(hasFocus)scheduleAiClipboardReturn();
+ }
  boolean shareReceptionReady=false;
  @Override protected void onNewIntent(Intent incoming){
   super.onNewIntent(incoming);if(!Intent.ACTION_SEND.equals(incoming.getAction()))return;setIntent(incoming);
@@ -13191,7 +13261,8 @@ public class MainActivity extends Activity {
  void receiveBookShare(){
   shareReceptionReady=true;
   Intent incoming=getIntent();
-  if(incoming==null||!Intent.ACTION_SEND.equals(incoming.getAction()))return;
+  if(incoming==null||!Intent.ACTION_SEND.equals(incoming.getAction())){scheduleAiClipboardReturn();return;}
+  clearAiClipboardReturn();
   CharSequence shared=null;String subject=null;
   try{shared=incoming.getCharSequenceExtra(Intent.EXTRA_TEXT);subject=incoming.getStringExtra(Intent.EXTRA_SUBJECT);
    if((shared==null||shared.toString().trim().isEmpty())&&incoming.getClipData()!=null&&incoming.getClipData().getItemCount()>0)shared=incoming.getClipData().getItemAt(0).getText();
@@ -16187,9 +16258,10 @@ public class MainActivity extends Activity {
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(minutes>0)screenTimerHandler.postDelayed(screenTimerEnd,minutes*60000L);
  }
- @Override protected void onResume(){super.onResume();screenTimerActive=true;if(root!=null)root.invalidate();restartScreenTimer();autoBackupForeground=true;scheduleAutomaticBackupCheck(15000L);}
+ @Override protected void onResume(){super.onResume();aiClipboardResumed=true;aiClipboardAttempts=0;scheduleAiClipboardReturn();screenTimerActive=true;if(root!=null)root.invalidate();restartScreenTimer();autoBackupForeground=true;scheduleAutomaticBackupCheck(15000L);}
  @Override public void onUserInteraction(){super.onUserInteraction();restartScreenTimer();}
  @Override protected void onPause(){
+  aiClipboardResumed=false;aiClipboardHandler.removeCallbacks(aiClipboardCheck);markAiClipboardLeft();
   if(closeActiveYoutubePost!=null)closeActiveYoutubePost.run();
   autoBackupForeground=false;autoBackupHandler.removeCallbacks(autoBackupCheck);
   screenTimerActive=false;screenTimerHandler.removeCallbacks(screenTimerEnd);screenTimerEnd.run();
