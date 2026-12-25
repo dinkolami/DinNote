@@ -28,9 +28,10 @@ final class PdfAudioText {
             return new Result(saved, false, Status.READY);
         if (mode == SAVED_ONLY) return new Result("", false, Status.SAVED_MISSING);
 
-        String nativeText = normalized(nativeReader.get());
+        String raw = nativeReader.get();
+        String nativeText = normalized(raw);
         if (hasLetters(nativeText))
-            return new Result(nativeText, fragmentedArabic(nativeText), Status.READY);
+            return new Result(nativeText, sequentialPresentationGlyphs(raw) || fragmentedArabic(nativeText), Status.READY);
         return new Result("", false, nativeText == null ? Status.UNAVAILABLE : Status.NO_TEXT);
     }
 
@@ -51,6 +52,38 @@ final class PdfAudioText {
         }
         return false;
     }
+    // Some Quran page fonts (QCF_Pxxx) map whole words to consecutive
+    // presentation-form code points. Normalization destroys this evidence.
+    // A sequence of five consecutive glyph codes is not ordinary Arabic text.
+    static boolean sequentialPresentationGlyphs(String value) {
+        if (value == null) return false;
+        int previous = -1, direction = 0, count = 0;
+        for (int offset = 0; offset < value.length();) {
+            int cp = value.codePointAt(offset);
+            offset += Character.charCount(cp);
+            int type = Character.getType(cp);
+            if (Character.isWhitespace(cp) || type == Character.SPACE_SEPARATOR
+                    || type == Character.FORMAT || type == Character.NON_SPACING_MARK
+                    || type == Character.COMBINING_SPACING_MARK) continue;
+            if (cp < 0xFB50 || cp > 0xFDFF) {
+                previous = -1;
+                direction = count = 0;
+                continue;
+            }
+            int delta = cp - previous;
+            if (Math.abs(delta) == 1) {
+                count = delta == direction ? count + 1 : 2;
+                direction = delta;
+            } else {
+                count = 1;
+                direction = 0;
+            }
+            if (count >= 5) return true;
+            previous = cp;
+        }
+        return false;
+    }
+
     static boolean fragmentedArabic(String value) {
         if (value == null || value.isEmpty()) return false;
         String normalized = normalized(value);

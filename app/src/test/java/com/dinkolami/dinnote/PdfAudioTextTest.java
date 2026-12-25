@@ -31,6 +31,16 @@ public class PdfAudioTextTest {
         assertFalse(PdfAudioText.resolve(0, "", () -> "Melayu الحمد لله").damagedArabic);
         assertFalse(PdfAudioText.resolve(0, "Melayu الحمد لله", () -> { throw new AssertionError(); }).damagedArabic);
     }
+    @Test public void QuranFontPage87GlyphsAreNotReadableArabic() {
+        String glyphs = "\uFBF5 \uFBF6 \uFBF7 \uFBF8 \uFBF9 \uFBFA \uFBFB \uFBFC \uFBFD \uFBFE";
+        PdfAudioText.Result result = PdfAudioText.resolve(0, "", () -> "Teks Melayu\n" + glyphs + "\nTerjemahan");
+        assertTrue(result.damagedArabic);
+        assertTrue(PdfAudioText.sequentialPresentationGlyphs(glyphs));
+        assertTrue(PdfAudioText.sequentialPresentationGlyphs("\uFBFE\u200F\n\uFBFD \uFBFC \uFBFB \uFBFA"));
+        assertFalse(PdfAudioText.sequentialPresentationGlyphs("بِسْمِ اللَّهِ"));
+        assertFalse(PdfAudioText.sequentialPresentationGlyphs("\uFEB3\uFEFC\uFEE1"));
+        assertFalse(PdfAudioText.resolve(0, "آمَنُوا بِاللَّهِ", () -> glyphs).damagedArabic);
+    }
     @Test public void imageOnlyAndUnsupportedOrFailedReadsAreDifferent() {
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "").status);
         assertEquals(PdfAudioText.Status.NO_TEXT, PdfAudioText.resolve(0, "", () -> "123").status);
