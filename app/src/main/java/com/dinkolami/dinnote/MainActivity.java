@@ -1838,7 +1838,7 @@ public class MainActivity extends Activity {
   caption.setSingleLine(true);caption.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);caption.setEllipsize(android.text.TextUtils.TruncateAt.END);tile.addView(caption,new LinearLayout.LayoutParams(-1,dp(21)));
   applyTouchFeedback(tile);return tile;
  }
- void blockActions(View block){
+ void blockActions(View block,float touchY){
   String raw=collectionBlocks.get(block),source=collectionBlockSources.get(block);if(raw==null)return;
   Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setCanceledOnTouchOutside(true);
   LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);actions.setGravity(Gravity.CENTER_VERTICAL);actions.setPadding(dp(5),dp(5),dp(5),dp(5));
@@ -1858,8 +1858,41 @@ public class MainActivity extends Activity {
   copy.setOnClickListener(v->{dialog.dismiss();android.content.ClipboardManager c=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);c.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",raw));});
   note.setOnClickListener(v->{dialog.dismiss();collectionAddFormatted(source,raw,true);});
   ai.setOnClickListener(v->{dialog.dismiss();showAiSyarah(raw,source);});
-  displayLectureDiaryDialog(dialog,actions);
-  Window window=dialog.getWindow();if(window!=null)window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(editorFlatFrame(ui(0),ui(3),12),dp(3)));
+  // Position this popup by the actual second tap, not the middle of the screen.
+  // Use the visible app frame to stay clear of system bars and the reading toolbar.
+  android.graphics.Rect frame=new android.graphics.Rect();
+  getWindow().getDecorView().getWindowVisibleDisplayFrame(frame);
+  android.graphics.Rect usable=new android.graphics.Rect(frame);
+  if(readerScroll!=null&&readerScroll.isShown()){
+   android.graphics.Rect reading=new android.graphics.Rect();
+   if(readerScroll.getGlobalVisibleRect(reading)){
+    int[] screen=new int[2],inWindow=new int[2];
+    readerScroll.getLocationOnScreen(screen);readerScroll.getLocationInWindow(inWindow);
+    reading.offset(screen[0]-inWindow[0],screen[1]-inWindow[1]);
+    if(touchY>=reading.top&&touchY<reading.bottom&&reading.height()>=dp(90))usable.intersect(reading);
+   }
+  }
+  int popupHeight=dp(52)+2*dp(5)+2*dp(3);
+  int gap=dp(14),edge=dp(4),tap=Math.round(touchY);
+  int minTop=usable.top+edge,maxTop=Math.max(minTop,usable.bottom-edge-popupHeight);
+  int preferred=tap+gap<=maxTop?tap+gap:tap-gap-popupHeight;
+  int top=Math.max(minTop,Math.min(maxTop,preferred));
+  int width=Math.max(1,Math.min(dp(440),frame.width()-dp(24)));
+  dialog.setContentView(actions);
+  Window window=dialog.getWindow();
+  if(window!=null){
+   styleFloatingActionWindow(window);
+   window.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(editorFlatFrame(ui(0),ui(3),12),dp(3)));
+   window.setWindowAnimations(R.style.DalilPopupAnimation);
+   window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+   WindowManager.LayoutParams attrs=window.getAttributes();
+   attrs.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;
+   attrs.y=Math.max(0,top-frame.top);
+   attrs.width=width;attrs.height=WindowManager.LayoutParams.WRAP_CONTENT;
+   window.setAttributes(attrs);
+  }
+  dialog.show();
+  if(window!=null)window.setLayout(width,-2);
  }
  TextView blockActionTile(String icon,String label,int fill,int border,int ink){
   TextView tile=text(icon+"\n"+label,16);tile.setGravity(Gravity.CENTER);tile.setTextColor(themeTextInk(ink));tile.setTypeface(null,android.graphics.Typeface.BOLD);tile.setBackground(rounded(fill,border,12));tile.setContentDescription(label);return tile;
@@ -8734,7 +8767,7 @@ public class MainActivity extends Activity {
   if(touchAction==android.view.MotionEvent.ACTION_UP&&blockDown!=null&&!tapAutoMoved&&event.getEventTime()-event.getDownTime()<350&&Math.abs(event.getRawX()-photoDownX)<dp(10)&&Math.abs(event.getRawY()-photoDownY)<dp(10)){
    View block=blockDown;blockDown=null;long now=event.getEventTime();
    if(lastBlockTap==block&&java.util.Objects.equals(lastBlockRaw,collectionBlocks.get(block))&&now-lastBlockTime>=350&&now-lastBlockTime<=900&&Math.abs(event.getRawX()-lastBlockX)<dp(40)&&Math.abs(event.getRawY()-lastBlockY)<dp(40)){
-    lastBlockTap=null;android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();blockActions(block);return true;
+    lastBlockTap=null;android.view.MotionEvent cancel=android.view.MotionEvent.obtain(event);cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();blockActions(block,event.getRawY());return true;
    }
    lastBlockTap=block;lastBlockRaw=collectionBlocks.get(block);lastBlockTime=now;lastBlockX=event.getRawX();lastBlockY=event.getRawY();
   }else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){lastBlockTap=null;blockDown=null;}
