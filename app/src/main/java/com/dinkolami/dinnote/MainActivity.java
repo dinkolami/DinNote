@@ -3775,7 +3775,7 @@ public class MainActivity extends Activity {
  boolean minimalKitabView(){return minimalStyle()&&maktabah;}
  boolean minimalKitabRack(){return minimalKitabView()&&prefs.getBoolean("minimal_kitab_rack",true);}
  int lastKitabRackColumns=0;
- int kitabRackColumns(int widthDp){return widthDp>=760?4:widthDp>=540?3:widthDp>=250?2:1;}
+ int kitabRackColumns(int widthDp){return widthDp>=760?5:widthDp>=540?4:widthDp>=330?3:widthDp>=230?2:1;}
  int currentKitabRackWidth(){
   if(items!=null&&items.getWidth()>0)return Math.round(items.getWidth()/getResources().getDisplayMetrics().density);
   int width=homeWindowWidthDp();View left=root==null?null:root.findViewWithTag("board_split_left");
@@ -3802,17 +3802,17 @@ public class MainActivity extends Activity {
   row.addView(kitabShelfLabel("›",24,true));row.setContentDescription("Sambung bacaan "+title);applyTouchFeedback(row);row.setOnClickListener(v->{if(listScroll!=null)savedBooksScroll=listScroll.getScrollY();hideKitabShelfKeyboard();resumeReading(key);});
  }
  private void fillKitabShelfCard(LinearLayout card,String key,String title,String category){
-  card.setPadding(dp(3),dp(3),dp(3),dp(7));card.setBackgroundColor(Color.TRANSPARENT);card.setElevation(0);
-  int[] colors=uiPreset()==2?new int[]{0xff80545b,0xff72576e,0xff526575,0xff796847}:uiPreset()==0?new int[]{0xff635537,0xff386153,0xff745347,0xff445d72}:new int[]{0xff235c49,0xff776342,0xff395d76,0xff80564e,0xff625573};
-  int color=colors[Math.floorMod(key.hashCode(),colors.length)];LinearLayout cover=new LinearLayout(this);cover.setOrientation(1);cover.setGravity(Gravity.CENTER);cover.setPadding(dp(9),dp(10),dp(9),dp(10));cover.setBackground(editorFlatFrame(color,0xffd4c39a,10));card.addView(cover,new LinearLayout.LayoutParams(-1,dp(134)));
-  ImageView mark=new ImageView(this);mark.setImageDrawable(postingOutlineFor(key));mark.setColorFilter(0xffead8a7);cover.addView(mark,new LinearLayout.LayoutParams(dp(25),dp(25)));
-  TextView label=kitabShelfLabel(title,18,true);label.setTextColor(0xfffff5df);label.setGravity(Gravity.CENTER);label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);label.setMaxLines(4);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setAutoSizeTextTypeUniformWithConfiguration(12,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);label.setPadding(dp(2),dp(4),dp(2),0);cover.addView(label,new LinearLayout.LayoutParams(-1,0,1));
-  View line=new View(this);line.setBackgroundColor(0xffd4c39a);cover.addView(line,new LinearLayout.LayoutParams(dp(28),dp(1)));
-  LinearLayout meta=new LinearLayout(this);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(3),dp(2),0,0);card.addView(meta,new LinearLayout.LayoutParams(-1,-2));
-  int status=noteStatus(key);View dot=new View(this);android.graphics.drawable.GradientDrawable dotBg=new android.graphics.drawable.GradientDrawable();dotBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);dotBg.setColor(new int[]{0xff9ca3af,0xff21865b,0xffb58916,0xffd45151}[status]);dot.setBackground(dotBg);dot.setContentDescription(noteStatusLabels[status]);LinearLayout.LayoutParams dpDot=new LinearLayout.LayoutParams(dp(8),dp(8));dpDot.rightMargin=dp(4);meta.addView(dot,dpDot);
-  LinearLayout info=new LinearLayout(this);info.setOrientation(1);meta.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView cat=kitabShelfLabel(boardLeaf(category),12,true);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(cat);
-  String type=postingKindLabel(key);if(isMatanBook(key))type+=" · "+matanCompletionPercent(matanReadingCompletion(key));TextView detail=kitabShelfLabel(type,11,false);detail.setMaxLines(2);detail.setAlpha(.85f);info.addView(detail);
-  TextView more=kitabShelfLabel("⋮",20,true);more.setGravity(Gravity.CENTER);more.setTag("rack_book_more");more.setContentDescription("Pilihan kitab "+title);meta.addView(more,new LinearLayout.LayoutParams(dp(36),dp(44)));applyTouchFeedback(more);
+  card.setPadding(dp(2),dp(2),dp(2),dp(3));card.setBackgroundColor(Color.TRANSPARENT);card.setElevation(0);
+  int[] colors=uiPreset()==2?new int[]{0xff8c626b,0xff7e657b,0xff607184,0xff846f51}:uiPreset()==0?new int[]{0xff7b6948,0xff477261,0xff856154,0xff526c81}:new int[]{0xff3c6d59,0xff806a47,0xff49677e,0xff88605a,0xff71637e};
+  int color=colors[Math.floorMod(key.hashCode(),colors.length)];LinearLayout cover=new LinearLayout(this);cover.setOrientation(1);cover.setGravity(Gravity.CENTER);cover.setPadding(dp(5),dp(6),dp(5),dp(6));cover.setBackground(editorFlatFrame(color,0xffdfcfab,9));card.addView(cover,new LinearLayout.LayoutParams(-1,dp(100)));
+  ImageView mark=new ImageView(this);mark.setImageDrawable(postingOutlineFor(key));mark.setColorFilter(0xffead8a7);cover.addView(mark,new LinearLayout.LayoutParams(dp(18),dp(18)));
+  TextView label=kitabShelfLabel(title,15,true);label.setTextColor(0xfffff5df);label.setGravity(Gravity.CENTER);label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);label.setMaxLines(4);label.setEllipsize(android.text.TextUtils.TruncateAt.END);label.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);label.setPadding(dp(1),dp(2),dp(1),0);cover.addView(label,new LinearLayout.LayoutParams(-1,0,1));
+  View line=new View(this);line.setBackgroundColor(0xffd4c39a);cover.addView(line,new LinearLayout.LayoutParams(dp(20),dp(1)));
+  LinearLayout meta=new LinearLayout(this);meta.setGravity(Gravity.CENTER_VERTICAL);meta.setPadding(dp(2),0,0,0);card.addView(meta,new LinearLayout.LayoutParams(-1,-2));
+  int status=noteStatus(key);View dot=new View(this);android.graphics.drawable.GradientDrawable dotBg=new android.graphics.drawable.GradientDrawable();dotBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);dotBg.setColor(new int[]{0xff9ca3af,0xff21865b,0xffb58916,0xffd45151}[status]);dot.setBackground(dotBg);dot.setContentDescription(noteStatusLabels[status]);LinearLayout.LayoutParams dpDot=new LinearLayout.LayoutParams(dp(6),dp(6));dpDot.rightMargin=dp(3);meta.addView(dot,dpDot);
+  LinearLayout info=new LinearLayout(this);info.setOrientation(1);meta.addView(info,new LinearLayout.LayoutParams(0,-2,1));TextView cat=kitabShelfLabel(boardLeaf(category),11,true);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);info.addView(cat);
+  String detailText=isMatanBook(key)?matanCompletionPercent(matanReadingCompletion(key))+" dibaca":prefs.contains("pdf_original_"+key)&&!"PDF".equalsIgnoreCase(boardLeaf(category))?"PDF":"";if(!detailText.isEmpty()){TextView detail=kitabShelfLabel(detailText,10,false);detail.setSingleLine(true);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);detail.setAlpha(.85f);info.addView(detail);}
+  TextView more=kitabShelfLabel("⋮",18,true);more.setGravity(Gravity.CENTER);more.setTag("rack_book_more");more.setContentDescription("Pilihan kitab "+title);meta.addView(more,new LinearLayout.LayoutParams(dp(32),dp(40)));applyTouchFeedback(more);
  }
  void notesPage(boolean keepBoards){crossVisits.clear();crossRestore=null;if(maktabah){seedQurtubiPosts();seedMuqaddimahCollection();}editor=null;titleEditor=null;categoryPicker=null;selected=null;
   LinearLayout existing=keepBoards&&root!=null?root.findViewWithTag("board_list_pane"):null;
@@ -5818,7 +5818,7 @@ public class MainActivity extends Activity {
  meta.addView(dateView,new LinearLayout.LayoutParams(-2,-2));
  LinearLayout.LayoutParams compactMetaParams=new LinearLayout.LayoutParams(-1,-2);compactMetaParams.topMargin=-dp(8);if(showPreview)card.addView(meta,compactMetaParams);
  }
- LinearLayout.LayoutParams noteCardParams=new LinearLayout.LayoutParams(shelf||twoColumnList?0:-1,-2,shelf||twoColumnList?1f:0f);noteCardParams.setMargins(dp(shelf?4:twoColumnList?4:12),dp(2),dp(shelf?4:twoColumnList?4:12),dp(2));card.setContentDescription((prefs.getBoolean("pinned_"+k,false)?"Disemat. ":"")+(isInteractiveKitab(k)?"Buka Kitab Interaktif: ":maktabah?"Buka kitab: ":"Buka nota: ")+shown+", kategori "+cat+", "+date);applyTouchFeedback(card);card.setFocusable(true);
+ LinearLayout.LayoutParams noteCardParams=new LinearLayout.LayoutParams(shelf||twoColumnList?0:-1,-2,shelf||twoColumnList?1f:0f);noteCardParams.setMargins(dp(shelf?3:twoColumnList?4:12),dp(shelf?1:2),dp(shelf?3:twoColumnList?4:12),dp(shelf?1:2));card.setContentDescription((prefs.getBoolean("pinned_"+k,false)?"Disemat. ":"")+(isInteractiveKitab(k)?"Buka Kitab Interaktif: ":maktabah?"Buka kitab: ":"Buka nota: ")+shown+", kategori "+cat+", "+date);applyTouchFeedback(card);card.setFocusable(true);
  if(shelf){
   if(visibleCards%rackColumns==0){cardRow=new LinearLayout(this);cardRow.setBaselineAligned(false);cardRow.setPadding(dp(6),0,dp(6),0);items.addView(cardRow,new LinearLayout.LayoutParams(-1,-2));}
   cardRow.addView(card,noteCardParams);
@@ -5845,7 +5845,7 @@ public class MainActivity extends Activity {
   if(listScroll!=null){if(maktabah)savedBooksScroll=listScroll.getScrollY();else savedNotesScroll=listScroll.getScrollY();}
   lastOpenedCard=k;read(k);
  });if(shelf){View more=card.findViewWithTag("rack_book_more");if(more!=null)more.setOnClickListener(w->card.performLongClick());}}
- if(shelf&&cardRow!=null&&visibleCards%rackColumns!=0){for(int i=visibleCards%rackColumns;i<rackColumns;i++){LinearLayout.LayoutParams spacer=new LinearLayout.LayoutParams(0,1,1);spacer.setMargins(dp(4),0,dp(4),0);cardRow.addView(new View(this),spacer);}}
+ if(shelf&&cardRow!=null&&visibleCards%rackColumns!=0){for(int i=visibleCards%rackColumns;i<rackColumns;i++){LinearLayout.LayoutParams spacer=new LinearLayout.LayoutParams(0,1,1);spacer.setMargins(dp(3),0,dp(3),0);cardRow.addView(new View(this),spacer);}}
  if(pageCount>1){
   LinearLayout pagination=new LinearLayout(this);pagination.setOrientation(LinearLayout.VERTICAL);pagination.setGravity(Gravity.CENTER);pagination.setBackground(pageGlow(listPearl(),ui(2),12));pagination.setElevation(dp(1));items.setClipChildren(false);items.setClipToPadding(false);if(android.os.Build.VERSION.SDK_INT>=28){pagination.setOutlineAmbientShadowColor(0xffa8a49a);pagination.setOutlineSpotShadowColor(0xff9f9b92);}pagination.setPadding(dp(6),dp(7),dp(6),dp(8));
   LinearLayout pages=new LinearLayout(this);pages.setGravity(Gravity.CENTER);
