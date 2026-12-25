@@ -24,7 +24,8 @@ final class DalilAiPrompt {
             +"Jawab dalam Bahasa Melayu. Untuk setiap dalil, berikan lafaz Arab asal (baris penuh jika yakin), terjemahan, syarah ringkas yang relevan, dan sumber dengan pautan tepat jika tersedia. "
             +"Untuk al-Quran nyatakan nama surah dan nombor ayat. Untuk hadis nyatakan perawi, kitab/nombor hadis dan penilaian ulama yang dapat disahkan; bezakan hadis daripada atsar. Untuk atsar dan kalam ulama nyatakan tokoh, kitab, jilid/halaman mengikut edisi jika disahkan. "
             +"Jika ada isu fiqh, nyatakan pandangan mazhab Syafi‘i dan khilaf yang relevan. Jangan mereka-reka lafaz, sanad, rujukan, halaman, status hadis atau pautan. Asingkan huraian AI daripada nukilan asal. "
-            +"Susun setiap dalil secara berasingan: ## Tajuk ringkas, teks Arab, ## Terjemahan, ## Syarah Ringkas, Sumber: rujukan. Elakkan jadual dan blok kod."
+            +"Susun setiap dalil secara berasingan: ## Tajuk ringkas, teks Arab, ## Terjemahan, ## Syarah Ringkas, Sumber: rujukan. Elakkan jadual."
+            +"\n\n"+AiStudyPrompt.COPY_FORMAT
             +TOPIC+topic.trim();
     }
     static String answerError(String answer){

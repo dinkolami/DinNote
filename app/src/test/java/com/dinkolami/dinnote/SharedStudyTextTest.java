@@ -34,6 +34,29 @@ public class SharedStudyTextTest {
         assertFalse(SharedStudyText.clipboardRecent(100, 99));
         assertFalse(SharedStudyText.clipboardRecent(0, 100));
     }
+    @Test public void everyTextStudyRequestsOneCompleteCopyBlock() {
+        String arabic="رُبَّ عَمَلٍ صَغِيرٍ";
+        for(int mode=0;mode<AiStudyPrompt.LABELS.length;mode++){
+            String prompt=AiStudyPrompt.build(mode,arabic,"Soalan");
+            assertTrue(prompt.contains(AiStudyPrompt.COPY_FORMAT));
+            assertTrue(prompt.endsWith(arabic));
+            assertNotNull(AiAnswerLink.answerError(prompt));
+        }
+        for(int scope=0;scope<AiHybridPrompt.LABELS.length;scope++){
+            String prompt=AiHybridPrompt.build(0,arabic,"",scope,java.util.Collections.emptyList());
+            assertTrue(prompt.contains(AiStudyPrompt.COPY_FORMAT));
+        }
+        for(int mode=0;mode<AiSuitePrompt.LABELS.length;mode++){
+            String prompt=AiSuitePrompt.build(mode,"Soalan",arabic,"Kitab B",AiSuitePrompt.defaultOption(mode),1);
+            assertTrue(prompt.contains(AiStudyPrompt.COPY_FORMAT));
+            assertFalse(prompt.contains("elakkan jadual dan blok kod"));
+            assertNotNull(AiAnswerLink.answerError(prompt));
+        }
+        String dalil=DalilAiPrompt.build("Sabar",0,0);
+        assertTrue(dalil.contains(AiStudyPrompt.COPY_FORMAT));
+        assertFalse(dalil.contains("Elakkan jadual dan blok kod"));
+        assertNotNull(DalilAiPrompt.answerError(dalil));
+    }
     @Test public void recencyAndTitles() {
         assertTrue(SharedStudyText.recent(123, 456));
         assertFalse(SharedStudyText.recent(123, 122));
