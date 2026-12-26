@@ -4664,39 +4664,19 @@ public class MainActivity extends Activity {
    tile.setContentDescription((isBook?"Maktabah, ":"Nota, ")+(isBook?bookCount:noteCount)+" topik");
    tile.setOnClickListener(v->openSection(isBook));applyTouchFeedback(tile);
   }
-  ImageView pdfRoomIcon=new ImageView(this);
-  pdfRoomIcon.setImageDrawable(new PostingOutline(true,false,true));pdfRoomIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);pdfRoomIcon.setPadding(dp(8),dp(5),dp(8),dp(5));
+  View pdfRoomIcon=homeUtilityIcon(0);
   pdfRoomIcon.setContentDescription("PDF Maktabah");
   tiles.addView(pdfRoomIcon,new LinearLayout.LayoutParams(dp(38),dp(32)));
   pdfRoomIcon.setOnClickListener(v->{pdfRoomFolder="";showPdfMaktabahRoom();});
   applyTouchFeedback(pdfRoomIcon);
   LinearLayout utilityRow=tiles;
-  // Home utilities on a separate row, preserving both actions.
-  TextView recentIcon=new TextView(this){
-    @Override protected void onDraw(android.graphics.Canvas canvas){
-     super.onDraw(canvas);
-     android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-     pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1.5f));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-     float x=getWidth()/2f,y=getHeight()/2f,r=Math.min(getWidth(),getHeight())*.17f;
-     canvas.drawCircle(x,y,r,pen);canvas.drawLine(x,y,x,y-r*.58f,pen);canvas.drawLine(x,y,x+r*.48f,y+r*.25f,pen);
-    }
-   };
-  recentIcon.setGravity(Gravity.CENTER);recentIcon.setTextColor(themeTextInk(0xff174d37));
-  recentIcon.setBackgroundColor(Color.TRANSPARENT);
+  View recentIcon=homeUtilityIcon(1);
   recentIcon.setContentDescription("Sejarah Bacaan Pintar");
   LinearLayout.LayoutParams recentIconParams=new LinearLayout.LayoutParams(dp(36),dp(32));
   recentIconParams.leftMargin=dp(0);utilityRow.addView(recentIcon,recentIconParams);
   recentIcon.setOnClickListener(v->showSmartReadingHistory());
   applyTouchFeedback(recentIcon);
-  TextView searchIcon=new TextView(this){
-   @Override protected void onDraw(android.graphics.Canvas canvas){
-    super.onDraw(canvas);
-    android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);pen.setColor(0xff174d37);pen.setStyle(android.graphics.Paint.Style.STROKE);pen.setStrokeWidth(dp(1));pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-    float x=getWidth()/2f-dp(1),y=getHeight()/2f-dp(1);canvas.drawCircle(x,y,dp(3),pen);canvas.drawLine(x+dp(2),y+dp(2),x+dp(5),y+dp(5),pen);
-   }
-  };
-  searchIcon.setGravity(Gravity.CENTER);searchIcon.setTextColor(themeTextInk(0xff174d37));
-  searchIcon.setBackgroundColor(Color.TRANSPARENT);
+  View searchIcon=homeUtilityIcon(2);
   searchIcon.setContentDescription("Cari nota atau kitab");
   LinearLayout.LayoutParams searchIconParams=new LinearLayout.LayoutParams(dp(36),dp(32));
   searchIconParams.leftMargin=dp(4);utilityRow.addView(searchIcon,searchIconParams);
@@ -4715,7 +4695,7 @@ public class MainActivity extends Activity {
    dialog.show();if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);}queryInput.requestFocus();
   });
   applyTouchFeedback(searchIcon);
-  TextView stopIndexIcon=readingStopIcon();
+  View stopIndexIcon=homeUtilityIcon(3);
   stopIndexIcon.setBackgroundColor(Color.TRANSPARENT);stopIndexIcon.setContentDescription("Indeks Penanda Bacaan");LinearLayout.LayoutParams stopIndexParams=new LinearLayout.LayoutParams(dp(32),dp(32));stopIndexParams.leftMargin=dp(4);utilityRow.addView(stopIndexIcon,stopIndexParams);stopIndexIcon.setOnClickListener(v->showGlobalReadingStops("",0));applyTouchFeedback(stopIndexIcon);
   if(uiPreset()==0){utilityRow.setClipChildren(false);utilityRow.setClipToPadding(false);for(int i=0;i<utilityRow.getChildCount();i++)utilityRow.getChildAt(i).setElevation(0);}
   applyUnifiedToolbarDividers(utilityRow);
@@ -5015,6 +4995,44 @@ public class MainActivity extends Activity {
    if(button instanceof TextView)((TextView)button).setTextColor(themeTextInk(0xff365c48));
   }
   fitHomeDashboard(scroll,page);
+ }
+ // All four home shortcuts share the same centered 22dp drawing area.
+ View homeUtilityIcon(final int kind){
+  return new View(this){
+   final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   final android.graphics.Path path=new android.graphics.Path();
+   final PostingOutline pdf=new PostingOutline(true,false,true);
+   @Override protected void onDraw(android.graphics.Canvas c){
+    super.onDraw(c);
+    int side=Math.min(dp(22),Math.min(getWidth(),getHeight()));
+    if(side<=0)return;
+    c.save();c.translate((getWidth()-side)/2f,(getHeight()-side)/2f);
+    if(kind==0){pdf.setBounds(0,0,side,side);pdf.draw(c);c.restore();return;}
+    c.scale(side/24f,side/24f);
+    ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+    ink.setStrokeWidth(1.7f);
+    ink.setStyle(android.graphics.Paint.Style.FILL);
+    if(kind==1){
+     ink.setColor(0xffdceafa);c.drawCircle(12,12,10.1f,ink);
+     ink.setColor(0xff487fc0);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
+     ink.setStrokeWidth(2.1f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
+     ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(12,12,1.2f,ink);
+    }else if(kind==2){
+     // Full-size lens and handle, rather than the former 3dp-radius glyph.
+     ink.setColor(0xffa9e2d9);c.drawCircle(9.8f,9.8f,7.8f,ink);
+     ink.setColor(0xff238d80);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(2.1f);c.drawCircle(9.8f,9.8f,7.8f,ink);
+     ink.setStrokeWidth(4f);c.drawLine(15.5f,15.5f,21,21,ink);
+     ink.setColor(0xffecfaf6);ink.setStrokeWidth(1.5f);c.drawArc(4.8f,4.8f,14.8f,14.8f,195,90,false,ink);
+    }else{
+     path.reset();path.moveTo(3.4f,2);path.lineTo(20.6f,2);path.lineTo(20.6f,22);path.lineTo(12,16.5f);path.lineTo(3.4f,22);path.close();
+     ink.setColor(0xffebc96f);c.drawPath(path,ink);
+     ink.setColor(0xffb78631);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawPath(path,ink);
+     ink.setColor(0xffffedb7);ink.setStrokeWidth(1.7f);c.drawLine(6.7f,5.2f,17.3f,5.2f,ink);
+    }
+    c.restore();
+   }
+  };
  }
  void applyUnifiedToolbarDividers(LinearLayout bar){
   android.graphics.drawable.GradientDrawable divider=new android.graphics.drawable.GradientDrawable();
