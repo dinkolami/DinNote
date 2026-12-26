@@ -4642,7 +4642,7 @@ public class MainActivity extends Activity {
    if(postingKey.startsWith("n_"))noteCount++;
    else if(postingKey.startsWith("m_"))bookCount++;
   }
-  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeGlossy(0,18,true));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(1));dashboardHost.addView(tiles,splitHome?0:(minimalStyle()?3:1),unifiedTop);
+  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeUtilityFrame());tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(1));dashboardHost.addView(tiles,splitHome?0:(minimalStyle()?3:1),unifiedTop);
   for(int j=0;j<(minimalStyle()?0:2);j++){
    final boolean isBook=j==1;
    LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);
@@ -5011,24 +5011,24 @@ public class MainActivity extends Activity {
     c.scale(side/24f,side/24f);
     ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
     ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-    ink.setStrokeWidth(1.25f);
+    ink.setStrokeWidth(0.8f);
     ink.setStyle(android.graphics.Paint.Style.FILL);
     if(kind==1){
      ink.setColor(0xffdceafa);c.drawCircle(12,12,10.1f,ink);
-     ink.setColor(0xff6898c9);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
-     ink.setStrokeWidth(1.65f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
+     ink.setColor(0xff8ab0d5);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
+     ink.setStrokeWidth(1.35f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
      ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(12,12,1.2f,ink);
     }else if(kind==2){
      // Full-size lens and handle, rather than the former 3dp-radius glyph.
      ink.setColor(0xffa9e2d9);c.drawCircle(9.8f,9.8f,7.8f,ink);
-     ink.setColor(0xff49a99a);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.55f);c.drawCircle(9.8f,9.8f,7.8f,ink);
-     ink.setStrokeWidth(3.1f);c.drawLine(15.5f,15.5f,21,21,ink);
+     ink.setColor(0xff78bdb0);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(0.9f);c.drawCircle(9.8f,9.8f,7.8f,ink);
+     ink.setStrokeWidth(2.6f);c.drawLine(15.5f,15.5f,21,21,ink);
      ink.setColor(0xffecfaf6);ink.setStrokeWidth(1.5f);c.drawArc(4.8f,4.8f,14.8f,14.8f,195,90,false,ink);
     }else{
      path.reset();path.moveTo(3.4f,2);path.lineTo(20.6f,2);path.lineTo(20.6f,22);path.lineTo(12,16.5f);path.lineTo(3.4f,22);path.close();
      ink.setColor(0xffebc96f);c.drawPath(path,ink);
-     ink.setColor(0xffc4a05e);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawPath(path,ink);
-     ink.setColor(0xffffedb7);ink.setStrokeWidth(1.2f);c.drawLine(6.7f,5.2f,17.3f,5.2f,ink);
+     ink.setColor(0xffdbbd86);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawPath(path,ink);
+     ink.setColor(0xffffedb7);ink.setStrokeWidth(0.9f);c.drawLine(6.7f,5.2f,17.3f,5.2f,ink);
     }
     c.restore();
    }
@@ -5651,7 +5651,7 @@ public class MainActivity extends Activity {
   return Color.alpha(color)>180&&r>=145&&r>g+5&&g>b+12;
  }
  class GoldGlowDrawable extends android.graphics.drawable.GradientDrawable {
-  final int corner;boolean thinHomeBorder=false;boolean ultraThinHomeBorder=false;final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  final int corner;boolean thinHomeBorder=false;boolean ultraThinHomeBorder=false;boolean softUtilityBorder=false;final android.graphics.Paint glow=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   final android.graphics.Path path=new android.graphics.Path();final android.graphics.PathMeasure measure=new android.graphics.PathMeasure();final float[] pos=new float[2];
   final Runnable tick=()->invalidateSelf();
   GoldGlowDrawable(int radius){super();corner=radius;}
@@ -5668,6 +5668,7 @@ public class MainActivity extends Activity {
    glow.setStyle(android.graphics.Paint.Style.STROKE);glow.setStrokeWidth(gold?goldWidth:ultraThinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)):thinHomeBorder?Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)):Math.max(1f,dp(1)*(length>dp(240)?1.15f:0.85f)));
    for(int i=0;i<4;i++){measure.getPosTan(((phase+i*0.25f)%1f)*length,pos,null);
     int[] colors=borderFlareColors(i%(gold?3:2),false);
+    if(softUtilityBorder){colors=colors.clone();for(int j=0;j<colors.length;j++)colors[j]=uiAlpha(colors[j],Math.round(Color.alpha(colors[j])*0.48f));}
     glow.setShader(new android.graphics.RadialGradient(pos[0],pos[1],reach,colors,new float[]{0f,0.42f,1f},android.graphics.Shader.TileMode.CLAMP));canvas.drawPath(path,glow);
    }
    glow.setShader(null);if(flareCanAnimate(this)){unscheduleSelf(tick);scheduleSelf(tick,android.os.SystemClock.uptimeMillis()+33L);}
@@ -5675,6 +5676,11 @@ public class MainActivity extends Activity {
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
  android.graphics.drawable.GradientDrawable homeFlatBadge(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(!minimalStyle()&&uiPreset()==1?0xffe5f0e5:ui(1));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),ui(3));return d;}
+ android.graphics.drawable.GradientDrawable homeUtilityFrame(){
+  android.graphics.drawable.GradientDrawable frame=homeGlossy(0,18,true);
+  if(frame instanceof GoldGlowDrawable){GoldGlowDrawable glow=(GoldGlowDrawable)frame;glow.ultraThinHomeBorder=true;glow.softUtilityBorder=true;}
+  frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.45f)),uiAlpha(minimalStyle()?ui(3):uiPreset()==1?0xffc99a20:ui(2),105));return frame;
+ }
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){return homeGlossy(index,radius,false);}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius,boolean glass){
   if(minimalStyle())return editorFlatFrame(ui(1),ui(3),radius);
