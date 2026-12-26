@@ -13009,7 +13009,8 @@ public class MainActivity extends Activity {
   nested.setTag("board_branch_children");
   arrow.setTag("board_branch_arrow");
   nested.setTag(0x7f0f00fe,key);
-  boolean expanded=prefs.getBoolean(key,true);
+  // New or unsaved branches start collapsed; keep the user’s explicit expansion choices.
+  boolean expanded=prefs.getBoolean(key,false);
   nested.setVisibility(expanded?View.VISIBLE:View.GONE);arrow.setText(expanded?"▾":"▸");
  }
  void saveBoardBranch(View nested,boolean expanded){
@@ -13262,7 +13263,7 @@ public class MainActivity extends Activity {
   String statePrefix="board_expand_"+(maktabah?"m:":"n:");
   for(String key:prefs.getAll().keySet())if(key.startsWith(statePrefix)){
    String cat=key.substring(statePrefix.length());
-   if(cat.equals(source)||isBoardBelow(cat,source)){changes.putBoolean(statePrefix+target+cat.substring(source.length()),prefs.getBoolean(key,true));changes.remove(key);}
+   if(cat.equals(source)||isBoardBelow(cat,source)){changes.putBoolean(statePrefix+target+cat.substring(source.length()),prefs.getBoolean(key,false));changes.remove(key);}
   }
   changes.putString(maktabah?"categories_m":"categories_n",android.text.TextUtils.join("|",updated));
   if(!changes.commit()){Toast.makeText(this,"Gagal menyimpan pemindahan",Toast.LENGTH_LONG).show();return;}
