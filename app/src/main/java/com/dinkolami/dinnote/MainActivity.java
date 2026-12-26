@@ -6112,6 +6112,14 @@ public class MainActivity extends Activity {
   setContentView(root);applySystemBarInsets(root);
  }
  Button action(String label,LinearLayout bar,Runnable callback){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(12),dp(8),dp(12),dp(8));b.setBackground(rounded(0xfff6f8fa,0xffe1e7e3,12));LinearLayout.LayoutParams buttonParams=new LinearLayout.LayoutParams(-2,dp("reader_toolbar".equals(bar.getTag())?34:"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?34:42));buttonParams.setMargins(dp(3),dp("reader_toolbar".equals(bar.getTag())||"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?3:5),dp(3),dp("reader_toolbar".equals(bar.getTag())||"editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())?3:5));bar.addView(b,buttonParams);if("editor_format_toolbar".equals(bar.getTag())){b.setBackground(rounded(0xfff6f8fa,0xffd0d7de,7));b.setElevation(0);b.setTextColor(0xff344054);b.setPadding(dp(10),dp(3),dp(10),dp(3));}if("editor_top_toolbar".equals(bar.getTag())){android.graphics.drawable.GradientDrawable pearl=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,(uiPreset()==1?new int[]{0xffffffff,0xffedf7f0}:new int[]{ui(0),ui(5)}));pearl.setCornerRadius(dp(16));pearl.setStroke(dp(1),0xffb6cdbd);b.setBackground(rounded(0xfff6f8fa,0xffd0d7de,8));b.setTextColor(0xff344054);b.setElevation(0);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.NORMAL);b.setPadding(dp(9),dp(3),dp(9),dp(3));}if("reader_toolbar".equals(bar.getTag())){android.graphics.drawable.GradientDrawable emerald=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,(uiPreset()==1?new int[]{0xffffffff,0xffedf7f0}:new int[]{ui(0),ui(5)}));emerald.setCornerRadius(dp(7));emerald.setStroke(dp(1),uiPreset()==1?0xffb6cdbd:ui(3));b.setBackground(emerald);b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);b.setPadding(0,0,0,0);b.setTextColor(themeTextInk(ui(4)));b.setElevation(0);b.setStateListAnimator(null);b.setSingleLine(true);buttonParams.width=dp(30);buttonParams.height=dp(30);buttonParams.setMargins(dp(2),dp(2),dp(2),dp(2));b.setLayoutParams(buttonParams);b.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);}if("editor_format_toolbar".equals(bar.getTag())||"editor_top_toolbar".equals(bar.getTag())){b.setBackground(editorFlatFrame(editorLightPaper(),ui(3),6));b.setElevation(0);b.setStateListAnimator(null);b.setTextColor(themeTextInk(uiPreset()==1?0xff3c5051:ui(4)));b.setGravity(Gravity.CENTER);b.setIncludeFontPadding(false);b.setPadding(dp(8),dp(2),dp(8),dp(2));}b.setOnClickListener(v->callback.run());return b;}
+ // Gold ink only; retain each toolbar button surface and semantic action colors.
+ void styleGoldToolbarIcons(LinearLayout toolbar,View... excluded){
+  for(int i=0;i<toolbar.getChildCount();i++){
+   View child=toolbar.getChildAt(i);if(!(child instanceof Button))continue;
+   boolean skip=false;for(View v:excluded)if(v==child){skip=true;break;}
+   if(!skip)((Button)child).setTextColor(0xff8f713b);
+  }
+ }
  void returnFromReader(){if(returnFromPdfCitation())return;if(selected!=null&&selected.startsWith("p_")){stopAutoReading();readerScroll=null;restartScreenTimer();showPdfMaktabahRoom();return;}if(crossBack(selected))return;if(isTafsirVerseKey(selected)){String book=tafsirParentKey(selected);stopAutoReading();selected=null;readerScroll=null;showTafsirIndex(book);return;}stopAutoReading();lectureStarted=0;lectureTimerKey=null;if(selected!=null){saveReaderPosition(selected);saveHistoryHeading(selected);}restartScreenTimer();prefs.edit().putBoolean("reader_clean_mode",false).apply();selected=null;if(sectionOpen)notesPage();else home();}
 
 
@@ -8383,7 +8391,8 @@ public class MainActivity extends Activity {
    for(int i=0;i<starts.size();i++){
     String content=source.substring(ends.get(i),i+1<starts.size()?starts.get(i+1):source.length()).trim();
     if(content.isEmpty())continue;
-    if(combined.length()>0)combined.append("\n\n");
+    // The editor already separates sections with a newline; do not add a blank display line.
+    if(combined.length()>0)combined.append("\n");
     combined.append("##<b>").append(names.get(i).trim()).append("</b>\n").append(content);
    }
    renderBoxReading(body,combined.toString(),size,key);
@@ -8612,6 +8621,7 @@ public class MainActivity extends Activity {
   Button layoutButton=action("▥",bar,()->chooseReaderColumns(key));layoutButton.setContentDescription("Susunan Bacaan: Automatik, Satu Kolum atau Dua Kolum");layoutButton.setTextColor(themeTextInk(0xff216e4e)); Button readerOptions=action("⋮",bar,()->showReaderActions(key,compactReaderToolbar));readerOptions.setContentDescription(key.startsWith("m_")?"Menu tindakan kitab":"Menu tindakan nota");
   }
   }
+  if(!cleanReading)styleGoldToolbarIcons(bar);
   if(isLectureTemplate(selectedReadingText(key))&&prefs.getInt("lecture_view_"+key,0)==3){prefs.edit().putInt("lecture_view_"+key,0).apply();}
   // Page-by-page reader for long Nota and Maktabah content.
   if(selectedReadingText(key).length()>=100 && readerColumnsFit(availableReaderWidthDp) && prefs.getBoolean("reader_swipe_mode",false) && (!isLectureTemplate(selectedReadingText(key)) || prefs.getInt("lecture_view_"+key,0)==2)){ // Optional unfolded swipe reader.
@@ -10380,7 +10390,7 @@ public class MainActivity extends Activity {
    for(int i=0;i<buttons.length;i++){
     boolean active=(mask&(1<<i))!=0;
     buttons[i].setBackground(editorFlatFrame(active?ui(4):editorLightPaper(),active?ui(4):ui(3),6));
-    buttons[i].setTextColor(active?Color.WHITE:0xff566a70);
+    buttons[i].setTextColor(active?Color.WHITE:0xff8f713b);
     buttons[i].setSelected(active);
    }
   };
@@ -10397,6 +10407,7 @@ public class MainActivity extends Activity {
   if(!maktabah){Button photoButton=action("📷",formatBar,()->showPhotoLinks(true));photoButton.setContentDescription("Catatan bergambar");}
   Button referenceButton=action("▥",formatBar,()->chooseStudyReference());referenceButton.setContentDescription("Dual View Maktabah");
   if(isTafsirVerseKey(key)){for(Button extra:new Button[]{checklistButton,dividerButton,boxButton})extra.setVisibility(View.GONE);bulletButton.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Senarai").setItems(new String[]{"Bullet","Nombor biasa"},(d,i)->insertEditorText(i==0?"• ":"1. ")).show());}
+  styleGoldToolbarIcons(bar,doneButton);styleGoldToolbarIcons(formatBar,colorButton);
   editorRoot.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{boolean wide=rr-l>=dp(600);if(wide&&formatScroll.getParent()==editorRoot){formatBar.removeView(toolsButton);bar.addView(toolsButton,bar.indexOfChild(historyButtons[0]));compactFormatButtons(formatBar,true);editorRoot.removeView(formatScroll);spacer.setVisibility(View.GONE);bar.addView(formatScroll,bar.indexOfChild(spacer),new LinearLayout.LayoutParams(0,-2,1));formatScroll.post(()->formatScroll.scrollTo(0,0));}else if(!wide&&formatScroll.getParent()==bar){bar.removeView(toolsButton);formatBar.addView(toolsButton,formatBar.indexOfChild(referenceButton));compactFormatButtons(formatBar,false);bar.removeView(formatScroll);spacer.setVisibility(View.VISIBLE);editorRoot.addView(formatScroll,editorRoot.indexOfChild(metadataTitle)+1,new LinearLayout.LayoutParams(-1,-2));}});
 
   LinearLayout.LayoutParams editBodyFrame=new LinearLayout.LayoutParams(-1,0,1);editBodyFrame.setMargins(dp(4),0,dp(4),0);root.addView(editor,editBodyFrame);
