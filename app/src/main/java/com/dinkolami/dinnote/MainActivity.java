@@ -5002,6 +5002,8 @@ public class MainActivity extends Activity {
    final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path path=new android.graphics.Path();
    final PostingOutline pdf=new PostingOutline(true,false,true);
+   // Same warm metallic gold palette as the Audio Pintar play button.
+   final android.graphics.LinearGradient goldFill=new android.graphics.LinearGradient(0,1,0,23,new int[]{0xffffefb8,0xffd8c38a,0xffb29a60},null,android.graphics.Shader.TileMode.CLAMP);
    @Override protected void onDraw(android.graphics.Canvas c){
     super.onDraw(c);
     int side=Math.min(dp(22),Math.min(getWidth(),getHeight()));
@@ -5014,21 +5016,21 @@ public class MainActivity extends Activity {
     ink.setStrokeWidth(0.8f);
     ink.setStyle(android.graphics.Paint.Style.FILL);
     if(kind==1){
-     ink.setColor(0xffdceafa);c.drawCircle(12,12,10.1f,ink);
-     ink.setColor(0xff8ab0d5);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
-     ink.setStrokeWidth(1.35f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
+     ink.setShader(goldFill);c.drawCircle(12,12,10.1f,ink);ink.setShader(null);
+     ink.setColor(0xffc3aa70);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
+     ink.setColor(0xff8c7441);ink.setStrokeWidth(1.35f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
      ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(12,12,1.2f,ink);
     }else if(kind==2){
      // Full-size lens and handle, rather than the former 3dp-radius glyph.
-     ink.setColor(0xffa9e2d9);c.drawCircle(9.8f,9.8f,7.8f,ink);
-     ink.setColor(0xff78bdb0);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(0.9f);c.drawCircle(9.8f,9.8f,7.8f,ink);
-     ink.setStrokeWidth(2.6f);c.drawLine(15.5f,15.5f,21,21,ink);
-     ink.setColor(0xffecfaf6);ink.setStrokeWidth(1.5f);c.drawArc(4.8f,4.8f,14.8f,14.8f,195,90,false,ink);
+     ink.setShader(goldFill);c.drawCircle(9.8f,9.8f,7.8f,ink);ink.setShader(null);
+     ink.setColor(0xffc3aa70);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(0.9f);c.drawCircle(9.8f,9.8f,7.8f,ink);
+     ink.setColor(0xffb29a60);ink.setStrokeWidth(2.6f);c.drawLine(15.5f,15.5f,21,21,ink);
+     ink.setColor(0xfffff5d0);ink.setStrokeWidth(1.5f);c.drawArc(4.8f,4.8f,14.8f,14.8f,195,90,false,ink);
     }else{
      path.reset();path.moveTo(3.4f,2);path.lineTo(20.6f,2);path.lineTo(20.6f,22);path.lineTo(12,16.5f);path.lineTo(3.4f,22);path.close();
-     ink.setColor(0xffebc96f);c.drawPath(path,ink);
-     ink.setColor(0xffdbbd86);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawPath(path,ink);
-     ink.setColor(0xffffedb7);ink.setStrokeWidth(0.9f);c.drawLine(6.7f,5.2f,17.3f,5.2f,ink);
+     ink.setShader(goldFill);c.drawPath(path,ink);ink.setShader(null);
+     ink.setColor(0xffc3aa70);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawPath(path,ink);
+     ink.setColor(0xfffff5d0);ink.setStrokeWidth(0.9f);c.drawLine(6.7f,5.2f,17.3f,5.2f,ink);
     }
     c.restore();
    }
