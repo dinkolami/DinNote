@@ -4026,7 +4026,19 @@ public class MainActivity extends Activity {
   PostingOutline(boolean book,boolean interactive){this(book,interactive,false);}
   PostingOutline(boolean book,boolean interactive,boolean pdf){this.book=book;this.interactive=interactive;this.pdf=pdf;p.setColor(0xff536a5c);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(1.35f);p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setStrokeJoin(android.graphics.Paint.Join.ROUND);}
   @Override public void draw(android.graphics.Canvas c){android.graphics.Rect b=getBounds();c.save();c.translate(b.left,b.top);c.scale(b.width()/24f,b.height()/24f);android.graphics.Path q=new android.graphics.Path();
-   if(pdf){android.graphics.Paint ink=new android.graphics.Paint(3);ink.setColor(0xffb94b4b);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.3f);q.moveTo(4,2);q.lineTo(15,2);q.lineTo(20,7);q.lineTo(20,22);q.lineTo(4,22);q.close();c.drawPath(q,ink);c.drawLine(15,2,15,7,ink);c.drawLine(15,7,20,7,ink);ink.setStyle(android.graphics.Paint.Style.FILL);c.drawRoundRect(1,10,23,19,2,2,ink);ink.setColor(0xffffffff);ink.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);ink.setTextSize(8);ink.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText("PDF",12,17.3f,ink);}
+   if(pdf){
+    // Shared metallic gold PDF icon, independent of note/book theme tints.
+    android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+    q.moveTo(4,2);q.lineTo(15,2);q.lineTo(20,7);q.lineTo(20,22);q.lineTo(4,22);q.close();
+    ink.setColor(0xfffff5d0);c.drawPath(q,ink);
+    ink.setColor(0xffb29a60);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.05f);c.drawPath(q,ink);
+    c.drawLine(15,2,15,7,ink);c.drawLine(15,7,20,7,ink);
+    ink.setStyle(android.graphics.Paint.Style.FILL);
+    ink.setShader(new android.graphics.LinearGradient(0,1,0,23,new int[]{0xffffefb8,0xffd8c38a,0xffb29a60},null,android.graphics.Shader.TileMode.CLAMP));
+    c.drawRoundRect(1,10,23,19,2,2,ink);ink.setShader(null);
+    ink.setColor(0xff6b512b);ink.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);ink.setTextSize(8);ink.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText("PDF",12,17.3f,ink);
+   }
    else if(interactive){
     // Layered volume with two content panels: distinct from the ordinary open-book outline.
     c.drawRoundRect(2.8f,2.3f,17.8f,19.2f,2f,2f,p);
@@ -5001,6 +5013,7 @@ public class MainActivity extends Activity {
   return new View(this){
    final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
    final android.graphics.Path path=new android.graphics.Path();
+   final PostingOutline pdf=new PostingOutline(true,false,true);
    // Same warm metallic gold palette as the Audio Pintar play button.
    final android.graphics.LinearGradient goldFill=new android.graphics.LinearGradient(0,1,0,23,new int[]{0xffffefb8,0xffd8c38a,0xffb29a60},null,android.graphics.Shader.TileMode.CLAMP);
    @Override protected void onDraw(android.graphics.Canvas c){
@@ -5008,20 +5021,13 @@ public class MainActivity extends Activity {
     int side=Math.min(dp(22),Math.min(getWidth(),getHeight()));
     if(side<=0)return;
     c.save();c.translate((getWidth()-side)/2f,(getHeight()-side)/2f);
+    if(kind==0){pdf.setBounds(0,0,side,side);pdf.draw(c);c.restore();return;}
     c.scale(side/24f,side/24f);
     ink.setStrokeCap(android.graphics.Paint.Cap.ROUND);
     ink.setStrokeJoin(android.graphics.Paint.Join.ROUND);
     ink.setStrokeWidth(0.8f);
     ink.setStyle(android.graphics.Paint.Style.FILL);
-    if(kind==0){
-     // Preserve the PDF document silhouette, using the same gold as the other home icons.
-     path.reset();path.moveTo(4,2);path.lineTo(15,2);path.lineTo(20,7);path.lineTo(20,22);path.lineTo(4,22);path.close();
-     ink.setColor(0xfffff5d0);c.drawPath(path,ink);
-     ink.setColor(0xffb29a60);ink.setStyle(android.graphics.Paint.Style.STROKE);ink.setStrokeWidth(1.05f);c.drawPath(path,ink);
-     c.drawLine(15,2,15,7,ink);c.drawLine(15,7,20,7,ink);
-     ink.setStyle(android.graphics.Paint.Style.FILL);ink.setShader(goldFill);c.drawRoundRect(1,10,23,19,2,2,ink);ink.setShader(null);
-     ink.setColor(0xff6b512b);ink.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);ink.setTextSize(8);ink.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText("PDF",12,17.3f,ink);
-    }else if(kind==1){
+    if(kind==1){
      ink.setShader(goldFill);c.drawCircle(12,12,10.1f,ink);ink.setShader(null);
      ink.setColor(0xffc3aa70);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
      ink.setColor(0xff6b512b);ink.setStrokeWidth(1.35f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
