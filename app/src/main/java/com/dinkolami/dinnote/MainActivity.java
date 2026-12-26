@@ -3814,7 +3814,7 @@ public class MainActivity extends Activity {
   String detailText=isMatanBook(key)?matanCompletionPercent(matanReadingCompletion(key))+" dibaca":prefs.contains("pdf_original_"+key)&&!"PDF".equalsIgnoreCase(boardLeaf(category))?"PDF":"";if(!detailText.isEmpty()){TextView detail=kitabShelfLabel(detailText,10,false);detail.setSingleLine(true);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);detail.setAlpha(.85f);info.addView(detail);}
   TextView more=kitabShelfLabel("⋮",18,true);more.setGravity(Gravity.CENTER);more.setTag("rack_book_more");more.setContentDescription("Pilihan kitab "+title);meta.addView(more,new LinearLayout.LayoutParams(dp(32),dp(40)));applyTouchFeedback(more);
  }
- void notesPage(boolean keepBoards){crossVisits.clear();crossRestore=null;if(maktabah){seedQurtubiPosts();seedMuqaddimahCollection();}editor=null;titleEditor=null;categoryPicker=null;selected=null;
+ void notesPage(boolean keepBoards){discardEmptyInteractiveDrafts();crossVisits.clear();crossRestore=null;if(maktabah){seedQurtubiPosts();seedMuqaddimahCollection();}editor=null;titleEditor=null;categoryPicker=null;selected=null;
   LinearLayout existing=keepBoards&&root!=null?root.findViewWithTag("board_list_pane"):null;
   if(existing==null)base("DinNote");
   LinearLayout listHost=root;
@@ -4600,6 +4600,7 @@ public class MainActivity extends Activity {
  android.graphics.drawable.GradientDrawable homeQuickTileSurface(){android.graphics.drawable.GradientDrawable d=pdfRoomSoftFrame(8);if(!minimalStyle()){int bg=ui(0),tint=ui(5);int fill=Color.rgb((Color.red(bg)*4+Color.red(tint))/5,(Color.green(bg)*4+Color.green(tint))/5,(Color.blue(bg)*4+Color.blue(tint))/5);d.setColor(uiAlpha(fill,80));}return d;}
  android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();if(!minimalStyle())d.setColor(uiAlpha(uiPreset()==1?0xfff3f8f3:ui(1),80));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
  void home(){
+  discardEmptyInteractiveDrafts();
   pdfCitationReturnKey=null;pdfCitationActiveKey=null;
   crossVisits.clear();crossRestore=null;
   items=null;sectionOpen=false;editor=null;titleEditor=null;categoryPicker=null;selected=null;maktabah=false;
@@ -13824,12 +13825,58 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Penamaan Subjek").setView(scroll).setNegativeButton("Batal",null).setNeutralButton("Asal",(d,w)->{prefs.edit().remove("dut_labels_"+key).apply();showMatanBook(key,index);}).setPositiveButton("Simpan",(d,w)->{org.json.JSONArray values=new org.json.JSONArray();for(EditText input:inputs)values.put(input.getText().toString().trim());String title=name.getText().toString().trim(),cat=category.getText().toString().trim();if(title.isEmpty())title="DUT baharu";if(cat.isEmpty())cat="Kitab-Kitab";else if(!cat.equals("Kitab-Kitab")&&!cat.startsWith("Kitab-Kitab › "))cat="Kitab-Kitab › "+cat;
   if(prefs.edit().putString("dut_labels_"+key,values.toString()).putString("title_"+key,title).putString("book_author_"+key,author.getText().toString().trim()).putString("cat_"+key,cat).commit())showMatanBook(key,index);else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();}).show();
  }
+ // Only untouched new interactive templates are disposable; never infer emptiness from a failed parse.
+ boolean isEmptyInteractiveTemplate(String key){
+  if(!isInteractiveKitab(key)||prefs.getBoolean("deleted_"+key,false)||prefs.getBoolean("pinned_"+key,false)||prefs.contains("pdf_original_"+key))return false;
+  String title=prefs.getString("title_"+key,"").trim(),scrollTitle=prefs.getString("scroll_title_"+key,"").trim();
+  if(!"Kitab Interaktif baharu".equals(title)||(!scrollTitle.isEmpty()&&!scrollTitle.equals(title)))return false;
+  if(!"Kitab-Kitab".equals(prefs.getString("cat_"+key,"")))return false;
+  for(String field:new String[]{"book_author_","book_edition_","book_reference_","book_tags_"})if(!prefs.getString(field+key,"").trim().isEmpty())return false;
+  try{
+   org.json.JSONArray entries=new org.json.JSONArray(prefs.getString(key,""));
+   for(int i=0;i<entries.length();i++){
+    org.json.JSONObject item=entries.optJSONObject(i);if(item==null)return false;
+    java.util.Iterator<String> fields=item.keys();
+    while(fields.hasNext()){
+     String field=fields.next();Object value=item.opt(field);
+     // Keep any content, side notes, links, completion marks or unknown data.
+     if("side_block_id".equals(field))continue;
+     if(("side_notes".equals(field)||"side_sections".equals(field))&&value instanceof org.json.JSONArray&&((org.json.JSONArray)value).length()==0)continue;
+     if(value instanceof String&&((String)value).trim().isEmpty())continue;
+     if("mastery".equals(field)&&value instanceof Number&&((Number)value).intValue()==0)continue;
+     if("reading_completed".equals(field)&&Boolean.FALSE.equals(value))continue;
+     return false;
+    }
+   }
+   return true;
+  }catch(Exception invalid){return false;}
+ }
+ void discardEmptyInteractiveDrafts(){
+  // Do not touch a template while an editor may still be saving it.
+  if(editor!=null)return;
+  boolean legacy=!prefs.getBoolean("interactive_empty_drafts_cleaned_v1",false);
+  android.content.SharedPreferences.Editor tx=prefs.edit();boolean changed=legacy;
+  for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){
+   String key=entry.getKey();
+   if(!(entry.getValue() instanceof String)||!key.matches("m_[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))continue;
+   boolean draft=prefs.getBoolean("interactive_new_draft_"+key,false);
+   if(!draft&&!legacy)continue;
+   // Soft-delete only verified empty default templates so old accidental entries remain recoverable.
+   if(isEmptyInteractiveTemplate(key)){
+    tx.putBoolean("deleted_"+key,true).putLong("trashed_at_"+key,System.currentTimeMillis());
+    changed=true;
+   }
+   if(draft){tx.remove("interactive_new_draft_"+key);changed=true;}
+  }
+  if(legacy)tx.putBoolean("interactive_empty_drafts_cleaned_v1",true);
+  if(changed&&!tx.commit())android.util.Log.w("DinNote","Empty interactive draft cleanup could not be saved");
+ }
  void createMatanBook(){createMatanBook(false);}
  void createMatanBook(boolean continuous){
   String key="m_"+java.util.UUID.randomUUID().toString();
   org.json.JSONArray initial=new org.json.JSONArray();initial.put(new org.json.JSONObject());
   long now=System.currentTimeMillis();
-  if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,continuous?"Kitab Interaktif baharu":"DUT baharu").putBoolean("matan_scroll_"+key,continuous).putString("cat_"+key,"Kitab-Kitab").putString("book_author_"+key,"").putString("book_template_"+key,"matan-v1").putLong("created_"+key,now).putLong("updated_"+key,now).commit()){maktabah=true;showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
+  if(prefs.edit().putString(key,initial.toString()).putString("title_"+key,continuous?"Kitab Interaktif baharu":"DUT baharu").putBoolean("interactive_new_draft_"+key,continuous).putBoolean("matan_scroll_"+key,continuous).putString("cat_"+key,"Kitab-Kitab").putString("book_author_"+key,"").putString("book_template_"+key,"matan-v1").putLong("created_"+key,now).putLong("updated_"+key,now).commit()){maktabah=true;showMatanBook(key,0);}else Toast.makeText(this,"Simpan gagal",Toast.LENGTH_LONG).show();
  }
  EditText matanField(LinearLayout panel,String label,String value,boolean arabic){
   TextView caption=text(label,12);caption.setTextColor(0xff666666);panel.addView(caption);
