@@ -4583,6 +4583,8 @@ public class MainActivity extends Activity {
  int homeTopicRowHeight(){return homeCompactDashboard()?homeCompactTopicRowHeight():dp(Math.max(34,Math.round(30*getResources().getConfiguration().fontScale)));}
  int homeTopicGap(){return dp(homeCompactDashboard()?1:2);}
  int homeTopicHeaderPad(){return dp(homeCompactDashboard()?2:3);}
+ // The Fold6 inner display renders the same nominal sp slightly larger; compensate only for home topic titles.
+ int homeTopicFontSize(){return homeCompactDashboard()?13:14;}
  android.graphics.drawable.GradientDrawable homeQuickTileSurface(){android.graphics.drawable.GradientDrawable d=pdfRoomSoftFrame(8);if(!minimalStyle()){int bg=ui(0),tint=ui(5);int fill=Color.rgb((Color.red(bg)*4+Color.red(tint))/5,(Color.green(bg)*4+Color.green(tint))/5,(Color.blue(bg)*4+Color.blue(tint))/5);d.setColor(uiAlpha(fill,80));}return d;}
  android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();if(!minimalStyle())d.setColor(uiAlpha(uiPreset()==1?0xfff3f8f3:ui(1),80));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
  void home(){
@@ -4812,7 +4814,7 @@ public class MainActivity extends Activity {
     // Light emerald list: slightly larger titles, dates consistently aligned right.
     LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);
     row.setBackground(homeTopicField());row.setTag(HOME_FIT_ROW);row.setMinimumHeight(homeTopicRowHeight());
-    TextView item=dashboardText(t,14,false);
+    TextView item=dashboardText(t,homeTopicFontSize(),false);
     item.setTextColor(0xff303b42);item.setGravity(Gravity.CENTER_VERTICAL);
     item.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     item.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
@@ -5492,7 +5494,7 @@ public class MainActivity extends Activity {
    shownBooks.add(key);popupKeys.add(key);popupNames.add(name);popupActions.add(()->{maktabah=true;if(ordinary)resumeReading(key);else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});if(count>=3)continue;count++;
    LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setTag(HOME_FIT_ROW);row.setMinimumHeight(homeTopicRowHeight());row.setBackground(homeTopicField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=homeTopicGap();rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(postingOutlineFor(key));ri.setContentDescription(postingKindLabel(key));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
-   TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
+   TextView main=dashboardText(name,homeTopicFontSize(),false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
    long readStamp=entry.optLong("time",0L);
    if(readStamp>0){java.util.Calendar cal=java.util.Calendar.getInstance();int year=cal.get(java.util.Calendar.YEAR);cal.setTimeInMillis(readStamp);String[] months={"Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogo","Sep","Okt","Nov","Dis"};String date=cal.get(java.util.Calendar.YEAR)==year?String.format(java.util.Locale.ROOT,"%02d %s",cal.get(java.util.Calendar.DAY_OF_MONTH),months[cal.get(java.util.Calendar.MONTH)]):new java.text.SimpleDateFormat("dd.MM.yy",java.util.Locale.ROOT).format(new java.util.Date(readStamp));String time=new java.text.SimpleDateFormat("HHmm",java.util.Locale.ROOT).format(new java.util.Date(readStamp));TextView badge=dashboardText(date+" · "+time,9,false);badge.setSingleLine(true);badge.setIncludeFontPadding(false);badge.setTextColor(themeTextInk(0xff174d37));badge.setGravity(Gravity.CENTER);badge.setPadding(dp(4),dp(1),dp(4),dp(1));badge.setBackground(homeFlatBadge());LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,-2);bp.leftMargin=dp(4);row.addView(badge,bp);}
    applyTouchFeedback(row);row.setOnClickListener(v->{maktabah=true;if(ordinary){resumeReading(key);}else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});
@@ -5572,7 +5574,7 @@ public class MainActivity extends Activity {
     if(!body.isEmpty())label=body.split("\\n",2)[0].trim();
    }
    label=plainDisplayTitle(label);String entryTitle=label.isEmpty()?"Tanpa tajuk":label;
-   TextView entry=dashboardText(entryTitle,14,false);
+   TextView entry=dashboardText(entryTitle,homeTopicFontSize(),false);
    entry.setTextColor(0xff303b42);entry.setGravity(Gravity.CENTER_VERTICAL);
    entry.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
    entry.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
