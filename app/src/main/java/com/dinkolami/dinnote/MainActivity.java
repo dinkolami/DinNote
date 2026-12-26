@@ -4523,6 +4523,48 @@ public class MainActivity extends Activity {
    card.setContentDescription(names[i]);applyTouchFeedback(card);card.setOnClickListener(v->actions[index].run());
   }
  }
+ // Home Auto Fit uses the measured scroll viewport; the fixed footer and header stay unchanged.
+ private static final String HOME_FIT_ROW="dinnote_home_fit_row";
+ void collectHomeFitRows(View view,ArrayList<View> rows){
+  if(view.getVisibility()!=View.VISIBLE)return;
+  if(HOME_FIT_ROW.equals(view.getTag())){rows.add(view);return;}
+  if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++)collectHomeFitRows(group.getChildAt(i),rows);}
+ }
+ void fitHomeDashboard(ScrollView scroll,LinearLayout page){
+  final int[] last={-1,-1,-1};final boolean[] pending={true};
+  android.view.ViewTreeObserver.OnGlobalLayoutListener fit=()->{
+   if(!scroll.isAttachedToWindow()||page.getHeight()<=0||scroll.getHeight()<=0)return;
+   int width=scroll.getWidth(),height=scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom(),floor=homeTopicRowHeight();
+   if(width<=0||height<=0)return;
+   if(width==last[0]&&height==last[1]&&floor==last[2]&&!pending[0])return;
+   ArrayList<View> rows=new ArrayList<>();collectHomeFitRows(page,rows);
+   if(width!=last[0]||height!=last[1]||floor!=last[2]){
+    last[0]=width;last[1]=height;last[2]=floor;pending[0]=true;
+    // Re-measure natural content before fitting a changed window. Never carry stretched rows into another screen size.
+    boolean reset=false;for(View row:rows)if(row.getMinimumHeight()!=floor){row.setMinimumHeight(floor);reset=true;}
+    if(reset)return;
+   }
+   pending[0]=false;
+   if(rows.isEmpty())return;
+   int free=height-page.getHeight();if(free<=0)return;
+   // Divide actual extra pixels across rows so no synthetic scroll tail or text scaling is introduced.
+   // A cap prevents unusually tall rows when just a few topics exist.
+   int cap=Math.max(floor,dp(64)),count=rows.size();int[] targets=new int[count];for(int i=0;i<count;i++)targets[i]=rows.get(i).getHeight();
+   int remaining=free;
+   while(remaining>0){
+    int active=0;for(int h:targets)if(h<cap)active++;if(active==0)break;
+    int share=Math.max(1,remaining/active);
+    for(int i=0;i<count&&remaining>0;i++){int step=Math.min(remaining,Math.min(share,Math.max(0,cap-targets[i])));targets[i]+=step;remaining-=step;}
+   }
+   for(int i=0;i<count;i++){View row=rows.get(i);if(targets[i]>row.getHeight())row.setMinimumHeight(targets[i]);}
+  };
+  final android.view.ViewTreeObserver[] observer={null};
+  View.OnAttachStateChangeListener listener=new View.OnAttachStateChangeListener(){
+   public void onViewAttachedToWindow(View v){last[0]=-1;last[1]=-1;last[2]=-1;pending[0]=true;observer[0]=v.getViewTreeObserver();observer[0].addOnGlobalLayoutListener(fit);}
+   public void onViewDetachedFromWindow(View v){if(observer[0]!=null&&observer[0].isAlive())observer[0].removeOnGlobalLayoutListener(fit);observer[0]=null;}
+  };
+  scroll.addOnAttachStateChangeListener(listener);if(scroll.isAttachedToWindow())listener.onViewAttachedToWindow(scroll);
+ }
  // Compact home rows retain title text size and accommodate larger system fonts.
  int homeTopicRowHeight(){return dp(Math.max(homeWindowWidthDp()<440?34:36,Math.round(30*getResources().getConfiguration().fontScale)));}
  android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
@@ -4752,7 +4794,7 @@ public class MainActivity extends Activity {
     if(t.trim().isEmpty())t="Tanpa tajuk";
     // Light emerald list: slightly larger titles, dates consistently aligned right.
     LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);
-    row.setBackground(homeTopicField());row.setMinimumHeight(homeTopicRowHeight());
+    row.setBackground(homeTopicField());row.setTag(HOME_FIT_ROW);row.setMinimumHeight(homeTopicRowHeight());
     TextView item=dashboardText(t,14,false);
     item.setTextColor(0xff303b42);item.setGravity(Gravity.CENTER_VERTICAL);
     item.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
@@ -4953,6 +4995,7 @@ public class MainActivity extends Activity {
    View button=actions.getChildAt(i);button.setElevation(0);
    if(button instanceof TextView)((TextView)button).setTextColor(themeTextInk(0xff365c48));
   }
+  fitHomeDashboard(scroll,page);
  }
  void applyUnifiedToolbarDividers(LinearLayout bar){
   android.graphics.drawable.GradientDrawable divider=new android.graphics.drawable.GradientDrawable();
@@ -5428,7 +5471,7 @@ public class MainActivity extends Activity {
     name=prefs.getString("title_"+key,"").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,"").trim();if(name.isEmpty())name="Tanpa tajuk";
    }
    shownBooks.add(key);popupKeys.add(key);popupNames.add(name);popupActions.add(()->{maktabah=true;if(ordinary)resumeReading(key);else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});if(count>=3)continue;count++;
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(homeTopicRowHeight());row.setBackground(homeTopicField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setTag(HOME_FIT_ROW);row.setMinimumHeight(homeTopicRowHeight());row.setBackground(homeTopicField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(postingOutlineFor(key));ri.setContentDescription(postingKindLabel(key));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
    long readStamp=entry.optLong("time",0L);
@@ -5518,7 +5561,7 @@ public class MainActivity extends Activity {
    entry.setSingleLine(true);entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
    entry.setIncludeFontPadding(false);entry.setPadding(0,0,0,0);entry.setMinWidth(0);
    LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setGravity(Gravity.CENTER_VERTICAL);
-   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(homeTopicField());line.setMinimumHeight(homeTopicRowHeight());
+   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(homeTopicField());line.setTag(HOME_FIT_ROW);line.setMinimumHeight(homeTopicRowHeight());
    android.widget.ImageView entryIcon=new android.widget.ImageView(this);
    entryIcon.setImageDrawable(postingOutlineFor(key));entryIcon.setContentDescription(postingKindLabel(key));
    entryIcon.setColorFilter(pin?0xff8b6925:0xff536a5c);
