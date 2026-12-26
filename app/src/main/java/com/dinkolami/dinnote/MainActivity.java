@@ -4546,7 +4546,13 @@ public class MainActivity extends Activity {
    }
    pending[0]=false;
    if(rows.isEmpty())return;
-   int free=height-page.getHeight();if(free<=0)return;
+   int free=height-page.getHeight();
+   // If the real viewport is shorter than the normal folded layout (freeform or split screen), retry with the compact floor.
+   if(free<0&&floor>homeCompactTopicRowHeight()){
+    boolean reduced=false;int compact=homeCompactTopicRowHeight();for(View row:rows)if(row.getMinimumHeight()>compact){row.setMinimumHeight(compact);reduced=true;}
+    if(reduced){pending[0]=true;return;}
+   }
+   if(free<=0)return;
    // Divide actual extra pixels across rows so no synthetic scroll tail or text scaling is introduced.
    // A cap prevents unusually tall rows when just a few topics exist.
    int cap=Math.max(floor,dp(64)),count=rows.size();int[] targets=new int[count];for(int i=0;i<count;i++)targets[i]=rows.get(i).getHeight();
@@ -4566,9 +4572,11 @@ public class MainActivity extends Activity {
   scroll.addOnAttachStateChangeListener(listener);if(scroll.isAttachedToWindow())listener.onViewAttachedToWindow(scroll);
  }
  // Start the unfolded dashboard at a compact natural height, then expand to its measured viewport.
- int homeTopicRowHeight(){boolean wide=homeWindowWidthDp()>=440;return dp(Math.max(wide?28:34,Math.round((wide?26:30)*getResources().getConfiguration().fontScale)));}
- int homeTopicGap(){return dp(homeWindowWidthDp()>=440?1:2);}
- int homeTopicHeaderPad(){return dp(homeWindowWidthDp()>=440?2:3);}
+ boolean homeCompactDashboard(){return homeWindowWidthDp()>=440||(android.os.Build.VERSION.SDK_INT>=24&&isInMultiWindowMode());}
+ int homeCompactTopicRowHeight(){return dp(Math.max(28,Math.round(26*getResources().getConfiguration().fontScale)));}
+ int homeTopicRowHeight(){return homeCompactDashboard()?homeCompactTopicRowHeight():dp(Math.max(34,Math.round(30*getResources().getConfiguration().fontScale)));}
+ int homeTopicGap(){return dp(homeCompactDashboard()?1:2);}
+ int homeTopicHeaderPad(){return dp(homeCompactDashboard()?2:3);}
  android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
  void home(){
   pdfCitationReturnKey=null;pdfCitationActiveKey=null;
@@ -4802,7 +4810,7 @@ public class MainActivity extends Activity {
     item.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     item.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
     item.setPadding(0,dp(4),0,dp(4));item.setIncludeFontPadding(false);
-    item.setMinHeight(homeTopicRowHeight());
+    item.setMinHeight(0); // Parent row supplies the adaptive minimum.
     item.setTooltipText(t);item.setContentDescription(t);
     item.setSingleLine(true);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
     item.setMinWidth(0);
