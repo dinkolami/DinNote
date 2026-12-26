@@ -4523,6 +4523,9 @@ public class MainActivity extends Activity {
    card.setContentDescription(names[i]);applyTouchFeedback(card);card.setOnClickListener(v->actions[index].run());
   }
  }
+ // Compact home rows retain title text size and accommodate larger system fonts.
+ int homeTopicRowHeight(){return dp(Math.max(homeWindowWidthDp()<440?34:36,Math.round(30*getResources().getConfiguration().fontScale)));}
+ android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
  void home(){
   pdfCitationReturnKey=null;pdfCitationActiveKey=null;
   crossVisits.clear();crossRestore=null;
@@ -4582,20 +4585,20 @@ public class MainActivity extends Activity {
   for(int j=0;j<(minimalStyle()?0:2);j++){
    final boolean isBook=j==1;
    LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);
-   tile.setPadding(dp(5),0,dp(5),0);
+   tile.setPadding(dp(2),0,dp(2),0);
    tile.setBackgroundColor(Color.TRANSPARENT);tile.setElevation(0);
    TextView symbol=dashboardText(isBook?"▤":"✎",20,false);
-   symbol.setTextColor(themeTextInk(0xff174d37));symbol.setTextSize(15);symbol.setPadding(0,0,dp(3),0);tile.addView(symbol);
+   symbol.setTextColor(themeTextInk(0xff174d37));symbol.setTextSize(14);symbol.setPadding(0,0,dp(2),0);tile.addView(symbol);if(splitHome&&homeWindowWidthDp()<660)symbol.setVisibility(View.GONE);
    TextView label=dashboardText(isBook?"Maktabah":"Nota",14,false);
     label.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
    label.setTextColor(themeTextInk(0xff174d37));label.setSingleLine(true);label.setAutoSizeTextTypeUniformWithConfiguration(8,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);label.setPadding(0,0,0,0);
    tile.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   TextView count=dashboardText(String.valueOf(isBook?bookCount:noteCount),14,true);
-   count.setTextColor(themeTextInk(0xff52725e));count.setGravity(Gravity.CENTER);count.setPadding(dp(3),0,dp(3),0);
+   TextView count=dashboardText(String.valueOf(isBook?bookCount:noteCount),12,true);
+   count.setTextColor(themeTextInk(0xff52725e));count.setGravity(Gravity.CENTER);count.setPadding(dp(2),0,dp(2),0);
    count.setBackgroundColor(Color.TRANSPARENT);
    tile.addView(count,new LinearLayout.LayoutParams(-2,dp(24)));
-   LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(32),1);
-   tp.rightMargin=dp(4);
+   LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(32),isBook?1.35f:1f);
+   tp.rightMargin=dp(2);
    tiles.addView(tile,tp);tile.setFocusable(true);
    tile.setContentDescription((isBook?"Maktabah, ":"Nota, ")+(isBook?bookCount:noteCount)+" topik");
    tile.setOnClickListener(v->openSection(isBook));applyTouchFeedback(tile);
@@ -4714,9 +4717,9 @@ public class MainActivity extends Activity {
   }
   migration.apply();
   ArrayList<String> keys=dashboardKeys("created_",true);
-  TextView latestCount=dashboardText(Math.min(3,keys.size())+" Topik",10,true);
+  TextView latestCount=dashboardText(Math.min(3,keys.size())+" Topik",9,true);
   latestCount.setTextColor(themeTextInk(0xff416653));latestCount.setGravity(Gravity.CENTER);
-  latestCount.setPadding(dp(5),dp(3),dp(5),dp(3));
+  latestCount.setIncludeFontPadding(false);latestCount.setPadding(dp(4),dp(2),dp(4),dp(2));
   latestCount.setBackground(homeFlatBadge());
   LinearLayout.LayoutParams latestCountParams=new LinearLayout.LayoutParams(-2,-2);
   latestCountParams.rightMargin=dp(5);
@@ -4749,13 +4752,13 @@ public class MainActivity extends Activity {
     if(t.trim().isEmpty())t="Tanpa tajuk";
     // Light emerald list: slightly larger titles, dates consistently aligned right.
     LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(7),0);
-    row.setBackground(homeCalendarField());row.setMinimumHeight(dp(42));
+    row.setBackground(homeTopicField());row.setMinimumHeight(homeTopicRowHeight());
     TextView item=dashboardText(t,14,false);
     item.setTextColor(0xff303b42);item.setGravity(Gravity.CENTER_VERTICAL);
     item.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     item.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
     item.setPadding(0,dp(4),0,dp(4));item.setIncludeFontPadding(false);
-    item.setMinHeight(dp(42));
+    item.setMinHeight(homeTopicRowHeight());
     item.setTooltipText(t);item.setContentDescription(t);
     item.setSingleLine(true);item.setEllipsize(android.text.TextUtils.TruncateAt.END);
     item.setMinWidth(0);
@@ -4817,7 +4820,7 @@ public class MainActivity extends Activity {
    // The fixed wisdom card is not part of the touching dashboard stack.
    homeCalendarCard(wisdomCard);
    wisdomCard.setClipChildren(true);
-   LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(126));
+   LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(Math.max(106,Math.round(106*getResources().getConfiguration().fontScale))));
    wisdomParams.leftMargin=dp(3);wisdomParams.rightMargin=dp(3);wisdomParams.bottomMargin=dp(2);footer.addView(wisdomCard,wisdomParams);
    TextView wisdomHeading=dashboardText("❀  Mutiara Hikmah  ❀",14,true);applyAllura(wisdomHeading,19);
    wisdomHeading.setTextColor(themeTextInk(ui(4)));wisdomHeading.setPadding(0,dp(2),0,0);wisdomHeading.setGravity(Gravity.CENTER);wisdomHeading.setIncludeFontPadding(false);
@@ -5425,7 +5428,7 @@ public class MainActivity extends Activity {
     name=prefs.getString("title_"+key,"").trim();if(name.isEmpty()&&prefs.getBoolean("matan_scroll_"+key,false))name=prefs.getString("scroll_title_"+key,"").trim();if(name.isEmpty())name="Tanpa tajuk";
    }
    shownBooks.add(key);popupKeys.add(key);popupNames.add(name);popupActions.add(()->{maktabah=true;if(ordinary)resumeReading(key);else{prefs.edit().putBoolean("matan_reading_"+key,false).putInt("matan_active_section_"+key,Math.max(0,Math.min(3,entry.optInt("section",0)))).apply();showMatanBook(key,index);}});if(count>=3)continue;count++;
-   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(dp(homeWindowWidthDp()<440?38:42));row.setBackground(homeCalendarField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
+   LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),dp(3),dp(7),dp(3));row.setMinimumHeight(homeTopicRowHeight());row.setBackground(homeTopicField());LinearLayout.LayoutParams rowParams=new LinearLayout.LayoutParams(-1,-2);rowParams.bottomMargin=dp(2);rows.addView(row,rowParams);
    ImageView ri=new ImageView(this);ri.setImageDrawable(postingOutlineFor(key));ri.setContentDescription(postingKindLabel(key));ri.setColorFilter(0xff536a5c);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(17),dp(17));rp.rightMargin=dp(9);row.addView(ri,rp);addHomeNoteStatus(row,key);
    TextView main=dashboardText(name,14,false);main.setTextColor(0xff303b42);main.setSingleLine(true);main.setEllipsize(android.text.TextUtils.TruncateAt.END);main.setIncludeFontPadding(false);main.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);main.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);main.setGravity(Gravity.CENTER_VERTICAL);main.setPadding(0,0,0,0);main.setMinWidth(0);row.addView(main,new LinearLayout.LayoutParams(0,-2,1));
    long readStamp=entry.optLong("time",0L);
@@ -5434,7 +5437,7 @@ public class MainActivity extends Activity {
    row.setOnLongClickListener(v->{showDashboardActions(key);return true;});
   }
   if(count==0){TextView empty=dashboardText("Belum ada topik dibaca",13,false);empty.setTextColor(themeTextInk(0xff68756c));empty.setPadding(dp(10),dp(6),dp(10),dp(8));rows.addView(empty);}
-  TextView total=dashboardText(count+" Topik",10,true);total.setTextColor(themeTextInk(0xff416653));total.setPadding(dp(5),dp(3),dp(5),dp(3));total.setBackground(homeFlatBadge());header.addView(total);
+  TextView total=dashboardText(count+" Topik",9,true);total.setTextColor(themeTextInk(0xff416653));total.setIncludeFontPadding(false);total.setPadding(dp(4),dp(2),dp(4),dp(2));total.setBackground(homeFlatBadge());header.addView(total);
   TextView arrow=dashboardText(collapsed?"▸":"▾",12,true);arrow.setTextColor(0xffb29a60);arrow.setPadding(dp(4),0,dp(5),0);header.addView(arrow);
   header.setOnClickListener(v->showHomeTopicPopupRows("Maktabah Terakhir Dibaca",popupNames,popupActions,popupKeys,"",false));
  }
@@ -5481,8 +5484,8 @@ public class MainActivity extends Activity {
   ImageView sectionIcon=new ImageView(this);sectionIcon.setImageResource(pin?R.drawable.home_icon_pin:R.drawable.home_icon_clock);
   LinearLayout.LayoutParams sectionIconParams=new LinearLayout.LayoutParams(dp(16),dp(16));sectionIconParams.leftMargin=dp(9);sectionIconParams.rightMargin=dp(2);headingRow.addView(sectionIcon,sectionIconParams);
   headingRow.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  TextView topicCount=dashboardText(Math.min(3,keys.size())+" Topik",10,true);
-  topicCount.setTextColor(themeTextInk(0xff416653));topicCount.setGravity(Gravity.CENTER);topicCount.setPadding(dp(5),dp(3),dp(5),dp(3));
+  TextView topicCount=dashboardText(Math.min(3,keys.size())+" Topik",9,true);
+  topicCount.setTextColor(themeTextInk(0xff416653));topicCount.setGravity(Gravity.CENTER);topicCount.setIncludeFontPadding(false);topicCount.setPadding(dp(4),dp(2),dp(4),dp(2));
   topicCount.setBackground(homeFlatBadge());
   headingRow.addView(topicCount,new LinearLayout.LayoutParams(-2,-2));
   TextView sectionArrow=dashboardText(collapsed?"▸":"▾",12,true);sectionArrow.setTextColor(0xffb29a60);sectionArrow.setGravity(Gravity.CENTER);sectionArrow.setPadding(dp(4),0,dp(2),0);headingRow.addView(sectionArrow,new LinearLayout.LayoutParams(-2,-2));sectionArrow.setOnClickListener(v->title.performClick());target.addView(headingRow,titleParams);
@@ -5515,7 +5518,7 @@ public class MainActivity extends Activity {
    entry.setSingleLine(true);entry.setEllipsize(android.text.TextUtils.TruncateAt.END);
    entry.setIncludeFontPadding(false);entry.setPadding(0,0,0,0);entry.setMinWidth(0);
    LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);line.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);line.setGravity(Gravity.CENTER_VERTICAL);
-   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(homeCalendarField());line.setMinimumHeight(dp(folded?38:42));
+   line.setPadding(dp(7),dp(3),dp(7),dp(3));line.setBackground(homeTopicField());line.setMinimumHeight(homeTopicRowHeight());
    android.widget.ImageView entryIcon=new android.widget.ImageView(this);
    entryIcon.setImageDrawable(postingOutlineFor(key));entryIcon.setContentDescription(postingKindLabel(key));
    entryIcon.setColorFilter(pin?0xff8b6925:0xff536a5c);
@@ -5537,7 +5540,7 @@ public class MainActivity extends Activity {
     LinearLayout.LayoutParams dateParams=new LinearLayout.LayoutParams(-2,-2);dateParams.leftMargin=dp(4);
     line.addView(time,dateParams);
    }
-   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,dp(folded?38:42));ep.bottomMargin=dp(3);target.addView(line,ep);applyTouchFeedback(line);
+   LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.bottomMargin=dp(2);target.addView(line,ep);applyTouchFeedback(line);
    line.setFocusable(true);line.setContentDescription("Buka "+(key.startsWith("m_")?"kitab ":"nota ")+(label.isEmpty()?"Tanpa tajuk":label));line.setTooltipText(label.isEmpty()?"Tanpa tajuk":label);
    line.setOnClickListener(v->{maktabah=key.startsWith("m_");read(key);});
    line.setOnLongClickListener(v->{showDashboardActions(key);return true;});
@@ -5571,7 +5574,7 @@ public class MainActivity extends Activity {
   }
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
- android.graphics.drawable.GradientDrawable homeFlatBadge(){if(minimalStyle())return editorFlatFrame(ui(1),ui(3),4);if(uiPreset()==0)return editorFlatFrame(ui(1),0xffd3c198,4);GoldGlowDrawable d=new GoldGlowDrawable(4);d.ultraThinHomeBorder=true;d.setColor(uiPreset()==1?0xffe5f0e5:ui(5));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),uiPreset()==1?0xffc5ae76:ui(2));return d;}
+ android.graphics.drawable.GradientDrawable homeFlatBadge(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(!minimalStyle()&&uiPreset()==1?0xffe5f0e5:ui(1));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),ui(3));return d;}
  android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
   if(minimalStyle())return editorFlatFrame(ui(1),ui(3),radius);
   GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:uiPreset()==0?new int[]{ui(0),ui(1),0xfff8f2e3}:new int[]{ui(0),ui(1),ui(5)},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
