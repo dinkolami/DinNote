@@ -4105,16 +4105,19 @@ public class MainActivity extends Activity {
   if(hijri.isAttachedToWindow())refresh.run();
  }
  // Frontpage surfaces follow the approved lecture calendar, without restyling reader content.
- void homeCalendarCard(LinearLayout card){
+ void homeCalendarCard(LinearLayout card){homeCalendarCard(card,false);}
+ void homeCalendarCard(LinearLayout card,boolean dashboardGlass){
+  boolean glass=dashboardGlass&&!minimalStyle();int fillAlpha=glass?166:255;
   // A very shallow, low-opacity shadow restores depth without a dark band between cards.
   final int corner=uiPreset()==1?10:12;
   if(uiPreset()==0){
    // Dropdown-inspired pearl panel: a quiet champagne header fades behind white inner rows.
-   android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffbf6e5,0xfffdfcf8,ui(0)});
+   android.graphics.drawable.GradientDrawable fill=new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{uiAlpha(0xfffbf6e5,fillAlpha),uiAlpha(0xfffdfcf8,fillAlpha),uiAlpha(ui(0),fillAlpha)});
    fill.setCornerRadius(dp(corner));card.setBackground(fill);
    // Draw the gold outline over the children so no header or row can hide the moving flare.
    PageGlowDrawable frame=new PageGlowDrawable(corner);frame.softPreset=true;frame.homeGoldGlow=true;frame.setColor(Color.TRANSPARENT);frame.setCornerRadius(dp(corner));frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.8f)),ui(2));card.setForeground(frame);
-  }else card.setBackground(uiPreset()==1?homeSectionGlow(false,null,10,0xfff5faf4):softPresetFrame(corner));
+  }else if(uiPreset()==1)card.setBackground(homeSectionGlow(false,null,10,uiAlpha(0xfff5faf4,fillAlpha)));
+  else {android.graphics.drawable.GradientDrawable surface=softPresetFrame(corner);if(glass)surface.setColor(uiAlpha(ui(0),fillAlpha));card.setBackground(surface);}
   card.setStateListAnimator(null);card.setElevation((uiPreset()==0?2f:0.75f)*getResources().getDisplayMetrics().density);card.setTranslationZ(0);card.setClipToPadding(false);
   if(android.os.Build.VERSION.SDK_INT>=28){card.setOutlineAmbientShadowColor(0xffc5c3b9);card.setOutlineSpotShadowColor(0xffaaa99f);}
   // Clip child fills to the rounded card, independently of the animated border drawable.
@@ -4129,7 +4132,7 @@ public class MainActivity extends Activity {
  void styleHomeDashboardHeader(LinearLayout header,android.graphics.drawable.GradientDrawable fill){
   if(minimalStyle()){header.setBackgroundColor(ui(0));return;}
   if(uiPreset()==0){header.setBackgroundColor(Color.TRANSPARENT);header.setPadding(header.getPaddingLeft(),dp(1),header.getPaddingRight(),dp(1));}
-  else header.setBackground(fill);
+  else {fill.setAlpha(80);header.setBackground(fill);}
  }
  // Each dashboard header blends into its own pearl card fill; Emerald remains unchanged.
  void styleHomeInfoHeader(android.graphics.drawable.GradientDrawable fill){
@@ -4577,7 +4580,8 @@ public class MainActivity extends Activity {
  int homeTopicRowHeight(){return homeCompactDashboard()?homeCompactTopicRowHeight():dp(Math.max(34,Math.round(30*getResources().getConfiguration().fontScale)));}
  int homeTopicGap(){return dp(homeCompactDashboard()?1:2);}
  int homeTopicHeaderPad(){return dp(homeCompactDashboard()?2:3);}
- android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
+ android.graphics.drawable.GradientDrawable homeQuickTileSurface(){android.graphics.drawable.GradientDrawable d=pdfRoomSoftFrame(8);if(!minimalStyle()){int bg=ui(0),tint=ui(5);int fill=Color.rgb((Color.red(bg)*4+Color.red(tint))/5,(Color.green(bg)*4+Color.green(tint))/5,(Color.blue(bg)*4+Color.blue(tint))/5);d.setColor(uiAlpha(fill,80));}return d;}
+ android.graphics.drawable.GradientDrawable homeTopicField(){android.graphics.drawable.GradientDrawable d=homeCalendarField();if(!minimalStyle())d.setColor(uiAlpha(uiPreset()==1?0xfff3f8f3:ui(1),80));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),(ui(3)&0x00ffffff)|0xa0000000);return d;}
  void home(){
   pdfCitationReturnKey=null;pdfCitationActiveKey=null;
   crossVisits.clear();crossRestore=null;
@@ -4633,7 +4637,7 @@ public class MainActivity extends Activity {
    if(postingKey.startsWith("n_"))noteCount++;
    else if(postingKey.startsWith("m_"))bookCount++;
   }
-  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeGlossy(0,18));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(1));dashboardHost.addView(tiles,splitHome?0:(minimalStyle()?3:1),unifiedTop);
+  LinearLayout tiles=new LinearLayout(this);tiles.setGravity(Gravity.CENTER_VERTICAL);tiles.setPadding(dp(splitHome?2:6),splitHome?dp(2):0,dp(6),splitHome?dp(4):dp(3));tiles.setBackground(homeGlossy(0,18,true));tiles.setPadding(dp(3),dp(2),dp(3),dp(2));LinearLayout.LayoutParams unifiedTop=new LinearLayout.LayoutParams(-1,dp(36));unifiedTop.setMargins(dp(4),dp(2),dp(4),dp(1));dashboardHost.addView(tiles,splitHome?0:(minimalStyle()?3:1),unifiedTop);
   for(int j=0;j<(minimalStyle()?0:2);j++){
    final boolean isBook=j==1;
    LinearLayout tile=new LinearLayout(this);tile.setGravity(Gravity.CENTER_VERTICAL);
@@ -4753,7 +4757,7 @@ public class MainActivity extends Activity {
   LinearLayout.LayoutParams latestHeadingParams=new LinearLayout.LayoutParams(-1,-2);
   latestHeadingParams.topMargin=homeTopicGap();latestHeadingParams.bottomMargin=homeTopicGap();
   LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setClipToPadding(false);
-  homeCalendarCard(card);
+  homeCalendarCard(card,true);
   card.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams latestCardParams=new LinearLayout.LayoutParams(-1,-2);latestCardParams.topMargin=homeTopicGap();page.addView(card,latestCardParams);
   card.addView(latestHeader,latestHeadingParams);
@@ -4870,7 +4874,7 @@ public class MainActivity extends Activity {
    LinearLayout wisdomCard=new LinearLayout(this);wisdomCard.setOrientation(LinearLayout.VERTICAL);
    wisdomCard.setPadding(dp(12),dp(1),dp(12),dp(4));
    // The fixed wisdom card is not part of the touching dashboard stack.
-   homeCalendarCard(wisdomCard);
+   homeCalendarCard(wisdomCard,true);
    wisdomCard.setClipChildren(true);
    LinearLayout.LayoutParams wisdomParams=new LinearLayout.LayoutParams(-1,dp(Math.max(106,Math.round(106*getResources().getConfiguration().fontScale))));
    wisdomParams.leftMargin=dp(3);wisdomParams.rightMargin=dp(3);wisdomParams.bottomMargin=dp(2);footer.addView(wisdomCard,wisdomParams);
@@ -4893,7 +4897,7 @@ public class MainActivity extends Activity {
    final int[] wisdomIndex={new java.util.Random().nextInt(sampleWisdom.size())},slide={0};
    LinearLayout quick=new LinearLayout(this);quick.setOrientation(1);wisdomCard.addView(quick,new LinearLayout.LayoutParams(-1,0,1));
    TextView[] quickTitle=new TextView[4],quickSub=new TextView[4];LinearLayout[] quickTile=new LinearLayout[4];
-   for(int r=0;r<2;r++){LinearLayout row=new LinearLayout(this);quick.addView(row,new LinearLayout.LayoutParams(-1,0,1));for(int c=0;c<2;c++){int n=r*2+c;LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),0,dp(5),0);tile.setBackground(pdfRoomSoftFrame(8));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(tile,lp);quickTile[n]=tile;quickTitle[n]=dashboardText("",12,true);quickSub[n]=dashboardText("",11,false);for(TextView t:new TextView[]{quickTitle[n],quickSub[n]}){t.setPadding(0,0,0,0);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setTextColor(pdfRoomInk());tile.addView(t,new LinearLayout.LayoutParams(-1,-2));}quickTitle[n].setTextColor(themeTextInk(ui(4)));applyTouchFeedback(tile);}}
+   for(int r=0;r<2;r++){LinearLayout row=new LinearLayout(this);quick.addView(row,new LinearLayout.LayoutParams(-1,0,1));for(int c=0;c<2;c++){int n=r*2+c;LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setGravity(Gravity.CENTER);tile.setPadding(dp(5),0,dp(5),0);tile.setBackground(homeQuickTileSurface());LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));row.addView(tile,lp);quickTile[n]=tile;quickTitle[n]=dashboardText("",12,true);quickSub[n]=dashboardText("",11,false);for(TextView t:new TextView[]{quickTitle[n],quickSub[n]}){t.setPadding(0,0,0,0);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setSingleLine(true);t.setEllipsize(android.text.TextUtils.TruncateAt.END);t.setTextColor(pdfRoomInk());tile.addView(t,new LinearLayout.LayoutParams(-1,-2));}quickTitle[n].setTextColor(themeTextInk(ui(4)));applyTouchFeedback(tile);}}
    TextView dots=dashboardText("●  ○",10,false);dots.setTextColor(pdfRoomInk());dots.setGravity(Gravity.CENTER);dots.setIncludeFontPadding(false);dots.setMinHeight(0);dots.setMinimumHeight(0);dots.setTextSize(9);dots.setPadding(0,0,0,0);wisdomCard.addView(dots,new LinearLayout.LayoutParams(-1,dp(12)));
    Runnable displaySlide=()->{
     wisdomBody.animate().cancel();wisdomBody.setAlpha(0.65f);
@@ -4948,7 +4952,7 @@ public class MainActivity extends Activity {
     else {android.graphics.drawable.LayerDrawable layers=new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ripple,originalFrame});layers.setPaddingMode(android.graphics.drawable.LayerDrawable.PADDING_MODE_STACK);wisdomCard.setForeground(layers);}
    }
   }
-  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20));applyOuterFlare(actions,20);
+  actions.setGravity(Gravity.CENTER_VERTICAL);actions.setClipChildren(false);actions.setClipToPadding(false);actions.setPadding(dp(3),dp(2),dp(3),dp(2));actions.setBackground(homeGlossy(0,20,true));applyOuterFlare(actions,20);
   footer.addView(actions,new LinearLayout.LayoutParams(-1,dp(40)));
   LinearLayout.LayoutParams noteActionParams=new LinearLayout.LayoutParams(0,-1,1);noteActionParams.rightMargin=dp(2);
   actions.addView(add,noteActionParams);
@@ -5211,6 +5215,8 @@ public class MainActivity extends Activity {
     if(readerColors!=null&&readerColors.length>1)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,readerColors,null,android.graphics.Shader.TileMode.CLAMP));
     else if(softPearlGreen)paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.left,frame.bottom,new int[]{0xfffffffc,0xfff7fcf6,0xffe6f4e4},new float[]{0f,0.5f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
+    // Dashboard fill can be translucent, but its border and animated flares remain opaque.
+    if(readerColors==null)paint.setAlpha(255);
     paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(w);
     paint.setShader(new android.graphics.LinearGradient(frame.left,frame.top,frame.right,frame.bottom,uiPreset()==0?new int[]{0xffd9c38c,0xffe9ddba,ui(2)}:new int[]{0xff80af96,0xffbdcfc4,0xffc4ae70},new float[]{0f,0.52f,1f},android.graphics.Shader.TileMode.CLAMP));
     canvas.drawRoundRect(frame,radius,radius,paint);
@@ -5443,7 +5449,7 @@ public class MainActivity extends Activity {
   for(int i=0;i<3;i++){final int choice=i;tabs[i].setOnClickListener(v->{selectedMode[0]=choice;render.run();});}render.run();sideShow(dialog);
  }
  void dashboardMatanHistory(LinearLayout parent){
-  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card);
+  LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(3),0,dp(3),0);homeCalendarCard(card,true);
   LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=homeTopicGap();cp.bottomMargin=dp(1);parent.addView(card,cp);
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();styleHomeInfoHeader(bg);styleHomeDashboardHeader(header,bg);LinearLayout.LayoutParams headerParams=new LinearLayout.LayoutParams(-1,-2);headerParams.topMargin=homeTopicGap();headerParams.bottomMargin=homeTopicGap();card.addView(header,headerParams);
   View accent=new View(this);accent.setBackgroundColor(0xffc6ad70);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(dp(1),dp(15));ap.leftMargin=dp(5);accent.setVisibility(View.GONE);header.addView(accent,ap);
@@ -5519,7 +5525,7 @@ public class MainActivity extends Activity {
  }
  void dashboardSection(LinearLayout parent,String heading,ArrayList<String> keys,boolean pin){
   LinearLayout target=new LinearLayout(this);target.setOrientation(LinearLayout.VERTICAL);
-  homeCalendarCard(target);
+  homeCalendarCard(target,true);
   target.setPadding(dp(3),0,dp(3),0);
   LinearLayout.LayoutParams outerParams=new LinearLayout.LayoutParams(-1,-2);
   outerParams.topMargin=pin?0:homeTopicGap();outerParams.bottomMargin=0;
@@ -5627,9 +5633,11 @@ public class MainActivity extends Activity {
   @Override public boolean setVisible(boolean visible,boolean restart){if(!visible)unscheduleSelf(tick);boolean changed=super.setVisible(visible,restart);if(visible)invalidateSelf();return changed;}
  }
  android.graphics.drawable.GradientDrawable homeFlatBadge(){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(!minimalStyle()&&uiPreset()==1?0xffe5f0e5:ui(1));d.setCornerRadius(dp(4));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.4f)),ui(3));return d;}
- android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){
+ android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius){return homeGlossy(index,radius,false);}
+ android.graphics.drawable.GradientDrawable homeGlossy(int index,int radius,boolean glass){
   if(minimalStyle())return editorFlatFrame(ui(1),ui(3),radius);
-  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:uiPreset()==0?new int[]{ui(0),ui(1),0xfff8f2e3}:new int[]{ui(0),ui(1),ui(5)},radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
+  int[] colors=uiPreset()==1?new int[]{UI_PEARL,0xfff3faf2,UI_MINT}:uiPreset()==0?new int[]{ui(0),ui(1),0xfff8f2e3}:new int[]{ui(0),ui(1),ui(5)};if(glass)for(int i=0;i<colors.length;i++)colors[i]=uiAlpha(colors[i],210);
+  GoldGlowDrawable d=new GoldGlowDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,colors,radius);d.thinHomeBorder=true;d.setCornerRadius(dp(radius));d.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.7f)),uiPreset()==1?0xffc99a20:ui(2));return d;
  }
  android.graphics.drawable.GradientDrawable rounded(int fill,int stroke,int radius){
   android.graphics.drawable.GradientDrawable d=!minimalStyle()&&isGoldBorder(stroke)?new GoldGlowDrawable(radius):new android.graphics.drawable.GradientDrawable();
