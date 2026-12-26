@@ -5098,15 +5098,34 @@ public class MainActivity extends Activity {
   for(java.util.Map.Entry<String,?> entry:prefs.getAll().entrySet()){String k=entry.getKey();if(!(k.startsWith("n_")||k.startsWith("m_"))||!(entry.getValue() instanceof String)||prefs.getBoolean("deleted_"+k,false))continue;String title=prefs.getString("title_"+k,"Tanpa tajuk"),body=(String)entry.getValue();if(!smartSearchMatches(title+" "+body,query))continue;keys.add(k);labels.add(smartSearchLabel(k,plainDisplayTitle(title),body,query));}
   if(keys.isEmpty()){new AlertDialog.Builder(this).setTitle("Hasil carian").setMessage("Tiada padanan").setPositiveButton("Tutup",null).show();return;}
   android.widget.ListView list=new android.widget.ListView(this);
-  list.setDivider(new android.graphics.drawable.ColorDrawable(0xffe5e7e5));list.setDividerHeight(dp(1));
+  list.setPadding(dp(9),dp(2),dp(9),dp(4));list.setClipToPadding(false);
+  list.setDivider(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));list.setDividerHeight(dp(3));
   list.setAdapter(new android.widget.ArrayAdapter<CharSequence>(this,android.R.layout.simple_list_item_1,labels){
    @Override public View getView(int position,View convertView,android.view.ViewGroup parent){
-    TextView row=(TextView)super.getView(position,convertView,parent);
-    row.setTextSize(16);row.setPadding(dp(16),dp(10),dp(16),dp(10));row.setGravity(Gravity.TOP|Gravity.START);row.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);return row;
+    CharSequence label=getItem(position);
+    if(label==null)label="";
+    int split=label.toString().indexOf('\n');
+    CharSequence titleText=split<0?label:label.subSequence(0,split);
+    CharSequence snippetText=split<0?"":label.subSequence(split+1,label.length());
+    LinearLayout row=new LinearLayout(MainActivity.this);row.setOrientation(LinearLayout.VERTICAL);
+    row.setPadding(dp(10),dp(6),dp(10),dp(6));row.setBackground(rounded(listPearl(),uiAlpha(ui(3),90),10));
+    TextView titleView=new TextView(MainActivity.this);titleView.setText(titleText);titleView.setTextSize(14);
+    titleView.setTextColor(themeTextInk(ui(4)));titleView.setIncludeFontPadding(false);titleView.setMaxLines(1);
+    titleView.setEllipsize(TextUtils.TruncateAt.END);titleView.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);titleView.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
+    row.addView(titleView,new LinearLayout.LayoutParams(-1,-2));
+    if(snippetText.length()>0){
+     TextView snippet=new TextView(MainActivity.this);snippet.setText(snippetText);snippet.setTextSize(15);
+     snippet.setTextColor(themeTextInk(0xff53655d));snippet.setIncludeFontPadding(false);snippet.setMaxLines(2);
+     snippet.setEllipsize(TextUtils.TruncateAt.END);snippet.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);snippet.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
+     LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(2);row.addView(snippet,sp);
+    }
+    return row;
    }
   });
-  AlertDialog results=new AlertDialog.Builder(this).setTitle("Hasil carian ("+keys.size()+")").setView(list).setNegativeButton("Tutup",null).create();
-  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");read(k);final LinearLayout page=root;if(page!=null)page.post(()->{if(root==page&&page.isAttachedToWindow())showInlineSearch(page,query);});});results.show();
+  TextView heading=new TextView(this);heading.setText("Hasil carian ("+keys.size()+")");heading.setTextSize(17);heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(themeTextInk(ui(4)));heading.setPadding(dp(19),dp(15),dp(19),dp(9));
+  AlertDialog results=new AlertDialog.Builder(this).setCustomTitle(heading).setView(list).setNegativeButton("Tutup",null).create();
+  list.setOnItemClickListener((parent,v,i,id)->{results.dismiss();String k=keys.get(i);maktabah=k.startsWith("m_");read(k);final LinearLayout page=root;if(page!=null)page.post(()->{if(root==page&&page.isAttachedToWindow())showInlineSearch(page,query);});});
+  results.show();Button closeButton=results.getButton(AlertDialog.BUTTON_NEGATIVE);if(closeButton!=null){closeButton.setTextSize(13);closeButton.setTextColor(themeTextInk(ui(4)));}
  }
 
  void collectInlineSearch(View v,String needle,ArrayList<TextView> views,ArrayList<int[]> ranges,java.util.IdentityHashMap<TextView,CharSequence> originals){
@@ -5159,8 +5178,8 @@ public class MainActivity extends Activity {
  }
  CharSequence smartSearchLabel(String key,String title,String body,String query){
   boolean interactive=isInteractiveKitab(key);
-  android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((interactive?"\uFFFC  ":key.startsWith("m_")?"▤ ":"✎ ")+title);
-  if(interactive){PostingOutline icon=postingOutlineFor(key);icon.setBounds(0,0,dp(17),dp(17));icon.setColorFilter(new android.graphics.PorterDuffColorFilter(ui(4),android.graphics.PorterDuff.Mode.SRC_IN));label.setSpan(new android.text.style.ImageSpan(icon,android.text.style.ImageSpan.ALIGN_BASELINE),0,1,33);}
+  android.text.SpannableStringBuilder label=new android.text.SpannableStringBuilder((interactive?"\uFFFC  ":key.startsWith("m_")?"▤ ":"✎ ")+title.replaceAll("\\s+"," ").trim());
+  if(interactive){PostingOutline icon=postingOutlineFor(key);icon.setBounds(0,0,dp(14),dp(14));icon.setColorFilter(new android.graphics.PorterDuffColorFilter(ui(4),android.graphics.PorterDuff.Mode.SRC_IN));label.setSpan(new android.text.style.ImageSpan(icon,android.text.style.ImageSpan.ALIGN_BASELINE),0,1,33);}
   label.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),0,label.length(),33);
   String source=formattedReadingText(body).toString().replace("\\r\\n"," ").replace("\\n"," ").replace("\\r"," ").replace("\\/","/").replaceAll("(?i)<\\s*/?\\s*(?:color|size|font|highlight|bg|b|i|u)(?:\\s*=[^>]*|\\s+[^>]*)?\\s*/?\\s*>","").replaceAll("(?i)(?<![\\p{L}\\p{N}])/?(?:color|size|font|highlight|bg)>","").replaceAll("\\s+"," ");
   StringBuilder normal=new StringBuilder();int[] map=new int[source.length()];
@@ -5170,7 +5189,7 @@ public class MainActivity extends Activity {
   if(at<0||term.isEmpty())return label;
   int a=map[at],b=map[at+term.length()-1]+1;
   while(b<source.length()&&normalizeSearchChar(source.charAt(b))==0)b++;
-  int from=Math.max(0,a-35),to=Math.min(source.length(),b+55);
+  int from=Math.max(0,a-18),to=Math.min(source.length(),b+40);
   label.append("\n");int base=label.length();
   if(from>0)label.append("…");
   int offset=label.length();
