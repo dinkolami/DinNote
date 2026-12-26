@@ -5018,7 +5018,7 @@ public class MainActivity extends Activity {
     if(kind==1){
      ink.setShader(goldFill);c.drawCircle(12,12,10.1f,ink);ink.setShader(null);
      ink.setColor(0xffc3aa70);ink.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(12,12,10.1f,ink);
-     ink.setColor(0xff8c7441);ink.setStrokeWidth(1.35f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
+     ink.setColor(0xff6b512b);ink.setStrokeWidth(1.35f);c.drawLine(12,12,12,5.8f,ink);c.drawLine(12,12,16.8f,14.6f,ink);
      ink.setStyle(android.graphics.Paint.Style.FILL);c.drawCircle(12,12,1.2f,ink);
     }else if(kind==2){
      // Full-size lens and handle, rather than the former 3dp-radius glyph.
