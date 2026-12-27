@@ -7273,7 +7273,7 @@ public class MainActivity extends Activity {
     else{
      row=new LinearLayout(MainActivity.this);row.setOrientation(LinearLayout.HORIZONTAL);row.setGravity(Gravity.TOP);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);row.setPadding(dp(5),dp(7),dp(5),dp(7));row.setMinimumHeight(dp(40));
      TextView number=new TextView(MainActivity.this);number.setTextSize(14);number.setTextColor(themeTextInk(ui(4)));number.setTypeface(null,android.graphics.Typeface.BOLD);number.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);row.addView(number,new LinearLayout.LayoutParams(dp(32),-2));
-     TextView label=new TextView(MainActivity.this);label.setTextSize(14);label.setTextColor(themeTextInk(0xff25332b));label.setGravity(Gravity.TOP|Gravity.START);label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);label.setPadding(dp(5),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+     TextView label=new TextView(MainActivity.this);label.setTextSize(14);label.setTextColor(themeTextInk(0xff25332b));label.setGravity(Gravity.TOP|Gravity.START);label.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);if(headingsOnly){label.setSingleLine(true);label.setEllipsize(android.text.TextUtils.TruncateAt.END);}label.setPadding(dp(5),0,0,0);row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
     }
     Integer index=getItem(position);if(index!=null){
      boolean active=index==(mainOnly[0]?currentMain:currentAll);
