@@ -1991,6 +1991,12 @@ public class MainActivity extends Activity {
  boolean vocabularyDragging; boolean vocabularyWholeBox; int vocabularyDragSide=1;
  int vocabularyStartView,vocabularyStartOffset,vocabularyEndView,vocabularyEndOffset;
  android.view.ActionMode vocabularyActionMode;
+ android.view.ActionMode readerNativeSelectionMode;
+ TextView readerNativeSelectionView;
+ boolean nativeReaderSelectionActive(){return readerNativeSelectionMode!=null&&readerNativeSelectionView!=null&&readerNativeSelectionView.isAttachedToWindow();}
+ boolean readerSelectionActive(){return editor==null&&(nativeReaderSelectionActive()||(vocabularyScope!=null&&vocabularyScope.isAttachedToWindow()));}
+ void resumeReaderSelectionDrawing(){if(root!=null){final View current=root;current.post(()->{if(root==current&&!readerSelectionActive())invalidateVisibleSelectionViews(current);});}}
+ void invalidateVisibleSelectionViews(View view){if(!view.isShown()||!view.getLocalVisibleRect(new android.graphics.Rect()))return;view.invalidate();if(view instanceof ViewGroup){ViewGroup group=(ViewGroup)view;for(int i=0;i<group.getChildCount();i++)invalidateVisibleSelectionViews(group.getChildAt(i));}}
  android.graphics.drawable.Drawable vocabularyHandles;
  class VocabularyHighlight extends android.text.style.BackgroundColorSpan {VocabularyHighlight(){super(0x664caa87);}}
  View vocabularyScopeFor(View v){
@@ -2053,7 +2059,7 @@ public class MainActivity extends Activity {
   }
   rememberSmartBoxSelection();
   if(vocabularyHandles!=null)vocabularyHandles.invalidateSelf();
-  if(vocabularyActionMode!=null)vocabularyActionMode.invalidateContentRect();
+  if(vocabularyActionMode!=null&&!vocabularyDragging)vocabularyActionMode.invalidateContentRect();
  }
  String vocabularySelectedText(){
   StringBuilder out=new StringBuilder();
@@ -2066,11 +2072,12 @@ public class MainActivity extends Activity {
   return cleanSelectableReadingText(out.toString());
  }
  void vocabularyClearSelection(){
+  boolean hadSelection=vocabularyScope!=null;
   vocabularyTouchHandler.removeCallbacks(vocabularyBeginPress);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);
   vocabularyPendingText=null;vocabularyDragging=false;vocabularyWholeBox=false;
   vocabularyRemoveHighlights();vocabularySelectionViews.clear();vocabularyScope=null;
   if(vocabularyHandles!=null){getWindow().getDecorView().getOverlay().remove(vocabularyHandles);vocabularyHandles=null;}
-  android.view.ActionMode old=vocabularyActionMode;vocabularyActionMode=null;if(old!=null)old.finish();
+  android.view.ActionMode old=vocabularyActionMode;vocabularyActionMode=null;if(old!=null)old.finish();if(hadSelection)resumeReaderSelectionDrawing();
  }
  void vocabularyShowActions(){
   if(vocabularyScope==null||vocabularyActionMode!=null)return;
@@ -2200,9 +2207,11 @@ public class MainActivity extends Activity {
   }
   if(best<0)return;
   int at=vocabularyOffset(vocabularySelectionViews.get(best),x,y);
+  int oldStart=vocabularyStartView,oldEnd=vocabularyEndView,oldStartOffset=vocabularyStartOffset,oldEndOffset=vocabularyEndOffset;
   if(vocabularyDragSide==0){if(best>vocabularyEndView||(best==vocabularyEndView&&at>vocabularyEndOffset)){vocabularyStartView=vocabularyEndView;vocabularyStartOffset=vocabularyEndOffset;vocabularyEndView=best;vocabularyEndOffset=at;vocabularyDragSide=1;}else{vocabularyStartView=best;vocabularyStartOffset=at;}}
   else{if(best<vocabularyStartView||(best==vocabularyStartView&&at<vocabularyStartOffset)){vocabularyEndView=vocabularyStartView;vocabularyEndOffset=vocabularyStartOffset;vocabularyStartView=best;vocabularyStartOffset=at;vocabularyDragSide=0;}else{vocabularyEndView=best;vocabularyEndOffset=at;}}
-  vocabularyPaintSelection();
+  if(oldStart!=vocabularyStartView||oldEnd!=vocabularyEndView||oldStartOffset!=vocabularyStartOffset||oldEndOffset!=vocabularyEndOffset)vocabularyPaintSelection();
+  else if(vocabularyHandles!=null)vocabularyHandles.invalidateSelf();
  }
  ScrollView vocabularyScroller(){
   View anchor=vocabularySelectionViews.isEmpty()?vocabularyScope:vocabularySelectionViews.get(Math.max(0,Math.min(vocabularySelectionViews.size()-1,vocabularyDragSide==0?vocabularyStartView:vocabularyEndView)));
@@ -2212,12 +2221,13 @@ public class MainActivity extends Activity {
   if(!vocabularyDragging||vocabularyScope==null)return;
   ScrollView scroll=vocabularyScroller();if(scroll==null)return;
   int[] pos=new int[2];scroll.getLocationOnScreen(pos);int dy=vocabularyDragY<pos[1]+dp(36)?-dp(12):vocabularyDragY>pos[1]+scroll.getHeight()-dp(36)?dp(12):0;
-  if(dy!=0){scroll.scrollBy(0,dy);vocabularyMoveEndpoint(vocabularyDragX,vocabularyDragY);vocabularyTouchHandler.postDelayed(this,40);}
+  if(dy!=0){int before=scroll.getScrollY();scroll.scrollBy(0,dy);if(scroll.getScrollY()!=before){vocabularyMoveEndpoint(vocabularyDragX,vocabularyDragY);vocabularyTouchHandler.postDelayed(this,40);}}
  }};
  boolean vocabularyTouch(android.view.MotionEvent e){
   int action=e.getActionMasked();float x=e.getRawX(),y=e.getRawY();
   if(vocabularyScope!=null&&(!vocabularyScope.isAttachedToWindow()||editor!=null))vocabularyClearSelection();
   if(action==android.view.MotionEvent.ACTION_DOWN){
+   if(nativeReaderSelectionActive())return false;
    if(vocabularyScope!=null){
     android.graphics.PointF a=vocabularyHandlePoint(vocabularyStartView,vocabularyStartOffset),b=vocabularyHandlePoint(vocabularyEndView,vocabularyEndOffset);
     double da=a==null?Double.MAX_VALUE:Math.hypot(x-a.x,y-a.y-dp(9)),db=b==null?Double.MAX_VALUE:Math.hypot(x-b.x,y-b.y-dp(9));
@@ -2231,7 +2241,7 @@ public class MainActivity extends Activity {
    }
   }else if(vocabularyDragging&&vocabularyScope!=null){
    if(action==android.view.MotionEvent.ACTION_MOVE){if(vocabularyWholeBox)return true;vocabularyDragX=x;vocabularyDragY=y;vocabularyMoveEndpoint(x,y);vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyTouchHandler.postDelayed(vocabularyAutoScroll,40);return true;}
-   if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){vocabularyDragging=false;vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);vocabularyShowActions();return true;}
+   if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){vocabularyDragging=false;vocabularyTouchHandler.removeCallbacks(vocabularyAutoScroll);if(vocabularyActionMode!=null)vocabularyActionMode.invalidateContentRect();else vocabularyShowActions();return true;}
    return true;
   }else if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL||action==android.view.MotionEvent.ACTION_POINTER_DOWN||(action==android.view.MotionEvent.ACTION_MOVE&&Math.hypot(x-vocabularyDownX,y-vocabularyDownY)>dp(8))){
    vocabularyPendingText=null;vocabularyTouchHandler.removeCallbacks(vocabularyBeginPress);
@@ -2296,10 +2306,10 @@ public class MainActivity extends Activity {
     anchor=Math.max(0,Math.min(anchor,height-1));
     out.set(0,anchor,t.getWidth(),Math.min(height,anchor+dp(2)));
    }
-   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&!source.startsWith("p_")&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);addPdfTransferActions(menu,source);return true;}
+   public boolean onCreateActionMode(android.view.ActionMode mode,android.view.Menu menu){if(!(t instanceof EditText)&&editor==null&&source!=null&&source.equals(selected)){readerNativeSelectionMode=mode;readerNativeSelectionView=t;vocabularyPendingText=null;vocabularyTouchHandler.removeCallbacks(vocabularyBeginPress);}rememberSmartBoxSelection();menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);if(!(t instanceof EditText)&&source!=null&&!source.startsWith("p_")&&(prefs.contains(source)||myNoteLocalText(source)!=null))menu.add(0,9138,6,"Pilih rentas kad").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);if(!(t instanceof EditText)&&canSelectionBox(source))menu.add(0,9158,1,"Box").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);menu.add(0,9149,3,"Audio").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);addPdfTransferActions(menu,source);return true;}
    public boolean onPrepareActionMode(android.view.ActionMode mode,android.view.Menu menu){rememberSmartBoxSelection();boolean changed=false;if(menu.findItem(9137)==null){menu.add(0,9137,0,"MyNote").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);changed=true;}if(menu.findItem(AI_SYARAH_ACTION)==null){menu.add(0,AI_SYARAH_ACTION,5,"Syarah AI").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER);changed=true;}int before=menu.size();addPdfTransferActions(menu,source);return changed||before!=menu.size();}
    public boolean onActionItemClicked(android.view.ActionMode mode,android.view.MenuItem item){if(item.getItemId()==9161||item.getItemId()==9162){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();pdfTransferSelection(source,value,item.getItemId()==9161);}return true;}if(item.getItemId()==9158){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();selectionToBox(source,value);}return true;}if(item.getItemId()==9149){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();startGlobalAudio(source,value);}return true;}if(item.getItemId()==AI_SYARAH_ACTION){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();mode.finish();showAiSyarah(value,source);}return true;}if(item.getItemId()==android.R.id.copy){int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=cleanSelectableReadingText(t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString());android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("DinNote",value));mode.finish();return true;}}if(item.getItemId()==9138){int a=t.getSelectionStart(),b=t.getSelectionEnd();String anchor=a>=0&&b>=0&&a!=b?t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString():"";mode.finish();selectLongReadingText(source,anchor);return true;}if(item.getItemId()!=9137)return false;int a=t.getSelectionStart(),b=t.getSelectionEnd();if(a>=0&&b>=0&&a!=b){String value=t.getText().subSequence(Math.min(a,b),Math.max(a,b)).toString();collectionChoose(t,source,value);mode.finish();}return true;}
-   public void onDestroyActionMode(android.view.ActionMode mode){}
+   public void onDestroyActionMode(android.view.ActionMode mode){if(readerNativeSelectionMode==mode){readerNativeSelectionMode=null;readerNativeSelectionView=null;resumeReaderSelectionDrawing();}}
   });
  }
  void showCollectionSelectionShortcut(TextView t,String source){
@@ -7741,7 +7751,7 @@ public class MainActivity extends Activity {
   target.postDelayed(new Runnable(){public void run(){
    if(token!=autoReadingToken)return;
    if(!key.equals(selected)||readerScroll!=target||!target.isAttachedToWindow()||editor!=null||!hasWindowFocus()){stopAutoReading();return;}
-   if(autoReadingTouchTarget==target||tapAutoPaused){target.postDelayed(this,40);return;}
+   if(autoReadingTouchTarget==target||tapAutoPaused||readerSelectionActive()){target.postDelayed(this,40);return;}
    if(!target.canScrollVertically(1)){stopAutoReading();return;}
    target.scrollBy(0,Math.max(1,dp(speed+1)));target.postDelayed(this,40);
   }},500);
@@ -8659,7 +8669,7 @@ public class MainActivity extends Activity {
     ScrollView target=autoTarget[0];
     if(!autoRunning[0]||target==null||target!=readerScroll||!target.isAttachedToWindow()||!autoButton[0].isAttachedToWindow()||!key.equals(selected)||target.getChildCount()==0){autoRunning[0]=false;autoButton[0].setText("▷");return;}
     long now=android.os.SystemClock.uptimeMillis();
-    if(autoReadingTouchTarget==target||tapAutoPaused){lastFrame[0]=now;target.postDelayed(autoTick[0],16);return;}
+    if(autoReadingTouchTarget==target||tapAutoPaused||readerSelectionActive()){lastFrame[0]=now;target.postDelayed(autoTick[0],16);return;}
     float elapsed=Math.min(100L,Math.max(0L,now-lastFrame[0]))/1000f;lastFrame[0]=now;
     float speed=Math.max(6,Math.min(100,prefs.getInt("reader_auto_speed",6)))*getResources().getDisplayMetrics().density;
     remainder[0]+=elapsed*speed;
@@ -9427,7 +9437,7 @@ public class MainActivity extends Activity {
    }
    lastBlockTap=block;lastBlockRaw=collectionBlocks.get(block);lastBlockTime=now;lastBlockX=event.getRawX();lastBlockY=event.getRawY();
   }else if(touchAction==android.view.MotionEvent.ACTION_UP||touchAction==android.view.MotionEvent.ACTION_CANCEL){lastBlockTap=null;blockDown=null;}
-  boolean selecting=collectionTouchText!=null&&(collectionTouchText.hasSelection()||event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout());
+  boolean selecting=readerSelectionActive()||(collectionTouchText!=null&&(collectionTouchText.hasSelection()||event.getEventTime()-event.getDownTime()>=android.view.ViewConfiguration.getLongPressTimeout()));
   if(!selecting&&lectureScale!=null){lectureScale.onTouchEvent(event);if(lectureScale.isInProgress()||event.getPointerCount()>1)return true;}
   if(!selecting&&readerDetector!=null&&!tableTouchSequence&&blockDown==null&&!(touchAction==android.view.MotionEvent.ACTION_UP&&lastBlockTap!=null))readerDetector.onTouchEvent(event);
   boolean handled=super.dispatchTouchEvent(event);
@@ -16703,10 +16713,10 @@ public class MainActivity extends Activity {
  private final Runnable screenTimerEnd=()->getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
  private boolean screenTimerActive=false;
  private boolean flareViewCanAnimate(View v){
-  return !minimalStyle()&&screenTimerActive&&v.isAttachedToWindow()&&v.isShown()&&v.getWindowVisibility()==View.VISIBLE&&v.getLocalVisibleRect(new android.graphics.Rect());
+  return !minimalStyle()&&!readerSelectionActive()&&screenTimerActive&&v.isAttachedToWindow()&&v.isShown()&&v.getWindowVisibility()==View.VISIBLE&&v.getLocalVisibleRect(new android.graphics.Rect());
  }
  private boolean flareCanAnimate(android.graphics.drawable.Drawable drawable){
-  if(minimalStyle()||!screenTimerActive||!drawable.isVisible())return false;
+  if(minimalStyle()||readerSelectionActive()||!screenTimerActive||!drawable.isVisible())return false;
   android.graphics.drawable.Drawable.Callback callback=drawable.getCallback();
   while(callback instanceof android.graphics.drawable.Drawable)callback=((android.graphics.drawable.Drawable)callback).getCallback();
   if(callback instanceof View){View v=(View)callback;return flareViewCanAnimate(v);}
