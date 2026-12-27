@@ -6262,7 +6262,7 @@ public class MainActivity extends Activity {
   FrameLayout readingFrame=new FrameLayout(this);
   root.addView(readingFrame,new LinearLayout.LayoutParams(-1,0,1));
   readingFrame.addView(pageRow,new FrameLayout.LayoutParams(-1,-1));
-  if(!prefs.getBoolean("reader_clean_mode",false))addLectureModeBar(root,key,2,false);
+  if(!prefs.getBoolean("reader_clean_mode",false)){addFloatingIndexHandle(readingFrame,key,rawPagedText,true);addLectureModeBar(root,key,2,false);}
   // Minimal reader controls: bookmark and progress only; swipe changes pages.
   LinearLayout navigation=new LinearLayout(this);navigation.setGravity(Gravity.CENTER_VERTICAL);
   navigation.setPadding(dp(8),dp(1),dp(8),dp(1));
@@ -7155,6 +7155,52 @@ public class MainActivity extends Activity {
   }
   return best>=0?best:next;
  }
+ // Floating index handle stays inside the app's reading surface, away from the system back edge.
+ boolean hasFloatingIndexHeadings(String raw){
+  if(raw==null||raw.isEmpty())return false;
+  for(String line:raw.split("\\r?\\n")){
+   String heading=line.trim();
+   if(heading.startsWith("\u2063")||heading.matches("^(?:<b>)?##(?!#).+"))return true;
+  }
+  return false;
+ }
+ void addFloatingIndexHandle(FrameLayout surface,String key,String raw,boolean paged){
+  if(!hasFloatingIndexHeadings(raw))return;
+  TextView handle=new TextView(this);handle.setTag("floating_smart_index_handle");
+  handle.setText("›");handle.setTextSize(18);handle.setGravity(Gravity.CENTER);
+  handle.setIncludeFontPadding(false);handle.setTextColor(themeTextInk(ui(4)));
+  handle.setBackground(rounded((ui(0)&0x00ffffff)|0xe6000000,(ui(2)&0x00ffffff)|0x99000000,9));
+  handle.setElevation(dp(minimalStyle()?1:3));handle.setContentDescription("Buka indeks topik bernombor");
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(18),dp(52),Gravity.LEFT|Gravity.CENTER_VERTICAL);lp.leftMargin=dp(3);
+  surface.addView(handle,lp);floatingIndexHandleView=handle;
+  handle.setOnClickListener(v->{
+   if(editor!=null||!key.equals(selected))return;
+   if(paged&&pagedIndexJump==null){Toast.makeText(this,"Indeks sedang disediakan",Toast.LENGTH_SHORT).show();return;}
+   if(!paged&&readerScroll==null)return;
+   showAutomaticContents(key);
+  });
+  handle.setOnTouchListener(new View.OnTouchListener(){
+   float x,y;boolean tracking;
+   @Override public boolean onTouch(View v,MotionEvent e){
+    switch(e.getActionMasked()){
+     case MotionEvent.ACTION_DOWN:
+      x=e.getRawX();y=e.getRawY();tracking=true;
+      if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(true);
+      return true;
+     case MotionEvent.ACTION_POINTER_DOWN:tracking=false;return true;
+     case MotionEvent.ACTION_MOVE:return true;
+     case MotionEvent.ACTION_UP:
+      float dx=e.getRawX()-x,dy=e.getRawY()-y;
+      boolean open=tracking&&((Math.abs(dx)<dp(10)&&Math.abs(dy)<dp(10))||(dx>dp(22)&&dx>Math.abs(dy)*1.35f));
+      tracking=false;if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(false);
+      if(open)v.performClick();return true;
+     case MotionEvent.ACTION_CANCEL:
+      tracking=false;if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(false);return true;
+    }
+    return true;
+   }
+  });
+ }
  void showAutomaticContents(String key){
   String[] codes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR","SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN","DOA"};
   String[] names={"Matan","Syarahan","Dalil","Terjemahan","Khulasah","Pengajaran & Iktibar","Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran","Do'a"};
@@ -7181,8 +7227,11 @@ public class MainActivity extends Activity {
   }else if(pagedIndexLocation!=null)foundPositions=pagedIndexLocation.locate(terms,markers);
   final int currentAll=currentSmartIndex(foundPositions,mainHeadings,false),currentMain=currentSmartIndex(foundPositions,mainHeadings,true);
   final boolean[] mainOnly={mainHeadings.contains(true)};
+  final int[] mainNumbers=new int[mainHeadings.size()];int mainCount=0;for(int i=0;i<mainNumbers.length;i++)if(mainHeadings.get(i))mainNumbers[i]=++mainCount;
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(10),dp(12),dp(10));
-  TextView title=new TextView(this);title.setText("Indeks Pintar");title.setTextSize(18);title.setTextColor(themeTextInk(ui(4)));title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(4),dp(2),dp(4),dp(8));panel.addView(title);
+  LinearLayout indexHeader=new LinearLayout(this);indexHeader.setGravity(Gravity.CENTER_VERTICAL);
+  TextView title=new TextView(this);title.setText("Indeks Topik");title.setTextSize(17);title.setTextColor(themeTextInk(ui(4)));title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(4),dp(2),dp(4),dp(8));indexHeader.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+  TextView closeIndex=new TextView(this);closeIndex.setText("×");closeIndex.setTextSize(22);closeIndex.setTextColor(themeTextInk(ui(4)));closeIndex.setGravity(Gravity.CENTER);closeIndex.setContentDescription("Tutup indeks topik");indexHeader.addView(closeIndex,new LinearLayout.LayoutParams(dp(38),dp(38)));panel.addView(indexHeader);
   LinearLayout modes=new LinearLayout(this);modes.setOrientation(LinearLayout.HORIZONTAL);modes.setPadding(0,0,0,dp(6));panel.addView(modes,new LinearLayout.LayoutParams(-1,-2));
   TextView mainMode=new TextView(this),allMode=new TextView(this);
   String[] modeNames={"Tajuk Utama","Semua Bahagian"};TextView[] modeViews={mainMode,allMode};
@@ -7197,7 +7246,7 @@ public class MainActivity extends Activity {
   TextView summary=new TextView(this);summary.setTextSize(12);summary.setTextColor(0xff566a70);summary.setPadding(dp(4),dp(6),dp(4),dp(4));panel.addView(summary);
   ListView list=new ListView(this){
    @Override protected void onMeasure(int widthSpec,int heightSpec){
-    int limit=Math.min(dp(420),Math.round(getResources().getDisplayMetrics().heightPixels*0.48f));
+    int limit=Math.min(dp(520),Math.round(getResources().getDisplayMetrics().heightPixels*0.56f));
     if(View.MeasureSpec.getMode(heightSpec)!=View.MeasureSpec.UNSPECIFIED)limit=Math.min(limit,View.MeasureSpec.getSize(heightSpec));
     super.onMeasure(widthSpec,View.MeasureSpec.makeMeasureSpec(Math.max(0,limit),View.MeasureSpec.AT_MOST));
    }
@@ -7216,7 +7265,7 @@ public class MainActivity extends Activity {
     Integer index=getItem(position);if(index!=null){
      boolean active=index==(mainOnly[0]?currentMain:currentAll);
      TextView number=(TextView)row.getChildAt(0),label=(TextView)row.getChildAt(1);
-     number.setText(String.format(java.util.Locale.ROOT,"%02d",index+1));label.setText(labels.get(index));label.setTextColor(themeTextInk(active?ui(4):0xff25332b));label.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
+     number.setText(String.format(java.util.Locale.ROOT,"%02d",mainOnly[0]?mainNumbers[index]:index+1));label.setText(labels.get(index));label.setTextColor(themeTextInk(active?ui(4):0xff25332b));label.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);
      row.setBackground(active?rounded(uiPreset()==1?0xffe8f3eb:ui(5),uiPreset()==1?0xff9bbda9:ui(2),7):null);
      row.setContentDescription((active?"Sedang dibaca, ":"")+number.getText()+", "+labels.get(index));
     }
@@ -7241,7 +7290,23 @@ public class MainActivity extends Activity {
   mainMode.setOnClickListener(v->{mainOnly[0]=true;styleModes.run();filter.run();});
   allMode.setOnClickListener(v->{mainOnly[0]=false;styleModes.run();filter.run();});
   filter.run();
-  Dialog dialog=new Dialog(this);dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+  Dialog dialog=new Dialog(this){
+   float sx,sy;boolean tracking;
+   @Override public boolean dispatchTouchEvent(MotionEvent e){
+    int a=e.getActionMasked();
+    if(a==MotionEvent.ACTION_DOWN){sx=e.getRawX();sy=e.getRawY();tracking=true;}
+    else if(a==MotionEvent.ACTION_POINTER_DOWN||a==MotionEvent.ACTION_CANCEL)tracking=false;
+    else if(a==MotionEvent.ACTION_MOVE&&tracking){
+     float dx=e.getRawX()-sx,dy=e.getRawY()-sy;
+     if(dx<-dp(44)&&-dx>Math.abs(dy)*1.5f){
+      tracking=false;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();dismiss();return true;
+     }
+    }else if(a==MotionEvent.ACTION_UP)tracking=false;
+    return super.dispatchTouchEvent(e);
+   }
+  };
+  dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);
+  closeIndex.setOnClickListener(v->dialog.dismiss());
   list.setOnItemClickListener((parent,v,pos,id)->{
    if(pos<0||pos>=visible.size())return;
    int which=visible.get(pos);dialog.dismiss();
@@ -7259,7 +7324,7 @@ public class MainActivity extends Activity {
    });
   });
   panel.setFocusableInTouchMode(true);panel.requestFocus();
-  dialog.show();Window w=dialog.getWindow();if(w!=null){styleFloatingActionWindow(w);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(0.32f);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(440)),-2);}
+  dialog.show();Window w=dialog.getWindow();if(w!=null){styleFloatingActionWindow(w);w.setBackgroundDrawable(rounded((ui(0)&0x00ffffff)|0xf7000000,ui(2),18));w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(0.08f);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN|WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);w.setGravity(Gravity.LEFT|Gravity.CENTER_VERTICAL);WindowManager.LayoutParams attrs=w.getAttributes();attrs.x=dp(7);w.setAttributes(attrs);int width=root!=null&&root.getWidth()>0?root.getWidth():getResources().getDisplayMetrics().widthPixels;w.setLayout(Math.min(width-dp(20),Math.min(dp(350),Math.round(width*0.76f))),-2);}
   list.post(()->{int target=visible.indexOf(mainOnly[0]?currentMain:currentAll);if(dialog.isShowing()&&search.getText().length()==0&&target>=0)list.setSelectionFromTop(target,0);});
  }
  boolean jumpSmartIndexHeading(ScrollView scroll,View node,String term,int wanted,int[] seen){
@@ -9115,6 +9180,7 @@ public class MainActivity extends Activity {
    normalReaderSurface.setTag("normal_reader_surface");
    if(!cleanReading){
     normalReaderSurface.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+    addFloatingIndexHandle(normalReaderSurface,key,fullReadingText,false);
     root.addView(normalReaderSurface,new LinearLayout.LayoutParams(-1,0,1));
     addLectureModeBar(root,key,prefs.getInt("lecture_view_"+key,0),false);
     addPageBoundaryButtons(root,()->{if(readerScroll!=null)readerScroll.smoothScrollTo(0,0);},()->{if(readerScroll!=null&&readerScroll.getChildCount()>0)readerScroll.smoothScrollTo(0,readerScroll.getChildAt(0).getHeight());});
@@ -9309,7 +9375,22 @@ public class MainActivity extends Activity {
   new AlertDialog.Builder(this).setTitle("Jadikan kotak?").setMessage(chosen.isEmpty()?"Kandungan tajuk ini sahaja akan dimasukkan ke kotak.":"Teks terpilih sahaja akan dimasukkan ke kotak.").setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{if(!raw.equals(prefs.getString(key,"")))return;snapshotBeforeAutosave(key,raw,prefs.getString("title_"+key,""),prefs.getString("cat_"+key,"Tanpa kategori"));if(prefs.edit().putString(key,updated).putLong("updated_"+key,System.currentTimeMillis()).commit()){vocabularyClearSelection();readContentSafely(key);}}).show();
  }
  String audioHeadingDown="",audioHeadingSource="";float audioHeadingX,audioHeadingY;
+  View floatingIndexHandleView;
+  boolean floatingIndexHandleGesture=false;
   @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+  int indexAction=event.getActionMasked();
+  if(indexAction==MotionEvent.ACTION_DOWN){
+   floatingIndexHandleGesture=false;
+   if(editor==null&&root!=null){
+    View handle=floatingIndexHandleView;
+    android.graphics.Rect rect=new android.graphics.Rect();
+    floatingIndexHandleGesture=handle!=null&&handle.isAttachedToWindow()&&handle.isShown()&&handle.getGlobalVisibleRect(rect)&&rect.contains((int)event.getRawX(),(int)event.getRawY());
+   }
+  }
+  if(floatingIndexHandleGesture){
+   if(indexAction==MotionEvent.ACTION_UP||indexAction==MotionEvent.ACTION_CANCEL)floatingIndexHandleGesture=false;
+   return super.dispatchTouchEvent(event);
+  }
   if(vocabularyDragging&&vocabularyScope!=null&&event.getActionMasked()!=MotionEvent.ACTION_DOWN){if(vocabularyTouch(event))return true;}
   // Heading long presses belong exclusively to text selection; audio remains in explicit menus.
   // Legacy double-tap box gesture retired; use explicit Box action.
