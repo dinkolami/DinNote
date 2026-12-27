@@ -7171,11 +7171,11 @@ public class MainActivity extends Activity {
   handle.setIncludeFontPadding(false);handle.setTextColor(themeTextInk(ui(4)));
   handle.setBackground(rounded((ui(0)&0x00ffffff)|0xe6000000,(ui(2)&0x00ffffff)|0x99000000,9));
   handle.setElevation(dp(minimalStyle()?1:3));handle.setContentDescription("Buka indeks topik bernombor");
-  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(18),dp(52),Gravity.LEFT|Gravity.CENTER_VERTICAL);lp.leftMargin=dp(3);
+  FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(18),dp(80),Gravity.LEFT|Gravity.CENTER_VERTICAL);lp.leftMargin=dp(3);
   surface.addView(handle,lp);floatingIndexHandleView=handle;
   // Lower the handle for left-thumb reach, but keep it within short split-screen windows.
   surface.addOnLayoutChangeListener((v,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
-   float offset=Math.min(Math.min(dp(240),(bottom-top)*0.29f),Math.max(0,(bottom-top-dp(52))/2-dp(12)));
+   float offset=Math.min(Math.min(dp(240),(bottom-top)*0.29f),Math.max(0,(bottom-top-dp(80))/2-dp(12)));
    handle.setTranslationY(offset);
   });
   handle.setOnClickListener(v->{
