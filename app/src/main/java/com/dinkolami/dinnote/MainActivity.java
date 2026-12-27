@@ -7175,7 +7175,7 @@ public class MainActivity extends Activity {
   surface.addView(handle,lp);floatingIndexHandleView=handle;
   // Lower the handle for left-thumb reach, but keep it within short split-screen windows.
   surface.addOnLayoutChangeListener((v,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
-   float offset=Math.min(dp(56),Math.max(0,(bottom-top-dp(52))/2-dp(12)));
+   float offset=Math.min(Math.min(dp(240),(bottom-top)*0.29f),Math.max(0,(bottom-top-dp(52))/2-dp(12)));
    handle.setTranslationY(offset);
   });
   handle.setOnClickListener(v->{
