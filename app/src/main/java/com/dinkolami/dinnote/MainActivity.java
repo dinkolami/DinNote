@@ -7173,6 +7173,11 @@ public class MainActivity extends Activity {
   handle.setElevation(dp(minimalStyle()?1:3));handle.setContentDescription("Buka indeks topik bernombor");
   FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(dp(18),dp(52),Gravity.LEFT|Gravity.CENTER_VERTICAL);lp.leftMargin=dp(3);
   surface.addView(handle,lp);floatingIndexHandleView=handle;
+  // Lower the handle for left-thumb reach, but keep it within short split-screen windows.
+  surface.addOnLayoutChangeListener((v,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
+   float offset=Math.min(dp(56),Math.max(0,(bottom-top-dp(52))/2-dp(12)));
+   handle.setTranslationY(offset);
+  });
   handle.setOnClickListener(v->{
    if(editor!=null||!key.equals(selected))return;
    if(paged&&pagedIndexJump==null){Toast.makeText(this,"Indeks sedang disediakan",Toast.LENGTH_SHORT).show();return;}
