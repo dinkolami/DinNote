@@ -7182,7 +7182,7 @@ public class MainActivity extends Activity {
    if(editor!=null||!key.equals(selected))return;
    if(paged&&pagedIndexJump==null){Toast.makeText(this,"Indeks sedang disediakan",Toast.LENGTH_SHORT).show();return;}
    if(!paged&&readerScroll==null)return;
-   showAutomaticContents(key);
+   showAutomaticContents(key,true);
   });
   handle.setOnTouchListener(new View.OnTouchListener(){
    float x,y;boolean tracking;
@@ -7206,7 +7206,8 @@ public class MainActivity extends Activity {
    }
   });
  }
- void showAutomaticContents(String key){
+ void showAutomaticContents(String key){showAutomaticContents(key,false);}
+ void showAutomaticContents(String key,boolean headingsOnly){
   String[] codes={"MATAN","SYARAHAN","DALIL","TERJEMAHAN","KHULASAH","IKTIBAR","SYAFII","HANAFI","MALIKI","HANBALI","MUQARAN","DOA"};
   String[] names={"Matan","Syarahan","Dalil","Terjemahan","Khulasah","Pengajaran & Iktibar","Syafi‘i","Hanafi","Maliki","Hanbali","Fiqh Muqaran","Do'a"};
   ArrayList<String> labels=new ArrayList<>(),terms=new ArrayList<>();
@@ -7231,13 +7232,13 @@ public class MainActivity extends Activity {
    foundPositions=locations.withViewport(readerScroll.getScrollY()+dp(16),readerScroll.getScrollY()+readerScroll.getHeight());
   }else if(pagedIndexLocation!=null)foundPositions=pagedIndexLocation.locate(terms,markers);
   final int currentAll=currentSmartIndex(foundPositions,mainHeadings,false),currentMain=currentSmartIndex(foundPositions,mainHeadings,true);
-  final boolean[] mainOnly={mainHeadings.contains(true)};
+  final boolean[] mainOnly={headingsOnly||mainHeadings.contains(true)};
   final int[] mainNumbers=new int[mainHeadings.size()];int mainCount=0;for(int i=0;i<mainNumbers.length;i++)if(mainHeadings.get(i))mainNumbers[i]=++mainCount;
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(12),dp(10),dp(12),dp(10));
   LinearLayout indexHeader=new LinearLayout(this);indexHeader.setGravity(Gravity.CENTER_VERTICAL);
   TextView title=new TextView(this);title.setText("Indeks Topik");title.setTextSize(17);title.setTextColor(themeTextInk(ui(4)));title.setTypeface(null,android.graphics.Typeface.BOLD);title.setPadding(dp(4),dp(2),dp(4),dp(8));indexHeader.addView(title,new LinearLayout.LayoutParams(0,-2,1));
   TextView closeIndex=new TextView(this);closeIndex.setText("×");closeIndex.setTextSize(22);closeIndex.setTextColor(themeTextInk(ui(4)));closeIndex.setGravity(Gravity.CENTER);closeIndex.setContentDescription("Tutup indeks topik");indexHeader.addView(closeIndex,new LinearLayout.LayoutParams(dp(38),dp(38)));panel.addView(indexHeader);
-  LinearLayout modes=new LinearLayout(this);modes.setOrientation(LinearLayout.HORIZONTAL);modes.setPadding(0,0,0,dp(6));panel.addView(modes,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout modes=new LinearLayout(this);modes.setOrientation(LinearLayout.HORIZONTAL);modes.setPadding(0,0,0,dp(6));if(!headingsOnly)panel.addView(modes,new LinearLayout.LayoutParams(-1,-2));
   TextView mainMode=new TextView(this),allMode=new TextView(this);
   String[] modeNames={"Tajuk Utama","Semua Bahagian"};TextView[] modeViews={mainMode,allMode};
   for(int i=0;i<2;i++){
@@ -7247,7 +7248,7 @@ public class MainActivity extends Activity {
   Runnable styleModes=()->{
    for(int i=0;i<2;i++){boolean active=mainOnly[0]==(i==0);TextView mode=modeViews[i];mode.setSelected(active);mode.setTextColor(themeTextInk(active?ui(4):0xff566a70));mode.setTypeface(null,active?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL);mode.setBackground(rounded(active?(uiPreset()==1?0xffe5f1e8:ui(5)):ui(1),active?ui(2):ui(3),7));}
   };styleModes.run();
-  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint("Cari tajuk atau subtopik");search.setPadding(dp(10),dp(6),dp(10),dp(6));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
+  EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(14);search.setHint(headingsOnly?"Cari tajuk":"Cari tajuk atau subtopik");search.setPadding(dp(10),dp(6),dp(10),dp(6));search.setBackground(floatingActionItem(false));panel.addView(search,new LinearLayout.LayoutParams(-1,dp(40)));
   TextView summary=new TextView(this);summary.setTextSize(12);summary.setTextColor(0xff566a70);summary.setPadding(dp(4),dp(6),dp(4),dp(4));panel.addView(summary);
   ListView list=new ListView(this){
    @Override protected void onMeasure(int widthSpec,int heightSpec){
