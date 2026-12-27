@@ -16,17 +16,8 @@ public class MainActivity extends Activity {
   {UI_PEARL,UI_FIELD,UI_GOLD,UI_FIELD_LINE,UI_EMERALD,UI_MINT,UI_PAGE_TOP,UI_PAGE_BOTTOM},
   {0xfffffdfd,0xfffffafa,0xffdfb9bd,0xfff1e3e4,0xff913f49,0xfffdf0f1,0xfffff1f2,0xffffedef}
  };
- boolean minimalStyle(){return prefs!=null&&prefs.getBoolean("ui_minimal_style",false);}
- String displayStyleName(){return minimalStyle()?"Minimalis":"Klasik";}
- void chooseDisplayStyle(){
-  new AlertDialog.Builder(this).setTitle("Gaya paparan DinNote").setSingleChoiceItems(new String[]{"Klasik — paparan asal","Minimalis — ringan dan ringkas"},minimalStyle()?1:0,(d,i)->{
-   d.dismiss();if(minimalStyle()==(i==1))return;
-   if(editor!=null){smartKitabToast("Simpan dan tutup editor dahulu.");return;}
-   if(selected!=null&&readerScroll!=null)saveReaderPosition(selected);
-   if(!prefs.edit().putBoolean("ui_minimal_style",i==1).commit()){smartKitabToast("Gagal menyimpan pilihan gaya");return;}
-   home();refreshSettingsScreen();smartKitabToast("Gaya "+displayStyleName()+" dipilih");
-  }).setNegativeButton("Batal",null).show();
- }
+ // Minimal mode is parked; keep the classic layout and retain its dormant UI implementation.
+ boolean minimalStyle(){return false;}
  int uiPreset(){try{int value=prefs.getInt("ui_scheme_preset",1);return value>=0&&value<=2?value:1;}catch(ClassCastException ex){return 1;}}
  int ui(int slot){int color=UI_PRESETS[uiPreset()][slot];if(slot==2||slot==3){int accent=UI_PRESETS[uiPreset()][4];return Color.rgb(Math.round(Color.red(color)*0.9f+Color.red(accent)*0.1f),Math.round(Color.green(color)*0.9f+Color.green(accent)*0.1f),Math.round(Color.blue(color)*0.9f+Color.blue(accent)*0.1f));}return color;}
  // Soft Gold borrows the approved dropdown's emerald, champagne and pearl flares.
@@ -3644,7 +3635,7 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes=READER_FONT_SIZES;String reader=sizes[readerFontLevel(prefs.getInt("reader_font_level",1))]+" sp";String edit=sizes[readerFontLevel(prefs.getInt("editor_font_level",1))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"◇","◈","▤","Aa","✎","◷"},new String[]{"Gaya paparan","Skema DinNote","Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{displayStyleName(),UI_PRESET_NAMES[uiPreset()],prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{17,14,8,0,1,11});
+  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"◈","▤","Aa","✎","◷"},new String[]{"Skema DinNote","Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{UI_PRESET_NAMES[uiPreset()],prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{14,8,0,1,11});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","◷","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Backup Automatik","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan",autoBackupLabels[autoBackupMode()],"Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,12,3,4,9,10,5});
   settingsGroup(content,dialog,"Pengurusan PDF",new String[]{"↑","↓"},new String[]{"Backup folder PDF","Restore folder PDF"},new String[]{"Eksport","Pulihkan"},new int[]{15,16});
   settingsGroup(content,dialog,"Sejarah Suntingan",new String[]{"◷"},new String[]{"Had versi setiap nota"},new String[]{historyVersionLimit()+" versi"},new int[]{13});
@@ -3682,7 +3673,6 @@ public class MainActivity extends Activity {
     else if(which==9)showDataHealthCheck();
     else if(which==10)showRecoveryCenter();
      else if(which==12)showAutomaticBackupSettings();
-    else if(which==17)chooseDisplayStyle();
     else if(which==13)showHistoryLimitSettings(()->refreshSettingsScreen());
     else if(which==11){new DinChoiceMenu("Tempoh Skrin Hidup").setSingleChoiceItems(screenTimerLabels,screenTimerIndex(),(d,c)->{prefs.edit().putInt("screen_on_timer_index",screenTimerPreferenceIds[c]).apply();restartScreenTimer();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else if(which==8){new AlertDialog.Builder(this).setTitle("Paparkan petikan isi").setSingleChoiceItems(new String[]{"ON","OFF"},prefs.getBoolean("show_list_preview",true)?0:1,(d,c)->{prefs.edit().putBoolean("show_list_preview",c==0).apply();d.dismiss();home();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
