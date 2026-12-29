@@ -2878,7 +2878,19 @@ public class MainActivity extends Activity {
     android.text.Spannable value=(android.text.Spannable)raw;
     for(MyNoteMappingSpan span:value.getSpans(0,value.length(),MyNoteMappingSpan.class))value.removeSpan(span);
     org.json.JSONObject saved=marks();
-    if(saved!=null){java.util.Iterator<String> it=saved.keys();while(it.hasNext()){String range=it.next();try{String[] pair=range.split(":");int start=Integer.parseInt(pair[0]),end=Integer.parseInt(pair[1]),shade=saved.optInt(range,-1);if(start>=0&&end>start&&end<=value.length()&&shade>=0&&shade<colors.length)value.setSpan(new MyNoteMappingSpan(colors[shade]),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);}catch(Exception ignored){}}}
+    if(saved!=null){
+     ArrayList<int[]> ranges=new ArrayList<>();
+     java.util.Iterator<String> it=saved.keys();while(it.hasNext()){String range=it.next();try{String[] pair=range.split(":");int start=Integer.parseInt(pair[0]),end=Integer.parseInt(pair[1]),shade=saved.optInt(range,-1);if(start>=0&&end>start&&end<=value.length()&&shade>=0&&shade<colors.length)ranges.add(new int[]{start,end,shade});}catch(Exception ignored){}}
+     ranges.sort((left,right)->Integer.compare(left[0],right[0]));
+     int start=-1,end=-1,shade=-1;
+     for(int[] next:ranges){
+      // Merge adjacent same-colour words across inline spaces/punctuation; never cross an unmarked word or a newline.
+      if(start>=0&&shade==next[2]&&next[0]>=end&&markerJoinGap(value,end,next[0])){end=next[1];continue;}
+      if(start>=0)value.setSpan(new MyNoteMappingSpan(colors[shade]),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+      start=next[0];end=next[1];shade=next[2];
+     }
+     if(start>=0)value.setSpan(new MyNoteMappingSpan(colors[shade]),start,end,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
     text.invalidate();
    }
    int offset(float rawX,float rawY,boolean exact){
@@ -2907,6 +2919,15 @@ public class MainActivity extends Activity {
      paint();if(items!=null)collectionSave(group,items);return true;
     }catch(org.json.JSONException failure){return false;}
    }
+  }
+  boolean markerJoinGap(CharSequence value,int start,int end){
+   for(int p=start;p<end;p++){
+    char c=value.charAt(p);int type=Character.getType(c);
+    if(c=='\n'||c=='\r'||type==Character.LINE_SEPARATOR||type==Character.PARAGRAPH_SEPARATOR)return false;
+    if(Character.isWhitespace(c)||Character.isSpaceChar(c)||type==Character.FORMAT||type==Character.CONNECTOR_PUNCTUATION||type==Character.DASH_PUNCTUATION||type==Character.START_PUNCTUATION||type==Character.END_PUNCTUATION||type==Character.INITIAL_QUOTE_PUNCTUATION||type==Character.FINAL_QUOTE_PUNCTUATION||type==Character.OTHER_PUNCTUATION)continue;
+    return false;
+   }
+   return true;
   }
   boolean markerWordChar(char c){int type=Character.getType(c);return Character.isLetterOrDigit(c)||type==Character.NON_SPACING_MARK||type==Character.COMBINING_SPACING_MARK||type==Character.ENCLOSING_MARK;}
   int[] markerWord(CharSequence value,int offset){
