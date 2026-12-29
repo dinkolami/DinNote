@@ -352,6 +352,8 @@ public class MainActivity extends Activity {
    android.graphics.Path h=new android.graphics.Path();h.moveTo(12,20);h.cubicTo(3,13,2,10,4,6);h.cubicTo(6,3,10,4,12,8);h.cubicTo(14,4,18,3,20,6);h.cubicTo(22,10,21,13,12,20);h.close();c.drawPath(h,p);
   }else if("my-pen".equals(kind)){
    android.graphics.Path pen=new android.graphics.Path();pen.moveTo(5,15);pen.lineTo(16,4);pen.lineTo(20,8);pen.lineTo(9,19);pen.lineTo(4,20);pen.close();c.drawPath(pen,p);c.drawLine(13,7,17,11,p);
+  }else if("my-eraser".equals(kind)){
+   android.graphics.Path eraser=new android.graphics.Path();eraser.moveTo(3.5f,13.5f);eraser.lineTo(13.5f,3.5f);eraser.quadTo(15,2,16.5f,3.5f);eraser.lineTo(21,8);eraser.quadTo(22.5f,9.5f,21,11);eraser.lineTo(11.5f,20.5f);eraser.lineTo(9,20.5f);eraser.lineTo(3.5f,15);eraser.close();c.drawPath(eraser,p);c.drawLine(8,9,15.5f,16.5f,p);c.drawLine(10,20.5f,21,20.5f,p);
   }else if("book-plus".equals(kind)){
    c.drawRoundRect(3,3,18,21,2,2,p);c.drawLine(7,3,7,21,p);c.drawLine(12,8,15,8,p);c.drawLine(12,12,15,12,p);
    p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(ui(5));c.drawCircle(18,17,5,p);p.setColor(themeTextInk(ui(4)));p.setStyle(android.graphics.Paint.Style.STROKE);c.drawCircle(18,17,5,p);c.drawLine(15.5f,17,20.5f,17,p);c.drawLine(18,14.5f,18,19.5f,p);
@@ -2861,10 +2863,10 @@ public class MainActivity extends Activity {
  final class MyNoteMarkerController {
   final String group;
   final int[] colors={0xffffe6a0,0xffc9edce,0xffc7e6fb,0xfff6c8dc};
-  final String[] labels={"Gold","Hijau","Biru","Merah jambu","Pemadam","Tutup marker"};
+  final String[] labels={"Gold","Hijau","Biru","Merah jambu","Tutup marker"};
   org.json.JSONArray items;
   final ArrayList<MarkerTarget> targets=new ArrayList<>();
-  ImageView button; boolean enabled=false,tracking=false,vertical=false,cancelled=false;int color=0;float downX,downY,lastY;
+  ImageView button,eraserButton; boolean enabled=false,tracking=false,vertical=false,cancelled=false;int color=0,lastColor=0;float downX,downY,lastY;
   MarkerTarget target;int initialOffset=-1;
   MyNoteMarkerController(String g){group=g;}
   final class MarkerTarget {
@@ -2942,7 +2944,9 @@ public class MainActivity extends Activity {
    }else if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)attach(g.getChildAt(i),item,path+"."+i);}
   }
   void updateButton(){
-   if(button==null)return;button.setBackground(enabled?rounded(color==colors.length?ui(5):colors[color],ui(2),8):null);button.setContentDescription(enabled?(color==colors.length?"Pemadam aktif":"Marker aktif · "+labels[color]):"Marker hafazan");
+   if(button==null)return;boolean erasing=enabled&&color==colors.length,marking=enabled&&color<colors.length;
+   button.setBackground(marking?rounded(colors[color],ui(2),8):null);button.setContentDescription(marking?"Marker aktif · "+labels[color]:"Marker hafazan");
+   if(eraserButton!=null){eraserButton.setBackground(erasing?rounded(ui(5),ui(2),8):null);eraserButton.setContentDescription(erasing?"Pemadam aktif":"Pemadam marker");}
   }
   void palette(){
    if(button==null||!button.isAttachedToWindow())return;
@@ -2952,19 +2956,21 @@ public class MainActivity extends Activity {
    android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,Math.min(dp(154),Math.max(dp(80),windowWidth-dp(16))),-2,true);
    popup.setBackgroundDrawable(pageGlow(ui(0),ui(2),10));popup.setElevation(dp(8));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
    for(int i=0;i<labels.length;i++){
-    final int choice=i;boolean active=enabled?color==i:i==labels.length-1;
+    final int choice=i;boolean active=enabled?color<colors.length&&color==i:i==labels.length-1;
     LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(6),0);row.setBackground(rounded(i<colors.length?colors[i]:(active?ui(5):ui(1)),active?ui(2):ui(3),7));
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));if(i+1<labels.length)lp.bottomMargin=dp(2);panel.addView(row,lp);
     TextView label=text(labels[i],13);label.setGravity(Gravity.CENTER_VERTICAL);label.setTextColor(i<colors.length?0xff303c43:themeTextInk(ui(4)));label.setPadding(0,0,0,0);label.setSingleLine(true);row.addView(label,new LinearLayout.LayoutParams(0,-1,1));
     if(active){TextView check=text("✓",13);check.setTextColor(i<colors.length?0xff303c43:themeTextInk(ui(4)));check.setPadding(0,0,0,0);row.addView(check,new LinearLayout.LayoutParams(-2,-2));}
-    row.setOnClickListener(v->{popup.dismiss();if(choice==labels.length-1)enabled=false;else{color=choice;enabled=true;}updateButton();});applyTouchFeedback(row);
+    row.setOnClickListener(v->{popup.dismiss();if(choice==labels.length-1)enabled=false;else{color=lastColor=choice;enabled=true;}updateButton();});applyTouchFeedback(row);
    }
    int available=popup.getMaxAvailableHeight(button,dp(3));popup.setHeight(Math.min(dp(8+labels.length*34-2),Math.max(dp(40),available)));popup.showAsDropDown(button,0,dp(3),Gravity.RIGHT);
   }
   void addButton(LinearLayout bar){
-   button=new ImageView(MainActivity.this);button.setImageBitmap(compactOutlineIcon("my-pen",22));button.setScaleType(ImageView.ScaleType.FIT_CENTER);button.setPadding(dp(7),dp(7),dp(7),dp(7));button.setFocusable(true);bar.addView(button,new LinearLayout.LayoutParams(dp(36),dp(36)));updateButton();
-   button.setOnClickListener(v->{enabled=!enabled;updateButton();if(enabled)Toast.makeText(MainActivity.this,"Marker aktif. Sentuh atau lorek perkataan. Tekan lama ikon untuk warna atau pemadam.",Toast.LENGTH_SHORT).show();});
+   button=new ImageView(MainActivity.this);button.setImageBitmap(compactOutlineIcon("my-pen",22));button.setScaleType(ImageView.ScaleType.FIT_CENTER);button.setPadding(dp(7),dp(7),dp(7),dp(7));button.setFocusable(true);bar.addView(button,new LinearLayout.LayoutParams(dp(36),dp(36)));
+   button.setOnClickListener(v->{if(color==colors.length){color=lastColor;enabled=true;}else enabled=!enabled;updateButton();if(enabled)Toast.makeText(MainActivity.this,"Marker aktif. Sentuh atau lorek perkataan. Tekan lama pensel untuk warna.",Toast.LENGTH_SHORT).show();});
    button.setOnLongClickListener(v->{palette();return true;});
+   eraserButton=new ImageView(MainActivity.this);eraserButton.setImageBitmap(compactOutlineIcon("my-eraser",22));eraserButton.setScaleType(ImageView.ScaleType.FIT_CENTER);eraserButton.setPadding(dp(7),dp(7),dp(7),dp(7));eraserButton.setFocusable(true);bar.addView(eraserButton,new LinearLayout.LayoutParams(dp(36),dp(36)));
+   eraserButton.setOnClickListener(v->{if(enabled&&color==colors.length){enabled=false;color=lastColor;}else{if(color<colors.length)lastColor=color;color=colors.length;enabled=true;}updateButton();});updateButton();
   }
   boolean consume(ScrollView scroll,android.view.MotionEvent e){
    int action=e.getActionMasked();float x=e.getRawX(),y=e.getRawY();
