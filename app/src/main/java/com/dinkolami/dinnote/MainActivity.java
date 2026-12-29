@@ -2869,9 +2869,14 @@ public class MainActivity extends Activity {
   ImageView button,eraserButton; boolean enabled=false,tracking=false,vertical=false,cancelled=false;int color=0,lastColor=0;float downX,downY,lastY;
   MarkerTarget target;int initialOffset=-1;
   MyNoteMarkerController(String g){group=g;}
+  Runnable saveNoteMarks;
+  final java.util.HashMap<String,Integer> noteMarkerOccurrences=new java.util.HashMap<>();
   final class MarkerTarget {
    final TextView text;final org.json.JSONObject item;final String key;
-   MarkerTarget(TextView t,org.json.JSONObject i,String path){text=t;item=i;key=path+":"+java.util.UUID.nameUUIDFromBytes(t.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();}
+   MarkerTarget(TextView t,org.json.JSONObject i,String path){
+    text=t;item=i;String hash=java.util.UUID.nameUUIDFromBytes(t.getText().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    if(saveNoteMarks!=null){int occurrence=noteMarkerOccurrences.getOrDefault(hash,0);noteMarkerOccurrences.put(hash,occurrence+1);key=hash+":"+occurrence;}else key=path+":"+hash;
+   }
    org.json.JSONObject marks(){org.json.JSONObject mapping=item.optJSONObject("mapping");return mapping==null?null:mapping.optJSONObject(key);}
    void paint(){
     CharSequence raw=text.getText();
@@ -2918,7 +2923,7 @@ public class MainActivity extends Activity {
       if(color==colors.length)saved.remove(k);else saved.put(k,color);p=q;
      }
      if(saved.length()==0)mapping.remove(key);if(mapping.length()==0)item.remove("mapping");
-     paint();if(items!=null)collectionSave(group,items);return true;
+     paint();if(saveNoteMarks!=null)saveNoteMarks.run();else if(items!=null)collectionSave(group,items);return true;
     }catch(org.json.JSONException failure){return false;}
    }
   }
@@ -2945,8 +2950,9 @@ public class MainActivity extends Activity {
   }
   void updateButton(){
    if(button==null)return;boolean erasing=enabled&&color==colors.length,marking=enabled&&color<colors.length;
-   button.setBackground(marking?rounded(colors[color],ui(2),8):null);button.setContentDescription(marking?"Marker aktif · "+labels[color]:"Marker hafazan");
-   if(eraserButton!=null){eraserButton.setBackground(erasing?rounded(ui(5),ui(2),8):null);eraserButton.setContentDescription(erasing?"Pemadam aktif":"Pemadam marker");}
+   boolean note=saveNoteMarks!=null;
+   button.setBackground(marking?rounded(colors[color],ui(2),8):note?rounded(ui(0),ui(3),7):null);button.setContentDescription(marking?"Marker aktif · "+labels[color]:"Marker hafazan");
+   if(eraserButton!=null){eraserButton.setBackground(erasing?rounded(ui(5),ui(2),8):note?rounded(ui(0),ui(3),7):null);eraserButton.setContentDescription(erasing?"Pemadam aktif":"Pemadam marker");}
   }
   void palette(){
    if(button==null||!button.isAttachedToWindow())return;
@@ -8806,7 +8812,10 @@ public class MainActivity extends Activity {
   for(int i=0;i<value.length();){int cp=value.codePointAt(i);i+=Character.charCount(cp);if(!Character.isWhitespace(cp)&&!Character.isSpaceChar(cp)&&Character.getType(cp)!=Character.FORMAT)return true;}
   return false;
  }
+ MyNoteMarkerController readyNoteMarker;
+ ScrollView readyNoteMarkerScroll;
  void readContentSafely(String key){
+  readyNoteMarker=null;readyNoteMarkerScroll=null;
   pagedSearchJump=null;pagedIndexJump=null;pagedIndexLocation=null;
   collectionSource=key;
   if(isMatanBook(key)){openMatanLastRead(key);return;}
@@ -8949,6 +8958,25 @@ public class MainActivity extends Activity {
   int readingBodySide=(hasNoteBoxes||hasLegacyBoxes)?4:8;
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
+  org.json.JSONObject noteMarkerData=null;
+  final MyNoteMarkerController noteMarker=!cleanReading&&key.startsWith("n_")?new MyNoteMarkerController(key):null;
+  if(noteMarker!=null){
+   final String markerPref="note_word_marker_"+key;
+   org.json.JSONObject savedMarker;
+   try{savedMarker=new org.json.JSONObject(prefs.getString(markerPref,"{}"));}catch(Exception invalid){savedMarker=new org.json.JSONObject();}
+   final org.json.JSONObject markerData=savedMarker;
+   noteMarker.saveNoteMarks=()->prefs.edit().putString(markerPref,markerData.toString()).apply();
+   noteMarker.addButton(bar);
+   for(ImageView icon:new ImageView[]{noteMarker.button,noteMarker.eraserButton}){
+    LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(30),dp(30));lp.setMargins(dp(2),dp(2),dp(2),dp(2));icon.setLayoutParams(lp);icon.setPadding(dp(4),dp(4),dp(4),dp(4));
+   }
+   int controls=0;for(int i=0;i<bar.getChildCount();i++){View child=bar.getChildAt(i);if(child instanceof Button||child instanceof ImageView)controls++;}
+   if(controls>0&&availableReaderWidthDp>0&&controls*34+10>availableReaderWidthDp){
+    int width=Math.max(22,Math.min(30,(availableReaderWidthDp-10)/controls-2));
+    for(int i=0;i<bar.getChildCount();i++){View child=bar.getChildAt(i);if(child instanceof Button||child instanceof ImageView){LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)child.getLayoutParams();lp.width=dp(width);lp.setMargins(dp(1),dp(2),dp(1),dp(2));child.setLayoutParams(lp);}}
+   }
+   noteMarkerData=markerData;
+  }
   LinearLayout body=new LinearLayout(this);body.setOrientation(1);
   int paperColor=0xfffffefd;boolean bgEnabled=postingBackgroundEnabled();if(bgEnabled){// Anchor both Nota and Maktabah gradients to the visible viewport.
    scroll.setBackground(postingToneDrawable(12,key));body.setBackgroundColor(Color.TRANSPARENT);
@@ -9342,6 +9370,7 @@ public class MainActivity extends Activity {
     }
    }
   }
+  if(noteMarker!=null){noteMarker.attach(body,noteMarkerData,"note");readyNoteMarker=noteMarker;readyNoteMarkerScroll=scroll;}
   String readingText=prefs.getString(key,"").trim();
   String countable=NoteBoxes.removeMarkers(normalizeStructuralMarkers(readingText)).replaceAll("(?m)^---(?:FLOWER|GEOMETRIC|CLASSIC|DIAMONDS)---[ \\t]*$","").replaceAll("</?[biu]>","").trim();
   int wordCount=0;java.util.regex.Matcher words=java.util.regex.Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}]*").matcher(countable);while(words.find())wordCount++;
@@ -9609,6 +9638,18 @@ public class MainActivity extends Activity {
   if(floatingIndexHandleGesture){
    if(indexAction==MotionEvent.ACTION_UP||indexAction==MotionEvent.ACTION_CANCEL)floatingIndexHandleGesture=false;
    return super.dispatchTouchEvent(event);
+  }
+  if(readyNoteMarker!=null&&readyNoteMarkerScroll!=null&&readyNoteMarkerScroll==readerScroll&&readyNoteMarkerScroll.isAttachedToWindow()&&editor==null){
+   if(indexAction!=MotionEvent.ACTION_DOWN||readyNoteMarker.enabled){
+    android.graphics.Rect markerBounds=new android.graphics.Rect();
+    if(readyNoteMarker.tracking||(indexAction==MotionEvent.ACTION_DOWN&&readyNoteMarkerScroll.getGlobalVisibleRect(markerBounds)&&markerBounds.contains((int)event.getRawX(),(int)event.getRawY()))){
+     if(readyNoteMarker.consume(readyNoteMarkerScroll,event)){
+      if(indexAction==MotionEvent.ACTION_DOWN){blockDown=null;lastBlockTap=null;collectionTouchText=null;autoReadingTouchTarget=readyNoteMarkerScroll;}
+      else if(indexAction==MotionEvent.ACTION_UP||indexAction==MotionEvent.ACTION_CANCEL)autoReadingTouchTarget=null;
+      return true;
+     }
+    }
+   }
   }
   if(vocabularyDragging&&vocabularyScope!=null&&event.getActionMasked()!=MotionEvent.ACTION_DOWN){if(vocabularyTouch(event))return true;}
   // Heading long presses belong exclusively to text selection; audio remains in explicit menus.
