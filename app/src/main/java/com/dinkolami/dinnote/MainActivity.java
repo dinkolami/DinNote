@@ -2863,13 +2863,14 @@ public class MainActivity extends Activity {
  final class MyNoteMarkerController {
   final String group;
   final int[] colors={0xffffe6a0,0xffc9edce,0xffc7e6fb,0xfff6c8dc};
-  final String[] labels={"Gold","Hijau","Biru","Merah jambu","Tutup marker"};
+  final String[] labels={"Gold","Hijau","Biru","Merah jambu","Tutup marker","Buang semua marker"};
   org.json.JSONArray items;
   final ArrayList<MarkerTarget> targets=new ArrayList<>();
   ImageView button,eraserButton; boolean enabled=false,tracking=false,vertical=false,cancelled=false;int color=0,lastColor=0;float downX,downY,lastY;
   MarkerTarget target;int initialOffset=-1;
   MyNoteMarkerController(String g){group=g;}
   Runnable saveNoteMarks;
+  org.json.JSONObject noteMarkerData;
   final java.util.HashMap<String,Integer> noteMarkerOccurrences=new java.util.HashMap<>();
   final class MarkerTarget {
    final TextView text;final org.json.JSONObject item;final String key;
@@ -2954,20 +2955,37 @@ public class MainActivity extends Activity {
    button.setBackground(marking?rounded(colors[color],ui(2),8):note?rounded(ui(0),ui(3),7):null);button.setContentDescription(marking?"Marker aktif · "+labels[color]:"Marker hafazan");
    if(eraserButton!=null){eraserButton.setBackground(erasing?rounded(ui(5),ui(2),8):note?rounded(ui(0),ui(3),7):null);eraserButton.setContentDescription(erasing?"Pemadam aktif":"Pemadam marker");}
   }
+  void clearAllMarkers(){
+   if(button==null||!button.isAttachedToWindow())return;
+   boolean note=saveNoteMarks!=null;
+   boolean found=false;
+   if(note){found=noteMarkerData!=null&&noteMarkerData.optJSONObject("mapping")!=null;}
+   else if(items!=null){for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);if(item!=null&&item.optJSONObject("mapping")!=null){found=true;break;}}}
+   if(!found){Toast.makeText(MainActivity.this,"Tiada marker untuk dibuang",Toast.LENGTH_SHORT).show();return;}
+   new AlertDialog.Builder(MainActivity.this).setTitle("Buang semua marker")
+    .setMessage(note?"Buang semua tanda warna dalam nota ini? Teks asal tidak diubah.":"Buang semua tanda warna dalam kumpulan MyNote ini? Teks asal tidak diubah.")
+    .setNegativeButton("Batal",null).setPositiveButton("Buang",(dialog,which)->{
+     if(note){if(noteMarkerData!=null){noteMarkerData.remove("mapping");saveNoteMarks.run();}}
+     else if(items!=null){for(int i=0;i<items.length();i++){org.json.JSONObject entry=items.optJSONObject(i);if(entry!=null)entry.remove("mapping");}collectionSave(group,items);}
+     for(MarkerTarget t:targets)t.paint();
+     enabled=false;tracking=false;target=null;updateButton();
+     Toast.makeText(MainActivity.this,"Semua marker dibuang",Toast.LENGTH_SHORT).show();
+    }).show();
+  }
   void palette(){
    if(button==null||!button.isAttachedToWindow())return;
    LinearLayout panel=new LinearLayout(MainActivity.this);panel.setOrientation(1);panel.setPadding(dp(4),dp(4),dp(4),dp(4));
    ScrollView scroll=new ScrollView(MainActivity.this);scroll.setFillViewport(false);scroll.setVerticalFadingEdgeEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);scroll.addView(panel);
    int windowWidth=root!=null&&root.getWidth()>0?root.getWidth():getResources().getDisplayMetrics().widthPixels;
-   android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,Math.min(dp(154),Math.max(dp(80),windowWidth-dp(16))),-2,true);
+   android.widget.PopupWindow popup=new android.widget.PopupWindow(scroll,Math.min(dp(170),Math.max(dp(80),windowWidth-dp(16))),-2,true);
    popup.setBackgroundDrawable(pageGlow(ui(0),ui(2),10));popup.setElevation(dp(8));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
    for(int i=0;i<labels.length;i++){
-    final int choice=i;boolean active=enabled?color<colors.length&&color==i:i==labels.length-1;
+    final int choice=i;boolean clear=i==colors.length+1;boolean active=enabled?color<colors.length&&color==i:i==colors.length;
     LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(6),0);row.setBackground(rounded(i<colors.length?colors[i]:(active?ui(5):ui(1)),active?ui(2):ui(3),7));
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));if(i+1<labels.length)lp.bottomMargin=dp(2);panel.addView(row,lp);
-    TextView label=text(labels[i],13);label.setGravity(Gravity.CENTER_VERTICAL);label.setTextColor(i<colors.length?0xff303c43:themeTextInk(ui(4)));label.setPadding(0,0,0,0);label.setSingleLine(true);row.addView(label,new LinearLayout.LayoutParams(0,-1,1));
+    TextView label=text(labels[i],13);label.setGravity(Gravity.CENTER_VERTICAL);label.setTextColor(i<colors.length?0xff303c43:clear?0xffa64c45:themeTextInk(ui(4)));label.setPadding(0,0,0,0);label.setSingleLine(true);row.addView(label,new LinearLayout.LayoutParams(0,-1,1));
     if(active){TextView check=text("✓",13);check.setTextColor(i<colors.length?0xff303c43:themeTextInk(ui(4)));check.setPadding(0,0,0,0);row.addView(check,new LinearLayout.LayoutParams(-2,-2));}
-    row.setOnClickListener(v->{popup.dismiss();if(choice==labels.length-1)enabled=false;else{color=lastColor=choice;enabled=true;}updateButton();});applyTouchFeedback(row);
+    row.setOnClickListener(v->{popup.dismiss();if(choice==colors.length+1){clearAllMarkers();return;}if(choice==colors.length)enabled=false;else{color=lastColor=choice;enabled=true;}updateButton();});applyTouchFeedback(row);
    }
    int available=popup.getMaxAvailableHeight(button,dp(3));popup.setHeight(Math.min(dp(8+labels.length*34-2),Math.max(dp(40),available)));popup.showAsDropDown(button,0,dp(3),Gravity.RIGHT);
   }
@@ -8965,6 +8983,7 @@ public class MainActivity extends Activity {
    org.json.JSONObject savedMarker;
    try{savedMarker=new org.json.JSONObject(prefs.getString(markerPref,"{}"));}catch(Exception invalid){savedMarker=new org.json.JSONObject();}
    final org.json.JSONObject markerData=savedMarker;
+   noteMarker.noteMarkerData=markerData;
    noteMarker.saveNoteMarks=()->prefs.edit().putString(markerPref,markerData.toString()).apply();
    noteMarker.addButton(bar);
    for(ImageView icon:new ImageView[]{noteMarker.button,noteMarker.eraserButton}){
