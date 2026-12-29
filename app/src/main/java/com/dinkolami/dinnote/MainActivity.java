@@ -14990,6 +14990,7 @@ public class MainActivity extends Activity {
    strip.addView(beforePages,beforeParams);strip.addView(pages,new LinearLayout.LayoutParams(-1,-2));strip.addView(afterPages,afterParams);
    scroll.addView(strip,new ScrollView.LayoutParams(-1,-2));
    final int[] previewPage={-1,-1};
+   final Runnable[] updateZoomLayout={null};
    // Share the exact display bitmap between the neighbouring row and the active page.
    // Keep at most the active spread and its two neighbours, regardless of PDF length.
    class PdfSpreadCache {
@@ -15012,7 +15013,7 @@ public class MainActivity extends Activity {
     if(target<0||target>=pdf.getPageCount())return;
     row.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
     for(int i=0;i<(dual[0]?2:1);i++){
-     ImageView thumb=new ImageView(this);thumb.setAdjustViewBounds(true);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
+     ImageView thumb=new ImageView(this);thumb.setAdjustViewBounds(true);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);thumb.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if((r-l!=or-ol||b-t!=ob-ot)&&updateZoomLayout[0]!=null)updateZoomLayout[0].run();});
      android.widget.FrameLayout frame=new android.widget.FrameLayout(this);frame.setPadding(dp(2),dp(2),dp(2),dp(2));frame.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));frame.setElevation(dp(6));frame.setClipChildren(true);frame.setClipToPadding(true);
      android.graphics.drawable.GradientDrawable rim=new android.graphics.drawable.GradientDrawable();rim.setColor(android.graphics.Color.TRANSPARENT);rim.setCornerRadius(dp(8));rim.setStroke(dp(1),uiPreset()==1?0xffc5a66b:ui(2));frame.setForeground(rim);
      frame.addView(thumb,new android.widget.FrameLayout.LayoutParams(-1,-2));
@@ -15021,7 +15022,7 @@ public class MainActivity extends Activity {
      try{thumb.setImageBitmap(spreadCache.get(target+i));}
      catch(Exception|OutOfMemoryError ignored){if(i==0){row.removeAllViews();return;}frame.setVisibility(View.INVISIBLE);}
     }
-    row.setVisibility(zoom[0]<=1.01f?View.VISIBLE:View.GONE);
+    row.setVisibility(View.VISIBLE);
    };
    final Runnable anchorCurrent=()->{if(!pdfAnchorPending[0]||!strip.isAttachedToWindow()||pages.getHeight()<=0)return;scroll.scrollTo(0,Math.max(0,pages.getTop()+pdfAnchorOffset[0]));pdfAnchorPending[0]=false;};
    anchorAfterLayout[0]=anchorCurrent;panel.setClipChildren(true);panel.setClipToPadding(false);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(480)));
@@ -15064,31 +15065,45 @@ public class MainActivity extends Activity {
    };
    Runnable scheduleHd=()->{panel.removeCallbacks(renderHd);clearHd.run();if(zoom[0]>1.01f)panel.postDelayed(renderHd,220);};
    scroll.setOnScrollChangeListener((v,sx,sy,ox,oy)->scheduleHd.run());
+   // Use real scaled row heights so vertical dragging is handled by the native ScrollView.
+   // The same scale is applied to the adjacent cached pages for a continuous transition.
    Runnable transform=()->{
-    boolean enlarged=zoom[0]>1.01f;
-    int oldTop=pages.getTop();
-    boolean changed=false;
-    for(int j=0;j<2;j++){
-     LinearLayout row=j==0?beforePages:afterPages;
-     int visibility=!enlarged&&previewPage[j]>=0&&row.getChildCount()>0?View.VISIBLE:View.GONE;
-     if(row.getVisibility()!=visibility){row.setVisibility(visibility);changed=true;}
-    }
-    if(changed&&!pdfAnchorPending[0]){pdfAnchorOffset[0]=Math.max(0,scroll.getScrollY()-oldTop);pdfAnchorPending[0]=true;strip.requestLayout();}
-    int viewport=Math.max(0,scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom());
-    ImageView[] images={image,second};android.widget.FrameLayout[] sheets={sheet,secondSheet};
-    for(int i=0;i<2;i++){
-     ImageView iv=images[i];android.widget.FrameLayout frame=sheets[i];
-     int natural=iv.getHeight()+frame.getPaddingTop()+frame.getPaddingBottom();
-     int desired=enlarged&&viewport>0?Math.max(natural,viewport):-2;
-     if(frame.getLayoutParams().height!=desired){frame.getLayoutParams().height=desired;frame.requestLayout();}
-     float w=iv.getWidth(),height=iv.getHeight(),scale=zoom[0];
-     float visibleHeight=enlarged?Math.max(height,viewport-frame.getPaddingTop()-frame.getPaddingBottom()):height;
-     float mx=w*(scale-1f)/2f,extra=height*(scale-1f)/2f;
-     float minY=Math.min(extra,visibleHeight-height-extra),maxY=extra;
-     if(i==0){panX[0]=Math.max(-mx,Math.min(mx,panX[0]));panY[0]=Math.max(minY,Math.min(maxY,panY[0]));}
-     iv.setPivotX(w/2f);iv.setPivotY(height/2f);iv.setScaleX(scale);iv.setScaleY(scale);iv.setTranslationX(Math.max(-mx,Math.min(mx,panX[0])));iv.setTranslationY(Math.max(minY,Math.min(maxY,panY[0])));
+    float scale=zoom[0];boolean enlarged=scale>1.01f;
+    int available=Math.max(0,scroll.getWidth()-scroll.getPaddingLeft()-scroll.getPaddingRight());
+    int column=dual[0]?Math.max(0,(available-dp(5))/2):available;
+    float width=Math.max(0,column-sheet.getPaddingLeft()-sheet.getPaddingRight());
+    float mx=width*(scale-1f)/2f;panX[0]=Math.max(-mx,Math.min(mx,panX[0]));
+    for(LinearLayout row:new LinearLayout[]{beforePages,pages,afterPages}){
+     if(row.getVisibility()!=View.VISIBLE)continue;
+     for(int j=0;j<row.getChildCount();j++){
+      View child=row.getChildAt(j);
+      if(!(child instanceof android.widget.FrameLayout)||child.getVisibility()!=View.VISIBLE)continue;
+      android.widget.FrameLayout frame=(android.widget.FrameLayout)child;
+      if(frame.getChildCount()==0||!(frame.getChildAt(0) instanceof ImageView))continue;
+      ImageView iv=(ImageView)frame.getChildAt(0);android.graphics.drawable.Drawable d=iv.getDrawable();
+      if(d==null)continue;
+      int inner=Math.max(0,column-frame.getPaddingLeft()-frame.getPaddingRight());
+      if(frame.getWidth()>0&&Math.abs(frame.getWidth()-column)<=1)inner=frame.getWidth()-frame.getPaddingLeft()-frame.getPaddingRight();
+      int natural=d.getIntrinsicWidth()>0?Math.max(1,Math.round((float)inner*d.getIntrinsicHeight()/d.getIntrinsicWidth())):iv.getHeight();
+      int desired=enlarged&&inner>0?Math.max(1,Math.round(natural*scale))+frame.getPaddingTop()+frame.getPaddingBottom():-2;
+      if(frame.getLayoutParams().height!=desired){frame.getLayoutParams().height=desired;frame.requestLayout();}
+      float w=iv.getWidth(),height=iv.getHeight(),extra=height*(scale-1f)/2f;
+      float localMx=w*(scale-1f)/2f;
+      iv.setPivotX(w/2f);iv.setPivotY(height/2f);iv.setScaleX(scale);iv.setScaleY(scale);
+      iv.setTranslationX(Math.max(-localMx,Math.min(localMx,panX[0])));iv.setTranslationY(extra);
+      if(iv==image)panY[0]=extra;
+     }
     }
     scheduleHd.run();
+   };
+   updateZoomLayout[0]=transform;
+   java.util.function.Consumer<Float> applyZoom=value->{
+    float old=zoom[0],nextScale=Math.max(1f,Math.min(4f,value));if(Math.abs(nextScale-old)<0.001f)return;
+    int relative=pdfAnchorPending[0]?pdfAnchorOffset[0]:scroll.getScrollY()-pages.getTop();
+    float focus=Math.max(0,scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom())/2f;
+    pdfAnchorOffset[0]=Math.max(0,Math.round((relative+focus)*nextScale/old-focus));pdfAnchorPending[0]=true;
+    zoom[0]=nextScale;if(nextScale<=1.01f){panX[0]=0f;panY[0]=0f;}
+    transform.run();strip.requestLayout();
    };
    scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
    image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol||b-t!=ob-ot)transform.run();});
@@ -15096,24 +15111,24 @@ public class MainActivity extends Activity {
    final int[] displayed={-1};
    final boolean rememberPdf=key.startsWith("p_");
    final String positionKey="pdf_position_"+key;
-   final float[] savedPosition={1f,0f,0f,0f};
+   final float[] savedPosition={1f,0f,0f,0f};final boolean[] savedContinuousZoom={false};
    final boolean[] restoring={false},initialPosition={true};
    final int[] restoreGeneration={0};
    if(rememberPdf)try{
     org.json.JSONArray pos=new org.json.JSONArray(prefs.getString(positionKey,"[]"));
-    if(pos.optInt(0,-1)==index[0]){savedPosition[0]=(float)Math.max(1,Math.min(4,pos.optDouble(1,1)));for(int j=1;j<4;j++)savedPosition[j]=(float)pos.optDouble(j+1,0);}
+    if(pos.optInt(0,-1)==index[0]){savedPosition[0]=(float)Math.max(1,Math.min(4,pos.optDouble(1,1)));for(int j=1;j<4;j++)savedPosition[j]=(float)pos.optDouble(j+1,0);savedContinuousZoom[0]="continuous-zoom".equals(pos.optString(5,""));}
    }catch(Exception ignored){}
    Runnable savePosition=()->{
     if(!rememberPdf||restoring[0]||pdfAnchorPending[0]||displayed[0]<0||image.getWidth()<=0||image.getHeight()<=0)return;
     int range=Math.max(0,pages.getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());
-    try{org.json.JSONArray pos=new org.json.JSONArray();pos.put(displayed[0]);pos.put((double)zoom[0]);pos.put((double)panX[0]/image.getWidth());pos.put((double)panY[0]/image.getHeight());pos.put(range>0?Math.max(0d,Math.min(1d,(double)(scroll.getScrollY()-pages.getTop())/range)):0d);prefs.edit().putString(positionKey,pos.toString()).apply();}catch(Exception ignored){}
+    try{org.json.JSONArray pos=new org.json.JSONArray();pos.put(displayed[0]);pos.put((double)zoom[0]);pos.put((double)panX[0]/image.getWidth());pos.put((double)panY[0]/image.getHeight());pos.put(range>0?Math.max(0d,Math.min(1d,(double)(scroll.getScrollY()-pages.getTop())/range)):0d);pos.put("continuous-zoom");prefs.edit().putString(positionKey,pos.toString()).apply();}catch(Exception ignored){}
    };
    final Runnable delayedSave=()->savePosition.run();
    scroll.setOnScrollChangeListener((v,sx,sy,ox,oy)->{scheduleHd.run();if(finishVerticalGesture[0]!=null)finishVerticalGesture[0].run();panel.removeCallbacks(delayedSave);panel.postDelayed(delayedSave,250);});
    image.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
     int ow=or-ol,oh=ob-ot,nw=r-l,nh=b-t;
     if(rememberPdf&&!restoring[0]&&ow>0&&oh>0&&nw>0&&nh>0&&(ow!=nw||oh!=nh)){
-     try{org.json.JSONArray pos=new org.json.JSONArray(prefs.getString(positionKey,"[]"));if(pos.optInt(0,-1)==displayed[0]){panX[0]=(float)pos.optDouble(2,0)*nw;panY[0]=(float)pos.optDouble(3,0)*nh;transform.run();}}catch(Exception ignored){}
+     try{org.json.JSONArray pos=new org.json.JSONArray(prefs.getString(positionKey,"[]"));if(pos.optInt(0,-1)==displayed[0]){panX[0]=(float)pos.optDouble(2,0)*nw;transform.run();}}catch(Exception ignored){}
     }
    });
    final int[] verticalOffset={Integer.MIN_VALUE};
@@ -15126,7 +15141,7 @@ public class MainActivity extends Activity {
     final boolean restoreNow=rememberPdf&&initialPosition[0];
     initialPosition[0]=false;restoring[0]=restoreNow;final int generation=++restoreGeneration[0];
     panel.removeCallbacks(delayedSave);
-    zoom[0]=restoreNow?savedPosition[0]:1f;panX[0]=panY[0]=0f;
+    if(restoreNow){zoom[0]=savedPosition[0];panX[0]=0f;}else if(requestedOffset==Integer.MIN_VALUE){zoom[0]=1f;panX[0]=0f;}panY[0]=0f;
     image.setImageBitmap(first);current[0]=first;displayed[0]=index[0];
     second.setImageDrawable(null);current[1]=null;
     boolean pair=dual[0]&&index[0]+1<pdf.getPageCount();boolean secondOk=false;secondSheet.setVisibility(dual[0]?View.INVISIBLE:View.GONE);
@@ -15143,8 +15158,10 @@ public class MainActivity extends Activity {
        if(!image.isAttachedToWindow()||generation!=restoreGeneration[0]){if(image.getViewTreeObserver().isAlive())image.getViewTreeObserver().removeOnGlobalLayoutListener(this);return;}
        if(image.getWidth()<=0||image.getHeight()<=0)return;
        image.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-       panX[0]=savedPosition[1]*image.getWidth();panY[0]=savedPosition[2]*image.getHeight();transform.run();
-       scroll.post(()->{if(!panel.isAttachedToWindow()||generation!=restoreGeneration[0])return;int range=Math.max(0,pages.getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());scroll.scrollTo(0,pages.getTop()+Math.round(Math.max(0f,Math.min(1f,savedPosition[3]))*range));restoring[0]=false;savePosition.run();scheduleHd.run();});
+       panX[0]=savedPosition[1]*image.getWidth();transform.run();
+       scroll.post(()->{if(!panel.isAttachedToWindow()||generation!=restoreGeneration[0])return;int range=Math.max(0,pages.getHeight()-scroll.getHeight()+scroll.getPaddingTop()+scroll.getPaddingBottom());int offset=Math.round(Math.max(0f,Math.min(1f,savedPosition[3]))*range);
+        if(!savedContinuousZoom[0]&&savedPosition[0]>1.01f){int viewport=Math.max(0,scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom());int natural=image.getHeight()+sheet.getPaddingTop()+sheet.getPaddingBottom();float extra=image.getHeight()*(savedPosition[0]-1f)/2f;offset=Math.round(extra-savedPosition[2]*image.getHeight()+Math.max(0,natural-viewport)*Math.max(0f,Math.min(1f,savedPosition[3])));}
+        scroll.scrollTo(0,pages.getTop()+Math.max(0,Math.min(range,offset)));restoring[0]=false;savePosition.run();scheduleHd.run();});
       }
      });
     }else if(rememberPdf){prefs.edit().remove(positionKey).apply();}
@@ -15153,7 +15170,7 @@ public class MainActivity extends Activity {
    };
    // Promote the visible neighbour after a drag/fling, keeping its viewport offset.
    final Runnable settleVertical=()->{
-    if(!panel.isAttachedToWindow()||pdfFingerDown[0]||pdfAnchorPending[0]||restoring[0]||zoom[0]>1.01f||displayed[0]<0)return;
+    if(!panel.isAttachedToWindow()||pdfFingerDown[0]||pdfAnchorPending[0]||restoring[0]||displayed[0]<0)return;
     int y=scroll.getScrollY(),viewport=Math.max(1,scroll.getHeight()-scroll.getPaddingTop()-scroll.getPaddingBottom());
     int anchor=y+Math.min(viewport/2,Math.max(1,pages.getHeight()/2));
     LinearLayout destination=null;int target=-1;
@@ -15162,7 +15179,7 @@ public class MainActivity extends Activity {
     if(destination==null||target<0||target==displayed[0])return;
     verticalOffset[0]=y-destination.getTop();index[0]=target;draw.run();
    };
-   finishVerticalGesture[0]=()->{panel.removeCallbacks(settleVertical);if(!pdfFingerDown[0]&&!pdfAnchorPending[0]&&!restoring[0]&&zoom[0]<=1.01f)panel.postDelayed(settleVertical,150);};
+   finishVerticalGesture[0]=()->{panel.removeCallbacks(settleVertical);if(!pdfFingerDown[0]&&!pdfAnchorPending[0]&&!restoring[0])panel.postDelayed(settleVertical,150);};
    pageSlider.setOnTouchListener((v,event)->{if(event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)sliderCancelled[0]=false;else if(event.getActionMasked()==android.view.MotionEvent.ACTION_CANCEL)sliderCancelled[0]=true;return false;});
    pageSlider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
     public void onStartTrackingTouch(android.widget.SeekBar bar){sliderDragging[0]=true;}
@@ -15178,7 +15195,7 @@ public class MainActivity extends Activity {
     dialog.setOnShowListener(d->{if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(homeSectionGlow(false,new int[]{ui(1),ui(0)},12));dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);}input.requestFocus();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{try{int n=Integer.parseInt(input.getText().toString().trim());if(n<1||n>pdf.getPageCount())throw new NumberFormatException();index[0]=n-1;draw.run();dialog.dismiss();}catch(NumberFormatException e){input.setError("Masukkan halaman yang sah");}});});dialog.show();
    });
    android.view.ScaleGestureDetector pinch=new android.view.ScaleGestureDetector(this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
-    @Override public boolean onScale(android.view.ScaleGestureDetector d){zoom[0]=Math.max(1f,Math.min(4f,zoom[0]*d.getScaleFactor()));transform.run();scheduleHd.run();return true;}
+    @Override public boolean onScale(android.view.ScaleGestureDetector d){applyZoom.accept(zoom[0]*d.getScaleFactor());scheduleHd.run();return true;}
    });
    final boolean[] multi={false},edgeLeft={false},edgeRight={false};
    final float[] down={0f,0f};
@@ -15192,8 +15209,8 @@ public class MainActivity extends Activity {
    };
    android.view.GestureDetector gestures=new android.view.GestureDetector(this,new android.view.GestureDetector.SimpleOnGestureListener(){
     @Override public boolean onDown(android.view.MotionEvent e){return true;}
-    @Override public boolean onDoubleTap(android.view.MotionEvent e){swipeDone[0]=true;zoom[0]=zoom[0]>1.01f?1f:2.5f;panX[0]=panY[0]=0f;transform.run();return true;}
-    @Override public boolean onScroll(android.view.MotionEvent e1,android.view.MotionEvent e2,float dx,float dy){if(!multi[0]&&zoom[0]>1.01f){panX[0]-=dx;panY[0]-=dy;transform.run();return true;}return false;}
+    @Override public boolean onDoubleTap(android.view.MotionEvent e){swipeDone[0]=true;panX[0]=0f;applyZoom.accept(zoom[0]>1.01f?1f:2.5f);return true;}
+    @Override public boolean onScroll(android.view.MotionEvent e1,android.view.MotionEvent e2,float dx,float dy){if(!multi[0]&&zoom[0]>1.01f&&e1!=null&&e2!=null&&Math.abs(e2.getX()-e1.getX())>Math.abs(e2.getY()-e1.getY())*1.25f){panX[0]-=dx;transform.run();return true;}return false;}
    });
    View.OnTouchListener pdfTouch=(v,event)->{
     int action=event.getActionMasked();
@@ -15206,7 +15223,7 @@ public class MainActivity extends Activity {
     pinch.onTouchEvent(event);
     if(!multi[0])gestures.onTouchEvent(event);
     float dx=event.getX()-down[0],dy=event.getY()-down[1];
-    if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&zoom[0]<=1.01f&&Math.abs(dy)>dp(12)&&Math.abs(dy)>Math.abs(dx)*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
+    if(action==android.view.MotionEvent.ACTION_MOVE&&!multi[0]&&Math.abs(dy)>dp(12)&&Math.abs(dy)>Math.abs(dx)*1.4f)v.getParent().requestDisallowInterceptTouchEvent(false);
     if(action==android.view.MotionEvent.ACTION_UP&&!multi[0]&&!swipeDone[0]){
      boolean zoomed=zoom[0]>1.01f;
      if(Math.abs(dx)>=dp(zoomed?85:45)&&Math.abs(dx)>Math.abs(dy)*1.5f&&(!zoomed||(dx<0?edgeLeft[0]:edgeRight[0])))swipePage.accept((dx<0?1:-1)*(rtl[0]?-1:1));
