@@ -6167,7 +6167,13 @@ public class MainActivity extends Activity {
  });if(shelf){View more=card.findViewWithTag("rack_book_more");if(more!=null)more.setOnClickListener(w->card.performLongClick());}}
  if(shelf&&cardRow!=null&&visibleCards%rackColumns!=0){for(int i=visibleCards%rackColumns;i<rackColumns;i++){LinearLayout.LayoutParams spacer=new LinearLayout.LayoutParams(0,1,1);spacer.setMargins(dp(3),0,dp(3),0);cardRow.addView(new View(this),spacer);}}
  if(pageCount>1){
-  LinearLayout pagination=new LinearLayout(this);pagination.setOrientation(LinearLayout.VERTICAL);pagination.setGravity(Gravity.CENTER);pagination.setBackground(pageGlow(listPearl(),ui(2),12));pagination.setElevation(dp(1));items.setClipChildren(false);items.setClipToPadding(false);if(android.os.Build.VERSION.SDK_INT>=28){pagination.setOutlineAmbientShadowColor(0xffa8a49a);pagination.setOutlineSpotShadowColor(0xff9f9b92);}pagination.setPadding(dp(6),dp(7),dp(6),dp(8));
+  LinearLayout pagination=new LinearLayout(this);pagination.setOrientation(LinearLayout.VERTICAL);pagination.setGravity(Gravity.CENTER);items.setClipChildren(false);items.setClipToPadding(false);pagination.setPadding(0,0,0,dp(2));
+  View pageDivider=new View(this){
+   final android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+   @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);drawTitleDiamonds(canvas,ink,dp(4),getWidth()-dp(4),getHeight()/2f);}
+  };
+  pageDivider.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+  pagination.addView(pageDivider,new LinearLayout.LayoutParams(-1,dp(14)));
   LinearLayout pages=new LinearLayout(this);pages.setGravity(Gravity.CENTER);
   TextView prev=paginationChip("‹",false,true,postingPage>0);prev.setContentDescription("Halaman sebelumnya");pages.addView(prev,paginationParams());prev.setOnClickListener(v->{if(postingPage>0){postingPage--;listPage(pageFilter,true);}});prev.setEnabled(postingPage>0);
   for(int i=0;i<pageCount;i++){
@@ -6177,15 +6183,21 @@ public class MainActivity extends Activity {
   }
   TextView next=paginationChip("›",false,true,postingPage+1<pageCount);next.setContentDescription("Halaman seterusnya");pages.addView(next,paginationParams());next.setOnClickListener(v->{if(postingPage+1<pageCount){postingPage++;listPage(pageFilter,true);}});next.setEnabled(postingPage+1<pageCount);
   pagination.addView(pages);
-  TextView indicator=text("Halaman "+(postingPage+1)+" daripada "+pageCount,11);indicator.setTextColor(themeTextInk(0xff66756c));indicator.setGravity(Gravity.CENTER);indicator.setPadding(0,dp(6),0,0);pagination.addView(indicator);LinearLayout.LayoutParams pagerFrame=new LinearLayout.LayoutParams(-1,-2);pagerFrame.setMargins(dp(12),dp(8),dp(12),dp(16));items.addView(pagination,pagerFrame);
+  TextView indicator=text("Halaman "+(postingPage+1)+" daripada "+pageCount,11);indicator.setTextColor(themeTextInk(0xff66756c));indicator.setGravity(Gravity.CENTER);indicator.setPadding(0,0,0,0);pagination.addView(indicator);LinearLayout.LayoutParams pagerFrame=new LinearLayout.LayoutParams(-1,-2);pagerFrame.setMargins(dp(12),dp(5),dp(12),dp(8));items.addView(pagination,pagerFrame);
  }
  if(pageNavigation&&listScroll!=null)listScroll.post(()->{if(listScroll!=null)listScroll.scrollTo(0,0);});
  }
 
- LinearLayout.LayoutParams paginationParams(){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(36),dp(36));lp.setMargins(dp(3),0,dp(3),0);return lp;}
+ LinearLayout.LayoutParams paginationParams(){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(34),dp(38));lp.setMargins(dp(1),0,dp(1),0);return lp;}
  TextView paginationChip(String label,boolean active,boolean arrow,boolean enabled){
   TextView chip=text(label,arrow?22:14);chip.setGravity(Gravity.CENTER);chip.setPadding(0,0,0,0);chip.setTextColor(themeTextInk(active?0xffffffff:enabled?ui(4):0xffb7bdb5));
-  android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(9));bg.setColor(active?ui(4):0x00000000);if(arrow)bg.setStroke(dp(1),enabled?ui(3):0xffdedfd6);chip.setBackground(bg);return chip;
+  // Keep the full touch target while shrinking only the active page's visible capsule.
+  if(active){
+   android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setCornerRadius(dp(6));bg.setColor(ui(4));
+   chip.setBackground(new android.graphics.drawable.InsetDrawable(bg,dp(3),dp(6),dp(3),dp(6)));
+   chip.setPadding(0,0,0,0);
+  }else chip.setBackgroundColor(Color.TRANSPARENT);
+  return chip;
  }
  android.view.ScaleGestureDetector lectureScale;
  View lectureHighlighted;
