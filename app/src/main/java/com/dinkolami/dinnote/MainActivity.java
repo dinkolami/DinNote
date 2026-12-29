@@ -5970,19 +5970,62 @@ public class MainActivity extends Activity {
  void saveDelivery(String k,org.json.JSONArray a){prefs.edit().putString("delivery_"+k,a.toString()).apply();}
  void showDelivery(String k,String filter){
   org.json.JSONArray a=deliveryRecords(k);
-  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(12),dp(16),dp(12));panel.setBackground(rounded(0xfffaf8ef,0xffc5aa69,16));
-  TextView heading=text(prefs.getString("title_"+k,"Tanpa tajuk"),16);heading.setTextColor(themeTextInk(0xff176b47));heading.setGravity(Gravity.CENTER);panel.addView(heading);
-  ScrollView scroll=new ScrollView(this);LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(Math.min(320,Math.max(60,a.length()*76)))));
-  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Rekod Penyampaian").setView(panel).setPositiveButton("Tutup",null).create();
-  if(a.length()==0){TextView empty=text("Belum ada rekod penyampaian",14);empty.setPadding(0,dp(12),0,dp(12));rows.addView(empty);}
-  for(int i=0;i<a.length();i++){final int index=i;org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
-   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(8),dp(8));row.setBackground(rounded(0xfffafcf8,0xffd8c69a,12));
-   TextView label=text(o.optString("place")+"\n"+o.optString("date"),14);label.setTextColor(themeTextInk(0xff176b47));row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-   TextView edit=text("✎",22);edit.setPadding(dp(12),dp(8),dp(12),dp(8));edit.setContentDescription("Edit rekod");row.addView(edit);edit.setOnClickListener(v->{dialog.dismiss();editDelivery(k,filter,index);});
-   TextView del=text("×",24);del.setPadding(dp(12),dp(8),dp(12),dp(8));del.setContentDescription("Padam rekod");row.addView(del);del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Padam rekod penyampaian ini?").setPositiveButton("Padam",(d,w)->{a.remove(index);saveDelivery(k,a);dialog.dismiss();listPage(filter,false);showDelivery(k,filter);}).setNegativeButton("Batal",null).show());
-   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(6);rows.addView(row,lp);
+  final Dialog dialog=new Dialog(this);
+  dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+  LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
+  panel.setPadding(dp(14),dp(14),dp(14),dp(12));panel.setBackground(rounded(ui(0),ui(2),18));
+  TextView title=text("Rekod Penyampaian",19);title.setTypeface(null,android.graphics.Typeface.BOLD);
+  title.setTextColor(themeTextInk(ui(4)));title.setPadding(0,0,0,dp(3));title.setGravity(Gravity.CENTER);panel.addView(title);
+  TextView heading=text(prefs.getString("title_"+k,"Tanpa tajuk"),15);
+  heading.setTypeface(null,android.graphics.Typeface.BOLD);heading.setTextColor(themeTextInk(ui(4)));
+  heading.setGravity(Gravity.CENTER);heading.setPadding(dp(4),0,dp(4),dp(10));panel.addView(heading);
+  View line=new View(this);line.setBackgroundColor(ui(3));panel.addView(line,new LinearLayout.LayoutParams(-1,Math.max(1,dp(0.5f))));
+  ScrollView scroll=new ScrollView(this){
+   @Override protected void onMeasure(int w,int h){
+    int cap=dp(Math.min(360,Math.max(64,Math.round(getResources().getConfiguration().screenHeightDp*0.45f))));
+    int limit=View.MeasureSpec.getMode(h)==View.MeasureSpec.UNSPECIFIED?cap:Math.min(cap,View.MeasureSpec.getSize(h));
+    super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(limit,View.MeasureSpec.AT_MOST));
+   }
+  };
+  LinearLayout rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);
+  scroll.addView(rows,new ScrollView.LayoutParams(-1,-2));
+  LinearLayout.LayoutParams scrollLp=new LinearLayout.LayoutParams(-1,-2);scrollLp.topMargin=dp(8);panel.addView(scroll,scrollLp);
+  if(a.length()==0){
+   TextView empty=text("Belum ada rekod penyampaian",14);empty.setGravity(Gravity.CENTER);empty.setPadding(dp(6),dp(12),dp(6),dp(12));rows.addView(empty);
   }
-  Button add=new Button(this);add.setText("+ Tambah rekod");add.setTextColor(0xffffffff);add.setBackground(rounded(0xff176b47,0xffc5aa69,12));panel.addView(add);add.setOnClickListener(v->{dialog.dismiss();editDelivery(k,filter,-1);});dialog.show();
+  for(int i=0;i<a.length();i++){
+   final int index=i;org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;
+   LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+   row.setPadding(dp(10),dp(4),dp(4),dp(4));row.setBackground(rounded(ui(1),ui(3),10));
+   LinearLayout info=new LinearLayout(this);info.setOrientation(LinearLayout.VERTICAL);row.addView(info,new LinearLayout.LayoutParams(0,-2,1));
+   TextView place=text(o.optString("place"),15);place.setTypeface(null,android.graphics.Typeface.BOLD);place.setPadding(0,0,dp(4),0);
+   place.setTextColor(themeTextInk(ui(4)));info.addView(place,new LinearLayout.LayoutParams(-1,-2));
+   TextView date=text(o.optString("date"),13);date.setTextColor(themeTextInk(ui(4)));date.setPadding(0,dp(2),0,0);info.addView(date);
+   TextView edit=text("✎",22);edit.setGravity(Gravity.CENTER);edit.setPadding(0,0,0,0);edit.setContentDescription("Edit rekod");
+   row.addView(edit,new LinearLayout.LayoutParams(dp(44),dp(48)));applyTouchFeedback(edit);
+   edit.setOnClickListener(v->{dialog.dismiss();editDelivery(k,filter,index);});
+   TextView del=text("×",24);del.setGravity(Gravity.CENTER);del.setPadding(0,0,0,0);del.setContentDescription("Padam rekod");
+   row.addView(del,new LinearLayout.LayoutParams(dp(44),dp(48)));applyTouchFeedback(del);
+   del.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Padam rekod penyampaian ini?")
+    .setPositiveButton("Padam",(d,w)->{a.remove(index);saveDelivery(k,a);dialog.dismiss();listPage(filter,false);showDelivery(k,filter);})
+    .setNegativeButton("Batal",null).show());
+   LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);if(rows.getChildCount()>0)lp.topMargin=dp(5);rows.addView(row,lp);
+  }
+  LinearLayout footer=new LinearLayout(this);footer.setGravity(Gravity.CENTER_VERTICAL);
+  LinearLayout.LayoutParams footerLp=new LinearLayout.LayoutParams(-1,-2);footerLp.topMargin=dp(12);panel.addView(footer,footerLp);
+  TextView close=text("Tutup",14);close.setGravity(Gravity.CENTER);close.setPadding(dp(8),dp(8),dp(8),dp(8));close.setMinHeight(dp(48));
+  close.setBackground(rounded(ui(1),ui(3),10));footer.addView(close,new LinearLayout.LayoutParams(0,-2,1));applyTouchFeedback(close);close.setOnClickListener(v->dialog.dismiss());
+  TextView add=text("+ Tambah rekod",14);add.setTypeface(null,android.graphics.Typeface.BOLD);add.setTextColor(Color.WHITE);
+  add.setGravity(Gravity.CENTER);add.setPadding(dp(8),dp(8),dp(8),dp(8));add.setMinHeight(dp(48));
+  add.setBackground(rounded(ui(4),ui(2),10));LinearLayout.LayoutParams addLp=new LinearLayout.LayoutParams(0,-2,2);addLp.leftMargin=dp(8);footer.addView(add,addLp);
+  applyTouchFeedback(add);add.setOnClickListener(v->{dialog.dismiss();editDelivery(k,filter,-1);});
+  dialog.setContentView(panel);dialog.setCanceledOnTouchOutside(true);dialog.show();
+  Window window=dialog.getWindow();if(window!=null){
+   window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+   int available=getResources().getConfiguration().screenWidthDp;
+   if(available<=0)available=Math.round(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
+   window.setLayout(dp(Math.max(1,Math.min(560,available-20))),ViewGroup.LayoutParams.WRAP_CONTENT);
+  }
  }
  void editDelivery(String k,String filter,int index){
   org.json.JSONArray a=deliveryRecords(k);org.json.JSONObject old=index<0?null:a.optJSONObject(index);
