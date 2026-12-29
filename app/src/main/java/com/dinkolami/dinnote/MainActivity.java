@@ -14922,15 +14922,6 @@ public class MainActivity extends Activity {
    throw new java.io.IOException("Render PDF gagal");
   }
  }
- android.graphics.Bitmap renderPdfNeighbourPage(android.graphics.pdf.PdfRenderer pdf,int index) throws java.io.IOException{
-  try(android.graphics.pdf.PdfRenderer.Page pg=pdf.openPage(index)){
-   float scale=Math.min(1.6f,1250f/Math.max(pg.getWidth(),pg.getHeight()));
-   double pixels=(double)pg.getWidth()*pg.getHeight()*scale*scale;
-   if(pixels>800000d)scale*=(float)Math.sqrt(800000d/pixels);
-   android.graphics.Bitmap bmp=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(pg.getWidth()*scale)),Math.max(1,Math.round(pg.getHeight()*scale)),android.graphics.Bitmap.Config.ARGB_8888);
-   try{bmp.eraseColor(android.graphics.Color.WHITE);pg.render(bmp,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);return bmp;}catch(RuntimeException|OutOfMemoryError e){bmp.recycle();throw e;}
-  }
- }
  void showOriginalPdf(String key){
   java.io.File tmp=null;
   android.os.ParcelFileDescriptor fd=null;
@@ -14970,8 +14961,13 @@ public class MainActivity extends Activity {
    final float[] zoom={1f},panX={0f},panY={0f};
    final boolean[] pdfFingerDown={false},pdfAnchorPending={false};
    final int[] pdfAnchorOffset={0};
-   final Runnable[] finishVerticalGesture={null};
+   final Runnable[] finishVerticalGesture={null},anchorAfterLayout={null};
    ScrollView scroll=new ScrollView(this){
+    @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+     super.onLayout(changed,l,t,r,b);
+     // Rebase the visible page within the same layout pass, before the next frame is drawn.
+     if(pdfAnchorPending[0]&&anchorAfterLayout[0]!=null)anchorAfterLayout[0].run();
+    }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
      int action=e.getActionMasked();
      if(action==android.view.MotionEvent.ACTION_DOWN)pdfFingerDown[0]=true;
@@ -14985,31 +14981,44 @@ public class MainActivity extends Activity {
     frame.setClipChildren(true);frame.setClipToPadding(true);
     android.graphics.drawable.GradientDrawable rim=new android.graphics.drawable.GradientDrawable();rim.setColor(android.graphics.Color.TRANSPARENT);rim.setCornerRadius(dp(8));rim.setStroke(dp(1),uiPreset()==1?0xffc5a66b:ui(2));frame.setForeground(rim);
    }
-   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.setMarginStart(dp(5));pages.addView(secondSheet,secondParams);pages.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);final Runnable[] anchorAfterLayout={null};
-   LinearLayout strip=new LinearLayout(this){
-    @Override protected void onLayout(boolean c,int l,int t,int r,int b){
-     super.onLayout(c,l,t,r,b);
-     if(pdfAnchorPending[0]&&anchorAfterLayout[0]!=null){removeCallbacks(anchorAfterLayout[0]);post(anchorAfterLayout[0]);}
-    }
-   };strip.setOrientation(1);strip.setClipChildren(false);strip.setClipToPadding(false);
+   pages.addView(sheet,new LinearLayout.LayoutParams(0,-2,1));LinearLayout.LayoutParams secondParams=new LinearLayout.LayoutParams(0,-2,1);secondParams.setMarginStart(dp(5));pages.addView(secondSheet,secondParams);pages.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
+   LinearLayout strip=new LinearLayout(this);strip.setOrientation(1);strip.setClipChildren(false);strip.setClipToPadding(false);
    LinearLayout beforePages=new LinearLayout(this),afterPages=new LinearLayout(this);
-   for(LinearLayout row:new LinearLayout[]{beforePages,afterPages}){row.setOrientation(0);row.setGravity(Gravity.TOP);row.setVisibility(View.GONE);}
+   for(LinearLayout row:new LinearLayout[]{beforePages,afterPages}){row.setOrientation(0);row.setGravity(Gravity.TOP);row.setClipChildren(false);row.setClipToPadding(false);row.setVisibility(View.GONE);}
    LinearLayout.LayoutParams beforeParams=new LinearLayout.LayoutParams(-1,-2);beforeParams.bottomMargin=dp(7);
    LinearLayout.LayoutParams afterParams=new LinearLayout.LayoutParams(-1,-2);afterParams.topMargin=dp(7);
    strip.addView(beforePages,beforeParams);strip.addView(pages,new LinearLayout.LayoutParams(-1,-2));strip.addView(afterPages,afterParams);
    scroll.addView(strip,new ScrollView.LayoutParams(-1,-2));
    final int[] previewPage={-1,-1};
-   // Only neighbouring spreads are rendered; never allocate bitmaps for the entire PDF.
+   // Share the exact display bitmap between the neighbouring row and the active page.
+   // Keep at most the active spread and its two neighbours, regardless of PDF length.
+   class PdfSpreadCache {
+    final java.util.HashMap<Integer,android.graphics.Bitmap> bitmaps=new java.util.HashMap<>();
+    int bitmapKey(int p){return p*2+(dual[0]?1:0);}
+    android.graphics.Bitmap get(int p) throws java.io.IOException{
+     int k=bitmapKey(p);android.graphics.Bitmap bmp=bitmaps.get(k);
+     if(bmp==null){bmp=renderPdfBasePage(pdf,p,dual[0]);bitmaps.put(k,bmp);}
+     return bmp;
+    }
+    void keep(int p){
+     int step=dual[0]?2:1,first=p>0?Math.max(0,p-step):p,last=Math.min(pdf.getPageCount()-1,p+step*2-1);
+     java.util.Iterator<Integer> it=bitmaps.keySet().iterator();
+     while(it.hasNext()){int k=it.next();if(k%2!=(dual[0]?1:0)||k/2<first||k/2>last)it.remove();}
+    }
+   }
+   final PdfSpreadCache spreadCache=new PdfSpreadCache();
    java.util.function.BiConsumer<LinearLayout,Integer> loadNeighbour=(row,target)->{
     row.removeAllViews();row.setVisibility(View.GONE);
     if(target<0||target>=pdf.getPageCount())return;
     row.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
     for(int i=0;i<(dual[0]?2:1);i++){
      ImageView thumb=new ImageView(this);thumb.setAdjustViewBounds(true);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
-     android.widget.FrameLayout frame=new android.widget.FrameLayout(this);frame.setPadding(dp(2),dp(2),dp(2),dp(2));frame.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));frame.addView(thumb,new android.widget.FrameLayout.LayoutParams(-1,-2));
+     android.widget.FrameLayout frame=new android.widget.FrameLayout(this);frame.setPadding(dp(2),dp(2),dp(2),dp(2));frame.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));frame.setElevation(dp(6));frame.setClipChildren(true);frame.setClipToPadding(true);
+     android.graphics.drawable.GradientDrawable rim=new android.graphics.drawable.GradientDrawable();rim.setColor(android.graphics.Color.TRANSPARENT);rim.setCornerRadius(dp(8));rim.setStroke(dp(1),uiPreset()==1?0xffc5a66b:ui(2));frame.setForeground(rim);
+     frame.addView(thumb,new android.widget.FrameLayout.LayoutParams(-1,-2));
      LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-2,1);if(i>0)params.setMarginStart(dp(5));row.addView(frame,params);
      if(target+i>=pdf.getPageCount()){frame.setVisibility(View.INVISIBLE);continue;}
-     try{thumb.setImageBitmap(renderPdfNeighbourPage(pdf,target+i));}
+     try{thumb.setImageBitmap(spreadCache.get(target+i));}
      catch(Exception|OutOfMemoryError ignored){if(i==0){row.removeAllViews();return;}frame.setVisibility(View.INVISIBLE);}
     }
     row.setVisibility(zoom[0]<=1.01f?View.VISIBLE:View.GONE);
@@ -15112,7 +15121,7 @@ public class MainActivity extends Activity {
     panel.removeCallbacks(renderHd);clearHd.run();
     final int requestedOffset=verticalOffset[0];verticalOffset[0]=Integer.MIN_VALUE;
     android.graphics.Bitmap first=null;
-    try{first=renderPdfBasePage(pdf,index[0],dual[0]);}
+    try{first=spreadCache.get(index[0]);}
     catch(Exception|OutOfMemoryError e){if(displayed[0]>=0)index[0]=displayed[0];pageSlider.setProgress(index[0]);pageLabel.setText(committedPageLabel[0]);Toast.makeText(this,"Halaman gagal dibaca. Cuba lagi.",Toast.LENGTH_SHORT).show();return;}
     final boolean restoreNow=rememberPdf&&initialPosition[0];
     initialPosition[0]=false;restoring[0]=restoreNow;final int generation=++restoreGeneration[0];
@@ -15121,12 +15130,12 @@ public class MainActivity extends Activity {
     image.setImageBitmap(first);current[0]=first;displayed[0]=index[0];
     second.setImageDrawable(null);current[1]=null;
     boolean pair=dual[0]&&index[0]+1<pdf.getPageCount();boolean secondOk=false;secondSheet.setVisibility(dual[0]?View.INVISIBLE:View.GONE);
-    if(pair)try{android.graphics.Bitmap bmp=renderPdfBasePage(pdf,index[0]+1,true);current[1]=bmp;second.setImageBitmap(bmp);secondSheet.setVisibility(View.VISIBLE);secondOk=true;}
+    if(pair)try{android.graphics.Bitmap bmp=spreadCache.get(index[0]+1);current[1]=bmp;second.setImageBitmap(bmp);secondSheet.setVisibility(View.VISIBLE);secondOk=true;}
     catch(Exception|OutOfMemoryError e){Toast.makeText(this,"Halaman kedua gagal dibaca. Cuba mod satu halaman.",Toast.LENGTH_SHORT).show();}
     pdfAnchorPending[0]=true;pdfAnchorOffset[0]=requestedOffset==Integer.MIN_VALUE?0:requestedOffset;
     int step=dual[0]?2:1;
     previewPage[0]=index[0]>0?Math.max(0,index[0]-step):-1;previewPage[1]=index[0]+step<pdf.getPageCount()?index[0]+step:-1;
-    loadNeighbour.accept(beforePages,previewPage[0]);loadNeighbour.accept(afterPages,previewPage[1]);
+    spreadCache.keep(index[0]);loadNeighbour.accept(beforePages,previewPage[0]);loadNeighbour.accept(afterPages,previewPage[1]);
     transform.run();strip.requestLayout();
     if(restoreNow){
      image.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){
@@ -15349,7 +15358,7 @@ public class MainActivity extends Activity {
    pdfAudioViewerKey=key;pdfAudioViewerJump=audioJump;
    panel.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
     public void onViewAttachedToWindow(View v){}
-    public void onViewDetachedFromWindow(View v){if(pdfAudioViewerJump==audioJump){pdfAudioViewerKey="";pdfAudioViewerJump=null;}panel.removeCallbacks(delayedSave);panel.removeCallbacks(settleVertical);strip.removeCallbacks(anchorCurrent);savePosition.run();panel.removeCallbacks(renderHd);clearHd.run();beforePages.removeAllViews();afterPages.removeAllViews();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++)current[i]=null;pages.animate().cancel();pdf.close();v.removeOnAttachStateChangeListener(this);}
+    public void onViewDetachedFromWindow(View v){if(pdfAudioViewerJump==audioJump){pdfAudioViewerKey="";pdfAudioViewerJump=null;}panel.removeCallbacks(delayedSave);panel.removeCallbacks(settleVertical);savePosition.run();panel.removeCallbacks(renderHd);clearHd.run();beforePages.removeAllViews();afterPages.removeAllViews();spreadCache.bitmaps.clear();image.setImageDrawable(null);second.setImageDrawable(null);for(int i=0;i<current.length;i++)current[i]=null;pages.animate().cancel();pdf.close();v.removeOnAttachStateChangeListener(this);}
    });
    draw.run();
   }catch(Exception e){if(renderer!=null)renderer.close();if(fd!=null)try{fd.close();}catch(Exception ignored){}Toast.makeText(this,"PDF gagal dibuka: "+e.getMessage(),Toast.LENGTH_LONG).show();}
