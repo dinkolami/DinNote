@@ -2953,11 +2953,10 @@ public class MainActivity extends Activity {
    popup.setBackgroundDrawable(pageGlow(ui(0),ui(2),10));popup.setElevation(dp(8));popup.setOutsideTouchable(true);popup.setInputMethodMode(android.widget.PopupWindow.INPUT_METHOD_NOT_NEEDED);
    for(int i=0;i<labels.length;i++){
     final int choice=i;boolean active=enabled?color==i:i==labels.length-1;
-    LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(6),0);row.setBackground(rounded(active?ui(5):ui(1),active?ui(2):ui(3),7));
+    LinearLayout row=new LinearLayout(MainActivity.this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(7),0,dp(6),0);row.setBackground(rounded(i<colors.length?colors[i]:(active?ui(5):ui(1)),active?ui(2):ui(3),7));
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(32));if(i+1<labels.length)lp.bottomMargin=dp(2);panel.addView(row,lp);
-    if(i<colors.length){View swatch=new View(MainActivity.this);swatch.setBackground(rounded(colors[i],ui(3),4));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(14),dp(14));sp.rightMargin=dp(7);row.addView(swatch,sp);}
-    TextView label=text(labels[i],13);label.setGravity(Gravity.CENTER_VERTICAL);label.setTextColor(themeTextInk(ui(4)));label.setPadding(0,0,0,0);label.setSingleLine(true);row.addView(label,new LinearLayout.LayoutParams(0,-1,1));
-    if(active){TextView check=text("✓",13);check.setTextColor(themeTextInk(ui(4)));check.setPadding(0,0,0,0);row.addView(check,new LinearLayout.LayoutParams(-2,-2));}
+    TextView label=text(labels[i],13);label.setGravity(Gravity.CENTER_VERTICAL);label.setTextColor(i<colors.length?0xff303c43:themeTextInk(ui(4)));label.setPadding(0,0,0,0);label.setSingleLine(true);row.addView(label,new LinearLayout.LayoutParams(0,-1,1));
+    if(active){TextView check=text("✓",13);check.setTextColor(i<colors.length?0xff303c43:themeTextInk(ui(4)));check.setPadding(0,0,0,0);row.addView(check,new LinearLayout.LayoutParams(-2,-2));}
     row.setOnClickListener(v->{popup.dismiss();if(choice==labels.length-1)enabled=false;else{color=choice;enabled=true;}updateButton();});applyTouchFeedback(row);
    }
    int available=popup.getMaxAvailableHeight(button,dp(3));popup.setHeight(Math.min(dp(8+labels.length*34-2),Math.max(dp(40),available)));popup.showAsDropDown(button,0,dp(3),Gravity.RIGHT);
