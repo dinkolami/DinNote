@@ -10903,6 +10903,11 @@ public class MainActivity extends Activity {
     android.text.Spanned sp=(android.text.Spanned)text;
     int a=sp.getSpanStart(this),b=sp.getSpanEnd(this);
     if(a<0||start>=b||end<=a)return;
+    // Android's mixed RTL/LTR text runs can offset the replacement span even on a
+    // centered paragraph. Share this line's real center with the capsule renderer.
+    for(PagedLectureHeadingSpan span:sp.getSpans(start,end,PagedLectureHeadingSpan.class)){
+     if(sp.getSpanStart(span)<end&&sp.getSpanEnd(span)>start)span.lineCenterX=(left+right)/2f;
+    }
     for(ReadingSectionFrame frame:sp.getSpans(start,end,ReadingSectionFrame.class)){
      int fs=sp.getSpanStart(frame),fe=sp.getSpanEnd(frame);
      if(!unlabelledSection(sp,fs,fe))continue;
@@ -10922,9 +10927,9 @@ public class MainActivity extends Activity {
     for(PagedLectureHeadingSpan span:sp.getSpans(start,end,PagedLectureHeadingSpan.class)){
      android.text.StaticLayout layout=span.titleLayout(paint);
      center=baseline-layout.getLineBaseline(0)+layout.getHeight()/2f;
-     float halfWidth=(layout.getWidth()+dp(18))/2f;
-     gapLeft=Math.max(left,(left+right)/2f-halfWidth);
-     gapRight=Math.min(right,(left+right)/2f+halfWidth);
+     float halfWidth=(layout.getWidth()+dp(18))/2f+dp(2);
+     gapLeft=Math.max(left,span.lineCenterX-halfWidth);
+     gapRight=Math.min(right,span.lineCenterX+halfWidth);
      break;
     }
    }
@@ -10938,6 +10943,7 @@ public class MainActivity extends Activity {
  }
  class PagedLectureHeadingSpan extends android.text.style.ReplacementSpan {
   final String title;int maxWidth=Integer.MAX_VALUE;
+  float lineCenterX=Float.NaN;
   PagedLectureHeadingSpan(String title){this.title=title;}
   PagedLectureHeadingSpan(String title,int width){this.title=title;maxWidth=width;}
   android.graphics.Paint headingPaint(android.graphics.Paint p){android.graphics.Paint q=new android.graphics.Paint(p);q.setAntiAlias(true);q.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);q.setTextSize(15*getResources().getDisplayMetrics().scaledDensity);return q;}
@@ -10957,7 +10963,11 @@ public class MainActivity extends Activity {
    return l.getWidth()+dp(18);
   }
   @Override public void draw(android.graphics.Canvas c,CharSequence t,int a,int b,float x,int top,int y,int bottom,android.graphics.Paint p){
-   android.text.StaticLayout l=titleLayout(p);float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
+   android.text.StaticLayout l=titleLayout(p);
+   // Use the same center and capsule width as HeadingDividerSpan, rather than
+   // the bidi run's x coordinate. Standalone labels retain the native position.
+   if(!Float.isNaN(lineCenterX))x=lineCenterX-(l.getWidth()+dp(18))/2f;
+   float right=x+l.getWidth()+dp(18)-dp(1),upper=y-l.getLineBaseline(0)-dp(2),lower=upper+l.getHeight()+dp(4);
    android.graphics.drawable.GradientDrawable frame=new android.graphics.drawable.GradientDrawable();
    frame.setColor(android.graphics.Color.TRANSPARENT);frame.setCornerRadius(dp(6));
    frame.setStroke(Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)),softGoldRule(0xff9bbda9));
