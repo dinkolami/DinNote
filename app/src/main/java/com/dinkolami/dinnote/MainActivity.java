@@ -2963,7 +2963,7 @@ public class MainActivity extends Activity {
    else if(items!=null){for(int i=0;i<items.length();i++){org.json.JSONObject item=items.optJSONObject(i);if(item!=null&&item.optJSONObject("mapping")!=null){found=true;break;}}}
    if(!found){Toast.makeText(MainActivity.this,"Tiada marker untuk dibuang",Toast.LENGTH_SHORT).show();return;}
    new AlertDialog.Builder(MainActivity.this).setTitle("Buang semua marker")
-    .setMessage(note?"Buang semua tanda warna dalam nota ini? Teks asal tidak diubah.":"Buang semua tanda warna dalam kumpulan MyNote ini? Teks asal tidak diubah.")
+    .setMessage(note?(group.startsWith("m_")?"Buang semua tanda warna dalam kitab ini? Teks asal tidak diubah.":"Buang semua tanda warna dalam nota ini? Teks asal tidak diubah."):"Buang semua tanda warna dalam kumpulan MyNote ini? Teks asal tidak diubah.")
     .setNegativeButton("Batal",null).setPositiveButton("Buang",(dialog,which)->{
      if(note){if(noteMarkerData!=null){noteMarkerData.remove("mapping");saveNoteMarks.run();}}
      else if(items!=null){for(int i=0;i<items.length();i++){org.json.JSONObject entry=items.optJSONObject(i);if(entry!=null)entry.remove("mapping");}collectionSave(group,items);}
@@ -8977,7 +8977,7 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
   readerScroll=scroll;
   org.json.JSONObject noteMarkerData=null;
-  final MyNoteMarkerController noteMarker=!cleanReading&&key.startsWith("n_")?new MyNoteMarkerController(key):null;
+  final MyNoteMarkerController noteMarker=!cleanReading&&(key.startsWith("n_")||key.startsWith("m_"))?new MyNoteMarkerController(key):null;
   if(noteMarker!=null){
    final String markerPref="note_word_marker_"+key;
    org.json.JSONObject savedMarker;
