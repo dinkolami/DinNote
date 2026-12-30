@@ -1134,6 +1134,7 @@ public class MainActivity extends Activity {
  }
 
  void showScrollMatan(String key,int index){
+ readyNoteMarker=null;readyNoteMarkerScroll=null;
  final SideRef reopen=sideReturn!=null&&key.equals(sideReturn.book)?sideReturn:null;sideReturn=null;
  final SideRef sourceJump=globalSideJump!=null&&key.equals(globalSideJump.book)?globalSideJump:null;globalSideJump=null;
  final CrossVisit returnCross=crossRestore!=null&&key.equals(crossRestore.from)?crossRestore:null;crossRestore=null;
@@ -1162,11 +1163,20 @@ public class MainActivity extends Activity {
   TextView crossButton=text("↔",19);crossButton.setGravity(Gravity.CENTER);crossButton.setPadding(0,0,0,0);crossButton.setContentDescription("Pautan Ilmu");crossButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams crossParams=new LinearLayout.LayoutParams(dp(34),dp(32));crossParams.leftMargin=dp(3);bar.addView(crossButton,crossParams);applyTouchFeedback(crossButton);crossButton.setOnClickListener(v->showCrossLinks(key));
  TextView aiButton=text("✦",19);aiButton.setGravity(Gravity.CENTER);aiButton.setPadding(0,0,0,0);aiButton.setTextColor(themeTextInk(ui(4)));aiButton.setContentDescription("Bantuan AI Kitab");aiButton.setTooltipText("Bantuan AI Kitab");aiButton.setBackground(floatingActionItem(false));LinearLayout.LayoutParams aiParams=new LinearLayout.LayoutParams(dp(34),dp(32));aiParams.leftMargin=dp(3);bar.addView(aiButton,aiParams);applyTouchFeedback(aiButton);aiButton.setOnClickListener(v->showInteractiveAiPicker(key));
  TextView spread=text(dual[0]?"▯":"◫",20);spread.setGravity(Gravity.CENTER);spread.setContentDescription("Single / Dual Page");spread.setBackground(floatingActionItem(false));bar.addView(spread,new LinearLayout.LayoutParams(dp(30),dp(32)));
+ final MyNoteMarkerController kitabMarker=new MyNoteMarkerController(key);
+ final String kitabMarkerPref="interactive_word_marker_"+key;
+ org.json.JSONObject kitabSavedMarkers;try{kitabSavedMarkers=new org.json.JSONObject(prefs.getString(kitabMarkerPref,"{}"));}catch(Exception invalid){kitabSavedMarkers=new org.json.JSONObject();}
+ final org.json.JSONObject kitabMarkerData=kitabSavedMarkers;kitabMarker.noteMarkerData=kitabMarkerData;
+ kitabMarker.saveNoteMarks=()->prefs.edit().putString(kitabMarkerPref,kitabMarkerData.toString()).apply();
+ kitabMarker.addButton(bar);
+ for(ImageView icon:new ImageView[]{kitabMarker.button,kitabMarker.eraserButton}){icon.setLayoutParams(new LinearLayout.LayoutParams(dp(30),dp(32)));icon.setPadding(dp(4),dp(4),dp(4),dp(4));}
+ // Reserve room for the new controls while keeping the book title flexible.
+ heading.setPadding(dp(5),dp(5),dp(5),dp(5));
  final long[] titleTap={0};heading.setOnClickListener(v->{long now=android.os.SystemClock.uptimeMillis();if(titleTap[0]>0&&now-titleTap[0]<android.view.ViewConfiguration.getDoubleTapTimeout()){titleTap[0]=0;EditText name=new EditText(this);name.setSingleLine(true);name.setText(heading.getText());new AlertDialog.Builder(this).setTitle("Tukar nama tajuk").setView(name).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,k)->{String value=name.getText().toString().trim();prefs.edit().putString("scroll_title_"+key,value.isEmpty()?"Tajuk":value).putString("title_"+key,value.isEmpty()?"Tajuk":value).apply();showMatanBook(key,index);}).show();}else titleTap[0]=now;});
  final TextView completionReport=null;
  // Fixed boundary between the kitab header and scrolling content.
  View headerDivider=new View(this);headerDivider.setBackgroundColor(uiPreset()==1?0xffb6c8bc:ui(3));root.addView(headerDivider,new LinearLayout.LayoutParams(-1,dp(1)));
- ScrollView scroll=new ScrollView(this){float sx,sy;boolean paging;@Override public boolean dispatchTouchEvent(MotionEvent e){int action=e.getActionMasked();if(action==MotionEvent.ACTION_DOWN){sx=e.getX();sy=e.getY();paging=false;}else if(action==MotionEvent.ACTION_MOVE&&dual[0]&&!paging&&Math.abs(e.getX()-sx)>dp(32)&&Math.abs(e.getX()-sx)>Math.abs(e.getY()-sy)*1.8f&&!sideSelecting(this)){paging=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}if(paging){if(action==MotionEvent.ACTION_UP){float dx=e.getX()-sx;if(Math.abs(dx)>dp(56)){pair[0]=Math.max(0,Math.min((entries.length()-1)/2*2,pair[0]+(dx>0?2:-2)));refreshPair[0].run();}paging=false;}else if(action==MotionEvent.ACTION_CANCEL)paging=false;return true;}return super.dispatchTouchEvent(e);}};sideBookScroll=scroll;sideBookKey=key;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(4),0,dp(4),dp(12));scroll.addView(list);
+ ScrollView scroll=new ScrollView(this){float sx,sy;boolean paging;@Override public boolean dispatchTouchEvent(MotionEvent e){int action=e.getActionMasked();if(action==MotionEvent.ACTION_DOWN){sx=e.getX();sy=e.getY();paging=false;}else if(action==MotionEvent.ACTION_MOVE&&dual[0]&&!paging&&Math.abs(e.getX()-sx)>dp(32)&&Math.abs(e.getX()-sx)>Math.abs(e.getY()-sy)*1.8f&&!sideSelecting(this)){paging=true;MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();}if(paging){if(action==MotionEvent.ACTION_UP){float dx=e.getX()-sx;if(Math.abs(dx)>dp(56)){pair[0]=Math.max(0,Math.min((entries.length()-1)/2*2,pair[0]+(dx>0?2:-2)));refreshPair[0].run();}paging=false;}else if(action==MotionEvent.ACTION_CANCEL)paging=false;return true;}return super.dispatchTouchEvent(e);}};sideBookScroll=scroll;sideBookKey=key;readyNoteMarker=kitabMarker;readyNoteMarkerScroll=scroll;root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(4),0,dp(4),dp(12));scroll.addView(list);
  if(entries.length()==0){action("+ Tambah matan",list,()->insertScrollMatan(key,0));return;}
  java.util.ArrayList<View> cards=new java.util.ArrayList<>();
  for(int i=0;i<entries.length();i++){final int pos=i;org.json.JSONObject item=entries.optJSONObject(i);if(item==null)continue;boolean green=i%2==0;final Runnable[] sideRefresh={()->{}};LinearLayout card=new SideSwipe(true,()->sideOpenAt(key,pos,sideRefresh[0]));card.setOrientation(1);card.setPadding(dp(5),dp(3),dp(5),dp(3));android.graphics.drawable.GradientDrawable matanFrame=pageGlow(ui(0),ui(2),12);matanFrame.setStroke(dp(1.5f),ui(2));card.setBackground(matanFrame);cards.add(card);String indexTitle=item.optString("title").trim();if(indexTitle.isEmpty())indexTitle="Matan "+(pos+1);addInteractiveIndex(pos,indexTitle,indexTitle,false,false,card);
@@ -1181,8 +1191,8 @@ public class MainActivity extends Activity {
  View more=action("⋮",tools,()->{});more.setOnClickListener(anchor->scrollMatanMenu(anchor,new String[]{"Naik","Turun","Edit matan","Edit huraian","Tambah matan","Padam","Pindah ke Board","Bantuan AI"},w->{if(w==7){showInteractiveAiMenu(key,pos);return;}if(w==6){chooseScrollMatanBoard(anchor,key,pos);return;}if(w<2){org.json.JSONArray latest=matanEntries(key);int target=pos+(w==0?-1:1);if(pos>=latest.length()||target<0||target>=latest.length())return;try{Object current=latest.get(pos);latest.put(pos,latest.get(target));latest.put(target,current);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,target);}catch(org.json.JSONException ignored){}return;}if(w<4){editScrollMatan(key,pos,w==3);return;}if(w==4){insertScrollMatan(key,pos+1);return;}new AlertDialog.Builder(this).setMessage("Padam matan ini bersama huraian dan Nota Sampingan?").setNegativeButton("Batal",null).setPositiveButton("Padam",(d,k)->{org.json.JSONArray latest=matanEntries(key);if(pos>=latest.length())return;latest.remove(pos);if(prefs.edit().putString(key,latest.toString()).commit())showMatanBook(key,Math.max(0,Math.min(pos,latest.length()-1)));}).show();}));more.setLayoutParams(new LinearLayout.LayoutParams(dp(25),dp(30)));myNoteFlatIcon(more,20);
  View accent=new View(this);accent.setBackgroundColor(uiPreset()==1?(green?0xfffd8c73:0xff00b0ff):ui(2));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,Math.max(1,Math.round(getResources().getDisplayMetrics().density*0.5f)));ap.setMargins(dp(4),0,dp(4),dp(3));card.addView(accent,ap);
  LinearLayout main=new LinearLayout(this);main.setOrientation(1);card.addView(main);collectionSource=key;renderSideSections(main,key,pos,false,scrollMatanValue(item,false),scrollMatanKey(key,pos,false));
- compactScrollMatanEdges(main);
- LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);card.addView(detail);String explanation=scrollMatanValue(item,true);if(!explanation.trim().isEmpty()){detail.setPadding(0,dp(6),0,0);renderSideSections(detail,key,pos,true,explanation,scrollMatanKey(key,pos,true));compactScrollMatanEdges(detail);}boolean expanded=sideBookExpanded.contains(pos);detail.setVisibility(expanded?View.VISIBLE:View.GONE);toggle.setSelected(expanded);toggle.setContentDescription(expanded?"Tutup huraian":"Buka huraian");interactiveExpand.put(pos,()->{if(detail.getVisibility()!=View.VISIBLE)toggle.performClick();});toggle.setOnClickListener(v->{boolean open=detail.getVisibility()!=View.VISIBLE;if(open)sideBookExpanded.add(pos);else sideBookExpanded.remove(pos);detail.setVisibility(open?View.VISIBLE:View.GONE);toggle.setSelected(open);toggle.invalidate();toggle.setContentDescription(open?"Tutup huraian":"Buka huraian");});
+ compactScrollMatanEdges(main);kitabMarker.attach(main,kitabMarkerData,"main");
+ LinearLayout detail=new LinearLayout(this);detail.setOrientation(1);card.addView(detail);String explanation=scrollMatanValue(item,true);if(!explanation.trim().isEmpty()){detail.setPadding(0,dp(6),0,0);renderSideSections(detail,key,pos,true,explanation,scrollMatanKey(key,pos,true));compactScrollMatanEdges(detail);kitabMarker.attach(detail,kitabMarkerData,"detail");}boolean expanded=sideBookExpanded.contains(pos);detail.setVisibility(expanded?View.VISIBLE:View.GONE);toggle.setSelected(expanded);toggle.setContentDescription(expanded?"Tutup huraian":"Buka huraian");interactiveExpand.put(pos,()->{if(detail.getVisibility()!=View.VISIBLE)toggle.performClick();});toggle.setOnClickListener(v->{boolean open=detail.getVisibility()!=View.VISIBLE;if(open)sideBookExpanded.add(pos);else sideBookExpanded.remove(pos);detail.setVisibility(open?View.VISIBLE:View.GONE);toggle.setSelected(open);toggle.invalidate();toggle.setContentDescription(open?"Tutup huraian":"Buka huraian");});
  }
  final int[] visible={opened};scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(cards.isEmpty()||dual[0])return;int pos=0;for(int n=0;n<cards.size();n++){if(matanScrollTop(cards.get(n),list)>y+dp(12))break;pos=n;}if(pos!=visible[0]){visible[0]=pos;prefs.edit().putInt("matan_last_"+key,pos).apply();recordMatanRead(key,pos,entries.optJSONObject(pos),0);}});
  final boolean[] reopened={false},sourceOpened={false};final int[] cols={0};final Runnable layoutCards=()->{int c=dual[0]?2:1;if(c==cols[0])return;cols[0]=c;list.post(()->{if(!list.isAttachedToWindow())return;for(View card:cards){if(card.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)card.getParent()).removeView(card);}list.removeAllViews();LinearLayout row=null;for(int i=0;i<cards.size();i++){View card=cards.get(i);if(c==1){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(5);list.addView(card,lp);}else{if(i%2==0){row=new LinearLayout(this);row.setGravity(Gravity.TOP);row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);list.addView(row);}LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),0,dp(3),dp(5));row.addView(card,lp);if(i==cards.size()-1&&i%2==0)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));}}if(dual[0])refreshPair[0].run();if(returnCross!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll)return;if(returnCross.width>0&&Math.abs(scroll.getWidth()-returnCross.width)<dp(16))scroll.scrollTo(0,returnCross.y);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));}});list.requestLayout();}else if(reopen!=null&&!reopened[0]){reopened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;if(restoreWidth>0&&Math.abs(scroll.getWidth()-restoreWidth)<dp(16))scroll.scrollTo(0,restoreY);else if(index>=0&&index<cards.size())scroll.scrollTo(0,matanScrollTop(cards.get(index),list));scroll.post(()->{if(scroll.isAttachedToWindow()&&sideBookScroll==scroll&&editor==null&&sideRecord(reopen)!=null)sideRead(reopen,()->refreshSideBookIndicators(key));});}});list.requestLayout();}else if(sourceJump!=null&&!sourceOpened[0]){sourceOpened[0]=true;list.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener(){@Override public void onGlobalLayout(){if(list.getViewTreeObserver().isAlive())list.getViewTreeObserver().removeOnGlobalLayoutListener(this);if(!list.isAttachedToWindow()||sideBookScroll!=scroll||editor!=null)return;InteractiveIndexEntry target=sideScopeIndexTargets.get(index+"|"+sourceJump.scope);if(target==null){for(InteractiveIndexEntry e:interactiveIndex)if(e.block==index&&!e.heading){target=e;break;}if(!sourceJump.scope.isEmpty())Toast.makeText(MainActivity.this,"Subtopik diarkibkan atau tidak dijumpai. Matan asal dibuka.",Toast.LENGTH_SHORT).show();}if(target!=null)jumpInteractiveIndex(key,target);}});list.requestLayout();}else if(!dual[0]&&index>0&&index<cards.size())scroll.post(()->scroll.scrollTo(0,matanScrollTop(cards.get(index),list)));org.json.JSONObject pending=takePendingStop(key);if(pending!=null)jumpScrollStop(key,scroll,true,pending);});};
@@ -2860,7 +2870,7 @@ public class MainActivity extends Activity {
   final int color;MyNoteMappingSpan(int c){color=c;}
   @Override public void updateDrawState(android.text.TextPaint paint){paint.bgColor=color;}
  }
- final class MyNoteMarkerController {
+ class MyNoteMarkerController {
   final String group;
   final int[] colors={0xffffe6a0,0xffc9edce,0xffc7e6fb,0xfff6c8dc};
   final String[] labels={"Gold","Hijau","Biru","Merah jambu","Tutup marker","Buang semua marker"};
@@ -2991,7 +3001,7 @@ public class MainActivity extends Activity {
   }
   void addButton(LinearLayout bar){
    button=new ImageView(MainActivity.this);button.setImageBitmap(compactOutlineIcon("my-pen",22));button.setScaleType(ImageView.ScaleType.FIT_CENTER);button.setPadding(dp(7),dp(7),dp(7),dp(7));button.setFocusable(true);bar.addView(button,new LinearLayout.LayoutParams(dp(36),dp(36)));
-   button.setOnClickListener(v->{if(color==colors.length){color=lastColor;enabled=true;}else enabled=!enabled;updateButton();if(enabled)Toast.makeText(MainActivity.this,"Marker aktif. Sentuh atau lorek perkataan. Tekan lama pensel untuk warna.",Toast.LENGTH_SHORT).show();});
+   button.setOnClickListener(v->{if(color==colors.length){color=lastColor;enabled=true;}else enabled=!enabled;updateButton();if(enabled)Toast.makeText(MainActivity.this,this instanceof PdfMarkerController?"Marker PDF aktif. Lorek mendatar; matikan marker untuk cubit zum.":"Marker aktif. Sentuh atau lorek perkataan. Tekan lama pensel untuk warna.",Toast.LENGTH_SHORT).show();});
    button.setOnLongClickListener(v->{palette();return true;});
    eraserButton=new ImageView(MainActivity.this);eraserButton.setImageBitmap(compactOutlineIcon("my-eraser",22));eraserButton.setScaleType(ImageView.ScaleType.FIT_CENTER);eraserButton.setPadding(dp(7),dp(7),dp(7),dp(7));eraserButton.setFocusable(true);bar.addView(eraserButton,new LinearLayout.LayoutParams(dp(36),dp(36)));
    eraserButton.setOnClickListener(v->{if(enabled&&color==colors.length){enabled=false;color=lastColor;}else{if(color<colors.length)lastColor=color;color=colors.length;enabled=true;}updateButton();});updateButton();
@@ -9658,7 +9668,7 @@ public class MainActivity extends Activity {
    if(indexAction==MotionEvent.ACTION_UP||indexAction==MotionEvent.ACTION_CANCEL)floatingIndexHandleGesture=false;
    return super.dispatchTouchEvent(event);
   }
-  if(readyNoteMarker!=null&&readyNoteMarkerScroll!=null&&readyNoteMarkerScroll==readerScroll&&readyNoteMarkerScroll.isAttachedToWindow()&&editor==null){
+  if(readyNoteMarker!=null&&readyNoteMarkerScroll!=null&&(readyNoteMarkerScroll==readerScroll||readyNoteMarkerScroll==sideBookScroll)&&readyNoteMarkerScroll.isAttachedToWindow()&&editor==null){
    if(indexAction!=MotionEvent.ACTION_DOWN||readyNoteMarker.enabled){
     android.graphics.Rect markerBounds=new android.graphics.Rect();
     if(readyNoteMarker.tracking||(indexAction==MotionEvent.ACTION_DOWN&&readyNoteMarkerScroll.getGlobalVisibleRect(markerBounds)&&markerBounds.contains((int)event.getRawX(),(int)event.getRawY()))){
@@ -15198,6 +15208,103 @@ public class MainActivity extends Activity {
    throw new java.io.IOException("Render PDF gagal");
   }
  }
+ // PDF marker overlay: normalized coordinates per page, independent of the PDF file.
+ final class PdfMarkerController extends MyNoteMarkerController {
+  final String storage;org.json.JSONObject pageMarks;
+  final java.util.Set<PdfMarkerImage> images=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<PdfMarkerImage,Boolean>());
+  final android.graphics.Paint pdfPen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  PdfMarkerImage activePage;float x0,y0,x1,y1;Runnable refreshHd=()->{},dropHd=()->{};
+  PdfMarkerController(String key){super(key);storage="pdf_word_marker_"+key;try{pageMarks=new org.json.JSONObject(prefs.getString(storage,"{}"));}catch(Exception e){pageMarks=new org.json.JSONObject();}}
+  final class PdfMarkerImage extends ImageView {
+   int pageNumber=-1;
+   PdfMarkerImage(){super(MainActivity.this);images.add(this);}
+   android.graphics.RectF pageRect(){
+    android.graphics.drawable.Drawable d=getDrawable();if(d==null)return null;
+    android.graphics.RectF r=new android.graphics.RectF(0,0,d.getIntrinsicWidth(),d.getIntrinsicHeight());getImageMatrix().mapRect(r);r.offset(getPaddingLeft(),getPaddingTop());return r;
+   }
+   android.graphics.RectF screenPageRect(){
+    android.graphics.RectF r=pageRect();if(r==null)return null;
+    int[] loc=new int[2];getLocationOnScreen(loc);r.left=r.left*getScaleX()+loc[0];r.right=r.right*getScaleX()+loc[0];r.top=r.top*getScaleY()+loc[1];r.bottom=r.bottom*getScaleY()+loc[1];return r;
+   }
+   boolean hit(float x,float y){
+    if(pageNumber<0||!isShown()||!(getParent() instanceof View))return false;
+    View frame=(View)getParent();int[] loc=new int[2];frame.getLocationOnScreen(loc);
+    if(x<loc[0]||x>=loc[0]+frame.getWidth()||y<loc[1]||y>=loc[1]+frame.getHeight())return false;
+    android.graphics.RectF r=screenPageRect();return r!=null&&r.contains(x,y);
+   }
+   @Override protected void onDraw(android.graphics.Canvas canvas){
+    super.onDraw(canvas);android.graphics.RectF r=pageRect();if(r!=null)paintPage(canvas,r,pageNumber);
+   }
+  }
+  void savePdfMarkers(){if(pageMarks.length()==0)prefs.edit().remove(storage).apply();else prefs.edit().putString(storage,pageMarks.toString()).apply();}
+  void invalidatePdfMarkers(){for(PdfMarkerImage view:images)if(view!=null)view.invalidate();}
+  void drawStroke(android.graphics.Canvas canvas,android.graphics.RectF r,float a,float b,float x,float y,int shade){
+   if(shade<0||shade>=colors.length)return;
+   pdfPen.setStyle(android.graphics.Paint.Style.STROKE);pdfPen.setStrokeCap(android.graphics.Paint.Cap.SQUARE);
+   pdfPen.setColor((colors[shade]&0x00ffffff)|0x80000000);pdfPen.setStrokeWidth(Math.max(1f,r.height()*.013f));
+   if(Math.abs(a-x)+Math.abs(b-y)<.002f){if(x>.98f)a=Math.max(0f,a-.012f);else x=Math.min(1f,x+.012f);}
+   canvas.drawLine(r.left+a*r.width(),r.top+b*r.height(),r.left+x*r.width(),r.top+y*r.height(),pdfPen);
+  }
+  void paintPage(android.graphics.Canvas canvas,android.graphics.RectF r,int page){
+   if(page<0||r.width()<=0||r.height()<=0)return;
+   int save=canvas.save();canvas.clipRect(r);
+   org.json.JSONArray strokes=pageMarks.optJSONArray(String.valueOf(page));
+   if(strokes!=null)for(int i=0;i<strokes.length();i++){
+    org.json.JSONArray s=strokes.optJSONArray(i);if(s==null||s.length()<5)continue;
+    drawStroke(canvas,r,(float)s.optDouble(0,0),(float)s.optDouble(1,0),(float)s.optDouble(2,0),(float)s.optDouble(3,0),s.optInt(4,-1));
+   }
+   if(tracking&&!vertical&&!cancelled&&activePage!=null&&activePage.pageNumber==page&&color<colors.length)drawStroke(canvas,r,x0,y0,x1,y1,color);
+   canvas.restoreToCount(save);
+  }
+  float unit(float f){return Math.max(0f,Math.min(1f,f));}
+  void endpoint(float x,float y){if(activePage==null)return;android.graphics.RectF r=activePage.screenPageRect();if(r==null||r.width()<=0||r.height()<=0)return;x1=unit((x-r.left)/r.width());y1=unit((y-r.top)/r.height());}
+  boolean consumePdf(ScrollView scroll,MotionEvent event){
+   int action=event.getActionMasked();float x=event.getRawX(),y=event.getRawY();
+   if(action==MotionEvent.ACTION_DOWN){
+    tracking=false;activePage=null;if(!enabled)return false;
+    for(PdfMarkerImage image:images)if(image!=null&&image.hit(x,y)){activePage=image;break;}
+    if(activePage==null)return false;
+    tracking=true;vertical=false;cancelled=false;downX=x;downY=lastY=y;endpoint(x,y);x0=x1;y0=y1;dropHd.run();invalidatePdfMarkers();return true;
+   }
+   if(!tracking)return false;
+   if(action==MotionEvent.ACTION_POINTER_DOWN){cancelled=true;invalidatePdfMarkers();return true;}
+   if(action==MotionEvent.ACTION_MOVE&&!cancelled){
+    if(!vertical&&Math.abs(y-downY)>dp(12)&&Math.abs(y-downY)>Math.abs(x-downX)*1.4f){vertical=true;lastY=downY;}
+    if(vertical){scroll.scrollBy(0,Math.round(lastY-y));lastY=y;}else endpoint(x,y);
+    invalidatePdfMarkers();return true;
+   }
+   if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+    if(action==MotionEvent.ACTION_UP&&!cancelled&&!vertical&&activePage!=null){endpoint(x,y);applyPdfStroke();}
+    tracking=false;activePage=null;invalidatePdfMarkers();refreshHd.run();return true;
+   }
+   return true;
+  }
+  void applyPdfStroke(){
+   String page=String.valueOf(activePage.pageNumber);org.json.JSONArray strokes=pageMarks.optJSONArray(page);
+   try{
+    if(color==colors.length){
+     if(strokes==null)return;
+     float dx=.018f,dy=.011f;
+     android.graphics.RectF erased=new android.graphics.RectF(Math.min(x0,x1)-dx,Math.min(y0,y1)-dy,Math.max(x0,x1)+dx,Math.max(y0,y1)+dy);
+     for(int i=strokes.length()-1;i>=0;i--){org.json.JSONArray s=strokes.optJSONArray(i);if(s==null||s.length()<5)continue;
+      float a=(float)s.optDouble(0,0),b=(float)s.optDouble(1,0),x=(float)s.optDouble(2,0),y=(float)s.optDouble(3,0);
+      android.graphics.RectF marked=new android.graphics.RectF(Math.min(a,x)-.004f,Math.min(b,y)-.007f,Math.max(a,x)+.004f,Math.max(b,y)+.007f);
+      if(android.graphics.RectF.intersects(erased,marked))strokes.remove(i);
+     }
+     if(strokes.length()==0)pageMarks.remove(page);
+    }else{
+     if(strokes==null){strokes=new org.json.JSONArray();pageMarks.put(page,strokes);}
+     org.json.JSONArray stroke=new org.json.JSONArray();stroke.put((double)x0);stroke.put((double)y0);stroke.put((double)x1);stroke.put((double)y1);stroke.put(color);strokes.put(stroke);
+    }
+    savePdfMarkers();
+   }catch(org.json.JSONException ignored){Toast.makeText(MainActivity.this,"Marker PDF gagal disimpan",Toast.LENGTH_SHORT).show();}
+  }
+  @Override void clearAllMarkers(){
+   if(pageMarks.length()==0){Toast.makeText(MainActivity.this,"Tiada marker untuk dibuang",Toast.LENGTH_SHORT).show();return;}
+   new AlertDialog.Builder(MainActivity.this).setTitle("Buang semua marker").setMessage("Buang semua marker pada semua halaman PDF ini? Fail PDF asal tidak diubah.")
+    .setNegativeButton("Batal",null).setPositiveButton("Buang",(d,w)->{pageMarks=new org.json.JSONObject();savePdfMarkers();enabled=false;tracking=false;activePage=null;updateButton();invalidatePdfMarkers();refreshHd.run();Toast.makeText(MainActivity.this,"Semua marker dibuang",Toast.LENGTH_SHORT).show();}).show();
+  }
+ }
  void showOriginalPdf(String key){
   java.io.File tmp=null;
   android.os.ParcelFileDescriptor fd=null;
@@ -15210,6 +15317,7 @@ public class MainActivity extends Activity {
    final android.graphics.pdf.PdfRenderer pdf=renderer;
    if(pdf.getPageCount()==0)throw new java.io.IOException("PDF kosong");
    prefs.edit().putInt("pdf_total_"+key,pdf.getPageCount()).apply();
+   final PdfMarkerController pdfMarker=new PdfMarkerController(key);
    LinearLayout panel=new LinearLayout(this){
     @Override protected void dispatchDraw(android.graphics.Canvas canvas){
      int save=canvas.save();
@@ -15231,8 +15339,8 @@ public class MainActivity extends Activity {
      c.restore();
     }
    };spread.setContentDescription(dual[0]?"Satu halaman":"Dua halaman");spread.setFocusable(true);spread.setVisibility(View.VISIBLE);controls.addView(spread,new LinearLayout.LayoutParams(dp(40),dp(36)));
-   ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-   ImageView second=new ImageView(this);second.setAdjustViewBounds(true);second.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   PdfMarkerController.PdfMarkerImage image=pdfMarker.new PdfMarkerImage();image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+   PdfMarkerController.PdfMarkerImage second=pdfMarker.new PdfMarkerImage();second.setAdjustViewBounds(true);second.setScaleType(ImageView.ScaleType.FIT_CENTER);
    LinearLayout pages=new LinearLayout(this);pages.setOrientation(0);pages.setGravity(Gravity.TOP);pages.setClipChildren(false);pages.setClipToPadding(false);
    final float[] zoom={1f},panX={0f},panY={0f};
    final boolean[] pdfFingerDown={false},pdfAnchorPending={false};
@@ -15247,6 +15355,7 @@ public class MainActivity extends Activity {
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent e){
      int action=e.getActionMasked();
      if(action==android.view.MotionEvent.ACTION_DOWN)pdfFingerDown[0]=true;
+     if(pdfMarker.consumePdf(this,e)){if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){pdfFingerDown[0]=false;if(finishVerticalGesture[0]!=null)finishVerticalGesture[0].run();}return true;}
      boolean handled=super.dispatchTouchEvent(e);
      if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL){pdfFingerDown[0]=false;if(finishVerticalGesture[0]!=null)finishVerticalGesture[0].run();}
      return handled;
@@ -15289,7 +15398,7 @@ public class MainActivity extends Activity {
     if(target<0||target>=pdf.getPageCount())return;
     row.setLayoutDirection(rtl[0]?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
     for(int i=0;i<(dual[0]?2:1);i++){
-     ImageView thumb=new ImageView(this);thumb.setAdjustViewBounds(true);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);thumb.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if((r-l!=or-ol||b-t!=ob-ot)&&updateZoomLayout[0]!=null)updateZoomLayout[0].run();});
+     PdfMarkerController.PdfMarkerImage thumb=pdfMarker.new PdfMarkerImage();thumb.pageNumber=target+i;thumb.setAdjustViewBounds(true);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);thumb.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if((r-l!=or-ol||b-t!=ob-ot)&&updateZoomLayout[0]!=null)updateZoomLayout[0].run();});
      android.widget.FrameLayout frame=new android.widget.FrameLayout(this);frame.setPadding(dp(2),dp(2),dp(2),dp(2));frame.setBackground(rounded(android.graphics.Color.WHITE,uiPreset()==1?0xffc5a66b:ui(2),8));frame.setElevation(dp(6));frame.setClipChildren(true);frame.setClipToPadding(true);
      android.graphics.drawable.GradientDrawable rim=new android.graphics.drawable.GradientDrawable();rim.setColor(android.graphics.Color.TRANSPARENT);rim.setCornerRadius(dp(8));rim.setStroke(dp(1),uiPreset()==1?0xffc5a66b:ui(2));frame.setForeground(rim);
      frame.addView(thumb,new android.widget.FrameLayout.LayoutParams(-1,-2));
@@ -15316,7 +15425,7 @@ public class MainActivity extends Activity {
    android.graphics.drawable.BitmapDrawable[] hdTiles={null,null};
    Runnable clearHd=()->{for(int i=0;i<2;i++){if(hdTiles[i]!=null){hdFrames[i].getOverlay().remove(hdTiles[i]);hdTiles[i]=null;}}};
    Runnable renderHd=()->{
-    if(!panel.isAttachedToWindow()||zoom[0]<=1.01f)return;
+    if(!panel.isAttachedToWindow()||zoom[0]<=1.01f||pdfMarker.tracking)return;
     clearHd.run();
     for(int i=0;i<(dual[0]?2:1);i++){
      ImageView iv=hdImages[i];android.widget.FrameLayout frame=hdFrames[i];
@@ -15335,11 +15444,15 @@ public class MainActivity extends Activity {
       float fx=(float)tw/bounds.width(),fy=(float)th/bounds.height();
       android.graphics.Matrix matrix=new android.graphics.Matrix();matrix.setScale(pageRect.width()/pg.getWidth()*fx,pageRect.height()/pg.getHeight()*fy);matrix.postTranslate((pageRect.left-bounds.left)*fx,(pageRect.top-bounds.top)*fy);
       pg.render(tile,null,matrix,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-      android.graphics.drawable.BitmapDrawable overlay=new android.graphics.drawable.BitmapDrawable(getResources(),tile);overlay.setFilterBitmap(true);overlay.setBounds(bounds);frame.getOverlay().add(overlay);hdTiles[i]=overlay;tile=null;
+      final int markerPage=index[0]+i;
+       android.graphics.drawable.BitmapDrawable overlay=new android.graphics.drawable.BitmapDrawable(getResources(),tile){
+        @Override public void draw(android.graphics.Canvas canvas){super.draw(canvas);int save=canvas.save();canvas.clipRect(getBounds());pdfMarker.paintPage(canvas,pageRect,markerPage);canvas.restoreToCount(save);}
+       };overlay.setFilterBitmap(true);overlay.setBounds(bounds);frame.getOverlay().add(overlay);hdTiles[i]=overlay;tile=null;
      }catch(Exception|OutOfMemoryError ignored){if(tile!=null)tile.recycle();}
     }
    };
-   Runnable scheduleHd=()->{panel.removeCallbacks(renderHd);clearHd.run();if(zoom[0]>1.01f)panel.postDelayed(renderHd,220);};
+   Runnable scheduleHd=()->{panel.removeCallbacks(renderHd);clearHd.run();if(zoom[0]>1.01f&&!pdfMarker.tracking)panel.postDelayed(renderHd,220);};
+   pdfMarker.dropHd=()->{panel.removeCallbacks(renderHd);clearHd.run();};pdfMarker.refreshHd=scheduleHd;
    scroll.setOnScrollChangeListener((v,sx,sy,ox,oy)->scheduleHd.run());
    // Use real scaled row heights so vertical dragging is handled by the native ScrollView.
    // The same scale is applied to the adjacent cached pages for a continuous transition.
@@ -15418,10 +15531,10 @@ public class MainActivity extends Activity {
     initialPosition[0]=false;restoring[0]=restoreNow;final int generation=++restoreGeneration[0];
     panel.removeCallbacks(delayedSave);
     if(restoreNow){zoom[0]=savedPosition[0];panX[0]=0f;}else if(requestedOffset==Integer.MIN_VALUE){zoom[0]=1f;panX[0]=0f;}panY[0]=0f;
-    image.setImageBitmap(first);current[0]=first;displayed[0]=index[0];
+    image.pageNumber=index[0];image.setImageBitmap(first);current[0]=first;displayed[0]=index[0];
     second.setImageDrawable(null);current[1]=null;
     boolean pair=dual[0]&&index[0]+1<pdf.getPageCount();boolean secondOk=false;secondSheet.setVisibility(dual[0]?View.INVISIBLE:View.GONE);
-    if(pair)try{android.graphics.Bitmap bmp=spreadCache.get(index[0]+1);current[1]=bmp;second.setImageBitmap(bmp);secondSheet.setVisibility(View.VISIBLE);secondOk=true;}
+    second.pageNumber=-1;if(pair)try{android.graphics.Bitmap bmp=spreadCache.get(index[0]+1);current[1]=bmp;second.pageNumber=index[0]+1;second.setImageBitmap(bmp);secondSheet.setVisibility(View.VISIBLE);secondOk=true;}
     catch(Exception|OutOfMemoryError e){Toast.makeText(this,"Halaman kedua gagal dibaca. Cuba mod satu halaman.",Toast.LENGTH_SHORT).show();}
     pdfAnchorPending[0]=true;pdfAnchorOffset[0]=requestedOffset==Integer.MIN_VALUE?0:requestedOffset;
     int step=dual[0]?2:1;
@@ -15564,6 +15677,7 @@ public class MainActivity extends Activity {
    });
    controls.addView(capture,new LinearLayout.LayoutParams(dp(32),-1));
    controls.addView(back,0,new LinearLayout.LayoutParams(dp(32),-1));controls.addView(pdfIcon,1,new LinearLayout.LayoutParams(dp(28),-1));controls.addView(bookmark,controls.indexOfChild(spread),new LinearLayout.LayoutParams(dp(32),-1));controls.addView(menu,new LinearLayout.LayoutParams(dp(32),-1));
+   pdfMarker.addButton(controls);for(ImageView icon:new ImageView[]{pdfMarker.button,pdfMarker.eraserButton}){icon.setLayoutParams(new LinearLayout.LayoutParams(dp(28),dp(32)));icon.setPadding(dp(4),dp(4),dp(4),dp(4));}
    prev.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));next.setLayoutParams(new LinearLayout.LayoutParams(0,-1,1));spread.setLayoutParams(new LinearLayout.LayoutParams(dp(32),-1));pageLabel.setLayoutParams(new LinearLayout.LayoutParams(-2,-1));pageLabel.setPadding(dp(6),0,dp(6),0);pageLabel.setSingleLine(true);pageLabel.setTextSize(12);
    LinearLayout floating=new LinearLayout(this);floating.setOrientation(1);floating.setPadding(dp(3),dp(2),dp(3),dp(2));floating.setBackground(homeSectionGlow(false,new int[]{ui(1),ui(0)},12,UI_PEARL,true));floating.setOutlineProvider(new android.view.ViewOutlineProvider(){@Override public void getOutline(View v,android.graphics.Outline o){if(v.getWidth()>0&&v.getHeight()>0)o.setRoundRect(0,0,v.getWidth(),v.getHeight(),dp(12));}});floating.setElevation(dp(8));if(key.startsWith("p_")){LinearLayout sliderRow=new LinearLayout(this);sliderRow.setGravity(Gravity.CENTER_VERTICAL);Button pdfAudio=new Button(this);pdfAudio.setText("▶");stylePdfNavButton(pdfAudio,"Audio PDF Pintar");pdfAudio.setOnClickListener(v->pdfAudioMenu.run());sliderRow.addView(pdfAudio,new LinearLayout.LayoutParams(dp(36),dp(28)));sliderRow.addView(pageSlider,new LinearLayout.LayoutParams(0,dp(28),1));floating.addView(sliderRow,new LinearLayout.LayoutParams(-1,dp(28)));}floating.addView(controls,new LinearLayout.LayoutParams(-1,dp(36)));LinearLayout.LayoutParams floatingParams=new LinearLayout.LayoutParams(-1,-2);floatingParams.setMargins(dp(6),dp(4),dp(6),dp(3));root.setClipChildren(false);root.setClipToPadding(false);
    back.setOnClickListener(v->returnFromReader());
@@ -16010,11 +16124,11 @@ public class MainActivity extends Activity {
   byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);out.flush();
  }
  boolean pdfRoomMetadataKey(String k){
-  return k.matches("pdf_extract_scroll_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("(?:pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_)p_[A-Za-z0-9_-]+")||k.equals("pdf_extract_split")||k.matches("pdf_summary_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_audio_text_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_extract_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_total_p_[A-Za-z0-9_-]+")||k.equals("pdf_room_last_open")||k.matches("pdf_room_folder_[A-Za-z0-9_-]+")||k.matches("(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?p_[A-Za-z0-9_-]+");
+  return k.matches("pdf_extract_scroll_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("(?:pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_)p_[A-Za-z0-9_-]+")||k.equals("pdf_extract_split")||k.matches("pdf_summary_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_audio_text_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_extract_p_[A-Za-z0-9_-]+_[0-9]+")||k.matches("pdf_total_p_[A-Za-z0-9_-]+")||k.equals("pdf_room_last_open")||k.matches("pdf_room_folder_[A-Za-z0-9_-]+")||k.matches("(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_word_marker_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?p_[A-Za-z0-9_-]+");
  }
  String pdfRoomMetadataBook(String k){
   java.util.regex.Matcher extract=java.util.regex.Pattern.compile("^pdf_(?:extract_(?:scroll_)?|summary_|audio_text_)(p_[A-Za-z0-9_-]+)_[0-9]+$").matcher(k);if(extract.matches())return extract.group(1);if(k.startsWith("pdf_total_p_"))return k.substring("pdf_total_".length());
-  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?(p_[A-Za-z0-9_-]+)$").matcher(k);return m.matches()?m.group(1):"";
+  java.util.regex.Matcher m=java.util.regex.Pattern.compile("^(?:title_|cat_|created_|updated_|viewed_|pdf_original_|pdf_page_|pdf_bookmarks_|pdf_word_marker_|pdf_rtl_|pdf_position_|pdf_dual_|pdf_extract_open_|pdf_split_mode_|pdf_extract_split_|pdf_room_group_|deleted_|trashed_at_)?(p_[A-Za-z0-9_-]+)$").matcher(k);return m.matches()?m.group(1):"";
  }
  void writePdfRoomMetadata(android.content.ContentResolver cr,android.net.Uri parent,java.util.Map<String,android.net.Uri> remote) throws Exception{
   org.json.JSONObject values=new org.json.JSONObject();java.util.Map<String,?> snapshot=prefs.getAll();
