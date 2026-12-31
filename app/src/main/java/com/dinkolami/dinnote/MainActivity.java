@@ -3810,14 +3810,6 @@ public class MainActivity extends Activity {
  void showSettings(){
   showSettingsAt(0);
  }
- int editorToolbarPosition(){int mode=prefs.getInt("editor_toolbar_position",0);return mode>=0&&mode<=2?mode:0;}
- boolean editorToolbarAtBottom(){
-  int choice=editorToolbarPosition();if(choice!=0)return choice==2;
-  String maker=(android.os.Build.MANUFACTURER+" "+android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
-  // Samsung retains its familiar editor layout; other OEM menus are not reliably movable.
-  return !maker.contains("samsung");
- }
- String editorToolbarPositionLabel(){return editorToolbarPosition()==0?"Auto · "+(editorToolbarAtBottom()?"Bawah":"Atas"):editorToolbarAtBottom()?"Bawah":"Atas";}
  void showSettingsAt(int scrollY){
   LinearLayout panel=new LinearLayout(this);panel.setOrientation(1);if(uiPreset()==1)panel.setBackgroundColor(0xfff6f7f2);else panel.setBackground(pageShade());
   LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(10),dp(5),dp(10),dp(4));
@@ -3830,7 +3822,7 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();settingsScreen=dialog;settingsScroll=scroll;close.setOnClickListener(v->dialog.dismiss());dialog.setOnDismissListener(d->{if(settingsScreen==dialog){settingsScreen=null;settingsScroll=null;}});
   int[] sizes=READER_FONT_SIZES;String reader=sizes[readerFontLevel(prefs.getInt("reader_font_level",1))]+" sp";String edit=sizes[readerFontLevel(prefs.getInt("editor_font_level",1))]+" sp";
   String version="Tidak diketahui";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"◈","▤","Aa","✎","↕","◷"},new String[]{"Skema DinNote","Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Kedudukan toolbar editor","Tempoh Skrin Hidup"},new String[]{UI_PRESET_NAMES[uiPreset()],prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,editorToolbarPositionLabel(),screenTimerLabels[screenTimerIndex()]},new int[]{14,8,0,1,17,11});
+  settingsGroup(content,dialog,"Paparan & Editor",new String[]{"◈","▤","Aa","✎","◷"},new String[]{"Skema DinNote","Paparkan petikan isi","Saiz tulisan bacaan","Saiz tulisan editor","Tempoh Skrin Hidup"},new String[]{UI_PRESET_NAMES[uiPreset()],prefs.getBoolean("show_list_preview",true)?"ON":"OFF",reader,edit,screenTimerLabels[screenTimerIndex()]},new int[]{14,8,0,1,11});
   settingsGroup(content,dialog,"Pengurusan Data",new String[]{"↑","◷","↓","⇥","✓","↻","▣"},new String[]{"Backup ke fail","Backup Automatik","Restore daripada fail","Import kandungan JSON","Pemeriksaan Data","Recovery Center","Tong sampah"},new String[]{"Simpan",autoBackupLabels[autoBackupMode()],"Pulihkan","Import","Semak","Buka","Buka"},new int[]{2,12,3,4,9,10,5});
   settingsGroup(content,dialog,"Pengurusan PDF",new String[]{"↑","↓"},new String[]{"Backup folder PDF","Restore folder PDF"},new String[]{"Eksport","Pulihkan"},new int[]{15,16});
   settingsGroup(content,dialog,"Sejarah Suntingan",new String[]{"◷"},new String[]{"Had versi setiap nota"},new String[]{historyVersionLimit()+" versi"},new int[]{13});
@@ -3862,7 +3854,6 @@ public class MainActivity extends Activity {
     }else if(which==2)startBackup();
     else if(which==3)startRestore();
     else if(which==15||which==16)pickPdfFolder(which==15);
-    else if(which==17){new AlertDialog.Builder(this).setTitle("Kedudukan toolbar editor").setSingleChoiceItems(new String[]{"Automatik","Atas","Bawah"},editorToolbarPosition(),(d,c)->{prefs.edit().putInt("editor_toolbar_position",c).apply();d.dismiss();refreshSettingsScreen();}).setNegativeButton("Batal",null).show();}
     else if(which==4)startContentImport();
     else if(which==5)showTrash();
     else if(which==6)configurePin();
@@ -10468,8 +10459,17 @@ public class MainActivity extends Activity {
   // A little more friction keeps editor flings smooth without excessive travel.
   editorMomentum.setFriction(android.view.ViewConfiguration.getScrollFriction()*0.85f);
   final boolean tafsirEditor=isTafsirVerseKey(key);
+  // Keep the original top toolbar. Reserve a small area in the editable viewport
+  // for devices whose native selection menu cannot be dragged out of the way.
+  final String editorDevice=(android.os.Build.MANUFACTURER+" "+android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
+  final boolean reserveSelectionSpace=!editorDevice.contains("samsung");
   class NoteEditText extends EditText{
    private boolean revealAfterResize;
+   private final Runnable refreshSelectionSpace=()->{
+    if(editor!=this||!reserveSelectionSpace)return;
+    int top=hasSelection()?dp(64):dp(10);
+    if(getPaddingTop()!=top)setPadding(getPaddingLeft(),top,getPaddingRight(),getPaddingBottom());
+   };
    private final android.graphics.Paint caretPaint=new android.graphics.Paint(3);
    private final Runnable refreshCursorUi=()->{
     if(editor!=this)return;
@@ -10673,6 +10673,10 @@ public class MainActivity extends Activity {
    @Override protected void onSelectionChanged(int start,int end){
     super.onSelectionChanged(start,end);
     if(editor!=this||start<0||end<0)return;
+    if(reserveSelectionSpace){
+     removeCallbacks(refreshSelectionSpace);
+     if(getPaddingTop()!=(start!=end?dp(64):dp(10)))postOnAnimation(refreshSelectionSpace);
+    }
     // The invisible closing marker is not an editable paragraph. A tap on
     // its visual blank line must land after the marker, not before it.
     if(!tafsirEditor&&start==end){
@@ -10744,8 +10748,7 @@ public class MainActivity extends Activity {
   HorizontalScrollView formatScroll=new HorizontalScrollView(this);
   formatScroll.setHorizontalScrollBarEnabled(false);
   formatScroll.setFillViewport(false);
-  final boolean bottomFormat=editorToolbarAtBottom();
-  if(!bottomFormat)root.addView(formatScroll);
+  root.addView(formatScroll);
   formatScroll.addView(formatBar);
   final LinearLayout editorRoot=root;
 
@@ -10813,11 +10816,9 @@ public class MainActivity extends Activity {
   Button referenceButton=action("▥",formatBar,()->chooseStudyReference());referenceButton.setContentDescription("Dual View Maktabah");
   if(isTafsirVerseKey(key)){for(Button extra:new Button[]{checklistButton,dividerButton,boxButton})extra.setVisibility(View.GONE);bulletButton.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Senarai").setItems(new String[]{"Bullet","Nombor biasa"},(d,i)->insertEditorText(i==0?"• ":"1. ")).show());}
   styleGoldToolbarIcons(bar,doneButton);styleGoldToolbarIcons(formatBar,colorButton);
-  if(!bottomFormat)editorRoot.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{boolean wide=rr-l>=dp(600);if(wide&&formatScroll.getParent()==editorRoot){formatBar.removeView(toolsButton);bar.addView(toolsButton,bar.indexOfChild(historyButtons[0]));compactFormatButtons(formatBar,true);editorRoot.removeView(formatScroll);spacer.setVisibility(View.GONE);bar.addView(formatScroll,bar.indexOfChild(spacer),new LinearLayout.LayoutParams(0,-2,1));formatScroll.post(()->formatScroll.scrollTo(0,0));}else if(!wide&&formatScroll.getParent()==bar){bar.removeView(toolsButton);formatBar.addView(toolsButton,formatBar.indexOfChild(referenceButton));compactFormatButtons(formatBar,false);bar.removeView(formatScroll);spacer.setVisibility(View.VISIBLE);editorRoot.addView(formatScroll,editorRoot.indexOfChild(metadataTitle)+1,new LinearLayout.LayoutParams(-1,-2));}});
+  editorRoot.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{boolean wide=rr-l>=dp(600);if(wide&&formatScroll.getParent()==editorRoot){formatBar.removeView(toolsButton);bar.addView(toolsButton,bar.indexOfChild(historyButtons[0]));compactFormatButtons(formatBar,true);editorRoot.removeView(formatScroll);spacer.setVisibility(View.GONE);bar.addView(formatScroll,bar.indexOfChild(spacer),new LinearLayout.LayoutParams(0,-2,1));formatScroll.post(()->formatScroll.scrollTo(0,0));}else if(!wide&&formatScroll.getParent()==bar){bar.removeView(toolsButton);formatBar.addView(toolsButton,formatBar.indexOfChild(referenceButton));compactFormatButtons(formatBar,false);bar.removeView(formatScroll);spacer.setVisibility(View.VISIBLE);editorRoot.addView(formatScroll,editorRoot.indexOfChild(metadataTitle)+1,new LinearLayout.LayoutParams(-1,-2));}});
 
   LinearLayout.LayoutParams editBodyFrame=new LinearLayout.LayoutParams(-1,0,1);editBodyFrame.setMargins(dp(4),0,dp(4),0);root.addView(editor,editBodyFrame);
-  // Reserve a separate formatting row away from potentially fixed OEM selection toolbars.
-  if(bottomFormat)root.addView(formatScroll,new LinearLayout.LayoutParams(-1,-2));
 
 
   // Keep normal Android double-tap text selection while editing.
