@@ -10459,17 +10459,8 @@ public class MainActivity extends Activity {
   // A little more friction keeps editor flings smooth without excessive travel.
   editorMomentum.setFriction(android.view.ViewConfiguration.getScrollFriction()*0.85f);
   final boolean tafsirEditor=isTafsirVerseKey(key);
-  // Keep the original top toolbar. Reserve a small area in the editable viewport
-  // for devices whose native selection menu cannot be dragged out of the way.
-  final String editorDevice=(android.os.Build.MANUFACTURER+" "+android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
-  final boolean reserveSelectionSpace=!editorDevice.contains("samsung");
   class NoteEditText extends EditText{
    private boolean revealAfterResize;
-   private final Runnable refreshSelectionSpace=()->{
-    if(editor!=this||!reserveSelectionSpace)return;
-    int top=hasSelection()?dp(64):dp(10);
-    if(getPaddingTop()!=top)setPadding(getPaddingLeft(),top,getPaddingRight(),getPaddingBottom());
-   };
    private final android.graphics.Paint caretPaint=new android.graphics.Paint(3);
    private final Runnable refreshCursorUi=()->{
     if(editor!=this)return;
@@ -10673,10 +10664,6 @@ public class MainActivity extends Activity {
    @Override protected void onSelectionChanged(int start,int end){
     super.onSelectionChanged(start,end);
     if(editor!=this||start<0||end<0)return;
-    if(reserveSelectionSpace){
-     removeCallbacks(refreshSelectionSpace);
-     if(getPaddingTop()!=(start!=end?dp(64):dp(10)))postOnAnimation(refreshSelectionSpace);
-    }
     // The invisible closing marker is not an editable paragraph. A tap on
     // its visual blank line must land after the marker, not before it.
     if(!tafsirEditor&&start==end){
