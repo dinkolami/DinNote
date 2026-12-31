@@ -3814,7 +3814,8 @@ public class MainActivity extends Activity {
  boolean editorToolbarAtBottom(){
   int choice=editorToolbarPosition();if(choice!=0)return choice==2;
   String maker=(android.os.Build.MANUFACTURER+" "+android.os.Build.BRAND).toLowerCase(java.util.Locale.ROOT);
-  return maker.contains("vivo")||maker.contains("iqoo");
+  // Samsung retains its familiar editor layout; other OEM menus are not reliably movable.
+  return !maker.contains("samsung");
  }
  String editorToolbarPositionLabel(){return editorToolbarPosition()==0?"Auto · "+(editorToolbarAtBottom()?"Bawah":"Atas"):editorToolbarAtBottom()?"Bawah":"Atas";}
  void showSettingsAt(int scrollY){
@@ -10815,7 +10816,7 @@ public class MainActivity extends Activity {
   if(!bottomFormat)editorRoot.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob)->{boolean wide=rr-l>=dp(600);if(wide&&formatScroll.getParent()==editorRoot){formatBar.removeView(toolsButton);bar.addView(toolsButton,bar.indexOfChild(historyButtons[0]));compactFormatButtons(formatBar,true);editorRoot.removeView(formatScroll);spacer.setVisibility(View.GONE);bar.addView(formatScroll,bar.indexOfChild(spacer),new LinearLayout.LayoutParams(0,-2,1));formatScroll.post(()->formatScroll.scrollTo(0,0));}else if(!wide&&formatScroll.getParent()==bar){bar.removeView(toolsButton);formatBar.addView(toolsButton,formatBar.indexOfChild(referenceButton));compactFormatButtons(formatBar,false);bar.removeView(formatScroll);spacer.setVisibility(View.VISIBLE);editorRoot.addView(formatScroll,editorRoot.indexOfChild(metadataTitle)+1,new LinearLayout.LayoutParams(-1,-2));}});
 
   LinearLayout.LayoutParams editBodyFrame=new LinearLayout.LayoutParams(-1,0,1);editBodyFrame.setMargins(dp(4),0,dp(4),0);root.addView(editor,editBodyFrame);
-  // On Vivo/iQOO, reserve a separate formatting row away from the system selection toolbar.
+  // Reserve a separate formatting row away from potentially fixed OEM selection toolbars.
   if(bottomFormat)root.addView(formatScroll,new LinearLayout.LayoutParams(-1,-2));
 
 
