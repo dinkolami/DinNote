@@ -3,15 +3,13 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/prune-old-apks.yml']
-  schedule:
-    - cron: '47 13-19 2 1 *'
 permissions:
   actions: write
 concurrency: prune-old-apks
 jobs:
   prune:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 125
     steps:
       - name: Remove only older APK artifacts and preserve the latest release
         env:
@@ -19,36 +17,56 @@ jobs:
         shell: python
         run: |
           import os, datetime, json, time, urllib.request, urllib.error
-          if datetime.datetime.now(datetime.timezone.utc).date() != datetime.date(2027, 1, 2):
+          if datetime.datetime.now(datetime.timezone.utc).date() > datetime.date(2027, 1, 3):
               raise SystemExit(0)
           assert os.environ['GITHUB_REPOSITORY'] == 'dinkolami/DinNote'
           base = os.environ['GITHUB_API_URL'] + '/repos/dinkolami/DinNote/actions/artifacts'
           def request(url, method='GET'):
-              req = urllib.request.Request(url, method=method, headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'], 'Accept':'application/vnd.github+json'})
-              with urllib.request.urlopen(req, timeout=30) as res:
-                  if method == 'GET':
-                      return json.load(res)
-                  assert res.status == 204
-          names = set(["DinNote-debug-apk","DinNote-signed-release-apk","DinNote-fresh-apk","DinNote-debug-test-apk","DinNote-APK"])
+              for attempt in range(6):
+                  req = urllib.request.Request(url, method=method, headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'], 'Accept':'application/vnd.github+json'})
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as res:
+                          if method == 'GET':
+                              return json.load(res)
+                          assert res.status == 204
+                          return
+                  except urllib.error.HTTPError as e:
+                      if method == 'DELETE' and e.code == 404:
+                          return
+                      if e.code in (429,403):
+                          wait = max(int(e.headers.get('Retry-After','0')),60*(2**attempt))
+                          if e.headers.get('X-RateLimit-Remaining') == '0':
+                              wait = max(wait,int(e.headers['X-RateLimit-Reset'])-int(time.time())+5)
+                      elif e.code in (500,502,503,504):
+                          wait = 5*(2**attempt)
+                      else:
+                          raise
+                  except (urllib.error.URLError,TimeoutError):
+                      wait = 5*(2**attempt)
+                  print('Waiting',wait,'seconds before retry',flush=True)
+                  time.sleep(wait)
+              raise RuntimeError('Retry limit reached')
           keep = 18347237975
-          release = request(base+'/'+str(keep))
-          assert release['name'] == 'DinNote-signed-release-apk' and not release['expired']
-          targets = set()
-          for page in range(1, 31):
-              batch = request(base+'?per_page=100&page='+str(page))['artifacts']
-              for a in batch:
-                  if a['name'] in names and not a['expired'] and a['id'] < keep and a['created_at'] < release['created_at'] and a['id'] != 18347685410:
-                      targets.add(a['id'])
-              if len(batch) < 100:
-                  break
-          print('Eligible older APK archives:',len(targets),'Protected release:',keep,flush=True)
-          removed = 0
-          for aid in sorted(targets)[:450]:
-              try:
-                  request(base+'/'+str(aid),'DELETE')
-                  removed += 1
-              except urllib.error.HTTPError as err:
-                  if err.code != 404:
-                      raise
+          names = {'DinNote-debug-apk','DinNote-signed-release-apk'}
+          def old_archives():
+              release = request(base+'/'+str(keep))
+              assert release['name']=='DinNote-signed-release-apk' and not release['expired']
+              targets = {}
+              for page in range(1,31):
+                  batch = request(base+'?per_page=100&page='+str(page))['artifacts']
+                  for a in batch:
+                      if a['name'] in names and not a['expired'] and a['id'] < keep and a['created_at'] < release['created_at']:
+                          targets[a['id']] = a['size_in_bytes']
+                  if len(batch)<100:
+                      break
+              return targets
+          targets = old_archives()
+          print('Eligible:',len(targets),'Protected release:',keep,flush=True)
+          for i,aid in enumerate(sorted(targets,key=targets.get,reverse=True),1):
+              request(base+'/'+str(aid),'DELETE')
+              if i%100==0:
+                  print('Processed',i,'of',len(targets),flush=True)
               time.sleep(1.05)
-          print('Removed:',removed,flush=True)
+          remaining=old_archives()
+          print('Remaining older APKs:',len(remaining),flush=True)
+          assert not remaining
